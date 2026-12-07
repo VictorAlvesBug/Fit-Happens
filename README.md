@@ -32,11 +32,39 @@ cd ../..
 cp apps/api/.env.example apps/api/.env.local   # preencha MONGODB_URI e demais variáveis
 npm run dev:api        # API em http://localhost:3000 (teste /api/health)
 npm run dev:mobile     # abre o Expo
-npm test               # testes do pacote compartilhado
+npm test               # testes unitários (shared e API)
 ```
 
 > As versões em `apps/mobile/package.json` foram escritas à mão; o `npx expo install --fix`
 > corrige qualquer divergência com a SDK atual do Expo.
+
+## API
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /api/health` | API no ar e MongoDB acessível |
+| `POST /api/auth/google` | `{ idToken }` do Google → `{ token, user }`; cria o usuário no primeiro login |
+| `GET /api/me` | Usuário logado e configurações |
+| `PATCH /api/me/settings` | Altera tema, idioma, modo de carboidrato, refeições e metas (só os campos enviados) |
+| `GET /api/foods/barcode/:code` | Produto pelo código de barras (alimentos do usuário, cache e Open Food Facts) |
+
+Todas, exceto `health` e `auth/google`, exigem `Authorization: Bearer <token>`.
+
+### Banco
+
+```bash
+npm run db:setup -w @fit-happens/api                                  # índices + TACO (idempotente)
+npm run db:import-personal -w @fit-happens/api -- voce@gmail.com      # alimentos pessoais (após o 1º login)
+```
+
+Os dois leem `apps/api/.env.local`. Também dá para rodar pelo GitHub, sem nada instalado:
+Actions > **Preparar banco** > Run workflow (precisa do secret `MONGODB_URI` no repositório e
+do acesso de rede `0.0.0.0/0` liberado no Atlas).
+
+### Testes
+
+`npm test` roda os testes unitários. Os de integração (rotas + MongoDB) rodam no CI com um
+MongoDB em container; localmente, defina `MONGODB_URI_TEST=mongodb://localhost:27017`.
 
 ## APK para teste
 
