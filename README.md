@@ -38,6 +38,14 @@ npm test               # testes do pacote compartilhado
 > As versões em `apps/mobile/package.json` foram escritas à mão; o `npx expo install --fix`
 > corrige qualquer divergência com a SDK atual do Expo.
 
+## APK para teste
+
+O workflow [`APK Android`](.github/workflows/android-apk.yml) gera um APK a cada push que mexe no
+app (ou manualmente, em Actions > APK Android > Run workflow). Baixe em Actions > execução >
+Artifacts > `fit-happens-apk`, descompacte e instale o `app-release.apk` no celular (permita
+"instalar apps desconhecidos"). O APK é assinado com a chave de debug: serve para testar, não
+para a Play Store.
+
 ## Convenções
 
 - Valores nutricionais sempre **por 100 g**.
