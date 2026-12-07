@@ -1,0 +1,19 @@
+{
+  "name": "fit-happens",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Fit Happens: diário alimentar com macros, receitas e scan de código de barras (Open Food Facts + TACO).",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @fit-happens/api",
+    "dev:mobile": "npm run start -w @fit-happens/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

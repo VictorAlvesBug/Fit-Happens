@@ -1,0 +1,103 @@
+{
+  "descricao": "Alimentos pessoais (privados) extraídos de prints do MyFitnessPal, revisados contra a TACO (UNICAMP). Valores por 100 g. null = não informado.",
+  "convencao": {
+    "carboidratosTotais": "Inclui as fibras. Carboidrato líquido = carboidratosTotais - fibras, calculado na exibição (não é armazenado).",
+    "fibraDesconhecida": "Quando fibras = null, o carboidrato líquido não pode ser calculado com segurança; o app deve sinalizar."
+  },
+  "alimentos": [
+    { "nome": "Açúcar refinado", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "100 g", "gramas": 100 }],
+      "por100g": { "kcal": 387, "carboidratosTotais": 99.5, "fibras": 0, "gorduras": 0, "proteinas": 0.3, "sodioMg": 12 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Açúcar, refinado", "ajustes": "Fibra preenchida com 0 (açúcar refinado não tem fibra)." } },
+
+    { "nome": "Salame", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "100 g", "gramas": 100 }],
+      "por100g": { "kcal": 398, "carboidratosTotais": 2.9, "fibras": 0, "gorduras": 30.6, "proteinas": 25.8, "sodioMg": 1574 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Salame" } },
+
+    { "nome": "Presunto", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "100 g", "gramas": 100 }],
+      "por100g": { "kcal": 94, "carboidratosTotais": 2.1, "fibras": 0, "gorduras": 2.7, "proteinas": 14.3, "sodioMg": 1039 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Presunto, sem capa de gordura" } },
+
+    { "nome": "Ricota", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "100 g", "gramas": 100 }],
+      "por100g": { "kcal": 140, "carboidratosTotais": 3.8, "fibras": 0, "gorduras": 8.1, "proteinas": 12.6, "sodioMg": 283 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Queijo, ricota" } },
+
+    { "nome": "Brigadeiro", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "docinho", "gramas": 20 }],
+      "por100g": { "kcal": 334, "carboidratosTotais": 54.9, "fibras": null, "gorduras": 10.1, "proteinas": 7.5, "sodioMg": null },
+      "verificacao": { "status": "corrigido", "referencia": "IBGE (Tabelas de Composição de Alimentos): Brigadeiro",
+        "ajustes": "320 kcal / 6 g gord. -> 334 kcal / 10,1 g gord. Fibra e sódio sem referência (null). Brigadeiros caseiros ou comerciais variam de 330 a 430 kcal; para um específico, cadastre como receita." } },
+
+    { "nome": "Maionese", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "100 g", "gramas": 100 }],
+      "por100g": { "kcal": 302, "carboidratosTotais": 7.9, "fibras": 0, "gorduras": 30.5, "proteinas": 0.6, "sodioMg": 787 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Maionese, tradicional com ovos" } },
+
+    { "nome": "Beijinho", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "docinho", "gramas": 20 }],
+      "por100g": { "kcal": 320, "carboidratosTotais": 55, "fibras": null, "gorduras": 8, "proteinas": 4.5, "sodioMg": 75 },
+      "verificacao": { "status": "atencao", "referencia": "Sem referência oficial",
+        "ajustes": "Mantido: não há referência oficial confiável e os produtos comerciais variam demais (de 135 a 320 kcal/100 g). Fibra alterada de 0 para null, pois o coco tem fibra. Substituir pela receita assim que o app tiver o cadastro de receitas." } },
+
+    { "nome": "Mortadela", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "100 g", "gramas": 100 }],
+      "por100g": { "kcal": 269, "carboidratosTotais": 5.8, "fibras": 0, "gorduras": 21.6, "proteinas": 12, "sodioMg": 1212 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Mortadela" } },
+
+    { "nome": "Feijoada", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "100 g", "gramas": 100 }],
+      "por100g": { "kcal": 117, "carboidratosTotais": 11.6, "fibras": 5.1, "gorduras": 6.5, "proteinas": 8.7, "sodioMg": 278 },
+      "verificacao": { "status": "corrigido", "referencia": "TACO: Feijoada",
+        "ajustes": "Carboidrato 16,7 -> 11,6. O cadastro somava a fibra ao carboidrato da TACO, que já a inclui (contagem dupla)." } },
+
+    { "nome": "Pêra Williams", "origem": "TBCA (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 53, "carboidratosTotais": 14, "fibras": 3, "gorduras": 0.1, "proteinas": 0.6, "sodioMg": 0,
+        "gordurasSaturadas": 0.1, "gordurasTrans": 0, "colesterolMg": 0, "potassioMg": 115, "calcioMg": 8.3, "ferroMg": 0.1 },
+      "verificacao": { "status": "corrigido", "referencia": "TACO: Pera, Williams, crua",
+        "ajustes": "O cadastro do MFP mostrava os valores de 100 g da TACO como se fossem 110 g (e com fibra somada ao carboidrato). Substituído pelos valores de 100 g." } },
+
+    { "nome": "Queijo mussarela", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 330, "carboidratosTotais": 3, "fibras": 0, "gorduras": 25.2, "proteinas": 22.6, "sodioMg": 581 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Queijo, mozarela", "ajustes": "Arredondamento da conversão de 30 g corrigido." } },
+
+    { "nome": "Laranja crua", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 37, "carboidratosTotais": 9, "fibras": 0.8, "gorduras": 0.1, "proteinas": 1, "sodioMg": null, "potassioMg": 163 },
+      "verificacao": { "status": "corrigido", "referencia": "TACO: Laranja, pera, crua",
+        "ajustes": "Carboidrato 9,7 -> 9,0 (fibra contada duas vezes). Potássio incluído da TACO." } },
+
+    { "nome": "Queijo minas frescal", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 264, "carboidratosTotais": 3.2, "fibras": 0, "gorduras": 20.2, "proteinas": 17.4, "sodioMg": 31 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Queijo, minas, frescal",
+        "ajustes": "Sódio de 31 mg é o valor da TACO, mas muito abaixo de marcas comerciais (em geral 300-600 mg); para um queijo específico, prefira o rótulo." } },
+
+    { "nome": "Banana crua", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 98, "carboidratosTotais": 26, "fibras": 2, "gorduras": 0.1, "proteinas": 1.3, "sodioMg": 0 },
+      "verificacao": { "status": "corrigido", "referencia": "TACO: Banana, prata, crua",
+        "ajustes": "Carboidrato 28 -> 26 (fibra contada duas vezes)." } },
+
+    { "nome": "Feijão carioca cozido", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 76, "carboidratosTotais": 13.6, "fibras": 8.5, "gorduras": 0.5, "proteinas": 4.8, "sodioMg": 2 },
+      "verificacao": { "status": "corrigido", "referencia": "TACO: Feijão, carioca, cozido",
+        "ajustes": "Carboidrato 22,2 -> 13,6 (fibra contada duas vezes; era o maior erro da lista)." } },
+
+    { "nome": "Arroz cozido", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 128, "carboidratosTotais": 28.1, "fibras": 1.6, "gorduras": 0.2, "proteinas": 2.5, "sodioMg": 1 },
+      "verificacao": { "status": "ok", "referencia": "TACO: Arroz, tipo 1, cozido", "ajustes": "Arredondamento da conversão de 40 g corrigido." } },
+
+    { "nome": "Melancia crua", "origem": "Paula Dieta Flex (MFP)", "privado": true,
+      "porcoes": [{ "nome": "1 g", "gramas": 1 }],
+      "por100g": { "kcal": 33, "carboidratosTotais": 8.1, "fibras": 0.1, "gorduras": 0, "proteinas": 0.9, "sodioMg": 0 },
+      "verificacao": { "status": "corrigido", "referencia": "TACO: Melancia, crua",
+        "ajustes": "Carboidrato 8,2 -> 8,1 (fibra contada duas vezes; diferença irrelevante)." } }
+  ]
+}

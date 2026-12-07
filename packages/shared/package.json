@@ -1,0 +1,19 @@
+{
+  "name": "@fit-happens/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tipos de domínio e regras de nutrição compartilhados entre o app e a API.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
+}

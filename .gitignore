@@ -1,0 +1,35 @@
+# Dependências
+node_modules/
+
+# Builds
+.next/
+out/
+dist/
+build/
+.expo/
+web-build/
+*.tsbuildinfo
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Dados pessoais exportados do MyFitnessPal (não versionar)
+scripts/migracao-mfp/saida/
+scripts/migracao-mfp/.venv/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs
+npm-debug.log*
+yarn-error.log*
+
+# Android / iOS nativos gerados pelo Expo prebuild
+apps/mobile/android/
+apps/mobile/ios/
