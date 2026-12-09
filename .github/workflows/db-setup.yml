@@ -7,6 +7,8 @@ name: Preparar banco
 # Requer o secret MONGODB_URI (Settings > Secrets and variables > Actions) e,
 # no Atlas, acesso de rede liberado para 0.0.0.0/0 (os IPs do GitHub variam).
 on:
+  push:
+    branches: [claude/db-setup-run]  # temporário: execução única antes do merge
   workflow_dispatch:
     inputs:
       email:
