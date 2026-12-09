@@ -36,3 +36,6 @@ apps/mobile/ios/
 
 # Gerado pelo Next.js
 next-env.d.ts
+
+# Vercel CLI
+.vercel/
