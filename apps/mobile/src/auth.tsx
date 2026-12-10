@@ -8,7 +8,7 @@ import {
 } from "@react-native-google-signin/google-signin";
 import type { User } from "@fit-happens/shared";
 import { api, ApiError, isNetworkError } from "./api";
-import { GOOGLE_WEB_CLIENT_ID } from "./config";
+import { E2E_TOKEN, GOOGLE_WEB_CLIENT_ID } from "./config";
 
 /**
  * Sessão do usuário:
@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const restore = useCallback(async () => {
     setError(null);
-    const saved = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+    const saved = (await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null)) ?? E2E_TOKEN ?? null;
     if (!saved) {
       setStatus("signedOut");
       return;

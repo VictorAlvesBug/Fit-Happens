@@ -75,7 +75,7 @@ export function QuantityEditor({
           }}
           keyboardType="decimal-pad"
           selectTextOnFocus
-          accessibilityLabel="Quantidade"
+          accessibilityLabel="Campo de quantidade"
         />
         <Text style={s.unit}>{option ? option.name : "g"}</Text>
       </View>
