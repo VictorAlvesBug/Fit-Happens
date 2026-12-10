@@ -195,8 +195,12 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     await foods.insertOne({ ...base, _id: "meu-arroz", ownerId: user._id, name: "Arroz da vó cozido" });
     await foods.insertOne({ ...base, _id: "arroz-alheio", ownerId: other.user._id, name: "Arroz secreto cozido" });
     const mine = await search(token, "arroz coz");
-    assert.equal(mine.foods[0]!._id, "meu-arroz");
+    assert.ok(mine.foods.some((f) => f._id === "meu-arroz"));
     assert.ok(!mine.foods.some((f) => f._id === "arroz-alheio"));
+    // Os meus alimentos vêm antes dos do sistema.
+    const firstSystem = mine.foods.findIndex((f) => f.ownerId === null);
+    const lastMine = mine.foods.map((f) => f.ownerId).lastIndexOf(user._id);
+    assert.ok(lastMine < firstSystem, JSON.stringify(mine.foods.map((f) => f.name)));
 
     assert.equal((await routes.search.GET(get(undefined, "http://test/api/foods/search?q=arroz"))).status, 401);
   });
