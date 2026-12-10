@@ -14,10 +14,23 @@ import { GOOGLE_WEB_CLIENT_ID } from "./config";
  * Sessão do usuário:
  * - login com o Google no aparelho → ID token → POST /api/auth/google → token de sessão da API;
  * - o token fica no armazenamento seguro do Android (expo-secure-store);
- * - ao abrir o app, o token salvo é validado em GET /api/me.
+ * - o usuário também fica salvo no aparelho: ao abrir o app, o diário aparece na hora
+ *   com esses dados e GET /api/me confere a sessão e atualiza o usuário em segundo plano.
  */
 
 const TOKEN_KEY = "session-token";
+const USER_KEY = "session-user";
+
+async function loadCachedUser(): Promise<User | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+const saveCachedUser = (user: User) => SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)).catch(() => {});
 
 type Status = "loading" | "signedOut" | "signedIn";
 
@@ -72,10 +85,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(async () => {
     await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+    await SecureStore.deleteItemAsync(USER_KEY).catch(() => {});
     setToken(null);
     setUser(null);
     setStatus("signedOut");
   }, []);
+
+  /** Confere a sessão salva na API e atualiza o usuário. */
+  const refresh = useCallback(
+    async (saved: string, hasCachedUser: boolean) => {
+      try {
+        const { user } = await api<{ user: User }>("/api/me", { token: saved });
+        setToken(saved);
+        setUser(user);
+        setStatus("signedIn");
+        void saveCachedUser(user);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          await clearSession(); // sessão expirada ou revogada
+        } else if (!hasCachedUser) {
+          // Sem dados salvos para mostrar: a tela de login oferece "Tentar de novo".
+          setError(isNetworkError(e) ? (e as ApiError).message : "Sem conexão com o servidor. Tente de novo em instantes.");
+          setStatus("signedOut");
+        }
+        // Com dados salvos, falha de rede ou do servidor não desconecta: segue com eles.
+      }
+    },
+    [clearSession],
+  );
 
   const restore = useCallback(async () => {
     setError(null);
@@ -84,21 +121,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus("signedOut");
       return;
     }
-    try {
-      const { user } = await api<{ user: User }>("/api/me", { token: saved });
+    const cached = await loadCachedUser();
+    if (cached) {
+      // Abre o diário na hora; a API confere a sessão em segundo plano.
       setToken(saved);
-      setUser(user);
+      setUser(cached);
       setStatus("signedIn");
-    } catch (e) {
-      if (isNetworkError(e)) {
-        // Mantém o token salvo: a tela de login oferece "Tentar de novo".
-        setError((e as ApiError).message);
-        setStatus("signedOut");
-      } else {
-        await clearSession();
-      }
+      void refresh(saved, true);
+    } else {
+      await refresh(saved, false);
     }
-  }, [clearSession]);
+  }, [refresh]);
 
   useEffect(() => {
     GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
@@ -116,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!idToken) throw new Error("O Google não devolveu o ID token");
       const session = await api<{ token: string; user: User }>("/api/auth/google", { body: { idToken } });
       await SecureStore.setItemAsync(TOKEN_KEY, session.token);
+      void saveCachedUser(session.user);
       setToken(session.token);
       setUser(session.user);
       setStatus("signedIn");
@@ -132,7 +166,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearSession]);
 
   const value = useMemo<AuthState>(
-    () => ({ status, user, token, error, busy, signIn, signOut, retry: restore, setUser }),
+    () => ({
+      status,
+      user,
+      token,
+      error,
+      busy,
+      signIn,
+      signOut,
+      retry: restore,
+      setUser: (u: User) => {
+        setUser(u);
+        void saveCachedUser(u);
+      },
+    }),
     [status, user, token, error, busy, signIn, signOut, restore],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
