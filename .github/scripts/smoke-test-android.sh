@@ -50,9 +50,20 @@ echo "OK: tela de login renderizada"
 
 # Toca em "Entrar com Google". No emulador não há conta Google: o que importa é
 # o app continuar vivo (abre o seletor de conta ou mostra uma mensagem de erro).
-BOUNDS=$(grep -o 'text="Entrar com Google"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/tela-login.xml" | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
-read -r X1 Y1 X2 Y2 < <(echo "$BOUNDS" | tr -d '[]' | tr ',' ' ' | awk '{print $1, $2, $3, $4}')
-[ -n "${Y2:-}" ] || fail "Não achei o botão Entrar com Google."
+read -r X1 Y1 X2 Y2 < <(python3 - "$OUT/tela-login.xml" "Entrar com Google" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+label = sys.argv[2]
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if label in node.get("text", "") or label in node.get("content-desc", ""):
+        print(*re.findall(r"\d+", node.get("bounds", "")))
+        break
+PY
+)
+if [ -z "${Y2:-}" ]; then
+  grep -o '.\{0,300\}Entrar com Google.\{0,300\}' "$OUT/tela-login.xml" || true
+  fail "Não achei o botão Entrar com Google."
+fi
 adb shell input tap $(((X1 + X2) / 2)) $(((Y1 + Y2) / 2))
 sleep 8
 adb exec-out screencap -p > "$OUT/2-apos-entrar.png"
