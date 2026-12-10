@@ -87,6 +87,18 @@ tap() {
   sleep 1
 }
 
+# Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
+scroll_to() {
+  local i
+  read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
+  for i in 1 2 3 4; do
+    find_node "$1" >/dev/null && return 0
+    adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 300
+    sleep 1
+  done
+  find_node "$1" >/dev/null || fail "\"$1\" não apareceu nem rolando a tela."
+}
+
 # Digita substituindo o conteúdo do campo (o campo seleciona tudo ao receber foco).
 type_into() {
   tap "$1"
@@ -160,6 +172,8 @@ shot copiado
 
 echo "== 6. Exclui um dos itens"
 tap "Arroz, tipo 1, cozido"
+wait_for "Mover ou copiar para"
+scroll_to "Excluir item"
 tap "Excluir item"
 tap "Excluir"      # botão do diálogo de confirmação
 wait_for "Café da manhã"
