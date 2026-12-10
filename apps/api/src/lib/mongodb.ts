@@ -54,6 +54,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.recipes.createIndex({ ownerId: 1, name: 1 }),
     c.savedMeals.createIndex({ ownerId: 1, name: 1 }),
     c.diaryEntries.createIndex({ ownerId: 1, date: 1 }),
+    c.diaryEntries.createIndex({ ownerId: 1, createdAt: -1 }),
     c.bodyLogs.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
   ]);
 }

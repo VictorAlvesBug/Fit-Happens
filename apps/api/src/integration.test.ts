@@ -18,6 +18,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     me: typeof import("./app/api/me/route.ts");
     settings: typeof import("./app/api/me/settings/route.ts");
     barcode: typeof import("./app/api/foods/barcode/[code]/route.ts");
+    search: typeof import("./app/api/foods/search/route.ts");
+    diary: typeof import("./app/api/diary/route.ts");
+    entry: typeof import("./app/api/diary/[id]/route.ts");
+    copy: typeof import("./app/api/diary/copy/route.ts");
   };
   let db: typeof import("./lib/mongodb.ts");
 
@@ -31,6 +35,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       me: await import("./app/api/me/route.ts"),
       settings: await import("./app/api/me/settings/route.ts"),
       barcode: await import("./app/api/foods/barcode/[code]/route.ts"),
+      search: await import("./app/api/foods/search/route.ts"),
+      diary: await import("./app/api/diary/route.ts"),
+      entry: await import("./app/api/diary/[id]/route.ts"),
+      copy: await import("./app/api/diary/copy/route.ts"),
     };
     await db.ensureIndexes(await db.getDb());
   });
@@ -47,8 +55,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
     });
-  const get = (token?: string) =>
-    new Request("http://test/api", { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const get = (token?: string, url = "http://test/api") =>
+    new Request(url, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const del = (token?: string) =>
+    new Request("http://test/api", { method: "DELETE", headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const idParams = (id: string) => ({ params: Promise.resolve({ id }) });
 
   async function login(sub = "google-abc", email = "victor@example.com") {
     const res = await routes.login.POST(json({ idToken: await googleToken({ sub, email, name: "Victor" }) }));
@@ -154,5 +165,107 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Dois produtos do sistema com o mesmo código são recusados.
     await foods.insertOne({ ...base, _id: "off:1", ownerId: null, visibility: "system", name: "A", barcode: "12345678" });
     await assert.rejects(foods.insertOne({ ...base, _id: "off:2", ownerId: null, visibility: "system", name: "B", barcode: "12345678" }), /duplicate key/);
+  });
+  // ----- Etapa 2: busca e diário (dependem da TACO importada acima) -----
+
+  type Entry = { _id: string; date: string; mealSlotId: string; grams: number; refId: string; serving?: unknown; snapshot: { name: string; per100g: { kcal: number } } };
+
+  async function search(token: string, q: string) {
+    const res = await routes.search.GET(get(token, `http://test/api/foods/search?q=${encodeURIComponent(q)}`));
+    assert.equal(res.status, 200, await res.clone().text());
+    return (await res.json()) as { foods: { _id: string; name: string; ownerId: string | null }[]; recent: boolean };
+  }
+
+  test("busca: acentos, prefixos, vários termos, ordem e privacidade", async () => {
+    const { token, user } = await login();
+    const other = await login("google-outra", "outra@example.com");
+
+    const arroz = await search(token, "arroz coz");
+    assert.ok(arroz.foods.length > 0);
+    assert.ok(arroz.foods.every((f) => /arroz/i.test(f.name) && /coz/i.test(f.name)));
+    assert.ok(arroz.foods[0]!.name.startsWith("Arroz"), arroz.foods[0]!.name);
+
+    const acucar = await search(token, "acucar")
+    assert.ok(acucar.foods.some((f) => f.name.startsWith("Açúcar")));
+
+    // Alimento privado de outra pessoa não aparece; o meu aparece primeiro.
+    const foods = db.collections(await db.getDb()).foods;
+    const now = new Date().toISOString();
+    const base = { visibility: "private" as const, source: "user" as const, servings: [{ name: "porção", grams: 50 }], per100g: { kcal: 300, carbsTotal: 10, fiber: 1, fat: 20, protein: 15 }, verified: false, createdAt: now, updatedAt: now };
+    await foods.insertOne({ ...base, _id: "meu-arroz", ownerId: user._id, name: "Arroz da vó cozido" });
+    await foods.insertOne({ ...base, _id: "arroz-alheio", ownerId: other.user._id, name: "Arroz secreto cozido" });
+    const mine = await search(token, "arroz coz");
+    assert.equal(mine.foods[0]!._id, "meu-arroz");
+    assert.ok(!mine.foods.some((f) => f._id === "arroz-alheio"));
+
+    assert.equal((await routes.search.GET(get(undefined, "http://test/api/foods/search?q=arroz"))).status, 401);
+  });
+
+  test("diário: lançar, listar, editar, mover, copiar, excluir e recentes", async () => {
+    const { token } = await login();
+    const post = (body: unknown) => routes.diary.POST(json(body, token));
+
+    // Recentes começa vazio.
+    assert.deepEqual((await search(token, "")).foods, []);
+
+    const res = await post({ date: "2026-12-10", mealSlotId: "almoco", refId: "taco:3", grams: 150, serving: { name: "g", quantity: 150 } });
+    assert.equal(res.status, 201, await res.clone().text());
+    const { entry } = (await res.json()) as { entry: Entry };
+    assert.equal(entry.snapshot.name, "Arroz, tipo 1, cozido");
+    assert.equal(entry.snapshot.per100g.kcal, 128);
+
+    await post({ date: "2026-12-10", mealSlotId: "almoco", refId: "taco:561", grams: 120 });
+    await post({ date: "2026-12-11", mealSlotId: "cafe", refId: "taco:3", grams: 50 });
+
+    const list = async (date: string) => {
+      const r = await routes.diary.GET(get(token, `http://test/api/diary?date=${date}`));
+      assert.equal(r.status, 200);
+      return ((await r.json()) as { entries: Entry[] }).entries;
+    };
+    const day = await list("2026-12-10");
+    assert.deepEqual(day.map((e) => e.refId), ["taco:3", "taco:561"]);
+
+    // Validações.
+    assert.equal((await post({ date: "2026-02-30", mealSlotId: "almoco", refId: "taco:3", grams: 10 })).status, 400);
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "nao-existe", refId: "taco:3", grams: 10 })).status, 400);
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "almoco", refId: "taco:3", grams: 0 })).status, 400);
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "almoco", refId: "arroz-alheio", grams: 10 })).status, 404);
+    assert.equal((await routes.diary.GET(get(token, "http://test/api/diary?date=ontem"))).status, 400);
+
+    // Editar quantidade (remove a porção) e mover para o jantar de outro dia.
+    const patch = (id: string, body: unknown, t = token) => routes.entry.PATCH(json(body, t, "PATCH"), idParams(id));
+    let r = await patch(entry._id, { grams: 100, serving: null });
+    assert.equal(r.status, 200, await r.clone().text());
+    let updated = ((await r.json()) as { entry: Entry }).entry;
+    assert.equal(updated.grams, 100);
+    assert.equal(updated.serving, undefined);
+    r = await patch(entry._id, { date: "2026-12-12", mealSlotId: "jantar" });
+    updated = ((await r.json()) as { entry: Entry }).entry;
+    assert.deepEqual([updated.date, updated.mealSlotId, updated.grams], ["2026-12-12", "jantar", 100]);
+    assert.equal((await patch(entry._id, {})).status, 400);
+    assert.equal((await patch(entry._id, { mealSlotId: "nao-existe" })).status, 400);
+
+    // Outra pessoa não edita, não apaga e não copia.
+    const other = await login("google-outra", "outra@example.com");
+    assert.equal((await patch(entry._id, { grams: 1 }, other.token)).status, 404);
+    assert.equal((await routes.entry.DELETE(del(other.token), idParams(entry._id))).status, 404);
+    assert.equal((await routes.copy.POST(json({ ids: [entry._id], date: "2026-12-12", mealSlotId: "cafe" }, other.token))).status, 404);
+
+    // Copiar mantém o snapshot e cria novos ids.
+    r = await routes.copy.POST(json({ ids: [entry._id], date: "2026-12-13", mealSlotId: "cafe" }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const [copy] = ((await r.json()) as { entries: Entry[] }).entries;
+    assert.notEqual(copy!._id, entry._id);
+    assert.deepEqual([copy!.date, copy!.mealSlotId, copy!.grams, copy!.snapshot.name], ["2026-12-13", "cafe", 100, "Arroz, tipo 1, cozido"]);
+
+    // Excluir.
+    assert.equal((await routes.entry.DELETE(del(token), idParams(copy!._id))).status, 204);
+    assert.equal((await routes.entry.DELETE(del(token), idParams(copy!._id))).status, 404);
+    assert.deepEqual(await list("2026-12-13"), []);
+
+    // Recentes: arroz e feijão, sem repetir.
+    const recent = await search(token, "");
+    assert.equal(recent.recent, true);
+    assert.deepEqual(recent.foods.map((f) => f._id).sort(), ["taco:3", "taco:561"]);
   });
 });

@@ -40,6 +40,7 @@ MyFitnessPal. Público, com plano freemium no futuro; a v1 foca no núcleo de us
 **Fica para depois**
 
 - Scan da tabela nutricional por IA (Claude API, com visão) e outros recursos premium
+- Agente dentro do app para sugestões e dúvidas (ex.: "o que comer para fechar as proteínas de hoje?")
 - Assinatura (compra dentro do app na Play Store; RevenueCat facilita)
 - Comunidade (publicação e verificação de alimentos públicos)
 - iOS + "Entrar com a Apple"
