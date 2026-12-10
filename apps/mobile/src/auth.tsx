@@ -8,7 +8,7 @@ import {
 } from "@react-native-google-signin/google-signin";
 import type { User } from "@fit-happens/shared";
 import { api, ApiError, isNetworkError } from "./api";
-import { GOOGLE_WEB_CLIENT_ID } from "./config";
+import { E2E_TOKEN, GOOGLE_WEB_CLIENT_ID } from "./config";
 
 /**
  * Sessão do usuário:
@@ -47,6 +47,8 @@ interface AuthState {
   /** Tenta de novo carregar a sessão salva (após erro de conexão). */
   retry: () => Promise<void>;
   setUser: (user: User) => void;
+  /** Chama a API com o token da sessão; sessão inválida (401) volta para o login. */
+  call: <T>(path: string, options?: { method?: string; body?: unknown }) => Promise<T>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -116,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const restore = useCallback(async () => {
     setError(null);
-    const saved = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+    const saved = (await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null)) ?? E2E_TOKEN ?? null;
     if (!saved) {
       setStatus("signedOut");
       return;
@@ -165,6 +167,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearSession();
   }, [clearSession]);
 
+  const call = useCallback(
+    async <T,>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> => {
+      try {
+        return await api<T>(path, { ...options, token });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) await clearSession();
+        throw e;
+      }
+    },
+    [token, clearSession],
+  );
+
   const value = useMemo<AuthState>(
     () => ({
       status,
@@ -179,8 +193,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(u);
         void saveCachedUser(u);
       },
+      call,
     }),
-    [status, user, token, error, busy, signIn, signOut, restore],
+    [status, user, token, error, busy, signIn, signOut, restore, call],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

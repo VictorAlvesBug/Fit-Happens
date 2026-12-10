@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Teste ponta a ponta no emulador: o APK de teste já abre logado e fala com a API
+# local do CI (localhost:3000 via adb reverse). Percorre lançar, editar, mover,
+# copiar e excluir, conferindo a tela e o banco (pela API).
+set -uo pipefail
+
+APK="$1"
+OUT="${2:-e2e}"
+PKG="com.victoralvesbug.fithappens"
+API="http://localhost:3000"
+TODAY="$(adb shell date +%F | tr -d '\r')"
+SCREEN_W="$(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1/' | tr -d '\r')"
+mkdir -p "$OUT"
+STEP=0
+
+shot() { STEP=$((STEP + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $STEP)-$1.png" 2>/dev/null || true; }
+
+fail() {
+  echo "::error::$1"
+  shot falha
+  adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 && adb shell cat /sdcard/tela.xml > "$OUT/falha.xml"
+  adb logcat -d > "$OUT/logcat.txt" 2>&1 || true
+  echo "----- textos na tela -----"
+  grep -o 'text="[^"]\+"' "$OUT/falha.xml" 2>/dev/null | head -60 || true
+  echo "----- logcat -----"
+  grep -E -A20 "FATAL EXCEPTION|Fatal signal|ReactNativeJS" "$OUT/logcat.txt" | head -120 || true
+  exit 1
+}
+
+check_alive() {
+  [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || fail "O app fechou ($1)."
+  if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|ReactNativeJS.*(Error|Exception|Invariant)"; then
+    fail "Erro no logcat ($1)."
+  fi
+}
+
+# Centro do primeiro elemento cujo texto ou descrição é exatamente $1 (sem diferenciar maiúsculas).
+find_node() {
+  adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 || return 1
+  adb shell cat /sdcard/tela.xml > "$OUT/tela.xml"
+  python3 - "$OUT/tela.xml" "$1" "$SCREEN_W" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+label = sys.argv[2].casefold()
+width = int(sys.argv[3])
+try:
+    nodes = list(ET.parse(sys.argv[1]).iter("node"))
+except ET.ParseError:
+    sys.exit(1)
+for node in nodes:
+    if label in (node.get("text", "").casefold(), node.get("content-desc", "").casefold()):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+        # Ignora o que está fora da tela (os dias vizinhos do diário ficam renderizados ao lado).
+        if node.get("visible-to-user") == "false" or not (0 < cx < width) or x2 <= x1 or y2 <= y1:
+            continue
+        print(cx, cy)
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
+# Espera um texto aparecer (até $2 segundos).
+wait_for() {
+  local limit="${2:-20}" i
+  for ((i = 0; i < limit; i += 2)); do
+    find_node "$1" >/dev/null && return 0
+    sleep 2
+  done
+  fail "\"$1\" não apareceu na tela."
+}
+
+wait_gone() {
+  local i
+  for ((i = 0; i < 20; i += 2)); do
+    find_node "$1" >/dev/null || return 0
+    sleep 2
+  done
+  fail "\"$1\" continuou na tela."
+}
+
+tap() {
+  local pos
+  wait_for "$1" "${2:-20}"
+  pos="$(find_node "$1")" || fail "Não achei \"$1\"."
+  adb shell input tap $pos
+  sleep 1
+}
+
+# Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
+scroll_to() {
+  local i
+  read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
+  for i in 1 2 3 4; do
+    find_node "$1" >/dev/null && return 0
+    adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 300
+    sleep 1
+  done
+  find_node "$1" >/dev/null || fail "\"$1\" não apareceu nem rolando a tela."
+}
+
+# Digita substituindo o conteúdo do campo (o campo seleciona tudo ao receber foco).
+type_into() {
+  tap "$1"
+  sleep 1
+  adb shell input text "$2"
+  sleep 1
+}
+
+api() { curl -sf -H "Authorization: Bearer $E2E_TOKEN" "$API$1"; }
+entries_json() { api "/api/diary?date=$TODAY"; }
+count_entries() { entries_json | python3 -c "import json,sys; print(len(json.load(sys.stdin)['entries']))"; }
+meals_of_entries() { entries_json | python3 -c "import json,sys; print(' '.join(sorted(e['mealSlotId']+':'+str(e['grams']) for e in json.load(sys.stdin)['entries'])))"; }
+
+adb wait-for-device
+adb shell input keyevent 82 || true
+adb install -r "$APK" || fail "Falha ao instalar o APK."
+adb logcat -c
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+
+echo "== 1. Abre logado no diário de hoje"
+wait_for "Café da manhã" 60
+wait_for "Hoje"
+wait_for "2.000"   # meta padrão, nada lançado
+shot diario-vazio
+check_alive "abrir"
+
+echo "== 2. Busca e lança 150 g de arroz no café da manhã"
+tap "+ Adicionar alimento"
+wait_for "Adicionar alimento"
+adb shell input text "arroz%stipo%s1"
+tap "Arroz, tipo 1, cozido" 30
+wait_for "Quantidade"
+type_into "Campo de quantidade" "150"
+wait_for "192"     # 128 kcal/100 g × 1,5
+shot quantidade
+tap "Adicionar"
+wait_for "Arroz, tipo 1, cozido"
+wait_for "150 g"
+wait_for "192 kcal"
+wait_for "1.808"   # 2.000 − 192 restantes
+shot lancado
+[ "$(meals_of_entries)" = "cafe:150" ] || fail "Banco: esperado cafe:150, veio '$(meals_of_entries)'."
+check_alive "lançar"
+
+echo "== 3. Edita a quantidade para 100 g"
+tap "Arroz, tipo 1, cozido"
+wait_for "Salvar quantidade"
+type_into "Campo de quantidade" "100"
+tap "Salvar quantidade"
+wait_for "128 kcal"
+wait_for "1.872"
+shot editado
+[ "$(meals_of_entries)" = "cafe:100" ] || fail "Banco: esperado cafe:100, veio '$(meals_of_entries)'."
+
+echo "== 4. Move para o almoço"
+tap "Arroz, tipo 1, cozido"
+tap "Almoço"
+tap "Mover"
+wait_for "Café da manhã"
+[ "$(meals_of_entries)" = "almoco:100" ] || fail "Banco: esperado almoco:100, veio '$(meals_of_entries)'."
+shot movido
+
+echo "== 5. Copia para o jantar"
+tap "Arroz, tipo 1, cozido"
+tap "Jantar"
+tap "Copiar"
+wait_for "Café da manhã"
+[ "$(meals_of_entries)" = "almoco:100 jantar:100" ] || fail "Banco: esperado almoco e jantar, veio '$(meals_of_entries)'."
+wait_for "1.744"   # 2.000 − 2 × 128
+shot copiado
+
+echo "== 6. Exclui um dos itens"
+tap "Arroz, tipo 1, cozido"
+wait_for "Mover ou copiar para"
+scroll_to "Excluir item"
+tap "Excluir item"
+tap "Excluir"      # botão do diálogo de confirmação
+wait_for "Café da manhã"
+[ "$(count_entries)" = "1" ] || fail "Banco: esperado 1 lançamento, veio $(count_entries)."
+wait_for "1.872"
+shot excluido
+
+echo "== 7. Recentes na busca"
+tap "+ Adicionar alimento"
+wait_for "Recentes"
+wait_for "Arroz, tipo 1, cozido"
+shot recentes
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell input keyevent KEYCODE_BACK
+wait_for "Café da manhã"
+
+echo "== 8. Arrasta para ontem e volta"
+read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
+adb shell input swipe $((W * 2 / 10)) $((H / 2)) $((W * 8 / 10)) $((H / 2)) 300
+wait_for "Ontem"
+wait_for "2.000"
+adb shell input swipe $((W * 8 / 10)) $((H / 2)) $((W * 2 / 10)) $((H / 2)) 300
+wait_for "1.872"
+check_alive "fim"
+
+adb logcat -d > "$OUT/logcat.txt"
+echo "Teste ponta a ponta passou."

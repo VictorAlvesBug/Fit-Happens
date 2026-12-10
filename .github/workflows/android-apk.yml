@@ -1,16 +1,21 @@
 name: APK Android
 
-# Gera um APK instalável do app (apps/mobile) a cada push e sob demanda.
-# O APK fica em Actions > (execução) > Artifacts > fit-happens-apk.
+# Gera o APK instalável do app (apps/mobile) e testa no emulador:
+# - fit-happens-apk: o APK para instalar (Actions > execução > Artifacts);
+# - teste de fumaça: abre o APK distribuído e confere a tela de login;
+# - teste ponta a ponta: um APK só de teste, já logado num usuário de teste e
+#   ligado a uma API local com MongoDB, percorre lançar/editar/mover/copiar/excluir.
 on:
   push:
     paths:
       - "apps/mobile/**"
+      - "apps/api/**"
       - "packages/shared/**"
+      - "data/taco.json"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/android-apk.yml"
-      - ".github/scripts/smoke-test-android.sh"
+      - ".github/scripts/*-android.sh"
   workflow_dispatch:
 
 concurrency:
@@ -19,11 +24,25 @@ concurrency:
 
 jobs:
   build:
+    strategy:
+      matrix:
+        include:
+          # APK distribuído: arm64-v8a para celulares e x86_64 para o emulador.
+          - variant: dist
+            artifact: fit-happens-apk
+            archs: arm64-v8a,x86_64
+          # APK do teste ponta a ponta: aponta para a API local e já abre logado.
+          - variant: e2e
+            artifact: fit-happens-e2e-apk
+            archs: x86_64
+    name: build (${{ matrix.variant }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      E2E_API_URL: ${{ matrix.variant == 'e2e' && 'http://localhost:3000' || '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -43,27 +62,34 @@ jobs:
         working-directory: .
         run: npm ci
 
+      - name: Token do usuário de teste
+        if: matrix.variant == 'e2e'
+        working-directory: apps/api
+        run: echo "E2E_TOKEN=$(node --import tsx scripts/e2e-seed.ts --token-only)" >> "$GITHUB_ENV"
+        env:
+          # Segredo só da API local do teste ponta a ponta (não é o de produção).
+          JWT_SECRET: e2e-only-secret-not-used-anywhere-else-1234
+
       - name: Gerar projeto nativo (expo prebuild)
         run: npx expo prebuild --platform android --no-install
         env:
           CI: "1"
 
       # Release assinado com a chave de debug: serve para instalar e testar,
-      # não para publicar na Play Store. arm64-v8a para celulares e x86_64
-      # para o emulador do teste de fumaça.
+      # não para publicar na Play Store.
       - name: Compilar APK
         working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=${{ matrix.archs }} --no-daemon
 
       - name: Publicar APK
         uses: actions/upload-artifact@v5
         with:
-          name: fit-happens-apk
+          name: ${{ matrix.artifact }}
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ matrix.variant == 'dist' && 30 || 3 }}
 
-  # Abre o APK num emulador Android e falha se o app fechar ou registrar crash.
+  # Abre o APK distribuído num emulador e falha se o app fechar ou registrar crash.
   smoke-test:
     needs: build
     runs-on: ubuntu-latest
@@ -98,4 +124,77 @@ jobs:
         with:
           name: smoke-test
           path: smoke
+          if-no-files-found: ignore
+
+  # Fluxo completo do diário contra uma API local (MongoDB em container + TACO).
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MONGODB_URI: mongodb://localhost:27017
+      MONGODB_DB: fit_happens_e2e
+      JWT_SECRET: e2e-only-secret-not-used-anywhere-else-1234
+      GOOGLE_WEB_CLIENT_ID: e2e.apps.googleusercontent.com
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Banco de teste (índices, TACO e usuário de teste)
+        working-directory: apps/api
+        run: |
+          npm run db:setup
+          echo "E2E_TOKEN=$(node --import tsx scripts/e2e-seed.ts)" >> "$GITHUB_ENV"
+
+      - name: Subir a API local
+        run: |
+          npm run build -w @fit-happens/api
+          nohup npm run start -w @fit-happens/api -- -p 3000 > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:3000/api/health && exit 0; sleep 2; done
+          cat api.log; exit 1
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: fit-happens-e2e-apk
+          path: apk
+
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Teste ponta a ponta no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: adb reverse tcp:3000 tcp:3000 && .github/scripts/e2e-android.sh apk/app-release.apk e2e
+
+      - name: Publicar screenshots, logcat e log da API
+        if: always()
+        run: mkdir -p e2e && cp api.log e2e/ 2>/dev/null || true
+
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: e2e-test
+          path: e2e
           if-no-files-found: ignore

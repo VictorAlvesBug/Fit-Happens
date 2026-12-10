@@ -1,0 +1,99 @@
+import { randomUUID } from "node:crypto";
+import type { Db } from "mongodb";
+import type { DiaryEntry } from "@fit-happens/shared";
+import { getVisibleFood } from "./foods.ts";
+import { HttpError } from "./http.ts";
+import { collections } from "./mongodb.ts";
+import { getUser } from "./users.ts";
+
+/** Garante que a refeição existe nas configurações do usuário. */
+async function assertMealSlot(db: Db, userId: string, mealSlotId: string) {
+  const user = await getUser(db, userId);
+  if (!user) throw new HttpError(401, "Usuário não encontrado");
+  if (!user.settings.mealSlots.some((m) => m.id === mealSlotId)) {
+    throw new HttpError(400, "Refeição não encontrada nas suas configurações");
+  }
+}
+
+export async function listEntries(db: Db, userId: string, date: string): Promise<DiaryEntry[]> {
+  return collections(db).diaryEntries.find({ ownerId: userId, date }).sort({ createdAt: 1 }).toArray();
+}
+
+export interface NewEntry {
+  date: string;
+  mealSlotId: string;
+  type: "food";
+  refId: string;
+  grams: number;
+  serving?: { name: string; quantity: number };
+}
+
+/** Lança um alimento. Nome e nutrientes são congelados no snapshot. */
+export async function createEntry(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry> {
+  await assertMealSlot(db, userId, input.mealSlotId);
+  const food = await getVisibleFood(db, userId, input.refId);
+  if (!food) throw new HttpError(404, "Alimento não encontrado");
+  const entry: DiaryEntry = {
+    _id: randomUUID(),
+    ownerId: userId,
+    date: input.date,
+    mealSlotId: input.mealSlotId,
+    type: "food",
+    refId: food._id,
+    grams: input.grams,
+    ...(input.serving ? { serving: input.serving } : {}),
+    snapshot: { name: food.brand ? `${food.name} (${food.brand})` : food.name, per100g: food.per100g },
+    createdAt: new Date().toISOString(),
+  };
+  await collections(db).diaryEntries.insertOne(entry);
+  return entry;
+}
+
+export interface EntryPatch {
+  grams?: number;
+  /** null remove a porção (quantidade passa a ser só em gramas). */
+  serving?: { name: string; quantity: number } | null;
+  date?: string;
+  mealSlotId?: string;
+}
+
+/** Edita quantidade e/ou move o lançamento para outro dia/refeição. */
+export async function updateEntry(db: Db, userId: string, id: string, patch: EntryPatch): Promise<DiaryEntry> {
+  if (patch.mealSlotId) await assertMealSlot(db, userId, patch.mealSlotId);
+  const { serving, ...rest } = patch;
+  const update: { $set: Partial<DiaryEntry>; $unset?: { serving: "" } } = { $set: rest };
+  if (serving === null) update.$unset = { serving: "" };
+  else if (serving) update.$set.serving = serving;
+  if (Object.keys(update.$set).length === 0 && !update.$unset) throw new HttpError(400, "Nada para alterar");
+
+  const entry = await collections(db).diaryEntries.findOneAndUpdate({ _id: id, ownerId: userId }, update, {
+    returnDocument: "after",
+  });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  return entry;
+}
+
+export async function deleteEntry(db: Db, userId: string, id: string): Promise<void> {
+  const { deletedCount } = await collections(db).diaryEntries.deleteOne({ _id: id, ownerId: userId });
+  if (deletedCount === 0) throw new HttpError(404, "Lançamento não encontrado");
+}
+
+/** Copia lançamentos (com o snapshot original) para outro dia/refeição. */
+export async function copyEntries(
+  db: Db,
+  userId: string,
+  ids: string[],
+  target: { date: string; mealSlotId: string },
+): Promise<DiaryEntry[]> {
+  await assertMealSlot(db, userId, target.mealSlotId);
+  const c = collections(db).diaryEntries;
+  const originals = await c.find({ _id: { $in: ids }, ownerId: userId }).toArray();
+  if (originals.length !== new Set(ids).size) throw new HttpError(404, "Lançamento não encontrado");
+  const now = new Date().toISOString();
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const copies = originals
+    .sort((a, b) => order.get(a._id)! - order.get(b._id)!)
+    .map((e) => ({ ...e, _id: randomUUID(), date: target.date, mealSlotId: target.mealSlotId, createdAt: now }));
+  await c.insertMany(copies);
+  return copies;
+}

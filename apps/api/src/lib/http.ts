@@ -1,4 +1,4 @@
-import { ZodError, type ZodType } from "zod";
+import { ZodError, type ZodTypeAny, type output } from "zod";
 
 /** Erro com status HTTP, convertido em resposta JSON por `handle`. */
 export class HttpError extends Error {
@@ -29,7 +29,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
 }
 
 /** Lê e valida o corpo JSON da requisição. */
-export async function readJson<T>(req: Request, schema: ZodType<T>): Promise<T> {
+export async function readJson<S extends ZodTypeAny>(req: Request, schema: S): Promise<output<S>> {
   let body: unknown;
   try {
     body = await req.json();

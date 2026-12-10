@@ -2,13 +2,16 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider, useAuth } from "@/auth";
+import { DiaryProvider } from "@/diary";
 import { usePalette } from "@/theme";
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="auto" />
-      <Routes />
+      <DiaryProvider>
+        <StatusBar style="auto" />
+        <Routes />
+      </DiaryProvider>
     </AuthProvider>
   );
 }
@@ -47,6 +50,9 @@ function Routes() {
             ),
           }}
         />
+        <Stack.Screen name="add" options={{ title: "Adicionar alimento" }} />
+        <Stack.Screen name="quantity" options={{ title: "Quantidade" }} />
+        <Stack.Screen name="entry/[id]" options={{ title: "Item do diário" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
