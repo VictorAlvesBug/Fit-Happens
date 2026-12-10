@@ -1,29 +1,34 @@
-import { getDb } from "@/lib/mongodb";
+import { requireUser } from "@/lib/auth";
+import { handle, HttpError } from "@/lib/http";
+import { collections, getDb } from "@/lib/mongodb";
 import { fetchOffProduct } from "@/lib/openfoodfacts";
 
-/**
- * GET /api/foods/barcode/:code
- * 1. Procura o produto no nosso cache (coleção foods).
- * 2. Se não houver, consulta o Open Food Facts e guarda o resultado.
- * 3. Se nem o OFF tiver, responde 404 para o app abrir o cadastro manual.
- *
- * TODO (etapa 1): exigir autenticação e incluir alimentos privados do usuário.
- */
-export async function GET(_req: Request, { params }: { params: Promise<{ code: string }> }) {
-  const { code } = await params;
-  if (!/^\d{8,14}$/.test(code)) {
-    return Response.json({ error: "Código de barras inválido" }, { status: 400 });
-  }
+export const dynamic = "force-dynamic";
 
-  const foods = (await getDb()).collection("foods");
-  const cached = await foods.findOne({ barcode: code });
+/**
+ * GET /api/foods/barcode/:code (requer login)
+ * 1. Procura o código entre os alimentos do usuário e o cache do sistema.
+ * 2. Se não houver, consulta o Open Food Facts e guarda o resultado (id "off:<código>").
+ * 3. Se nem o OFF tiver, responde 404 para o app abrir o cadastro manual.
+ */
+export const GET = handle(async (req: Request, { params }: { params: Promise<{ code: string }> }) => {
+  const userId = await requireUser(req);
+  const { code } = await params;
+  if (!/^\d{8,14}$/.test(code)) throw new HttpError(400, "Código de barras inválido");
+
+  const foods = collections(await getDb()).foods;
+  const cached = await foods.findOne({
+    barcode: code,
+    $or: [{ ownerId: null }, { ownerId: userId }, { visibility: "public", verified: true }],
+  });
   if (cached) return Response.json({ food: cached, from: "cache" });
 
   const draft = await fetchOffProduct(code);
-  if (!draft) return Response.json({ error: "Produto não encontrado" }, { status: 404 });
+  if (!draft) throw new HttpError(404, "Produto não encontrado");
 
   const now = new Date().toISOString();
-  const doc = { ...draft, createdAt: now, updatedAt: now };
-  const { insertedId } = await foods.insertOne(doc);
-  return Response.json({ food: { _id: insertedId, ...doc }, from: "openfoodfacts" });
-}
+  const food = { _id: `off:${code}`, ...draft, createdAt: now, updatedAt: now };
+  // Outro pedido pode ter salvo o mesmo produto ao mesmo tempo: upsert evita a duplicata.
+  await foods.updateOne({ _id: food._id }, { $setOnInsert: food }, { upsert: true });
+  return Response.json({ food, from: "openfoodfacts" });
+});

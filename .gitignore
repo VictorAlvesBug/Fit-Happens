@@ -33,3 +33,9 @@ yarn-error.log*
 # Android / iOS nativos gerados pelo Expo prebuild
 apps/mobile/android/
 apps/mobile/ios/
+
+# Gerado pelo Next.js
+next-env.d.ts
+
+# Vercel CLI
+.vercel/

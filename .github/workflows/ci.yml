@@ -1,0 +1,47 @@
+name: CI
+
+# Tipos, testes do pacote compartilhado, testes da API (unitários e de
+# integração com um MongoDB em container) e build da API.
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Testes do pacote compartilhado
+        run: npm test -w @fit-happens/shared
+
+      - name: Build da API
+        run: npm run build -w @fit-happens/api
+
+      - name: Tipos
+        run: npm run typecheck --workspaces --if-present
+
+      - name: Testes da API
+        run: npm test -w @fit-happens/api
+        env:
+          MONGODB_URI_TEST: mongodb://localhost:27017

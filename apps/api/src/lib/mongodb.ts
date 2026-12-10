@@ -1,7 +1,5 @@
 import { MongoClient, type Db } from "mongodb";
-
-const uri = process.env.MONGODB_URI;
-const dbName = process.env.MONGODB_DB ?? "fit_happens";
+import type { BodyLog, DiaryEntry, Food, Recipe, SavedMeal, User } from "@fit-happens/shared";
 
 /**
  * Cliente único reaproveitado entre requisições. Em funções serverless (Vercel)
@@ -10,25 +8,52 @@ const dbName = process.env.MONGODB_DB ?? "fit_happens";
 const globalForMongo = globalThis as unknown as { _mongoClient?: Promise<MongoClient> };
 
 function getClient(): Promise<MongoClient> {
+  const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("MONGODB_URI não configurada (veja apps/api/.env.example).");
   globalForMongo._mongoClient ??= new MongoClient(uri, { maxPoolSize: 5 }).connect();
   return globalForMongo._mongoClient;
 }
 
 export async function getDb(): Promise<Db> {
-  return (await getClient()).db(dbName);
+  return (await getClient()).db(process.env.MONGODB_DB ?? "fit_happens");
 }
 
-/** Índices da v1. Rode uma vez por ambiente (ver scripts/README). */
+/** Fecha a conexão (scripts e testes). */
+export async function closeDb(): Promise<void> {
+  const client = globalForMongo._mongoClient;
+  globalForMongo._mongoClient = undefined;
+  if (client) await (await client).close();
+}
+
+/** Coleções tipadas. Todos os _id são strings (UUID ou ids determinísticos como "taco:1"). */
+export function collections(db: Db) {
+  return {
+    users: db.collection<User>("users"),
+    foods: db.collection<Food>("foods"),
+    recipes: db.collection<Recipe>("recipes"),
+    savedMeals: db.collection<SavedMeal>("savedMeals"),
+    diaryEntries: db.collection<DiaryEntry>("diaryEntries"),
+    bodyLogs: db.collection<BodyLog>("bodyLogs"),
+  };
+}
+
+/** Índices da v1. Idempotente: rode a cada deploy/ambiente (npm run db:setup). */
 export async function ensureIndexes(db: Db): Promise<void> {
+  const c = collections(db);
   await Promise.all([
-    db.collection("users").createIndex({ googleId: 1 }, { unique: true }),
-    db.collection("foods").createIndex({ barcode: 1 }, { unique: true, sparse: true }),
-    db.collection("foods").createIndex({ ownerId: 1, name: 1 }),
-    db.collection("foods").createIndex({ name: "text", brand: "text" }, { default_language: "portuguese" }),
-    db.collection("recipes").createIndex({ ownerId: 1, name: 1 }),
-    db.collection("savedMeals").createIndex({ ownerId: 1, name: 1 }),
-    db.collection("diaryEntries").createIndex({ ownerId: 1, date: 1 }),
-    db.collection("bodyLogs").createIndex({ ownerId: 1, date: 1 }, { unique: true }),
+    c.users.createIndex({ googleId: 1 }, { unique: true }),
+    // Código de barras é único entre os alimentos do sistema (cache do OFF); um usuário
+    // pode ter o próprio cadastro do mesmo produto.
+    c.foods.createIndex(
+      { barcode: 1 },
+      { name: "barcode_system_unique", unique: true, partialFilterExpression: { visibility: "system", barcode: { $exists: true } } },
+    ),
+    c.foods.createIndex({ barcode: 1, ownerId: 1 }, { sparse: true }),
+    c.foods.createIndex({ ownerId: 1, name: 1 }),
+    c.foods.createIndex({ name: "text", brand: "text" }, { default_language: "portuguese" }),
+    c.recipes.createIndex({ ownerId: 1, name: 1 }),
+    c.savedMeals.createIndex({ ownerId: 1, name: 1 }),
+    c.diaryEntries.createIndex({ ownerId: 1, date: 1 }),
+    c.bodyLogs.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
   ]);
 }

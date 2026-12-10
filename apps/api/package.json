@@ -6,10 +6,14 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "db:setup": "node --env-file-if-exists=.env.local --import tsx scripts/setup-db.ts",
+    "db:import-personal": "node --env-file-if-exists=.env.local --import tsx scripts/import-personal-foods.ts"
   },
   "dependencies": {
     "@fit-happens/shared": "*",
+    "jose": "^6.3.0",
     "mongodb": "^6.16.0",
     "next": "^15.3.0",
     "react": "^19.1.0",
@@ -19,6 +23,7 @@
   "devDependencies": {
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.0"
   }
 }

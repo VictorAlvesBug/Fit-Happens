@@ -1,0 +1,41 @@
+name: Preparar banco
+
+# Cria os índices e importa a TACO no MongoDB Atlas (idempotente).
+# Opcionalmente importa data/alimentos-pessoais.json para um usuário que já
+# tenha feito login no app.
+#
+# Requer o secret MONGODB_URI (Settings > Secrets and variables > Actions) e,
+# no Atlas, acesso de rede liberado para 0.0.0.0/0 (os IPs do GitHub variam).
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "E-mail do usuário para importar os alimentos pessoais (opcional)"
+        required: false
+        default: ""
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      MONGODB_DB: ${{ vars.MONGODB_DB || 'fit_happens' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Índices e TACO
+        run: npm run db:setup -w @fit-happens/api
+
+      - name: Alimentos pessoais
+        if: inputs.email != ''
+        run: npm run db:import-personal -w @fit-happens/api -- "$EMAIL"
+        env:
+          EMAIL: ${{ inputs.email }}
