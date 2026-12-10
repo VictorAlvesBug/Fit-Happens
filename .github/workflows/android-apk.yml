@@ -22,10 +22,6 @@ concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Segredo usado só pela API local do teste ponta a ponta (não é o de produção).
-  E2E_JWT_SECRET: e2e-only-secret-not-used-anywhere-else-1234
-
 jobs:
   build:
     strategy:
@@ -71,7 +67,8 @@ jobs:
         working-directory: apps/api
         run: echo "E2E_TOKEN=$(node --import tsx scripts/e2e-seed.ts --token-only)" >> "$GITHUB_ENV"
         env:
-          JWT_SECRET: ${{ env.E2E_JWT_SECRET }}
+          # Segredo só da API local do teste ponta a ponta (não é o de produção).
+          JWT_SECRET: e2e-only-secret-not-used-anywhere-else-1234
 
       - name: Gerar projeto nativo (expo prebuild)
         run: npx expo prebuild --platform android --no-install
@@ -145,7 +142,7 @@ jobs:
     env:
       MONGODB_URI: mongodb://localhost:27017
       MONGODB_DB: fit_happens_e2e
-      JWT_SECRET: ${{ env.E2E_JWT_SECRET }}
+      JWT_SECRET: e2e-only-secret-not-used-anywhere-else-1234
       GOOGLE_WEB_CLIENT_ID: e2e.apps.googleusercontent.com
     steps:
       - uses: actions/checkout@v5
