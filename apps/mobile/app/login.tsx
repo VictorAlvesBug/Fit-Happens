@@ -1,0 +1,63 @@
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useAuth } from "@/auth";
+import { usePalette, type Palette } from "@/theme";
+
+export default function LoginScreen() {
+  const c = usePalette();
+  const s = styles(c);
+  const { signIn, retry, busy, error } = useAuth();
+  const connectionError = error?.startsWith("Sem conexão");
+
+  return (
+    <SafeAreaView style={s.container}>
+      <View style={s.hero}>
+        <Text style={s.title}>Fit Happens</Text>
+        <Text style={s.subtitle}>Seu diário de calorias e macros.</Text>
+      </View>
+
+      <View style={s.actions}>
+        {error && <Text style={s.error}>{error}</Text>}
+
+        <Pressable
+          style={({ pressed }) => [s.button, (pressed || busy) && s.buttonPressed]}
+          onPress={connectionError ? retry : signIn}
+          disabled={busy}
+          accessibilityRole="button"
+        >
+          {busy ? (
+            <ActivityIndicator color="#1F1F1F" />
+          ) : (
+            <Text style={s.buttonText}>{connectionError ? "Tentar de novo" : "Entrar com Google"}</Text>
+          )}
+        </Pressable>
+        {connectionError && (
+          <Pressable onPress={signIn} disabled={busy} hitSlop={8}>
+            <Text style={s.link}>Entrar com Google</Text>
+          </Pressable>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = (c: Palette) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: c.background, padding: 24, justifyContent: "space-between" },
+    hero: { flex: 1, justifyContent: "center", alignItems: "center", gap: 8 },
+    title: { color: c.text, fontSize: 34, fontWeight: "800" },
+    subtitle: { color: c.textMuted, fontSize: 16 },
+    actions: { gap: 16, paddingBottom: 24 },
+    error: { color: c.negative, textAlign: "center" },
+    button: {
+      backgroundColor: "#FFFFFF",
+      borderRadius: 12,
+      paddingVertical: 16,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    buttonPressed: { opacity: 0.7 },
+    buttonText: { color: "#1F1F1F", fontSize: 16, fontWeight: "600" },
+    link: { color: c.primary, textAlign: "center", fontWeight: "600" },
+  });

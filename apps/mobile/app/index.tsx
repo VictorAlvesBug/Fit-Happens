@@ -1,14 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import {
-  goalsForDate,
-  remaining,
-  scaleNutrients,
-  sumNutrients,
-  type GoalsConfig,
-  type MealSlot,
-  type Nutrients,
-} from "@fit-happens/shared";
+import { goalsForDate, remaining, sumNutrients, type Nutrients, type UserSettings } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
 import { usePalette, type Palette } from "@/theme";
 
 /**
@@ -16,26 +9,11 @@ import { usePalette, type Palette } from "@/theme";
  * - Arrastar para os lados troca o dia.
  * - Resumo mostra calorias e macros restantes/excedidos no dia.
  * - Cada refeição mostra o próprio saldo.
- * Os dados abaixo são de exemplo até a API de lançamentos existir (etapa 2).
+ * Refeições e metas vêm das configurações do usuário; os lançamentos chegam na etapa 2.
  */
 
 const DAYS_BEFORE = 365;
 const DAYS_AFTER = 30;
-
-const GOALS: GoalsConfig = { daily: { kcal: 2104, carbs: 280, fat: 56, protein: 120 } };
-
-const MEALS: MealSlot[] = [
-  { id: "cafe", name: "Café da manhã", order: 0 },
-  { id: "almoco", name: "Almoço", order: 1, goals: { kcal: 700 } },
-  { id: "lanche", name: "Lanche", order: 2 },
-  { id: "jantar", name: "Jantar", order: 3, goals: { kcal: 650, carbs: 92, fat: 18, protein: 30 } },
-];
-
-const ARROZ: Nutrients = { kcal: 128, carbsTotal: 28.1, fiber: 1.6, fat: 0.2, protein: 2.5 };
-const FEIJAO: Nutrients = { kcal: 76, carbsTotal: 13.6, fiber: 8.5, fat: 0.5, protein: 4.8 };
-const SAMPLE_ENTRIES: Record<string, Nutrients[]> = {
-  almoco: [scaleNutrients(ARROZ, 150), scaleNutrients(FEIJAO, 120)],
-};
 
 function toISODate(d: Date): string {
   const y = d.getFullYear();
@@ -63,6 +41,7 @@ export default function DiaryScreen() {
   const days = useMemo(buildDays, []);
   const [index, setIndex] = useState(DAYS_BEFORE);
   const listRef = useRef<FlatList<string>>(null);
+  const settings = useAuth().user!.settings;
 
   return (
     <FlatList
@@ -75,16 +54,34 @@ export default function DiaryScreen() {
       showsHorizontalScrollIndicator={false}
       keyExtractor={(d) => d}
       onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-      renderItem={({ item: date }) => <DayPage date={date} width={width} s={s} c={c} isCurrent={date === days[index]} />}
+      extraData={settings}
+      renderItem={({ item: date }) => (
+        <DayPage date={date} width={width} s={s} c={c} settings={settings} isCurrent={date === days[index]} />
+      )}
     />
   );
 }
 
-function DayPage({ date, width, s, c }: { date: string; width: number; s: ReturnType<typeof styles>; c: Palette; isCurrent: boolean }) {
+function DayPage({
+  date,
+  width,
+  s,
+  c,
+  settings,
+}: {
+  date: string;
+  width: number;
+  s: ReturnType<typeof styles>;
+  c: Palette;
+  settings: UserSettings;
+  isCurrent: boolean;
+}) {
   const isToday = date === toISODate(new Date());
-  const entriesByMeal = isToday ? SAMPLE_ENTRIES : {};
+  // Lançamentos chegam na etapa 2.
+  const entriesByMeal: Record<string, Nutrients[]> = {};
   const dayTotal = sumNutrients(Object.values(entriesByMeal).flat());
-  const left = remaining(goalsForDate(GOALS, date), dayTotal, "total");
+  const left = remaining(goalsForDate(settings.goals, date), dayTotal, settings.carbDisplay);
+  const meals = [...settings.mealSlots].sort((a, b) => a.order - b.order);
 
   return (
     <View style={[s.page, { width }]}>
@@ -98,9 +95,9 @@ function DayPage({ date, width, s, c }: { date: string; width: number; s: Return
         <Balance label="Prot" value={left.protein} color={c.protein} c={c} s={s} />
       </Pressable>
 
-      {MEALS.map((meal) => {
+      {meals.map((meal) => {
         const total = sumNutrients(entriesByMeal[meal.id] ?? []);
-        const mealLeft = meal.goals ? remaining(meal.goals, total, "total") : null;
+        const mealLeft = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
         return (
           // Tocar no cabeçalho abrirá a edição do nome e da meta da refeição.
           <Pressable key={meal.id} style={s.meal}>
