@@ -10,11 +10,13 @@
   },
   "dependencies": {
     "@fit-happens/shared": "*",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "expo": "~53.0.0",
     "expo-camera": "~16.1.0",
     "expo-constants": "~17.1.0",
     "expo-linking": "~7.1.0",
     "expo-router": "~5.1.0",
+    "expo-secure-store": "~14.2.4",
     "expo-status-bar": "~2.2.0",
     "expo-system-ui": "~5.0.11",
     "query-string": "^7.1.3",

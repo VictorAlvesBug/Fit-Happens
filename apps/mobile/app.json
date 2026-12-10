@@ -10,17 +10,32 @@
     "android": {
       "package": "com.victoralvesbug.fithappens",
       "edgeToEdgeEnabled": true,
-      "permissions": ["android.permission.CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "plugins": [
       "expo-router",
       [
         "expo-camera",
-        { "cameraPermission": "O Fit Happens usa a câmera para ler códigos de barras dos alimentos." }
-      ]
+        {
+          "cameraPermission": "O Fit Happens usa a câmera para ler códigos de barras dos alimentos."
+        }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.533746197195-j4vj7699pl12epuj6i0fl944l2mne8nh"
+        }
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "apiUrl": "https://fit-happens-api.vercel.app",
+      "googleWebClientId": "533746197195-j4vj7699pl12epuj6i0fl944l2mne8nh.apps.googleusercontent.com"
     }
   }
 }

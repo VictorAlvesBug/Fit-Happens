@@ -37,25 +37,28 @@ sleep 25
 check_alive "abrir"
 adb exec-out screencap -p > "$OUT/1-aberto.png"
 
-# Confere se a tela do Diário foi desenhada (e não uma tela em branco/de erro).
-adb shell uiautomator dump /sdcard/tela.xml >/dev/null
-adb shell cat /sdcard/tela.xml > "$OUT/tela.xml"
-for texto in "Hoje" "Café da manhã" "Adicionar alimento"; do
-  grep -q "$texto" "$OUT/tela.xml" || fail "Texto \"$texto\" não apareceu na tela."
+# Sem sessão, o app abre na tela de login.
+dump_screen() {
+  adb shell uiautomator dump /sdcard/tela.xml >/dev/null
+  adb shell cat /sdcard/tela.xml > "$OUT/$1.xml"
+}
+dump_screen tela-login
+for texto in "Fit Happens" "Entrar com Google"; do
+  grep -q "$texto" "$OUT/tela-login.xml" || fail "Texto \"$texto\" não apareceu na tela de login."
 done
-echo "OK: tela do Diário renderizada"
+echo "OK: tela de login renderizada"
 
-# Arrasta para a esquerda (dia seguinte) e duas vezes para a direita (dias anteriores).
-read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
-Y=$((H / 2))
-adb shell input swipe $((W * 8 / 10)) $Y $((W * 2 / 10)) $Y 300
+# Toca em "Entrar com Google". No emulador não há conta Google: o que importa é
+# o app continuar vivo (abre o seletor de conta ou mostra uma mensagem de erro).
+BOUNDS=$(grep -o 'text="Entrar com Google"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/tela-login.xml" | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
+read -r X1 Y1 X2 Y2 < <(echo "$BOUNDS" | tr -d '[]' | tr ',' ' ' | awk '{print $1, $2, $3, $4}')
+[ -n "${Y2:-}" ] || fail "Não achei o botão Entrar com Google."
+adb shell input tap $(((X1 + X2) / 2)) $(((Y1 + Y2) / 2))
+sleep 8
+adb exec-out screencap -p > "$OUT/2-apos-entrar.png"
+adb shell input keyevent KEYCODE_BACK
 sleep 3
-adb shell input swipe $((W * 2 / 10)) $Y $((W * 8 / 10)) $Y 300
-sleep 3
-adb shell input swipe $((W * 2 / 10)) $Y $((W * 8 / 10)) $Y 300
-sleep 5
-check_alive "trocar de dia"
-adb exec-out screencap -p > "$OUT/2-outro-dia.png"
+check_alive "tocar em Entrar com Google"
 
 # Sai e volta para o app.
 adb shell input keyevent KEYCODE_HOME
