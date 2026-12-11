@@ -4,7 +4,7 @@ import { useDiary } from "./diary";
 import { useToast } from "./ui";
 
 /**
- * Exclui itens e mostra o aviso com "Desfazer" (5 s).
+ * Exclui itens e mostra o aviso com "Desfazer" (8 s).
  * Um item: sem confirmação. Vários: quem chama confirma antes.
  */
 export function useDeleteWithUndo() {
@@ -17,6 +17,8 @@ export function useDeleteWithUndo() {
       else await removeMany(ids);
       toast({
         message: ids.length === 1 ? `${entries[0]!.snapshot.name} excluído` : `${ids.length} itens excluídos`,
+        // 8 s: tempo para perceber o engano e tocar em "Desfazer".
+        duration: 8000,
         action: {
           label: "Desfazer",
           onPress: () => {
