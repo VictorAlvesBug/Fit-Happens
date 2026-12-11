@@ -39,7 +39,6 @@ adb shell input text "arroz%sxyzw"
 wait_for 'Nada encontrado para "arroz xyzw"' 30
 wait_for "Com menos palavras"
 hide_keyboard
-scroll_to "Fotografar a tabela nutricional"
 shot busca-vazia
 tap "Buscar só arroz"
 wait_for "Arroz, tipo 1, cozido" 30
@@ -48,6 +47,7 @@ tap "Buscar alimento"
 adb shell input text "arroz%sxyzw"
 wait_for 'Nada encontrado para "arroz xyzw"' 30
 hide_keyboard
+scroll_to "Fotografar a tabela nutricional"
 
 echo "-- adição rápida (kcal calculada, com álcool)"
 tap "Só os macros, sem cadastrar nada"
