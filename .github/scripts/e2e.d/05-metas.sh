@@ -24,8 +24,11 @@ wait_for "Vamos montar sua meta" 60
 shot onboarding
 tap "Perder gordura"
 tap "Masculino"
+# Um campo por vez, com o teclado fechado entre eles (o teclado aberto desloca a tela).
 type_into "Idade em anos" "30"
+hide_keyboard
 type_into "Altura em cm" "180"
+hide_keyboard
 type_into "Peso atual em kg" "80"
 hide_keyboard
 # Mifflin-St Jeor: 1780 × 1,55 (moderado) × 0,8 = 2207 → 2.210 kcal; P 176 g (2,2 g/kg); G 61 g (25%); C 239 g
