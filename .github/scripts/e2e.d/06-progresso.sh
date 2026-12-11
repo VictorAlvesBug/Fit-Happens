@@ -5,7 +5,7 @@
 p6_date() { python3 -c "import datetime as d; t=d.date.fromisoformat('$TODAY'); print(t + d.timedelta(days=$1))"; }
 p6_monday() { python3 -c "import datetime as d; t=d.date.fromisoformat('$TODAY'); print(t - d.timedelta(days=t.weekday()))"; }
 p6_label() {
-  python3 - "$1" "$2" <<'PY'
+  python3 - "$1" "${2:-}" <<'PY'
 import datetime, sys
 d = datetime.date.fromisoformat(sys.argv[1])
 wd = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"][d.weekday()]
@@ -27,32 +27,6 @@ p6_top() {
   adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 4 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 9 / 10)) 300
   adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 4 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 9 / 10)) 300
   sleep 1
-}
-
-# Toca na linha do gráfico: o menor nó com essa descrição (find_node pegava um nó
-# da tela inteira com a mesma descrição, no centro da tela).
-p6_tap_row() {
-  local pos
-  find_node "$1" >/dev/null || true
-  pos="$(python3 - "$OUT/tela.xml" "$1" <<'PY'
-import re, sys
-import xml.etree.ElementTree as ET
-label = sys.argv[2].casefold()
-best = None
-for n in ET.parse(sys.argv[1]).iter("node"):
-    if label in (n.get("text", "").casefold(), n.get("content-desc", "").casefold()):
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "")))
-        print(f"  nó {n.get('class')} [{x1},{y1}][{x2},{y2}]", file=sys.stderr)
-        area = (x2 - x1) * (y2 - y1)
-        if area > 0 and (best is None or area < best[0]):
-            best = (area, (x1 + x2) // 2, (y1 + y2) // 2)
-if best:
-    print(best[1], best[2])
-PY
-)"
-  [ -n "$pos" ] || fail "Linha \"$1\" não está na tela."
-  adb shell input tap $pos
-  sleep 2
 }
 
 P6_YESTERDAY="$(p6_date -1)"
@@ -78,10 +52,7 @@ scroll_to "$(p6_label "$TODAY" ano)"
 echo "-- Toca na segunda-feira e vê o card do dia"
 p6_top
 sleep 2   # deixa a rolagem parar: o 1º toque numa lista ainda rolando só a para
-for p6_try in 1 2 3; do
-  p6_tap_row "$(p6_label "$P6_MONDAY")"
-  find_node "$(p6_label "$P6_MONDAY" ano)" >/dev/null && break
-done
+tap "$(p6_label "$P6_MONDAY")"
 scroll_to "$(p6_label "$P6_MONDAY" ano)"
 scroll_to "$(p6_card "$P6_MONDAY")"
 shot progresso-dia
