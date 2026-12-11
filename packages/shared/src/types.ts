@@ -137,12 +137,38 @@ export type CarbDisplay = "total" | "net";
 export type ThemePreference = "dark" | "light" | "system";
 export type Locale = "pt-BR" | "en";
 
+/** Objetivo escolhido no primeiro acesso. */
+export type GoalType = "lose" | "maintain" | "gain";
+export type Sex = "male" | "female";
+export type ActivityLevel = "sedentary" | "light" | "moderate" | "active" | "veryActive";
+
+/** Dados do primeiro acesso, usados para sugerir a meta (ver goals.ts). */
+export interface BodyProfile {
+  goal: GoalType;
+  sex: Sex;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  activity: ActivityLevel;
+}
+
 export interface UserSettings {
   carbDisplay: CarbDisplay;
   theme: ThemePreference;
   locale: Locale;
+  /**
+   * Refeições do diário. Metas por refeição são "todas ou nenhuma": ou toda
+   * refeição tem `goals` completo (e a soma fecha a meta do dia), ou nenhuma tem.
+   */
   mealSlots: MealSlot[];
   goals: GoalsConfig;
+  /** Perfil informado no primeiro acesso (opcional). */
+  profile?: BodyProfile;
+  /**
+   * `false` só para usuários criados depois da entrega 5 que ainda não passaram
+   * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
+   */
+  onboardingDone?: boolean;
 }
 
 export interface User {
