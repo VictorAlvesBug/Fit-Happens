@@ -15,7 +15,7 @@ export const GET = handle(async (req: Request) => {
   return Response.json({ entries, note: note?.text ?? "" });
 });
 
-/** POST /api/diary { date, mealSlotId, refId, grams, serving? }: lança um alimento. */
+/** POST /api/diary { date, mealSlotId, type = "food" | "recipe", refId, grams, serving?, ingredients? }: lança um alimento ou receita. */
 export const POST = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const input = await readJson(req, newEntry);

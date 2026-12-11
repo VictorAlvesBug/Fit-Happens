@@ -3,7 +3,6 @@ import type {
   GoalsConfig,
   MacroGoals,
   Nutrients,
-  Recipe,
   Weekday,
 } from "./types.ts";
 
@@ -104,41 +103,6 @@ export function estimateKcal(n: Nutrients): number {
 export function kcalLooksInconsistent(n: Nutrients, tolerance = 0.15): boolean {
   if (n.kcal <= 0) return estimateKcal(n) > 5;
   return Math.abs(estimateKcal(n) - n.kcal) / n.kcal > tolerance;
-}
-
-/** Peso total da receita pronta (informado) ou a soma dos ingredientes. */
-export function recipeTotalWeight(recipe: Recipe): number {
-  if (recipe.cookedWeightG && recipe.cookedWeightG > 0) return recipe.cookedWeightG;
-  return recipe.groups
-    .flatMap((g) => g.ingredients)
-    .reduce((sum, i) => sum + i.grams, 0);
-}
-
-/** Peso de uma porção da receita, quando ela tem rendimento definido. */
-export function recipeServingWeight(recipe: Recipe): number | null {
-  if (!recipe.yieldServings || recipe.yieldServings <= 0) return null;
-  return recipeTotalWeight(recipe) / recipe.yieldServings;
-}
-
-/**
- * Nutrientes por 100 g da receita pronta, a partir dos nutrientes de cada
- * ingrediente (`foodsById` deve conter todos os foodId usados).
- */
-export function recipePer100g(
-  recipe: Recipe,
-  foodsById: Record<string, Pick<{ per100g: Nutrients }, "per100g">>,
-): Nutrients {
-  const parts = recipe.groups.flatMap((g) =>
-    g.ingredients.map((i) => {
-      const food = foodsById[i.foodId];
-      if (!food) throw new Error(`Ingrediente sem alimento: ${i.foodId}`);
-      return scaleNutrients(food.per100g, i.grams);
-    }),
-  );
-  const total = sumNutrients(parts);
-  const weight = recipeTotalWeight(recipe);
-  if (weight <= 0) return { ...ZERO_NUTRIENTS };
-  return scaleNutrients(total, (100 * 100) / weight);
 }
 
 /** Meta do dia: a do dia da semana, se houver, senão a padrão. */

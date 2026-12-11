@@ -1,5 +1,5 @@
 import { MongoClient, type Db } from "mongodb";
-import type { BodyLog, DayNote, DiaryEntry, Food, Recipe, SavedMeal, User } from "@fit-happens/shared";
+import type { BodyLog, DayNote, DiaryEntry, Food, Recipe, User } from "@fit-happens/shared";
 
 /**
  * Cliente único reaproveitado entre requisições. Em funções serverless (Vercel)
@@ -25,16 +25,26 @@ export async function closeDb(): Promise<void> {
   if (client) await (await client).close();
 }
 
+/** Alimento ou receita excluído (`kind` diz qual é o `doc`). */
+export interface DeletedItem {
+  _id: string;
+  ownerId: string;
+  kind: "food" | "recipe";
+  doc: Food | Recipe;
+  deletedAt: Date;
+}
+
 /** Coleções tipadas. Todos os _id são strings (UUID ou ids determinísticos como "taco:1"). */
 export function collections(db: Db) {
   return {
     users: db.collection<User>("users"),
     foods: db.collection<Food>("foods"),
     recipes: db.collection<Recipe>("recipes"),
-    savedMeals: db.collection<SavedMeal>("savedMeals"),
     diaryEntries: db.collection<DiaryEntry>("diaryEntries"),
     /** Lançamentos excluídos, guardados por 7 dias para o "Desfazer". */
     deletedEntries: db.collection<DiaryEntry & { deletedAt: Date }>("deletedEntries"),
+    /** Alimentos e receitas excluídos, guardados por 7 dias para o "Desfazer". */
+    deletedItems: db.collection<DeletedItem>("deletedItems"),
     dayNotes: db.collection<DayNote>("dayNotes"),
     bodyLogs: db.collection<BodyLog>("bodyLogs"),
   };
@@ -55,7 +65,9 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.foods.createIndex({ ownerId: 1, name: 1 }),
     c.foods.createIndex({ name: "text", brand: "text" }, { default_language: "portuguese" }),
     c.recipes.createIndex({ ownerId: 1, name: 1 }),
-    c.savedMeals.createIndex({ ownerId: 1, name: 1 }),
+    // Para achar as receitas que usam um alimento/receita antes de excluí-lo.
+    c.recipes.createIndex({ ownerId: 1, "ingredients.refId": 1 }),
+    c.deletedItems.createIndex({ deletedAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 }),
     c.diaryEntries.createIndex({ ownerId: 1, date: 1 }),
     c.diaryEntries.createIndex({ ownerId: 1, createdAt: -1 }),
     c.deletedEntries.createIndex({ deletedAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 }),

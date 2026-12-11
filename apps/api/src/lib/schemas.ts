@@ -51,19 +51,25 @@ const grams = z.number().positive().max(10000);
 const serving = z.object({ name: z.string().trim().min(1).max(60), quantity: z.number().positive().max(1000) }).strict();
 const id = z.string().min(1).max(100);
 
+/** Ingrediente de receita lançada, na quantidade que foi para o prato ("só neste lançamento"). */
+const plateIngredient = z.object({ type: z.enum(["food", "recipe"]), refId: id, grams: z.number().positive().max(10000) }).strict();
+const plateIngredients = z.array(plateIngredient).min(1).max(100);
+
 export const newEntry = z
   .object({
     date: isoDate,
     mealSlotId: id,
-    type: z.literal("food").default("food"),
+    type: z.enum(["food", "recipe"]).default("food"),
     refId: id,
     grams,
     serving: serving.optional(),
+    /** Só para receitas: composição ajustada só neste lançamento. */
+    ingredients: plateIngredients.optional(),
   })
   .strict();
 
 export const entryPatch = z
-  .object({ grams, serving: serving.nullable(), date: isoDate, mealSlotId: id })
+  .object({ grams, serving: serving.nullable(), date: isoDate, mealSlotId: id, ingredients: plateIngredients })
   .partial()
   .strict();
 
@@ -85,3 +91,121 @@ export const copyMeals = z
   .strict();
 
 export const dayNote = z.object({ date: isoDate, text: z.string().max(4000) }).strict();
+
+// ----- Meus itens: alimentos e receitas -----
+
+/** Gramas por 100 g (com folga para arredondamento ao normalizar de outra porção). */
+const per100 = z.number().min(0).max(101);
+const mgPer100 = z.number().min(0).max(100000);
+
+export const nutrients = z
+  .object({
+    kcal: z.number().min(0).max(1000),
+    carbsTotal: per100,
+    fiber: per100.nullable(),
+    fat: per100,
+    protein: per100,
+    sugars: per100.nullable().optional(),
+    addedSugars: per100.nullable().optional(),
+    saturatedFat: per100.nullable().optional(),
+    transFat: per100.nullable().optional(),
+    monounsaturatedFat: per100.nullable().optional(),
+    polyunsaturatedFat: per100.nullable().optional(),
+    cholesterolMg: mgPer100.nullable().optional(),
+    sodiumMg: mgPer100.nullable().optional(),
+    potassiumMg: mgPer100.nullable().optional(),
+    calciumMg: mgPer100.nullable().optional(),
+    ironMg: mgPer100.nullable().optional(),
+    vitaminAMcg: mgPer100.nullable().optional(),
+    vitaminCMg: mgPer100.nullable().optional(),
+    vitaminDMcg: mgPer100.nullable().optional(),
+  })
+  .strict();
+
+const category = z.enum([
+  "cereais", "leguminosas", "carnes", "ovos", "laticinios", "soja", "nozes",
+  "frutas", "hortalicas", "oleos", "doces", "bebidas", "outros",
+]);
+
+const foodQuality = z
+  .object({
+    category,
+    protein: z.enum(["complete", "medium", "incomplete"]),
+    carbSpeed: z.enum(["fast", "moderate", "slow"]),
+    fat: z.enum(["good", "mixed", "bad"]),
+  })
+  .partial()
+  .strict();
+
+const foodServing = z.object({ name: z.string().trim().min(1).max(60), grams: z.number().positive().max(10000) }).strict();
+
+const foodFields = {
+  name: z.string().trim().min(1).max(120),
+  brand: z.string().trim().max(60).nullable(),
+  barcode: z.string().regex(/^\d{8,14}$/, "Código de barras deve ter de 8 a 14 dígitos").nullable(),
+  per100g: nutrients,
+  /** Porção em que a tabela foi digitada (só para reexibir). */
+  referenceGrams: z.number().positive().max(10000).nullable(),
+  servings: z
+    .array(foodServing)
+    .max(20)
+    .refine((list) => new Set(list.map((s) => s.name.toLowerCase())).size === list.length, "Porções com nome repetido"),
+  defaultServing: z.string().trim().min(1).max(60).nullable(),
+  quality: foodQuality.nullable(),
+};
+
+export const newFood = z
+  .object({
+    ...foodFields,
+    brand: foodFields.brand.optional(),
+    barcode: foodFields.barcode.optional(),
+    referenceGrams: foodFields.referenceGrams.optional(),
+    servings: foodFields.servings.default([]),
+    defaultServing: foodFields.defaultServing.optional(),
+    quality: foodFields.quality.optional(),
+    copiedFrom: id.optional(),
+  })
+  .strict();
+
+/** null remove o campo opcional. */
+export const foodPatch = z.object(foodFields).partial().strict();
+
+const recipeIngredient = z
+  .object({
+    type: z.enum(["food", "recipe"]),
+    refId: id,
+    grams: z.number().positive().max(100000),
+    serving: serving.optional(),
+  })
+  .strict();
+
+const recipeFields = {
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(4000).nullable(),
+  ingredients: z.array(recipeIngredient).min(1, "A receita precisa de pelo menos 1 ingrediente").max(100),
+  servings: z.number().positive().max(1000),
+  /** Peso da receita INTEIRA pronta; null = usar a soma dos ingredientes. */
+  cookedWeightG: z.number().positive().max(100000).nullable(),
+};
+
+export const newRecipe = z
+  .object({
+    ...recipeFields,
+    description: recipeFields.description.optional(),
+    cookedWeightG: recipeFields.cookedWeightG.optional(),
+    copiedFrom: id.optional(),
+  })
+  .strict();
+
+export const recipePatch = z.object(recipeFields).partial().strict();
+
+/** Agrupar itens do Diário como receita. */
+export const recipeFromDiary = z
+  .object({
+    ids,
+    name: recipeFields.name,
+    servings: recipeFields.servings,
+    /** Troca os itens pela receita no Diário (os valores não mudam). */
+    replace: z.boolean().default(true),
+  })
+  .strict();

@@ -4,6 +4,7 @@ import type { DayNote, DiaryEntry } from "@fit-happens/shared";
 import { getVisibleFood } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
+import { customizeSnapshot, recipeSnapshot } from "./recipes.ts";
 import { getUser } from "./users.ts";
 
 /** Garante que a refeição existe nas configurações do usuário. */
@@ -19,30 +20,45 @@ export async function listEntries(db: Db, userId: string, date: string): Promise
   return collections(db).diaryEntries.find({ ownerId: userId, date }).sort({ createdAt: 1 }).toArray();
 }
 
+type PlateIngredient = { type: "food" | "recipe"; refId: string; grams: number };
+
 export interface NewEntry {
   date: string;
   mealSlotId: string;
-  type: "food";
+  type: "food" | "recipe";
   refId: string;
   grams: number;
   serving?: { name: string; quantity: number };
+  /** Só receitas: composição ajustada só neste lançamento (quantidades no prato). */
+  ingredients?: PlateIngredient[];
 }
 
-/** Lança um alimento. Nome e nutrientes são congelados no snapshot. */
-export async function createEntry(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry> {
-  await assertMealSlot(db, userId, input.mealSlotId);
+/** Nome e nutrientes (e, nas receitas, a composição) congelados no lançamento. */
+async function snapshotFor(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry["snapshot"]> {
+  if (input.type === "recipe") {
+    const snap = await recipeSnapshot(db, userId, input.refId);
+    return input.ingredients ? customizeSnapshot(db, userId, snap, input.grams, input.ingredients) : snap;
+  }
+  if (input.ingredients) throw new HttpError(400, "Só receitas têm ingredientes");
   const food = await getVisibleFood(db, userId, input.refId);
   if (!food) throw new HttpError(404, "Alimento não encontrado");
+  return { name: food.brand ? `${food.name} (${food.brand})` : food.name, per100g: food.per100g };
+}
+
+/** Lança um alimento ou uma receita. Nome e nutrientes são congelados no snapshot. */
+export async function createEntry(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry> {
+  await assertMealSlot(db, userId, input.mealSlotId);
+  const snapshot = await snapshotFor(db, userId, input);
   const entry: DiaryEntry = {
     _id: randomUUID(),
     ownerId: userId,
     date: input.date,
     mealSlotId: input.mealSlotId,
-    type: "food",
-    refId: food._id,
+    type: input.type,
+    refId: input.refId,
     grams: input.grams,
     ...(input.serving ? { serving: input.serving } : {}),
-    snapshot: { name: food.brand ? `${food.name} (${food.brand})` : food.name, per100g: food.per100g },
+    snapshot,
     createdAt: new Date().toISOString(),
   };
   await collections(db).diaryEntries.insertOne(entry);
@@ -55,13 +71,22 @@ export interface EntryPatch {
   serving?: { name: string; quantity: number } | null;
   date?: string;
   mealSlotId?: string;
+  /** Só receitas: ajusta os ingredientes só neste lançamento (quantidades no prato). */
+  ingredients?: PlateIngredient[];
 }
 
 /** Edita quantidade e/ou move o lançamento para outro dia/refeição. */
 export async function updateEntry(db: Db, userId: string, id: string, patch: EntryPatch): Promise<DiaryEntry> {
   if (patch.mealSlotId) await assertMealSlot(db, userId, patch.mealSlotId);
-  const { serving, ...rest } = patch;
+  const { serving, ingredients, ...rest } = patch;
   const update: { $set: Partial<DiaryEntry>; $unset?: { serving: "" } } = { $set: rest };
+  if (ingredients) {
+    const current = await collections(db).diaryEntries.findOne({ _id: id, ownerId: userId });
+    if (!current) throw new HttpError(404, "Lançamento não encontrado");
+    if (current.type !== "recipe" || !current.snapshot.recipe) throw new HttpError(400, "Só receitas têm ingredientes");
+    const snap = { name: current.snapshot.name, recipe: current.snapshot.recipe };
+    update.$set.snapshot = await customizeSnapshot(db, userId, snap, patch.grams ?? current.grams, ingredients);
+  }
   if (serving === null) update.$unset = { serving: "" };
   else if (serving) update.$set.serving = serving;
   if (Object.keys(update.$set).length === 0 && !update.$unset) throw new HttpError(400, "Nada para alterar");
