@@ -212,7 +212,7 @@ tap "Excluir"
 wait_for "Excluir 2 itens?"
 shot confirmar-exclusao
 tap "Excluir"
-tap "Desfazer" 6
+tap "Desfazer" 8
 sleep 2
 [ "$(count_entries)" = "2" ] || fail "Banco: esperado 2 lançamentos após desfazer, veio $(count_entries)."
 wait_for "256 / 2.000 kcal"
