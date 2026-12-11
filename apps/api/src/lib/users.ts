@@ -16,7 +16,8 @@ export async function findOrCreateUser(db: Db, identity: GoogleIdentity): Promis
       $setOnInsert: {
         _id: randomUUID(),
         googleId: identity.googleId,
-        settings: defaultUserSettings(),
+        // Só usuários novos passam pelo primeiro acesso; nos antigos o campo não existe (= concluído).
+        settings: { ...defaultUserSettings(), onboardingDone: false },
         createdAt: new Date().toISOString(),
       },
     },
