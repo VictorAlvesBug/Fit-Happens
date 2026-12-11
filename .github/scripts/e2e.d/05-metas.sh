@@ -164,7 +164,7 @@ tap "Ajustes"
 tap "Refeições e metas por refeição"
 wait_for "Soma das refeições"
 sleep 2
-tap "Lanche"
+tap_last "Lanche"
 scroll_to "Nome da refeição"
 swipe_up
 type_into "Nome da refeição" "Merenda"
