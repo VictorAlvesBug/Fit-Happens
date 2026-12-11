@@ -11,7 +11,14 @@ export type IconName =
   | "chevronRight"
   | "chevronLeft"
   | "close"
-  | "check";
+  | "check"
+  | "list"
+  | "move"
+  | "copy"
+  | "group"
+  | "trash"
+  | "note"
+  | "more";
 
 export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
@@ -65,6 +72,30 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
       {name === "chevronLeft" && <Path d="M15 6l-6 6 6 6" {...p} />}
       {name === "close" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
       {name === "check" && <Path d="M5 12l5 5 9-10" {...p} />}
+      {name === "list" && <Path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" {...p} />}
+      {name === "move" && <Path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" {...p} />}
+      {name === "copy" && (
+        <>
+          <Rect x={8} y={8} width={12} height={13} rx={2} {...p} />
+          <Path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" {...p} />
+        </>
+      )}
+      {name === "group" && (
+        <>
+          <Rect x={3} y={3} width={10} height={10} rx={2} {...p} />
+          <Rect x={11} y={7} width={10} height={10} rx={2} {...p} />
+          <Rect x={6} y={11} width={10} height={10} rx={2} {...p} />
+        </>
+      )}
+      {name === "trash" && <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {...p} />}
+      {name === "note" && <Path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h6" {...p} />}
+      {name === "more" && (
+        <>
+          <Circle cx={5} cy={12} r={1.6} fill={color} />
+          <Circle cx={12} cy={12} r={1.6} fill={color} />
+          <Circle cx={19} cy={12} r={1.6} fill={color} />
+        </>
+      )}
     </Svg>
   );
 }

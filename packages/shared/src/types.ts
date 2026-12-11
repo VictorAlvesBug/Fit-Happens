@@ -154,6 +154,15 @@ export interface User {
   createdAt: string;
 }
 
+/** Anotação livre de um dia do diário (ex.: "almocei fora, macros aproximados"). */
+export interface DayNote {
+  _id: Id;
+  ownerId: Id;
+  date: string;
+  text: string;
+  updatedAt: string;
+}
+
 /**
  * Lançamento do diário.
  * `snapshot` congela nome e nutrientes no momento do lançamento, para o histórico

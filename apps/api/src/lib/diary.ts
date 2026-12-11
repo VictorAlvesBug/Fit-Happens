@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
-import type { DiaryEntry } from "@fit-happens/shared";
+import type { DayNote, DiaryEntry } from "@fit-happens/shared";
 import { getVisibleFood } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
@@ -73,9 +73,55 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
   return entry;
 }
 
+/**
+ * Exclui lançamentos, guardando uma cópia por 7 dias para o "Desfazer".
+ * Devolve os lançamentos removidos.
+ */
+export async function deleteEntries(db: Db, userId: string, ids: string[]): Promise<DiaryEntry[]> {
+  const c = collections(db);
+  const found = await c.diaryEntries.find({ _id: { $in: ids }, ownerId: userId }).toArray();
+  if (found.length !== new Set(ids).size) throw new HttpError(404, "Lançamento não encontrado");
+  const deletedAt = new Date();
+  await c.deletedEntries.deleteMany({ _id: { $in: ids } });
+  await c.deletedEntries.insertMany(found.map((e) => ({ ...e, deletedAt })));
+  await c.diaryEntries.deleteMany({ _id: { $in: ids }, ownerId: userId });
+  return found;
+}
+
 export async function deleteEntry(db: Db, userId: string, id: string): Promise<void> {
-  const { deletedCount } = await collections(db).diaryEntries.deleteOne({ _id: id, ownerId: userId });
-  if (deletedCount === 0) throw new HttpError(404, "Lançamento não encontrado");
+  await deleteEntries(db, userId, [id]);
+}
+
+/** Desfaz uma exclusão recente: devolve os lançamentos ao diário. */
+export async function restoreEntries(db: Db, userId: string, ids: string[]): Promise<DiaryEntry[]> {
+  const c = collections(db);
+  const found = await c.deletedEntries.find({ _id: { $in: ids }, ownerId: userId }).toArray();
+  if (found.length === 0) throw new HttpError(404, "Nada para desfazer");
+  const entries: DiaryEntry[] = found.map(({ deletedAt: _d, ...e }) => e);
+  const existing = new Set(
+    (await c.diaryEntries.find({ _id: { $in: entries.map((e) => e._id) } }, { projection: { _id: 1 } }).toArray()).map(
+      (e) => e._id,
+    ),
+  );
+  const toInsert = entries.filter((e) => !existing.has(e._id));
+  if (toInsert.length) await c.diaryEntries.insertMany(toInsert);
+  await c.deletedEntries.deleteMany({ _id: { $in: entries.map((e) => e._id) }, ownerId: userId });
+  return entries;
+}
+
+/** Move vários lançamentos para outro dia/refeição. */
+export async function moveEntries(
+  db: Db,
+  userId: string,
+  ids: string[],
+  target: { date: string; mealSlotId: string },
+): Promise<DiaryEntry[]> {
+  await assertMealSlot(db, userId, target.mealSlotId);
+  const c = collections(db).diaryEntries;
+  const n = await c.countDocuments({ _id: { $in: ids }, ownerId: userId });
+  if (n !== new Set(ids).size) throw new HttpError(404, "Lançamento não encontrado");
+  await c.updateMany({ _id: { $in: ids }, ownerId: userId }, { $set: target });
+  return c.find({ _id: { $in: ids }, ownerId: userId }).sort({ createdAt: 1 }).toArray();
 }
 
 /** Copia lançamentos (com o snapshot original) para outro dia/refeição. */
@@ -96,4 +142,45 @@ export async function copyEntries(
     .map((e) => ({ ...e, _id: randomUUID(), date: target.date, mealSlotId: target.mealSlotId, createdAt: now }));
   await c.insertMany(copies);
   return copies;
+}
+
+/**
+ * Copia refeições inteiras de um dia para outro, mantendo cada item na
+ * mesma refeição de origem.
+ */
+export async function copyMeals(
+  db: Db,
+  userId: string,
+  input: { from: string; to: string; mealSlotIds: string[] },
+): Promise<DiaryEntry[]> {
+  const c = collections(db).diaryEntries;
+  const originals = await c
+    .find({ ownerId: userId, date: input.from, mealSlotId: { $in: input.mealSlotIds } })
+    .sort({ createdAt: 1 })
+    .toArray();
+  if (originals.length === 0) return [];
+  const now = new Date().toISOString();
+  const copies = originals.map((e) => ({ ...e, _id: randomUUID(), date: input.to, createdAt: now }));
+  await c.insertMany(copies);
+  return copies;
+}
+
+const noteId = (userId: string, date: string) => `${userId}:${date}`;
+
+export async function getNote(db: Db, userId: string, date: string): Promise<DayNote | null> {
+  return collections(db).dayNotes.findOne({ _id: noteId(userId, date), ownerId: userId });
+}
+
+/** Grava a nota do dia; texto vazio apaga a nota. */
+export async function saveNote(db: Db, userId: string, date: string, text: string): Promise<DayNote | null> {
+  const c = collections(db).dayNotes;
+  const _id = noteId(userId, date);
+  const trimmed = text.trim();
+  if (!trimmed) {
+    await c.deleteOne({ _id, ownerId: userId });
+    return null;
+  }
+  const note: DayNote = { _id, ownerId: userId, date, text: trimmed, updatedAt: new Date().toISOString() };
+  await c.replaceOne({ _id }, note, { upsert: true });
+  return note;
 }

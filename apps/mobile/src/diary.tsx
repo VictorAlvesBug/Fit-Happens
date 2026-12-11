@@ -31,6 +31,17 @@ interface DiaryState {
   update: (id: string, patch: EntryPatch) => Promise<DiaryEntry>;
   remove: (id: string) => Promise<void>;
   copy: (ids: string[], target: { date: string; mealSlotId: string }) => Promise<DiaryEntry[]>;
+  /** Nota do dia (texto vazio = sem nota). */
+  notesByDate: Record<string, string | undefined>;
+  saveNote: (date: string, text: string) => Promise<void>;
+  moveMany: (ids: string[], target: { date: string; mealSlotId: string }) => Promise<DiaryEntry[]>;
+  /** Exclui e devolve os ids removidos, para o "Desfazer". */
+  removeMany: (ids: string[]) => Promise<string[]>;
+  restore: (ids: string[]) => Promise<void>;
+  copyMeals: (from: string, to: string, mealSlotIds: string[]) => Promise<DiaryEntry[]>;
+  /** Itens marcados no modo "Selecionar vários" (null = fora do modo). */
+  selection: string[] | null;
+  setSelection: (ids: string[] | null) => void;
 }
 
 const DiaryContext = createContext<DiaryState | null>(null);
@@ -47,6 +58,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const { call, user } = useAuth();
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DiaryEntry[] | undefined>>({});
   const [errorByDate, setErrorByDate] = useState<Record<string, string | undefined>>({});
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const [notesByDate, setNotesByDate] = useState<Record<string, string | undefined>>({});
   const inFlight = useRef(new Set<string>());
   const entriesRef = useRef(entriesByDate);
   entriesRef.current = entriesByDate;
@@ -56,6 +69,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setEntriesByDate({});
     setErrorByDate({});
+    setNotesByDate({});
+    setSelection(null);
   }, [userId]);
 
   const load = useCallback(
@@ -63,8 +78,9 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       if (inFlight.current.has(date) || (!force && entriesRef.current[date])) return;
       inFlight.current.add(date);
       try {
-        const { entries } = await call<{ entries: DiaryEntry[] }>(`/api/diary?date=${date}`);
+        const { entries, note } = await call<{ entries: DiaryEntry[]; note?: string }>(`/api/diary?date=${date}`);
         setEntriesByDate((prev) => ({ ...prev, [date]: entries }));
+        setNotesByDate((prev) => ({ ...prev, [date]: note ?? "" }));
         setErrorByDate((prev) => ({ ...prev, [date]: undefined }));
       } catch (e) {
         setErrorByDate((prev) => ({ ...prev, [date]: e instanceof Error ? e.message : String(e) }));
@@ -112,14 +128,66 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     [call, upsertLocal],
   );
 
+  const dropLocal = useCallback((ids: string[]) => {
+    const set = new Set(ids);
+    setEntriesByDate((prev) => {
+      const next: typeof prev = {};
+      for (const [date, list] of Object.entries(prev)) next[date] = list?.filter((e) => !set.has(e._id));
+      return next;
+    });
+  }, []);
+
   const remove = useCallback(
     async (id: string) => {
       await call(`/api/diary/${id}`, { method: "DELETE" });
-      setEntriesByDate((prev) => {
-        const next: typeof prev = {};
-        for (const [date, list] of Object.entries(prev)) next[date] = list?.filter((e) => e._id !== id);
-        return next;
+      dropLocal([id]);
+    },
+    [call, dropLocal],
+  );
+
+  const removeMany = useCallback(
+    async (ids: string[]) => {
+      await call("/api/diary/batch", { body: { action: "delete", ids } });
+      dropLocal(ids);
+      return ids;
+    },
+    [call, dropLocal],
+  );
+
+  const restore = useCallback(
+    async (ids: string[]) => {
+      const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/restore", { body: { ids } });
+      upsertLocal(entries);
+    },
+    [call, upsertLocal],
+  );
+
+  const moveMany = useCallback(
+    async (ids: string[], target: { date: string; mealSlotId: string }) => {
+      const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", {
+        body: { action: "move", ids, ...target },
       });
+      upsertLocal(entries);
+      return entries;
+    },
+    [call, upsertLocal],
+  );
+
+  const copyMeals = useCallback(
+    async (from: string, to: string, mealSlotIds: string[]) => {
+      const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/copy-meals", {
+        body: { from, to, mealSlotIds },
+      });
+      upsertLocal(entries);
+      return entries;
+    },
+    [call, upsertLocal],
+  );
+
+  const saveNote = useCallback(
+    async (date: string, text: string) => {
+      const { note } = await call<{ note: string }>("/api/diary/note", { method: "PUT", body: { date, text } });
+      setNotesByDate((prev) => ({ ...prev, [date]: note }));
     },
     [call],
   );
@@ -134,8 +202,25 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ entriesByDate, errorByDate, load, findEntry, add, update, remove, copy }),
-    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy],
+    () => ({
+      entriesByDate,
+      errorByDate,
+      load,
+      findEntry,
+      add,
+      update,
+      remove,
+      copy,
+      notesByDate,
+      saveNote,
+      moveMany,
+      removeMany,
+      restore,
+      copyMeals,
+      selection,
+      setSelection,
+    }),
+    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, selection],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

@@ -70,3 +70,18 @@ export const entryPatch = z
 export const copyEntries = z
   .object({ ids: z.array(id).min(1).max(100), date: isoDate, mealSlotId: id })
   .strict();
+
+const ids = z.array(id).min(1).max(100);
+
+export const batchAction = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("move"), ids, date: isoDate, mealSlotId: id }).strict(),
+  z.object({ action: z.literal("delete"), ids }).strict(),
+]);
+
+export const restoreEntries = z.object({ ids }).strict();
+
+export const copyMeals = z
+  .object({ from: isoDate, to: isoDate, mealSlotIds: z.array(id).min(1).max(20) })
+  .strict();
+
+export const dayNote = z.object({ date: isoDate, text: z.string().max(4000) }).strict();
