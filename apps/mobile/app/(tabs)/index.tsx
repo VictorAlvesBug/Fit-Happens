@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { goalsForDate, remaining, sumNutrients, type DiaryEntry, type UserSettings } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useDiary } from "@/diary";
@@ -42,6 +43,7 @@ export default function DiaryScreen() {
   }, [index, days, load]);
 
   return (
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
     <FlatList
       ref={listRef}
       data={days}
@@ -67,6 +69,7 @@ export default function DiaryScreen() {
         />
       )}
     />
+    </SafeAreaView>
   );
 }
 

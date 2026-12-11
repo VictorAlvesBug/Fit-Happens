@@ -71,7 +71,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const first = await login();
     assert.equal(first.user.email, "victor@example.com");
     assert.equal(first.user.settings.mealSlots.length, 4);
-    assert.equal(first.user.settings.theme, "dark");
+    assert.equal(first.user.settings.theme, "system");
 
     const second = await login();
     assert.equal(second.user._id, first.user._id);

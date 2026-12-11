@@ -198,6 +198,23 @@ wait_for "Ontem"
 wait_for "2.000"
 adb shell input swipe $((W * 8 / 10)) $((H / 2)) $((W * 2 / 10)) $((H / 2)) 300
 wait_for "1.872"
+
+echo "== 9. Menu inferior, Ajustes e tema"
+tap "Ajustes"
+wait_for "Tema"
+wait_for "Automático"   # padrão de usuário novo
+tap "Tema"
+tap "Escuro"
+sleep 2
+theme="$(api /api/me | python3 -c "import json,sys; print(json.load(sys.stdin)['user']['settings']['theme'])")"
+[ "$theme" = "dark" ] || fail "Banco: tema esperado dark, veio $theme."
+shot tema-escuro
+adb shell input keyevent KEYCODE_BACK
+wait_gone "Sempre escuro, mesmo com o celular no outro tema."
+tap "Progresso"
+wait_for "Chega na entrega 6"
+tap "Diário"
+wait_for "Café da manhã"
 check_alive "fim"
 
 adb logcat -d > "$OUT/logcat.txt"

@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { router } from "expo-router";
+import type { ThemePreference } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { fmt } from "@/format";
+import { useUpdateSettings } from "@/settings";
+import { usePalette } from "@/theme";
+import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
+
+const THEME_LABEL: Record<ThemePreference, string> = { system: "Automático", light: "Claro", dark: "Escuro" };
+
+export default function AjustesScreen() {
+  const c = usePalette();
+  const { user, signOut } = useAuth();
+  const [themeOpen, setThemeOpen] = useState(false);
+  const settings = user!.settings;
+
+  return (
+    <Screen title="Ajustes">
+      <Pressable
+        onPress={() => router.push("/conta")}
+        accessibilityRole="button"
+        accessibilityLabel="Conta"
+        style={({ pressed }) => ({
+          backgroundColor: c.surface,
+          borderWidth: 1,
+          borderColor: c.border,
+          borderRadius: 16,
+          padding: 14,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Avatar name={user!.name} size={44} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>{user!.name}</Text>
+          <Text style={{ fontSize: 12, color: c.textMuted }}>Conta Google</Text>
+        </View>
+        <Icon name="chevronRight" size={16} color={c.borderStrong} />
+      </Pressable>
+
+      <View>
+        <SectionLabel>Diário</SectionLabel>
+        <ListGroup>
+          <ListRow label="Metas do dia" value={`${fmt(settings.goals.daily.kcal, 0)} kcal`} hint="Editar chega na entrega 5" disabled />
+          <ListRow label="Refeições e metas por refeição" value={String(settings.mealSlots.length)} hint="Editar chega na entrega 5" disabled last />
+        </ListGroup>
+      </View>
+
+      <View>
+        <SectionLabel>App</SectionLabel>
+        <ListGroup>
+          <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} />
+          <ListRow label="Idioma" value="Português" last />
+        </ListGroup>
+      </View>
+
+      <View>
+        <SectionLabel>Dados</SectionLabel>
+        <ListGroup>
+          <ListRow label="Importar dados (CSV)" hint="Chega na entrega 9" disabled />
+          <ListRow label="Exportar meus dados (CSV)" hint="Chega na entrega 9" disabled last />
+        </ListGroup>
+      </View>
+
+      <Button label="Sair" kind="danger" onPress={signOut} />
+
+      <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
+    </Screen>
+  );
+}
+
+/** Painel de tema: Automático, Claro ou Escuro, com uma prévia de cada. */
+function ThemeSheet({ visible, onClose, current }: { visible: boolean; onClose: () => void; current: ThemePreference }) {
+  const c = usePalette();
+  const update = useUpdateSettings();
+  const toast = useToast();
+  const options: { value: ThemePreference; preview: [string, string] }[] = [
+    { value: "system", preview: ["#FFFFFF", "#27272A"] },
+    { value: "light", preview: ["#FFFFFF", "#FFFFFF"] },
+    { value: "dark", preview: ["#27272A", "#27272A"] },
+  ];
+  const choose = (value: ThemePreference) => {
+    update({ theme: value }).catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }));
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Tema">
+      <View style={{ flexDirection: "row", gap: 8, paddingVertical: 6 }}>
+        {options.map((o) => {
+          const on = o.value === current;
+          return (
+            <Pressable
+              key={o.value}
+              onPress={() => choose(o.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={THEME_LABEL[o.value]}
+              style={{ flex: 1, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.border, padding: 8, gap: 6, alignItems: "center" }}
+            >
+              <View style={{ width: "100%", height: 56, borderRadius: 8, overflow: "hidden", flexDirection: "row", borderWidth: 1, borderColor: c.border }}>
+                <View style={{ flex: 1, backgroundColor: o.preview[0] }} />
+                <View style={{ flex: 1, backgroundColor: o.preview[1] }} />
+              </View>
+              <Text style={{ fontSize: 13, color: on ? c.primary : c.text, fontWeight: on ? "700" : "400" }}>{THEME_LABEL[o.value]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={{ fontSize: 12, color: c.textMuted, paddingBottom: 8 }}>
+        {current === "system" ? "Automático segue o tema do celular." : `Sempre ${THEME_LABEL[current].toLowerCase()}, mesmo com o celular no outro tema.`}
+      </Text>
+    </Sheet>
+  );
+}
