@@ -131,7 +131,7 @@ word = 'faltam' if left >= 0 else 'passou'
 print(f\"{fmt(kcal)}%/%{fmt(g['kcal'])}%kcal C%{word}%{fmt(abs(left))}%g\")
 " "$(api /api/me | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['user']['settings']['mealSlots']))")"
 )
-tap "Diário"
+tap_last "Diário"   # o último é a aba (Ajustes tem a seção "Diário")
 wait_for "Hoje ▾"
 scroll_to "${LANCHE_CHIP//%/ }"
 wait_for "${LANCHE_HEADER//%/ }"
@@ -176,7 +176,7 @@ wait_for "Tema"
 tap "Desfazer" 8
 sleep 2
 [ "$(setting "next(m['name'] for m in s['mealSlots'] if m['id']=='lanche')")" = "Lanche" ] || fail "Banco: desfazer deveria voltar para Lanche."
-tap "Diário"
+tap_last "Diário"   # o último é a aba (Ajustes tem a seção "Diário")
 wait_for "Hoje ▾"
 check_alive "metas"
 
