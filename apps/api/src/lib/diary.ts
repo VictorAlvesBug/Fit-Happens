@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
-import type { DayNote, DiaryEntry } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, quickNutrients, type DayNote, type DiaryEntry, type QuickMacros } from "@fit-happens/shared";
 import { getVisibleFood } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
@@ -19,7 +19,7 @@ export async function listEntries(db: Db, userId: string, date: string): Promise
   return collections(db).diaryEntries.find({ ownerId: userId, date }).sort({ createdAt: 1 }).toArray();
 }
 
-export interface NewEntry {
+export interface NewFoodEntry {
   date: string;
   mealSlotId: string;
   type: "food";
@@ -28,9 +28,46 @@ export interface NewEntry {
   serving?: { name: string; quantity: number };
 }
 
-/** Lança um alimento. Nome e nutrientes são congelados no snapshot. */
+export interface NewQuickEntry {
+  date: string;
+  mealSlotId: string;
+  type: "quick";
+  name?: string;
+  carbs: number;
+  fat: number;
+  protein: number;
+  alcohol?: number;
+}
+
+export type NewEntry = NewFoodEntry | NewQuickEntry;
+
+/** Snapshot e campos fixos de uma adição rápida (grams = 100, per100g = totais). */
+function quickFields(name: string | undefined, macros: QuickMacros) {
+  return {
+    type: "quick" as const,
+    refId: "quick",
+    grams: 100,
+    quick: macros,
+    snapshot: { name: name?.trim() || QUICK_ADD_NAME, per100g: quickNutrients(macros) },
+  };
+}
+
+/** Lança um alimento ou uma adição rápida. Nome e nutrientes são congelados no snapshot. */
 export async function createEntry(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry> {
   await assertMealSlot(db, userId, input.mealSlotId);
+  if (input.type === "quick") {
+    const macros = { carbs: input.carbs, fat: input.fat, protein: input.protein, alcohol: input.alcohol ?? 0 };
+    const entry: DiaryEntry = {
+      _id: randomUUID(),
+      ownerId: userId,
+      date: input.date,
+      mealSlotId: input.mealSlotId,
+      ...quickFields(input.name, macros),
+      createdAt: new Date().toISOString(),
+    };
+    await collections(db).diaryEntries.insertOne(entry);
+    return entry;
+  }
   const food = await getVisibleFood(db, userId, input.refId);
   if (!food) throw new HttpError(404, "Alimento não encontrado");
   const entry: DiaryEntry = {
@@ -55,13 +92,46 @@ export interface EntryPatch {
   serving?: { name: string; quantity: number } | null;
   date?: string;
   mealSlotId?: string;
+  /** Só adição rápida: descrição e macros (as calorias são recalculadas). */
+  name?: string;
+  carbs?: number;
+  fat?: number;
+  protein?: number;
+  alcohol?: number;
 }
 
-/** Edita quantidade e/ou move o lançamento para outro dia/refeição. */
+const QUICK_KEYS = ["name", "carbs", "fat", "protein", "alcohol"] as const;
+
+/** Edita quantidade (ou os macros da adição rápida) e/ou move para outro dia/refeição. */
 export async function updateEntry(db: Db, userId: string, id: string, patch: EntryPatch): Promise<DiaryEntry> {
   if (patch.mealSlotId) await assertMealSlot(db, userId, patch.mealSlotId);
-  const { serving, ...rest } = patch;
+  const { serving, name, carbs, fat, protein, alcohol, ...rest } = patch;
   const update: { $set: Partial<DiaryEntry>; $unset?: { serving: "" } } = { $set: rest };
+
+  const touchesQuick = QUICK_KEYS.some((k) => patch[k] !== undefined);
+  const touchesQuantity = patch.grams !== undefined || serving !== undefined;
+  if (touchesQuick || touchesQuantity) {
+    const current = await collections(db).diaryEntries.findOne({ _id: id, ownerId: userId });
+    if (!current) throw new HttpError(404, "Lançamento não encontrado");
+    const isQuick = current.type === "quick";
+    if (touchesQuick && !isQuick) throw new HttpError(400, "Só a adição rápida tem macros editáveis");
+    if (touchesQuantity && isQuick) throw new HttpError(400, "Adição rápida não tem quantidade: edite os macros");
+    if (touchesQuick) {
+      const old = current.quick ?? { carbs: 0, fat: 0, protein: 0, alcohol: 0 };
+      const macros = {
+        carbs: carbs ?? old.carbs,
+        fat: fat ?? old.fat,
+        protein: protein ?? old.protein,
+        alcohol: alcohol ?? old.alcohol,
+      };
+      if (macros.carbs + macros.fat + macros.protein + macros.alcohol <= 0) {
+        throw new HttpError(400, "Informe pelo menos um macro");
+      }
+      const fields = quickFields(name !== undefined ? name : current.snapshot.name, macros);
+      update.$set.quick = fields.quick;
+      update.$set.snapshot = fields.snapshot;
+    }
+  }
   if (serving === null) update.$unset = { serving: "" };
   else if (serving) update.$set.serving = serving;
   if (Object.keys(update.$set).length === 0 && !update.$unset) throw new HttpError(400, "Nada para alterar");

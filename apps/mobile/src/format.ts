@@ -1,4 +1,4 @@
-import { scaleNutrients, type DiaryEntry, type Nutrients } from "@fit-happens/shared";
+import { scaleNutrients, type DiaryEntry, type Food, type Nutrients } from "@fit-happens/shared";
 
 export function toISODate(d: Date): string {
   const y = d.getFullYear();
@@ -37,8 +37,12 @@ export function parseQuantity(text: string): number | null {
 export const entryNutrients = (e: Pick<DiaryEntry, "grams" | "snapshot">): Nutrients =>
   scaleNutrients(e.snapshot.per100g, e.grams);
 
-/** "150 g" ou "2 fatia (60 g)". */
-export function quantityLabel(e: Pick<DiaryEntry, "grams" | "serving">): string {
+/** "150 g" ou "2 fatia (60 g)"; na adição rápida, os macros ("C 45 g · G 12 g · P 5 g"). */
+export function quantityLabel(e: Pick<DiaryEntry, "grams" | "serving"> & Partial<Pick<DiaryEntry, "quick">>): string {
+  if (e.quick) {
+    const q = e.quick;
+    return `C ${fmt(q.carbs)} g · G ${fmt(q.fat)} g · P ${fmt(q.protein)} g${q.alcohol ? ` · Álcool ${fmt(q.alcohol)} g` : ""}`;
+  }
   if (!e.serving) return `${fmt(e.grams)} g`;
   return `${fmt(e.serving.quantity, 2)} ${e.serving.name} (${fmt(e.grams)} g)`;
 }
@@ -64,4 +68,25 @@ export function dayName(iso: string): string {
   if (iso === addDays(today, -1)) return "Ontem";
   if (iso === addDays(today, 1)) return "Amanhã";
   return brDate(iso);
+}
+
+/** "@NomeSemEspacos": como os alimentos do usuário aparecem na busca. */
+export function userHandle(name: string): string {
+  const handle = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9_]/g, "");
+  return `@${handle || "voce"}`;
+}
+
+/** Macros em uma linha: "C 42 g · G 0,3 g · P 3,8 g". */
+export const macroLine = (n: { carbsTotal: number; fat: number; protein: number }) =>
+  `C ${fmt(n.carbsTotal)} g · G ${fmt(n.fat)} g · P ${fmt(n.protein)} g`;
+
+/** Origem do alimento na busca: "Nativo" (TACO), "@usuário" (do próprio usuário) etc. */
+export function foodOwner(food: Pick<Food, "source" | "ownerId">, user?: { _id: string; name: string } | null): { label: string; mine: boolean } {
+  if (food.ownerId && food.ownerId === user?._id) return { label: userHandle(user.name), mine: true };
+  if (food.source === "taco" || food.source === "tbca") return { label: "Nativo", mine: false };
+  if (food.source === "off") return { label: "Open Food Facts", mine: false };
+  return { label: "Comunidade", mine: false };
 }

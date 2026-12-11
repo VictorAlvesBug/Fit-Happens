@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
+import { QUICK_ADD_NAME } from "@fit-happens/shared";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
 import { CalendarSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
+import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
@@ -32,6 +34,11 @@ export default function EntryScreen() {
   const [value, setValue] = useState<QuantityValue | null>(
     entry ? { grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) } : null,
   );
+  // Adição rápida: edita os macros (e a descrição) em vez da quantidade.
+  const quickInitial: QuickValue | null = entry?.quick
+    ? { ...entry.quick, name: entry.snapshot.name === QUICK_ADD_NAME ? "" : entry.snapshot.name }
+    : null;
+  const [quick, setQuick] = useState<QuickValue | null>(quickInitial);
   const [date, setDate] = useState(entry?.date ?? "");
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const [sheet, setSheet] = useState<"actions" | "meal" | "day" | DestinationMode | null>(null);
@@ -51,9 +58,15 @@ export default function EntryScreen() {
   const mealName = (mid: string) => meals.find((m) => m.id === mid)?.name ?? "";
   // Porções vêm do alimento, se ele estiver no cache da busca; senão só a porção salva.
   const servings = cachedFood(entry.refId)?.servings ?? [];
-  const source = entry.refId.startsWith("taco:") ? "TACO" : "Meu alimento";
+  const isQuick = entry.type === "quick";
+  const source = isQuick ? "Adição rápida" : entry.refId.startsWith("taco:") ? "TACO" : "Meu alimento";
   const quantityChanged =
-    value != null && (value.grams !== entry.grams || JSON.stringify(value.serving) !== JSON.stringify(entry.serving));
+    !isQuick &&
+    value != null &&
+    (value.grams !== entry.grams || JSON.stringify(value.serving) !== JSON.stringify(entry.serving));
+  const quickChanged =
+    isQuick && quick != null && (["name", "carbs", "fat", "protein", "alcohol"] as const).some((k) => quick[k] !== quickInitial?.[k]);
+  const invalid = isQuick ? !quick : !value;
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
 
   const run = async (action: () => Promise<unknown>, close = true) => {
@@ -73,6 +86,7 @@ export default function EntryScreen() {
     run(() =>
       update(entry._id, {
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
+        ...(quickChanged ? quick! : {}),
         ...(placeChanged ? { date, mealSlotId: meal } : {}),
       }),
     );
@@ -135,12 +149,16 @@ export default function EntryScreen() {
               </Pressable>
             </View>
 
-            <QuantityEditor
-              per100g={entry.snapshot.per100g}
-              servings={servings}
-              initial={{ grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
-              onChange={setValue}
-            />
+            {isQuick ? (
+              <QuickEditor initial={quickInitial ?? undefined} onChange={setQuick} />
+            ) : (
+              <QuantityEditor
+                per100g={entry.snapshot.per100g}
+                servings={servings}
+                initial={{ grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
+                onChange={setValue}
+              />
+            )}
 
             <Text style={s.label}>Refeição e dia</Text>
             <View style={s.placeRow}>
@@ -151,7 +169,7 @@ export default function EntryScreen() {
             <Text style={s.hint}>Trocar aqui edita o lançamento. Para copiar, use o ⋯.</Text>
 
             {error && <Text style={s.error}>{error}</Text>}
-            <Button label="Salvar" onPress={save} disabled={!value || (!quantityChanged && !placeChanged)} busy={busy} />
+            <Button label="Salvar" onPress={save} disabled={invalid || (!quantityChanged && !quickChanged && !placeChanged)} busy={busy} />
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

@@ -146,13 +146,14 @@ check_alive "abrir"
 
 echo "== 2. Busca e lança 150 g de arroz no café da manhã"
 tap "Adicionar em Café da manhã"
-wait_for "Adicionar alimento"
-adb shell input text "arroz%stipo%s1"
+wait_for "Adicionar ao"
+adb shell input text "arroz%stipo%s1"   # o campo de busca já abre com o foco
 tap "Arroz, tipo 1, cozido" 30
-wait_for "Quantidade"
+wait_for "Gramas"
 type_into "Campo de quantidade" "150"
-wait_for "192"     # 128 kcal/100 g × 1,5
+wait_for "192 kcal"     # 128 kcal/100 g × 1,5
 shot quantidade
+hide_keyboard
 tap "Adicionar"
 wait_for "Arroz, tipo 1, cozido · 150 g"
 wait_for "192 kcal"
@@ -242,9 +243,8 @@ tap "Adicionar em Café da manhã"
 wait_for "Recentes"
 wait_for "Arroz, tipo 1, cozido"
 shot recentes
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-adb shell input keyevent KEYCODE_BACK
+hide_keyboard
+tap "Voltar"
 wait_for "Café da manhã"
 
 echo "== 11. Calendário: vai para ontem e copia as refeições de hoje"

@@ -54,8 +54,16 @@ function Routes() {
       >
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="add" options={{ title: "Adicionar alimento" }} />
-          <Stack.Screen name="quantity" options={{ title: "Quantidade" }} />
+          <Stack.Screen name="add" options={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }} />
+          <Stack.Screen
+            name="quantity"
+            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}
+          />
+          <Stack.Screen
+            name="quick"
+            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}
+          />
+          <Stack.Screen name="scan" options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen
             name="entry/[id]"
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}

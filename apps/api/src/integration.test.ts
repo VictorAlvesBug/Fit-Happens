@@ -355,4 +355,113 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await note({ date: "2026-12-10", text: "x".repeat(4001) })).status, 400);
     assert.equal((await routes.note.PUT(json({ date: "2026-12-10", text: "x" }, undefined, "PUT"))).status, 401);
   });
+
+  // ----- Entrega 3: adição rápida, "Meus Alimentos", contagem e última quantidade -----
+
+  type QuickEntry = Entry & { type: string; quick?: { carbs: number; fat: number; protein: number; alcohol: number }; snapshot: { name: string; per100g: { kcal: number; carbsTotal: number; fat: number; protein: number } } };
+
+  test("adição rápida: calcula as calorias, valida, edita macros e não aceita quantidade", async () => {
+    const { token } = await login("google-rapida", "rapida@example.com");
+    const other = await login("google-rapida-2", "rapida2@example.com");
+    const post = (body: unknown) => routes.diary.POST(json(body, token));
+
+    let r = await post({ date: "2026-12-10", mealSlotId: "lanche", type: "quick", carbs: 10, fat: 5, protein: 20, alcohol: 2 });
+    assert.equal(r.status, 201, await r.clone().text());
+    const { entry } = (await r.json()) as { entry: QuickEntry };
+    assert.equal(entry.type, "quick");
+    assert.equal(entry.snapshot.name, "Adição rápida");
+    assert.equal(entry.grams, 100);
+    // 4×10 + 9×5 + 4×20 + 7×2
+    assert.equal(entry.snapshot.per100g.kcal, 179);
+    assert.deepEqual(entry.quick, { carbs: 10, fat: 5, protein: 20, alcohol: 2 });
+
+    r = await post({ date: "2026-12-10", mealSlotId: "lanche", type: "quick", name: "  Bolo da festa ", carbs: 45, fat: 12, protein: 5 });
+    assert.equal(r.status, 201, await r.clone().text());
+    const named = ((await r.json()) as { entry: QuickEntry }).entry;
+    assert.equal(named.snapshot.name, "Bolo da festa");
+    assert.equal(named.snapshot.per100g.kcal, 308);
+    assert.equal(named.quick?.alcohol, 0);
+
+    // Validações: sem macros, negativos, calorias enviadas, refeição inexistente.
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "lanche", type: "quick", carbs: 0, fat: 0, protein: 0 })).status, 400);
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "lanche", type: "quick", carbs: -1, fat: 0, protein: 5 })).status, 400);
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "lanche", type: "quick", carbs: 1, fat: 0, protein: 5, kcal: 999 })).status, 400);
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "nao-existe", type: "quick", carbs: 1, fat: 0, protein: 5 })).status, 400);
+    assert.equal((await post({ date: "2026-12-10", mealSlotId: "lanche", type: "quick", refId: "taco:3", grams: 100 })).status, 400);
+
+    // Aparece no diário do dia e não entra nos recentes da busca.
+    const day = await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-10"));
+    const entries = ((await day.json()) as { entries: QuickEntry[] }).entries;
+    assert.deepEqual(entries.map((e) => e._id), [entry._id, named._id]);
+    assert.deepEqual((await search(token, "")).foods, []);
+
+    // Editar macros recalcula as calorias; nome vazio volta ao padrão.
+    const patch = (id: string, body: unknown, t = token) => routes.entry.PATCH(json(body, t, "PATCH"), idParams(id));
+    r = await patch(entry._id, { protein: 25, name: "Lanche da tarde" });
+    assert.equal(r.status, 200, await r.clone().text());
+    let updated = ((await r.json()) as { entry: QuickEntry }).entry;
+    assert.equal(updated.snapshot.per100g.kcal, 199);
+    assert.equal(updated.snapshot.per100g.protein, 25);
+    assert.equal(updated.snapshot.name, "Lanche da tarde");
+    assert.deepEqual(updated.quick, { carbs: 10, fat: 5, protein: 25, alcohol: 2 });
+    r = await patch(entry._id, { name: "", alcohol: 0, mealSlotId: "jantar" });
+    updated = ((await r.json()) as { entry: QuickEntry }).entry;
+    assert.deepEqual([updated.snapshot.name, updated.snapshot.per100g.kcal, updated.mealSlotId], ["Adição rápida", 185, "jantar"]);
+
+    // Quantidade não vale para a adição rápida, e macros não valem para alimento.
+    assert.equal((await patch(entry._id, { grams: 50 })).status, 400);
+    assert.equal((await patch(entry._id, { carbs: 0, fat: 0, protein: 0 })).status, 400);
+    assert.equal((await patch(entry._id, { protein: 1 }, other.token)).status, 404);
+    r = await post({ date: "2026-12-10", mealSlotId: "lanche", refId: "taco:3", grams: 100 });
+    const food = ((await r.json()) as { entry: QuickEntry }).entry;
+    assert.equal((await patch(food._id, { carbs: 10 })).status, 400);
+
+    // Copiar mantém os macros.
+    r = await routes.copy.POST(json({ ids: [named._id], date: "2026-12-11", mealSlotId: "cafe" }, token));
+    const [copy] = ((await r.json()) as { entries: QuickEntry[] }).entries;
+    assert.deepEqual([copy!.type, copy!.snapshot.per100g.kcal, copy!.quick?.carbs], ["quick", 308, 45]);
+  });
+
+  test("busca: Meus Alimentos, total de resultados e última quantidade nos recentes", async () => {
+    const { token, user } = await login("google-meus", "meus@example.com");
+    const other = await login("google-meus-2", "meus2@example.com");
+    const mine = async (q: string, t = token) => {
+      const res = await routes.search.GET(get(t, `http://test/api/foods/search?mine=1&q=${encodeURIComponent(q)}`));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { foods: { _id: string; name: string }[] }).foods;
+    };
+    assert.deepEqual(await mine(""), []);
+
+    const foods = db.collections(await db.getDb()).foods;
+    const now = new Date().toISOString();
+    const base = { visibility: "private" as const, source: "user" as const, servings: [{ name: "scoop", grams: 30 }], per100g: { kcal: 400, carbsTotal: 10, fiber: 0, fat: 7, protein: 73 }, verified: false, createdAt: now, updatedAt: now };
+    await foods.insertOne({ ...base, _id: "whey-meu", ownerId: user._id, name: "Whey protein baunilha" });
+    await foods.insertOne({ ...base, _id: "aveia-minha", ownerId: user._id, name: "Aveia da casa" });
+    await foods.insertOne({ ...base, _id: "whey-alheio", ownerId: other.user._id, name: "Whey protein chocolate" });
+
+    assert.deepEqual((await mine("")).map((f) => f._id), ["aveia-minha", "whey-meu"]);
+    assert.deepEqual((await mine("whey")).map((f) => f._id), ["whey-meu"]);
+    assert.deepEqual((await mine("arroz")).map((f) => f._id), []);
+    assert.deepEqual((await mine("", other.token)).map((f) => f._id), ["whey-alheio"]);
+
+    // Total: quantos acharia (para "Com menos palavras").
+    const res = await routes.search.GET(get(token, "http://test/api/foods/search?q=arroz&limit=1"));
+    const body = (await res.json()) as { foods: unknown[]; total: number };
+    assert.equal(body.foods.length, 1);
+    assert.ok(body.total > 1, String(body.total));
+    const none = (await (await routes.search.GET(get(token, "http://test/api/foods/search?q=arroz%20xyzw"))).json()) as { foods: unknown[]; total: number };
+    assert.deepEqual([none.foods.length, none.total], [0, 0]);
+
+    // Recentes trazem a última quantidade usada de cada alimento.
+    await routes.diary.POST(json({ date: "2026-12-10", mealSlotId: "cafe", refId: "whey-meu", grams: 30, serving: { name: "scoop", quantity: 1 } }, token));
+    await routes.diary.POST(json({ date: "2026-12-11", mealSlotId: "cafe", refId: "whey-meu", grams: 60, serving: { name: "scoop", quantity: 2 } }, token));
+    await routes.diary.POST(json({ date: "2026-12-11", mealSlotId: "cafe", refId: "taco:3", grams: 150 }, token));
+    const recent = (await (await routes.search.GET(get(token, "http://test/api/foods/search"))).json()) as {
+      foods: { _id: string }[];
+      lastUsed: Record<string, { grams: number; serving?: { name: string; quantity: number } }>;
+    };
+    assert.deepEqual(recent.foods.map((f) => f._id), ["taco:3", "whey-meu"]);
+    assert.deepEqual(recent.lastUsed["whey-meu"], { grams: 60, serving: { name: "scoop", quantity: 2 } });
+    assert.deepEqual(recent.lastUsed["taco:3"], { grams: 150 });
+  });
 });

@@ -3,6 +3,7 @@ import type {
   GoalsConfig,
   MacroGoals,
   Nutrients,
+  QuickMacros,
   Recipe,
   Weekday,
 } from "./types.ts";
@@ -98,6 +99,19 @@ export function displayCarbs(
 export function estimateKcal(n: Nutrients): number {
   const fiber = n.fiber ?? 0;
   return 4 * n.protein + 9 * n.fat + 4 * (n.carbsTotal - fiber) + 2 * fiber;
+}
+
+/** Nome padrão do lançamento de adição rápida sem descrição. */
+export const QUICK_ADD_NAME = "Adição rápida";
+
+/** Calorias de uma adição rápida: 4 kcal/g carboidratos e proteínas, 9 gorduras, 7 álcool. */
+export function quickKcal(m: QuickMacros): number {
+  return round(4 * m.carbs + 9 * m.fat + 4 * m.protein + 7 * m.alcohol, 1);
+}
+
+/** Nutrientes (totais) de uma adição rápida. */
+export function quickNutrients(m: QuickMacros): Nutrients {
+  return { kcal: quickKcal(m), carbsTotal: m.carbs, fiber: null, fat: m.fat, protein: m.protein };
 }
 
 /** true se as calorias divergem dos macros além da tolerância (padrão 15%). */

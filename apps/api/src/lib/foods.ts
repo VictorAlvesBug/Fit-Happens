@@ -45,32 +45,68 @@ export function rankFoods<T extends Pick<Food, "name" | "ownerId">>(foods: T[], 
   return [...foods].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name, "pt-BR"));
 }
 
-/** Busca por nome/marca: todos os termos precisam aparecer (no começo de alguma palavra). */
-export async function searchFoods(db: Db, userId: string, query: string, limit = 30): Promise<Food[]> {
+/** Filtro de busca: todos os termos precisam aparecer (no começo de alguma palavra do nome ou da marca). */
+function searchFilter(base: Filter<Food>, query: string): Filter<Food> | null {
   const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 6);
-  if (terms.length === 0) return [];
-  const filter: Filter<Food> = {
+  if (terms.length === 0) return null;
+  return {
     $and: [
-      visibleTo(userId),
+      base,
       ...terms.map((t) => {
         const re = termRegex(t);
         return { $or: [{ name: re }, { brand: re }] } as Filter<Food>;
       }),
     ],
   };
+}
+
+/** Busca por nome/marca nos alimentos visíveis ao usuário. */
+export async function searchFoods(db: Db, userId: string, query: string, limit = 30): Promise<Food[]> {
+  const filter = searchFilter(visibleTo(userId), query);
+  if (!filter) return [];
   const found = await collections(db).foods.find(filter).limit(300).toArray();
   return rankFoods(found, query, userId).slice(0, limit);
 }
 
-/** Alimentos lançados recentemente pelo usuário (sem repetir), do mais recente ao mais antigo. */
-export async function recentFoods(db: Db, userId: string, limit = 20): Promise<Food[]> {
+/** Quantos alimentos a busca acharia (até `cap`), para sugerir buscas com menos palavras. */
+export async function countFoods(db: Db, userId: string, query: string, cap = 1000): Promise<number> {
+  const filter = searchFilter(visibleTo(userId), query);
+  if (!filter) return 0;
+  return collections(db).foods.countDocuments(filter, { limit: cap });
+}
+
+/** Alimentos do próprio usuário (aba "Meus Alimentos"), filtrados por `query` se houver. */
+export async function myFoods(db: Db, userId: string, query: string, limit = 50): Promise<Food[]> {
+  const mine: Filter<Food> = { ownerId: userId };
+  const filter = searchFilter(mine, query) ?? mine;
+  const found = await collections(db).foods.find(filter).limit(500).toArray();
+  return query.trim()
+    ? rankFoods(found, query, userId).slice(0, limit)
+    : found.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).slice(0, limit);
+}
+
+/** Última quantidade usada de um alimento (para a quantidade abrir já preenchida). */
+export interface LastUsed {
+  grams: number;
+  serving?: { name: string; quantity: number };
+}
+
+/**
+ * Alimentos lançados recentemente pelo usuário (sem repetir), do mais recente ao
+ * mais antigo, com a última quantidade lançada de cada um.
+ */
+export async function recentFoods(
+  db: Db,
+  userId: string,
+  limit = 20,
+): Promise<{ foods: Food[]; lastUsed: Record<string, LastUsed> }> {
   const c = collections(db);
   const recent = await c.diaryEntries
-    .aggregate<{ _id: string }>([
+    .aggregate<{ _id: string; grams: number; serving?: LastUsed["serving"] | null }>([
       { $match: { ownerId: userId, type: "food" } },
       { $sort: { createdAt: -1 } },
       { $limit: 300 },
-      { $group: { _id: "$refId", last: { $first: "$createdAt" } } },
+      { $group: { _id: "$refId", last: { $first: "$createdAt" }, grams: { $first: "$grams" }, serving: { $first: "$serving" } } },
       { $sort: { last: -1 } },
       { $limit: limit },
     ])
@@ -78,7 +114,9 @@ export async function recentFoods(db: Db, userId: string, limit = 20): Promise<F
   const ids = recent.map((r) => r._id);
   const foods = await c.foods.find({ $and: [{ _id: { $in: ids } }, visibleTo(userId)] }).toArray();
   const byId = new Map(foods.map((f) => [f._id, f]));
-  return ids.map((id) => byId.get(id)).filter((f): f is Food => !!f);
+  const lastUsed: Record<string, LastUsed> = {};
+  for (const r of recent) lastUsed[r._id] = { grams: r.grams, ...(r.serving ? { serving: r.serving } : {}) };
+  return { foods: ids.map((id) => byId.get(id)).filter((f): f is Food => !!f), lastUsed };
 }
 
 export async function getVisibleFood(db: Db, userId: string, foodId: string): Promise<Food | null> {

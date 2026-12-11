@@ -1,0 +1,144 @@
+# Entrega 3: abas da busca, busca sem resultado, adição rápida (lançar, editar,
+# excluir), lançar em outro dia pelo seletor do topo e abrir/fechar a câmera.
+# Começa e termina no Diário de hoje. Confere valores pela API, não pelo total do dia.
+
+TOMORROW="$(python3 -c "import datetime; print(datetime.date.fromisoformat('$TODAY') + datetime.timedelta(days=1))")"
+
+# Volta ao topo do Diário (os botões "Adicionar em" ficam abaixo da dobra se a tela rolou).
+diary_top() {
+  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
+  sleep 1
+}
+
+# Lançamentos de adição rápida num dia: "refeição:kcal:nome" separados por espaço.
+quick_entries() {
+  api "/api/diary?date=$1" | python3 -c "
+import json, sys
+es = [e for e in json.load(sys.stdin)['entries'] if e.get('type') == 'quick']
+print(' '.join('%s:%g:%s' % (e['mealSlotId'], e['snapshot']['per100g']['kcal'], e['snapshot']['name'].replace(' ', '_')) for e in es))"
+}
+
+echo "-- abas da busca"
+diary_top
+tap "Adicionar em Café da manhã"
+wait_for "Adicionar ao"
+hide_keyboard
+wait_for "Arroz, tipo 1, cozido"   # recentes: o arroz lançado no teste principal
+wait_for "Nativo"
+tap "Meus Alimentos"
+wait_for "Você ainda não tem alimentos próprios. Criar alimento chega na entrega 4."
+tap "Minhas Receitas"
+wait_for "Chega na entrega 4"
+shot busca-receitas
+tap "Recentes"
+wait_for "Arroz, tipo 1, cozido"
+
+echo "-- busca sem resultado e sugestão com menos palavras"
+tap "Buscar alimento"
+adb shell input text "arroz%sxyzw"
+wait_for 'Nada encontrado para "arroz xyzw"' 30
+wait_for "Com menos palavras"
+wait_for "Fotografar a tabela nutricional"
+hide_keyboard
+shot busca-vazia
+tap "Buscar só arroz"
+wait_for "Arroz, tipo 1, cozido" 30
+tap "Limpar busca"
+tap "Buscar alimento"
+adb shell input text "arroz%sxyzw"
+wait_for 'Nada encontrado para "arroz xyzw"' 30
+hide_keyboard
+
+echo "-- adição rápida (kcal calculada, com álcool)"
+tap "Só os macros, sem cadastrar nada"
+wait_for "Calorias"
+type_into "Descrição" "Bolo%sda%sfesta"
+type_into "Carboidratos em gramas" "10"
+type_into "Gorduras em gramas" "5"
+type_into "Proteínas em gramas" "20"
+hide_keyboard
+tap "+ Álcool (g)"
+type_into "Álcool em gramas" "2"
+hide_keyboard
+wait_for "179 kcal"   # 4×10 + 9×5 + 4×20 + 7×2
+shot adicao-rapida
+scroll_to "Adicionar"
+tap "Adicionar"
+wait_for "Bolo da festa · C 10 g · G 5 g · P 20 g · Álcool 2 g"
+q="$(quick_entries "$TODAY")"
+[ "$q" = "cafe:179:Bolo_da_festa" ] || fail "Banco: adição rápida esperada cafe:179:Bolo_da_festa, veio '$q'."
+
+echo "-- edita os macros da adição rápida no painel do item"
+tap "Bolo da festa · C 10 g · G 5 g · P 20 g · Álcool 2 g"
+wait_for "Proteínas em gramas"
+type_into "Proteínas em gramas" "25"
+hide_keyboard
+wait_for "199 kcal"
+shot editar-rapida
+scroll_to "Salvar"
+tap "Salvar"
+wait_for "Bolo da festa · C 10 g · G 5 g · P 25 g · Álcool 2 g"
+q="$(quick_entries "$TODAY")"
+[ "$q" = "cafe:199:Bolo_da_festa" ] || fail "Banco: esperado cafe:199:Bolo_da_festa, veio '$q'."
+
+echo "-- exclui a adição rápida"
+tap "Bolo da festa · C 10 g · G 5 g · P 25 g · Álcool 2 g"
+tap "Mais ações"
+tap "Excluir"
+wait_gone "Bolo da festa · C 10 g · G 5 g · P 25 g · Álcool 2 g"
+q="$(quick_entries "$TODAY")"
+[ -z "$q" ] || fail "Banco: adição rápida deveria ter sido excluída, veio '$q'."
+
+echo "-- lança no jantar de amanhã pelo seletor do topo da busca"
+diary_top
+tap "Adicionar em Café da manhã"
+wait_for "Adicionar ao"
+hide_keyboard
+tap "Café da manhã ▾"
+tap "Jantar"
+wait_for "Jantar ▾"
+tap "Hoje ▾"
+tap "Amanhã"
+tap "Usar este dia"
+wait_for "Amanhã ▾"
+shot busca-amanha
+tap "Buscar alimento"
+adb shell input text "arroz%stipo%s1"
+tap "Arroz, tipo 1, cozido" 30
+wait_for "Gramas"
+type_into "Campo de quantidade" "50"
+hide_keyboard
+wait_for "64 kcal"
+tap "Adicionar"
+wait_for "Hoje ▾"
+got="$(api "/api/diary?date=$TOMORROW" | python3 -c "import json,sys; print(' '.join(e['mealSlotId']+':'+str(e['grams']) for e in json.load(sys.stdin)['entries']))")"
+[ "$got" = "jantar:50" ] || fail "Banco: amanhã esperado jantar:50, veio '$got'."
+n="$(count_entries)"
+[ "$n" = "1" ] || fail "Banco: hoje deveria continuar com 1 lançamento, veio $n."
+
+echo "-- confere amanhã no Diário, apaga e volta para hoje"
+tap "Próximo dia"
+wait_for "Amanhã ▾"
+wait_for "Arroz, tipo 1, cozido · 50 g"
+shot diario-amanha
+tap "Arroz, tipo 1, cozido · 50 g"
+tap "Mais ações"
+tap "Excluir"
+wait_gone "Arroz, tipo 1, cozido · 50 g"
+tap "Dia anterior"
+wait_for "Hoje ▾"
+
+echo "-- câmera: abre e fecha"
+adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
+diary_top
+tap "Adicionar em Café da manhã"
+wait_for "Adicionar ao"
+hide_keyboard
+tap "Escanear código de barras"
+wait_for "Aponte para o código de barras" 30
+shot camera
+tap "Fechar"
+wait_for "Adicionar ao"
+tap "Voltar"
+wait_for "Café da manhã"
+wait_for "Hoje ▾"

@@ -51,7 +51,7 @@ const grams = z.number().positive().max(10000);
 const serving = z.object({ name: z.string().trim().min(1).max(60), quantity: z.number().positive().max(1000) }).strict();
 const id = z.string().min(1).max(100);
 
-export const newEntry = z
+const foodEntry = z
   .object({
     date: isoDate,
     mealSlotId: id,
@@ -62,8 +62,42 @@ export const newEntry = z
   })
   .strict();
 
+/** Gramas de um macro na adição rápida. */
+const macroGrams = z.number().min(0).max(2000);
+const quickName = z.string().trim().max(80);
+const hasSomeMacro = (m: { carbs?: number; fat?: number; protein?: number; alcohol?: number }) =>
+  (m.carbs ?? 0) + (m.fat ?? 0) + (m.protein ?? 0) + (m.alcohol ?? 0) > 0;
+
+/** Adição rápida: só macros (as calorias são calculadas, nunca enviadas). */
+const quickEntry = z
+  .object({
+    date: isoDate,
+    mealSlotId: id,
+    type: z.literal("quick"),
+    name: quickName.optional(),
+    carbs: macroGrams,
+    fat: macroGrams,
+    protein: macroGrams,
+    alcohol: macroGrams.optional(),
+  })
+  .strict()
+  .refine(hasSomeMacro, "Informe pelo menos um macro");
+
+export const newEntry = z.union([foodEntry, quickEntry]);
+
 export const entryPatch = z
-  .object({ grams, serving: serving.nullable(), date: isoDate, mealSlotId: id })
+  .object({
+    grams,
+    serving: serving.nullable(),
+    date: isoDate,
+    mealSlotId: id,
+    // Só para adição rápida:
+    name: quickName,
+    carbs: macroGrams,
+    fat: macroGrams,
+    protein: macroGrams,
+    alcohol: macroGrams,
+  })
   .partial()
   .strict();
 
