@@ -119,12 +119,14 @@ n="$(count_entries)"
 echo "-- confere amanhã no Diário, apaga e volta para hoje"
 tap "Próximo dia"
 wait_for "Amanhã ▾"
-wait_for "Arroz, tipo 1, cozido · 50 g"
+wait_for "64 kcal"
+scroll_to "Arroz, tipo 1, cozido · 50 g"
 shot diario-amanha
 tap "Arroz, tipo 1, cozido · 50 g"
 tap "Mais ações"
 tap "Excluir"
 wait_gone "Arroz, tipo 1, cozido · 50 g"
+diary_top
 tap "Dia anterior"
 wait_for "Hoje ▾"
 
