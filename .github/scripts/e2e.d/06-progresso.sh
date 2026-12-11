@@ -29,6 +29,32 @@ p6_top() {
   sleep 1
 }
 
+# Toca na linha do gráfico: o menor nó com essa descrição (find_node pegava um nó
+# da tela inteira com a mesma descrição, no centro da tela).
+p6_tap_row() {
+  local pos
+  find_node "$1" >/dev/null || true
+  pos="$(python3 - "$OUT/tela.xml" "$1" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+label = sys.argv[2].casefold()
+best = None
+for n in ET.parse(sys.argv[1]).iter("node"):
+    if label in (n.get("text", "").casefold(), n.get("content-desc", "").casefold()):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "")))
+        print(f"  nó {n.get('class')} [{x1},{y1}][{x2},{y2}]", file=sys.stderr)
+        area = (x2 - x1) * (y2 - y1)
+        if area > 0 and (best is None or area < best[0]):
+            best = (area, (x1 + x2) // 2, (y1 + y2) // 2)
+if best:
+    print(best[1], best[2])
+PY
+)"
+  [ -n "$pos" ] || fail "Linha \"$1\" não está na tela."
+  adb shell input tap $pos
+  sleep 2
+}
+
 P6_YESTERDAY="$(p6_date -1)"
 P6_MONDAY="$(p6_monday)"
 P6_SUNDAY="$(python3 -c "import datetime as d; print(d.date.fromisoformat('$P6_MONDAY') + d.timedelta(days=6))")"
@@ -53,11 +79,7 @@ echo "-- Toca na segunda-feira e vê o card do dia"
 p6_top
 sleep 2   # deixa a rolagem parar: o 1º toque numa lista ainda rolando só a para
 for p6_try in 1 2 3; do
-  echo "toque $p6_try em $(find_node "$(p6_label "$P6_MONDAY")") (tela ${SCREEN_W}x${SCREEN_H})"
-  grep -o '<node [^>]*\(Seg\|selected="true"\)[^>]*>' "$OUT/tela.xml" | sed -E 's/(package|resource-id|class|checkable|checked|clickable|enabled|focusable|focused|scrollable|long-clickable|password|index)="[^"]*" //g' | head -8
-  tap "$(p6_label "$P6_MONDAY")"
-  sleep 1
-  shot toque-segunda-$p6_try
+  p6_tap_row "$(p6_label "$P6_MONDAY")"
   find_node "$(p6_label "$P6_MONDAY" ano)" >/dev/null && break
 done
 scroll_to "$(p6_label "$P6_MONDAY" ano)"
