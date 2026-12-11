@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   goalsForDate,
@@ -72,12 +72,24 @@ export default function DiaryScreen() {
   const [busy, setBusy] = useState(false);
 
   // Carrega o dia visível e os vizinhos (para o arrastar já mostrar os dados).
+  // O dia visível sempre vem de novo da API, em segundo plano: assim aparece o
+  // que foi lançado por outro aparelho ou por outra tela.
   useEffect(() => {
     for (const offset of [0, -1, 1]) {
       const d = days[index + offset];
-      if (d) void load(d);
+      if (d) void load(d, offset === 0);
     }
   }, [index, days, load]);
+  const visibleRef = useRef(date);
+  visibleRef.current = date;
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      // Ao voltar para a aba (o primeiro foco já é coberto pelo efeito acima).
+      if (focusedOnce.current) void load(visibleRef.current, true);
+      focusedOnce.current = true;
+    }, [load]),
+  );
   useEffect(() => {
     if (copyFrom) void load(copyFrom);
   }, [copyFrom, load]);
