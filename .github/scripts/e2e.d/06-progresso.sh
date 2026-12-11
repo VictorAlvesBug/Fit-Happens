@@ -22,6 +22,13 @@ f = lambda v: '{:,}'.format(int(Decimal(str(v)).quantize(Decimal(1), ROUND_HALF_
 print('Nada lançado neste dia.' if r['daysLogged'] == 0 else f\"Consumido: {f(r['avg']['kcal'])} / {f(r['goals']['kcal'])} kcal\")"
 }
 
+# Volta ao topo da lista (o card do dia fica abaixo do gráfico).
+p6_top() {
+  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 4 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 9 / 10)) 300
+  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 4 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 9 / 10)) 300
+  sleep 1
+}
+
 P6_YESTERDAY="$(p6_date -1)"
 P6_MONDAY="$(p6_monday)"
 P6_SUNDAY="$(python3 -c "import datetime as d; print(d.date.fromisoformat('$P6_MONDAY') + d.timedelta(days=6))")"
@@ -30,26 +37,28 @@ echo "-- Progresso: linhas da semana (seg a dom) e card de hoje"
 tap "Progresso"
 wait_for "Calorias e macros"
 wait_for "$(p6_label "$P6_MONDAY")" 30
-wait_for "$(p6_label "$P6_SUNDAY")"
-wait_for "$(p6_label "$TODAY" ano)"
-wait_for "$(p6_card "$TODAY")"
+scroll_to "$(p6_label "$P6_SUNDAY")"
+scroll_to "$(p6_label "$TODAY" ano)"
+scroll_to "$(p6_card "$TODAY")"
 shot progresso-semana
 
 echo "-- ‹ › anda um dia (mesmo trocando de semana)"
 tap "Dia anterior"
-wait_for "$(p6_label "$P6_YESTERDAY" ano)"
-wait_for "$(p6_card "$P6_YESTERDAY")"
+scroll_to "$(p6_label "$P6_YESTERDAY" ano)"
+scroll_to "$(p6_card "$P6_YESTERDAY")"
 tap "Próximo dia"
-wait_for "$(p6_label "$TODAY" ano)"
+scroll_to "$(p6_label "$TODAY" ano)"
 
 echo "-- Toca na segunda-feira e vê o card do dia"
+p6_top
 tap "$(p6_label "$P6_MONDAY")"
-wait_for "$(p6_label "$P6_MONDAY" ano)"
-wait_for "$(p6_card "$P6_MONDAY")"
+scroll_to "$(p6_label "$P6_MONDAY" ano)"
+scroll_to "$(p6_card "$P6_MONDAY")"
 shot progresso-dia
 
 echo "-- Micronutrientes"
 tap "Micronutrientes"
+p6_top
 wait_for "Seg–Dom"
 wait_for "Média"
 shot progresso-micro
@@ -60,12 +69,13 @@ wait_for "Período"
 tap "Últimos 3 meses"
 wait_for "Semanas"
 tap "Calorias e macros"
-wait_for "Semana de $(python3 -c "import datetime as d; print(d.date.fromisoformat('$P6_MONDAY').strftime('%d/%m'))")"
+scroll_to "Semana de $(python3 -c "import datetime as d; print(d.date.fromisoformat('$P6_MONDAY').strftime('%d/%m'))")"
 shot progresso-3-meses
 
 echo "-- Volta para a semana e para o Diário"
 tap "Escolher período"
 tap "Semana"
+p6_top
 wait_for "$(p6_label "$P6_MONDAY")"
 tap "Diário"
 wait_for "Café da manhã"
