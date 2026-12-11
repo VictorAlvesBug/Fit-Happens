@@ -22,17 +22,19 @@ swipe_up() {
 # Como tap, mas no ÚLTIMO elemento com o texto: telas da pilha que ficam por baixo
 # continuam na árvore do uiautomator, e a de cima vem depois delas.
 tap_last() {
-  local pos
+  local pos pick="${2:-last}"
   wait_for "$1"
-  pos="$(python3 - "$OUT/tela.xml" "$1" "$SCREEN_W" <<'PY'
+  pos="$(python3 - "$OUT/tela.xml" "$1" "$SCREEN_W" "$pick" <<'PY'
 import re, sys
 import xml.etree.ElementTree as ET
-label, width, last = sys.argv[2].casefold(), int(sys.argv[3]), None
+label, width, last, best_y = sys.argv[2].casefold(), int(sys.argv[3]), None, -1
+lowest = sys.argv[4] == "lowest"
 for node in ET.parse(sys.argv[1]).iter("node"):
     if label in (node.get("text", "").casefold(), node.get("content-desc", "").casefold()):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
         # Ignora o que está cortado pela borda da área rolável (menos de 20 px à mostra).
-        if 0 < (x1 + x2) // 2 < width and x2 > x1 and y2 - y1 >= 20:
+        if 0 < (x1 + x2) // 2 < width and x2 > x1 and y2 - y1 >= 20 and (not lowest or y1 > best_y):
+            best_y = y1
             last = f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
             print("  achado:", node.get("class"), node.get("bounds"), file=sys.stderr)
 print(last or "")
@@ -131,7 +133,7 @@ word = 'faltam' if left >= 0 else 'passou'
 print(f\"{fmt(kcal)}%/%{fmt(g['kcal'])}%kcal C%{word}%{fmt(abs(left))}%g\")
 " "$(api /api/me | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['user']['settings']['mealSlots']))")"
 )
-tap_last "Diário"   # o último é a aba (Ajustes tem a seção "Diário")
+tap_last "Diário" lowest   # a aba, no pé da tela (Ajustes também tem a seção "Diário")
 wait_for "Hoje ▾"
 scroll_to "${LANCHE_CHIP//%/ }"
 wait_for "${LANCHE_HEADER//%/ }"
@@ -176,7 +178,7 @@ wait_for "Tema"
 tap "Desfazer" 8
 sleep 2
 [ "$(setting "next(m['name'] for m in s['mealSlots'] if m['id']=='lanche')")" = "Lanche" ] || fail "Banco: desfazer deveria voltar para Lanche."
-tap_last "Diário"   # o último é a aba (Ajustes tem a seção "Diário")
+tap_last "Diário" lowest   # a aba, no pé da tela (Ajustes também tem a seção "Diário")
 wait_for "Hoje ▾"
 check_alive "metas"
 
