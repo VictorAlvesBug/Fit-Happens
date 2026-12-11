@@ -16,6 +16,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/android-apk.yml"
       - ".github/scripts/*-android.sh"
+      - ".github/scripts/e2e.d/**"
   workflow_dispatch:
 
 concurrency:
