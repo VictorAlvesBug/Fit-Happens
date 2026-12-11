@@ -76,6 +76,8 @@ wait_for "2.400 kcal"
 
 echo "-- 5.4 Liga metas por refeição e confere \"faltam\" no Diário"
 tap "Metas do dia"
+wait_for "Salvar metas"
+sleep 2   # espera a animação de abertura da tela (senão o toque cai fora do interruptor)
 tap "Interruptor de metas por refeição"
 wait_for "Dividir entre as 4 refeições"
 tap "Salvar metas"
@@ -131,6 +133,7 @@ echo "-- 5.6 Renomeia uma refeição e desfaz"
 tap "Ajustes"
 tap "Refeições e metas por refeição"
 wait_for "Soma das refeições"
+sleep 2
 tap "Lanche"
 type_into "Nome da refeição" "Merenda"
 hide_keyboard
