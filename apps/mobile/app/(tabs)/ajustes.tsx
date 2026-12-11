@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import type { ThemePreference } from "@fit-happens/shared";
+import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { fmt } from "@/format";
 import { useUpdateSettings } from "@/settings";
@@ -45,8 +45,17 @@ export default function AjustesScreen() {
       <View>
         <SectionLabel>Diário</SectionLabel>
         <ListGroup>
-          <ListRow label="Metas do dia" value={`${fmt(settings.goals.daily.kcal, 0)} kcal`} hint="Editar chega na entrega 5" disabled />
-          <ListRow label="Refeições e metas por refeição" value={String(settings.mealSlots.length)} hint="Editar chega na entrega 5" disabled last />
+          <ListRow
+            label="Metas do dia"
+            value={Object.keys(settings.goals.byWeekday ?? {}).length ? "Por dia da semana" : `${fmt(settings.goals.daily.kcal, 0)} kcal`}
+            onPress={() => router.push("/metas")}
+          />
+          <ListRow
+            label="Refeições e metas por refeição"
+            value={`${settings.mealSlots.length}${hasMealGoals(settings.mealSlots) ? " · com metas" : ""}`}
+            onPress={() => router.push("/refeicoes")}
+          />
+          <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" onPress={() => router.push("/onboarding")} last />
         </ListGroup>
       </View>
 

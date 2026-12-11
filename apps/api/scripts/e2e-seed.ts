@@ -26,7 +26,8 @@ async function main() {
           googleId: "e2e-google",
           email: "e2e@example.com",
           name: "Teste E2E",
-          settings: defaultUserSettings(),
+          // Primeiro acesso já concluído: o teste do onboarding desmarca pela API.
+          settings: { ...defaultUserSettings(), onboardingDone: true },
           createdAt: new Date().toISOString(),
         },
       },

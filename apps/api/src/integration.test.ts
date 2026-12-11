@@ -17,6 +17,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     login: typeof import("./app/api/auth/google/route.ts");
     me: typeof import("./app/api/me/route.ts");
     settings: typeof import("./app/api/me/settings/route.ts");
+    meals: typeof import("./app/api/me/meals/route.ts");
     barcode: typeof import("./app/api/foods/barcode/[code]/route.ts");
     search: typeof import("./app/api/foods/search/route.ts");
     diary: typeof import("./app/api/diary/route.ts");
@@ -45,6 +46,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       login: await import("./app/api/auth/google/route.ts"),
       me: await import("./app/api/me/route.ts"),
       settings: await import("./app/api/me/settings/route.ts"),
+      meals: await import("./app/api/me/meals/route.ts"),
       barcode: await import("./app/api/foods/barcode/[code]/route.ts"),
       search: await import("./app/api/foods/search/route.ts"),
       diary: await import("./app/api/diary/route.ts"),
@@ -86,7 +88,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
   async function login(sub = "google-abc", email = "victor@example.com") {
     const res = await routes.login.POST(json({ idToken: await googleToken({ sub, email, name: "Victor" }) }));
     assert.equal(res.status, 200, await res.clone().text());
-    return (await res.json()) as { token: string; user: { _id: string; email: string; settings: { mealSlots: unknown[]; theme: string } } };
+    return (await res.json()) as { token: string; user: { _id: string; email: string; settings: { mealSlots: unknown[]; theme: string; onboardingDone?: boolean } } };
   }
 
   test("login cria o usuário com configurações padrão e reaproveita no segundo login", async () => {
@@ -94,6 +96,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(first.user.email, "victor@example.com");
     assert.equal(first.user.settings.mealSlots.length, 4);
     assert.equal(first.user.settings.theme, "system");
+    assert.equal(first.user.settings.onboardingDone, false); // usuário novo passa pelo primeiro acesso
 
     const second = await login();
     assert.equal(second.user._id, first.user._id);
@@ -727,5 +730,90 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(((await r.json()) as { entry: unknown }).entry, null);
     assert.ok((await day()).some((e) => e._id === entry._id));
     assert.equal((await routes.fromDiary.POST(json({ ids: ["nao-existe"], name: "X", servings: 1 }, token))).status, 404);
+  });
+
+  test("primeiro acesso: perfil, meta e marca de concluído", async () => {
+    const { token } = await login("google-onb", "onb@example.com");
+    const profile = { goal: "lose", sex: "male", age: 30, heightCm: 180, weightKg: 80, activity: "moderate" };
+    const daily = { kcal: 2210, carbs: 239, fat: 61, protein: 176 };
+    let r = await routes.settings.PATCH(json({ profile, goals: { daily }, onboardingDone: true }, token, "PATCH"));
+    assert.equal(r.status, 200, await r.clone().text());
+    const { user } = (await r.json()) as { user: { settings: { profile: unknown; onboardingDone: boolean; goals: { daily: unknown } } } };
+    assert.deepEqual(user.settings.profile, profile);
+    assert.equal(user.settings.onboardingDone, true);
+    assert.deepEqual(user.settings.goals.daily, daily);
+    // O login seguinte não volta a pedir o primeiro acesso.
+    assert.equal((await login("google-onb", "onb@example.com")).user.settings.onboardingDone, true);
+
+    const bad = (p: unknown) => routes.settings.PATCH(json({ profile: p }, token, "PATCH"));
+    assert.equal((await bad({ ...profile, goal: "voar" })).status, 400);
+    assert.equal((await bad({ ...profile, age: 5 })).status, 400);
+    assert.equal((await bad({ ...profile, extra: 1 })).status, 400);
+    assert.equal((await routes.settings.PATCH(json({ onboardingDone: "sim" }, token, "PATCH"))).status, 400);
+  });
+
+  test("refeições: metas todas ou nenhuma, renomear, remover movendo os lançamentos", async () => {
+    type Slot = { id: string; name: string; order: number; goals?: Record<string, number> };
+    const { token } = await login("google-ref", "ref@example.com");
+    const other = await login("google-ref-2", "ref2@example.com");
+    const g = { kcal: 500, carbs: 60, fat: 15, protein: 30 };
+    const slots: Slot[] = [
+      { id: "cafe", name: "Café da manhã", order: 0, goals: g },
+      { id: "almoco", name: "Almoço", order: 1, goals: g },
+      { id: "lanche", name: "Lanche", order: 2, goals: g },
+      { id: "jantar", name: "Jantar", order: 3, goals: g },
+    ];
+    const patch = (body: unknown) => routes.settings.PATCH(json(body, token, "PATCH"));
+    assert.equal((await patch({ mealSlots: slots })).status, 200);
+    // Só uma refeição com meta: recusado.
+    const mixed = slots.map((s, i) => (i === 0 ? s : { id: s.id, name: s.name, order: s.order }));
+    assert.equal((await patch({ mealSlots: mixed })).status, 400);
+    assert.equal((await patch({ mealSlots: [] })).status, 400);
+
+    // Lançamentos no lanche (dois dias) e um na lixeira do "Desfazer".
+    const add = async (date: string) => {
+      const r = await routes.diary.POST(json({ date, mealSlotId: "lanche", refId: "taco:3", grams: 100 }, token));
+      assert.equal(r.status, 201, await r.clone().text());
+      return ((await r.json()) as { entry: { _id: string } }).entry;
+    };
+    await add("2026-11-01");
+    await add("2026-11-02");
+    const trashed = await add("2026-11-03");
+    assert.equal((await routes.entry.DELETE(del(token), idParams(trashed._id))).status, 204);
+
+    let r = await routes.meals.GET(get(token));
+    assert.equal(r.status, 200);
+    assert.equal(((await r.json()) as { counts: Record<string, number> }).counts.lanche, 2);
+    r = await routes.meals.GET(get(other.token));
+    assert.deepEqual(((await r.json()) as { counts: Record<string, number> }).counts, {});
+
+    // Renomear e reordenar.
+    const renamed = slots.map((s) => (s.id === "lanche" ? { ...s, name: "Merenda", order: 0 } : s.id === "cafe" ? { ...s, order: 2 } : s));
+    r = await patch({ mealSlots: renamed });
+    assert.equal(r.status, 200, await r.clone().text());
+
+    // Remover o lanche: o PATCH comum recusa; PUT /meals exige destino válido e move tudo.
+    const without = renamed.filter((s) => s.id !== "lanche");
+    assert.equal((await patch({ mealSlots: without })).status, 409);
+    const put = (body: unknown, t = token) => routes.meals.PUT(json(body, t, "PUT"));
+    assert.equal((await put({ mealSlots: without })).status, 409);
+    assert.equal((await put({ mealSlots: without, moveEntries: { lanche: "lanche" } })).status, 400);
+    r = await put({ mealSlots: without, moveEntries: { lanche: "jantar" } });
+    assert.equal(r.status, 200, await r.clone().text());
+    const res = (await r.json()) as { user: { settings: { mealSlots: Slot[] } }; moved: number };
+    assert.equal(res.moved, 2);
+    assert.deepEqual(res.user.settings.mealSlots.map((s) => s.id), ["cafe", "almoco", "jantar"]);
+    for (const date of ["2026-11-01", "2026-11-02"]) {
+      const d = (await (await routes.diary.GET(get(token, `http://test/api/diary?date=${date}`))).json()) as { entries: { mealSlotId: string }[] };
+      assert.deepEqual(d.entries.map((e) => e.mealSlotId), ["jantar"]);
+    }
+    // O "Desfazer" devolve o lançamento já na refeição nova.
+    r = await routes.restore.POST(json({ ids: [trashed._id] }, token));
+    assert.equal(((await r.json()) as { entries: { mealSlotId: string }[] }).entries[0]!.mealSlotId, "jantar");
+
+    // Refeição sem lançamentos sai sem destino.
+    r = await put({ mealSlots: without.filter((s) => s.id !== "almoco") });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal((await routes.meals.PUT(json({ mealSlots: without }, undefined, "PUT"))).status, 401);
   });
 });
