@@ -22,6 +22,7 @@ import {
   NoteSheet,
   type DestinationMode,
 } from "@/components/DiarySheets";
+import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
@@ -67,6 +68,7 @@ export default function DiaryScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  const [groupOpen, setGroupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Carrega o dia visível e os vizinhos (para o arrastar já mostrar os dados).
@@ -222,8 +224,7 @@ export default function DiaryScreen() {
         <View style={s.selectionBar}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
-          {/* Agrupar como receita chega com as receitas (entrega 4). */}
-          <BarButton icon="group" label="Agrupar" onPress={() => {}} disabled c={c} s={s} />
+          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
@@ -259,6 +260,23 @@ export default function DiaryScreen() {
             () => {
               setConfirmDelete(false);
               setSelection(null);
+            },
+          )
+        }
+      />
+      <GroupRecipeSheet
+        visible={groupOpen}
+        entries={selected}
+        meals={meals}
+        busy={busy}
+        onClose={() => setGroupOpen(false)}
+        onConfirm={(input) =>
+          void run(
+            () => diary.groupAsRecipe({ ids: selected.map((e) => e._id), ...input }),
+            () => {
+              setGroupOpen(false);
+              setSelection(null);
+              toast({ message: `Receita "${input.name}" criada em Minhas Receitas` });
             },
           )
         }

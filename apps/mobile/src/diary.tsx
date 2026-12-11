@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { DiaryEntry } from "@fit-happens/shared";
+import type { DiaryEntry, ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "./auth";
 
 /**
@@ -7,9 +7,19 @@ import { useAuth } from "./auth";
  * alterações (lançar, editar, mover, copiar, excluir) atualizam a API e o cache.
  */
 
+/** Ingrediente na quantidade que foi para o prato (receita ajustada só neste lançamento). */
+export interface PlateIngredient {
+  type: "food" | "recipe";
+  refId: string;
+  grams: number;
+}
+
 export interface NewEntryInput {
   date: string;
   mealSlotId: string;
+  /** Padrão: "food". */
+  type?: "food" | "recipe";
+  ingredients?: PlateIngredient[];
   refId: string;
   grams: number;
   serving?: { name: string; quantity: number };
@@ -20,6 +30,7 @@ export interface EntryPatch {
   serving?: { name: string; quantity: number } | null;
   date?: string;
   mealSlotId?: string;
+  ingredients?: PlateIngredient[];
 }
 
 interface DiaryState {
@@ -39,6 +50,8 @@ interface DiaryState {
   removeMany: (ids: string[]) => Promise<string[]>;
   restore: (ids: string[]) => Promise<void>;
   copyMeals: (from: string, to: string, mealSlotIds: string[]) => Promise<DiaryEntry[]>;
+  /** "Agrupar como receita": cria a receita e, com `replace`, troca os itens por ela. */
+  groupAsRecipe: (input: { ids: string[]; name: string; servings: number; replace: boolean }) => Promise<ResolvedRecipe>;
   /** Itens marcados no modo "Selecionar vários" (null = fora do modo). */
   selection: string[] | null;
   setSelection: (ids: string[] | null) => void;
@@ -201,6 +214,18 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     [call, upsertLocal],
   );
 
+  const groupAsRecipe = useCallback(
+    async (input: { ids: string[]; name: string; servings: number; replace: boolean }) => {
+      const res = await call<{ recipe: ResolvedRecipe; entry: DiaryEntry | null; removed: string[] }>("/api/recipes/from-diary", {
+        body: input,
+      });
+      if (res.removed.length) dropLocal(res.removed);
+      if (res.entry) upsertLocal([res.entry]);
+      return res.recipe;
+    },
+    [call, dropLocal, upsertLocal],
+  );
+
   const value = useMemo(
     () => ({
       entriesByDate,
@@ -217,10 +242,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       removeMany,
       restore,
       copyMeals,
+      groupAsRecipe,
       selection,
       setSelection,
     }),
-    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, selection],
+    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, selection],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

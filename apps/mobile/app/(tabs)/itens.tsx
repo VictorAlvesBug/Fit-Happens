@@ -1,15 +1,299 @@
-import { ComingSoon, Screen } from "@/ui";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { errorMessage } from "@/diaryActions";
+import { rememberFoods } from "@/foodCache";
+import { fmt } from "@/format";
+import { cardPortion, normalizeText } from "@/items";
+import { usePalette, type Palette } from "@/theme";
+import { Icon, Sheet, useToast } from "@/ui";
 
+type Tab = "foods" | "recipes";
+
+/**
+ * Meus itens: "Meus Alimentos" e "Minhas Receitas", com busca. Tocar abre a
+ * edição; segurar oferece Criar cópia e Excluir (com Desfazer).
+ */
 export default function ItensScreen() {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const { call } = useAuth();
+  const toast = useToast();
+  const [tab, setTab] = useState<Tab>("foods");
+  const [query, setQuery] = useState("");
+  const [foods, setFoods] = useState<Food[] | null>(null);
+  const [recipes, setRecipes] = useState<ResolvedRecipe[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ kind: Tab; id: string; name: string } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [f, r] = await Promise.all([call<{ foods: Food[] }>("/api/foods"), call<{ recipes: ResolvedRecipe[] }>("/api/recipes")]);
+      rememberFoods(f.foods);
+      setFoods(f.foods);
+      setRecipes(r.recipes);
+      setError(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [call]);
+
+  // Recarrega ao voltar para a aba (depois de criar/editar).
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const q = normalizeText(query.trim());
+  const match = (name: string) => !q || q.split(/\s+/).every((t) => normalizeText(name).includes(t));
+  const shownFoods = (foods ?? []).filter((f) => match(f.name) || (!!f.brand && match(f.brand)));
+  const shownRecipes = (recipes ?? []).filter((r) => match(r.name));
+
+  const remove = async (item: NonNullable<typeof menu>) => {
+    setMenu(null);
+    const base = item.kind === "foods" ? "/api/foods" : "/api/recipes";
+    try {
+      await call(`${base}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      await load();
+      toast({
+        message: `${item.name} excluído`,
+        action: {
+          label: "Desfazer",
+          onPress: () => {
+            call(`${base}/${encodeURIComponent(item.id)}/restore`, { method: "POST", body: {} })
+              .then(load)
+              .catch((e: unknown) => toast({ message: errorMessage(e) }));
+          },
+        },
+      });
+    } catch (e) {
+      toast({ message: errorMessage(e) });
+    }
+  };
+
+  const open = (kind: Tab, id: string) =>
+    router.push(kind === "foods" ? { pathname: "/food/[id]", params: { id } } : { pathname: "/recipe/[id]", params: { id } });
+
+  const loading = foods == null || recipes == null;
+
   return (
-    <Screen title="Meus itens">
-      <ComingSoon
-        title="Chega na entrega 4"
-        items={[
-          "Meus Alimentos: criar, editar, criar cópia, porções e qualidade.",
-          "Minhas Receitas: ingredientes (alimentos ou outras receitas), rendimento e modo de preparo.",
-        ]}
-      />
-    </Screen>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
+      <View style={s.header}>
+        <Text style={s.title} accessibilityRole="header">
+          Meus itens
+        </Text>
+        <View style={s.search}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={tab === "foods" ? "Buscar nos meus alimentos" : "Buscar nas minhas receitas"}
+            placeholderTextColor={c.textMuted}
+            accessibilityLabel="Buscar nos meus itens"
+            autoCorrect={false}
+            style={{ flex: 1, color: c.text, fontSize: 15, minHeight: 44 }}
+          />
+        </View>
+        <View style={s.tabs}>
+          {(
+            [
+              { id: "foods", label: "Meus Alimentos", n: foods?.length },
+              { id: "recipes", label: "Minhas Receitas", n: recipes?.length },
+            ] as const
+          ).map((t) => (
+            <Pressable
+              key={t.id}
+              onPress={() => setTab(t.id)}
+              accessibilityRole="tab"
+              accessibilityLabel={t.label}
+              accessibilityState={{ selected: tab === t.id }}
+              style={[s.tab, tab === t.id && { borderBottomColor: c.text }]}
+            >
+              <Text style={[s.tabText, tab === t.id && { color: c.text, fontWeight: "700" }]}>
+                {t.label}
+                {t.n != null ? ` (${t.n})` : ""}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {error && (
+        <Pressable onPress={load} style={{ padding: 16, alignItems: "center" }}>
+          <Text style={{ color: c.negative }}>{error}</Text>
+          <Text style={{ color: c.primary, fontWeight: "600" }}>Tentar de novo</Text>
+        </Pressable>
+      )}
+      {loading && !error ? (
+        <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
+      ) : tab === "foods" ? (
+        <FlatList
+          data={shownFoods}
+          keyExtractor={(f) => f._id}
+          contentContainerStyle={s.list}
+          ListEmptyComponent={
+            <Text style={s.empty}>
+              {q ? "Nenhum alimento encontrado." : "Cadastre os alimentos que você come e não estão na TACO (ex.: whey, pão de forma da sua marca)."}
+            </Text>
+          }
+          renderItem={({ item }) => {
+            const p = cardPortion(item);
+            return (
+              <ItemCard
+                name={item.name}
+                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label]}
+                n={scaleNutrients(item.per100g, p.grams)}
+                unit="kcal"
+                onPress={() => open("foods", item._id)}
+                onLongPress={() => setMenu({ kind: "foods", id: item._id, name: item.name })}
+                s={s}
+              />
+            );
+          }}
+        />
+      ) : (
+        <FlatList
+          data={shownRecipes}
+          keyExtractor={(r) => r._id}
+          contentContainerStyle={s.list}
+          ListEmptyComponent={
+            <Text style={s.empty}>{q ? "Nenhuma receita encontrada." : "Crie receitas com alimentos e outras receitas, ou agrupe itens do Diário."}</Text>
+          }
+          ListFooterComponent={shownRecipes.length ? <Text style={s.footnote}>Valores sempre por porção. Segure um card para Criar cópia ou Excluir.</Text> : null}
+          renderItem={({ item }) => (
+            <ItemCard
+              name={item.name}
+              lines={[
+                `Rende ${fmt(item.servings, 1)} · 1 porção = ${fmt(item.servingGrams, 0)} g`,
+                `${item.ingredients.length} ${item.ingredients.length === 1 ? "ingrediente" : "ingredientes"}${item.fromDiary ? " · do Diário" : ""}`,
+              ]}
+              n={scaleNutrients(item.per100g, item.servingGrams)}
+              unit="kcal/porção"
+              onPress={() => open("recipes", item._id)}
+              onLongPress={() => setMenu({ kind: "recipes", id: item._id, name: item.name })}
+              s={s}
+            />
+          )}
+        />
+      )}
+
+      <Pressable
+        onPress={() => router.push(tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } })}
+        accessibilityRole="button"
+        style={({ pressed }) => [s.fab, pressed && { opacity: 0.8 }]}
+      >
+        <Text style={s.fabText}>{tab === "foods" ? "+ Novo" : "+ Nova receita"}</Text>
+      </Pressable>
+
+      <Sheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.name}>
+        {menu && (
+          <View>
+            {[
+              {
+                icon: "copy" as const,
+                label: "Criar cópia",
+                hint: menu.kind === "foods" ? "Abre um novo alimento com estes valores" : "Abre uma nova receita com estes ingredientes",
+                onPress: () => {
+                  setMenu(null);
+                  router.push(
+                    menu.kind === "foods"
+                      ? { pathname: "/food/[id]", params: { id: "new", copyOf: menu.id } }
+                      : { pathname: "/recipe/[id]", params: { id: "new", copyOf: menu.id } },
+                  );
+                },
+              },
+              { icon: "trash" as const, label: "Excluir", hint: "Dá para desfazer logo depois", danger: true, onPress: () => void remove(menu) },
+            ].map((a) => (
+              <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.label} style={({ pressed }) => [s.action, pressed && { opacity: 0.6 }]}>
+                <Icon name={a.icon} size={22} color={a.danger ? c.negative : c.text} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.actionLabel, a.danger && { color: c.negative }]}>{a.label}</Text>
+                  <Text style={s.actionHint}>{a.hint}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </Sheet>
+    </SafeAreaView>
   );
 }
+
+/** Card de alimento/receita: kcal à direita e C/G/P sempre na mesma posição. */
+function ItemCard({
+  name,
+  lines,
+  n,
+  unit,
+  onPress,
+  onLongPress,
+  s,
+}: {
+  name: string;
+  lines: string[];
+  n: Nutrients;
+  unit: string;
+  onPress: () => void;
+  onLongPress: () => void;
+  s: ReturnType<typeof styles>;
+}) {
+  return (
+    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}>
+      <View style={s.cardTop}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={s.cardName} numberOfLines={1}>
+            {name}
+          </Text>
+          {lines.map((l) => (
+            <Text key={l} style={s.cardLine}>
+              {l}
+            </Text>
+          ))}
+        </View>
+        <View style={{ alignItems: "flex-end", width: 76 }}>
+          <Text style={s.cardKcal}>{fmt(n.kcal, 0)}</Text>
+          <Text style={s.cardLine}>{unit}</Text>
+        </View>
+      </View>
+      <View style={s.macros}>
+        {[
+          ["C", n.carbsTotal],
+          ["G", n.fat],
+          ["P", n.protein],
+        ].map(([k, v]) => (
+          <Text key={k as string} style={s.macro}>
+            {k} {fmt(v as number, 1)} g
+          </Text>
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = (c: Palette) =>
+  StyleSheet.create({
+    header: { backgroundColor: c.surface, paddingHorizontal: 16, paddingTop: 12, gap: 12 },
+    title: { fontSize: 22, fontWeight: "700", color: c.text },
+    search: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 12, paddingHorizontal: 12 },
+    tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: c.border },
+    tab: { flex: 1, alignItems: "center", paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: "transparent", minHeight: 44 },
+    tabText: { fontSize: 13, color: c.textMuted },
+    list: { padding: 12, gap: 8, paddingBottom: 96 },
+    empty: { color: c.textMuted, textAlign: "center", marginTop: 24, paddingHorizontal: 24, lineHeight: 20 },
+    footnote: { color: c.textMuted, fontSize: 12, textAlign: "center", marginTop: 4 },
+    card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+    cardTop: { flexDirection: "row", gap: 12 },
+    cardName: { fontSize: 15, color: c.text },
+    cardLine: { fontSize: 12, color: c.textMuted },
+    cardKcal: { fontSize: 17, fontWeight: "700", color: c.text },
+    macros: { flexDirection: "row", gap: 8 },
+    macro: { flex: 1, backgroundColor: c.surfaceAlt, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, color: c.text },
+    fab: { position: "absolute", right: 16, bottom: 16, minHeight: 52, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.primary, justifyContent: "center" },
+    fabText: { color: c.onPrimary, fontSize: 15, fontWeight: "600" },
+    action: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingVertical: 6 },
+    actionLabel: { color: c.text, fontSize: 15, fontWeight: "600" },
+    actionHint: { color: c.textMuted, fontSize: 12, marginTop: 1 },
+  });

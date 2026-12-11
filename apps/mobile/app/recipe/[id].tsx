@@ -1,0 +1,372 @@
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  CARB_LABELS,
+  FAT_LABELS,
+  PROTEIN_LABELS,
+  recipeQuality,
+  recipeTotals,
+  scaleNutrients,
+  type ResolvedIngredient,
+  type ResolvedRecipe,
+} from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { CalendarPicker } from "@/components/DiarySheets";
+import { AlertsLine, CardTitle, Field, FormCard } from "@/components/ItemForm";
+import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
+import { useDiary } from "@/diary";
+import { errorMessage } from "@/diaryActions";
+import { cachedFood } from "@/foodCache";
+import { dayName, fmt, parseQuantity, todayISO } from "@/format";
+import { foodServings, ingredientQty, macroLine, onIngredientPicked } from "@/items";
+import { usePalette, type Palette } from "@/theme";
+import { Button, Chip, Sheet, useToast } from "@/ui";
+
+/**
+ * Receita: ingredientes (alimentos ou outras receitas), rendimento, peso da
+ * receita inteira pronta e descritivo livre. Valores por porção calculados ao vivo.
+ * id "new" cria (com copyOf, a partir de outra); view=1 abre só para ver.
+ */
+export default function RecipeScreen() {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const insets = useSafeAreaInsets();
+  const { id, copyOf, view } = useLocalSearchParams<{ id: string; copyOf?: string; view?: string }>();
+  const { call } = useAuth();
+  const toast = useToast();
+  const isNew = id === "new";
+
+  const [original, setOriginal] = useState<ResolvedRecipe | null>(null);
+  const [loading, setLoading] = useState(!isNew || !!copyOf);
+  const [readOnly, setReadOnly] = useState(!isNew && view === "1");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
+  const [servingsText, setServingsText] = useState("1");
+  const [cookedText, setCookedText] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+
+  useEffect(() => {
+    const source = isNew ? copyOf : id;
+    if (!source) return;
+    let alive = true;
+    call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(source)}`)
+      .then(({ recipe }) => {
+        if (!alive) return;
+        setOriginal(recipe);
+        setName(isNew ? `${recipe.name} (cópia)` : recipe.name);
+        setDescription(recipe.description ?? "");
+        setIngredients(recipe.ingredients.filter((i) => !i.missing));
+        setServingsText(String(recipe.servings).replace(".", ","));
+        setCookedText(recipe.cookedWeightG ? String(recipe.cookedWeightG).replace(".", ",") : "");
+      })
+      .catch((e: unknown) => alive && setError(errorMessage(e)))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [id, copyOf, isNew, call]);
+
+  const servings = parseQuantity(servingsText);
+  const cooked = parseQuantity(cookedText);
+  const totals = recipeTotals(ingredients, servings ?? 1, cooked);
+  const quality = recipeQuality(ingredients, totals.per100g);
+  const portion = scaleNutrients(totals.per100g, totals.servingGrams);
+
+  const addIngredient = () => {
+    onIngredientPicked((ing) => setIngredients((list) => [...list, ing]));
+    router.push({ pathname: "/pick-ingredient", params: isNew ? {} : { exclude: id } });
+  };
+
+  const save = async () => {
+    if (!name.trim()) return setError("Dê um nome à receita.");
+    if (ingredients.length === 0) return setError("Adicione pelo menos 1 ingrediente.");
+    if (!servings) return setError("Informe quantas porções a receita rende.");
+    const body = {
+      name: name.trim(),
+      description: description.trim() || null,
+      ingredients: ingredients.map(({ type, refId, grams, serving }) => ({ type, refId, grams, ...(serving ? { serving } : {}) })),
+      servings,
+      cookedWeightG: cooked ?? null,
+      ...(isNew && copyOf ? { copiedFrom: copyOf } : {}),
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      const { recipe } = isNew
+        ? await call<{ recipe: ResolvedRecipe }>("/api/recipes", { body })
+        : await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body });
+      toast({ message: `${recipe.name} salva` });
+      router.back();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const header = (
+    <Stack.Screen
+      options={{
+        title: isNew ? "Nova receita" : "Receita",
+        headerRight:
+          !isNew && original ? () => <Button label="Criar cópia" kind="link" onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: "new", copyOf: original._id } })} /> : undefined,
+      }}
+    />
+  );
+
+  if (loading || (!isNew && !original)) {
+    return (
+      <View style={s.center}>
+        {header}
+        {loading ? <ActivityIndicator color={c.primary} /> : <Text style={s.error}>{error ?? "Receita não encontrada."}</Text>}
+      </View>
+    );
+  }
+
+  const editingIng = editing != null ? ingredients[editing] : null;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      {header}
+      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <FormCard>
+          <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Marmita frango, arroz e feijão" />
+          <Field
+            label="Descrição (opcional)"
+            a11y="Descrição da receita"
+            value={description}
+            onChangeText={setDescription}
+            editable={!readOnly}
+            multiline
+            placeholder="Descrição, ingredientes, modo de preparo ou observações"
+          />
+        </FormCard>
+
+        <FormCard>
+          <CardTitle title="Ingredientes" right={<Text style={s.muted}>{ingredients.length}</Text>} />
+          {ingredients.length === 0 && <Text style={s.muted}>Adicione alimentos ou outras receitas suas.</Text>}
+          {ingredients.map((ing, i) => {
+            const n = scaleNutrients(ing.per100g, ing.grams);
+            return (
+              <Pressable
+                key={`${ing.type}:${ing.refId}:${i}`}
+                onPress={readOnly ? undefined : () => setEditing(i)}
+                style={({ pressed }) => [s.ingRow, pressed && { opacity: 0.6 }]}
+                accessibilityRole={readOnly ? undefined : "button"}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.ingName}>
+                    {ing.name}
+                    <Text style={s.muted}>
+                      {" "}
+                      · {ing.type === "recipe" ? "receita · " : ""}
+                      {ingredientQty(ing)}
+                    </Text>
+                  </Text>
+                  <Text style={s.small}>{macroLine(n)}</Text>
+                </View>
+                <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
+              </Pressable>
+            );
+          })}
+          {!readOnly && (
+            <Pressable onPress={addIngredient} accessibilityRole="button" accessibilityLabel="Adicionar ingrediente" style={{ minHeight: 44, justifyContent: "center" }}>
+              <Text style={s.link}>+ Adicionar</Text>
+            </Pressable>
+          )}
+        </FormCard>
+
+        <FormCard>
+          <CardTitle title="Rendimento" right={<Text style={s.muted}>Soma dos ingredientes <Text style={{ fontWeight: "700", color: c.text }}>{fmt(totals.totalRawG, 0)} g</Text></Text>} />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Field label="Rende quantas porções" a11y="Porções que a receita rende" value={servingsText} onChangeText={setServingsText} keyboardType="decimal-pad" editable={!readOnly} style={{ flex: 1 }} center />
+            <Field
+              label="Peso da receita INTEIRA pronta (g)"
+              a11y="Peso da receita inteira pronta"
+              value={cookedText}
+              onChangeText={setCookedText}
+              keyboardType="decimal-pad"
+              editable={!readOnly}
+              placeholder={fmt(totals.totalRawG, 0)}
+              style={{ flex: 1.4 }}
+              center
+            />
+          </View>
+          <Text style={s.small}>Sem o peso pronto, vale a soma dos ingredientes crus. Pese a panela pronta para o cálculo por grama ficar certo.</Text>
+          <Text style={[s.link, { fontSize: 15 }]}>1 porção = {fmt(totals.servingGrams, 0)} g</Text>
+        </FormCard>
+
+        <FormCard>
+          <CardTitle title={`Por porção (${fmt(totals.servingGrams, 0)} g)`} right={<Text style={[s.kcal, { fontSize: 17 }]}>{fmt(portion.kcal, 0)} kcal</Text>} />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {[
+              { label: "Carboidratos", v: portion.carbsTotal },
+              { label: "Gorduras", v: portion.fat },
+              { label: "Proteínas", v: portion.protein },
+            ].map((m) => (
+              <View key={m.label} style={s.macroBox}>
+                <Text style={s.small}>{m.label}</Text>
+                <Text style={{ fontWeight: "700", color: c.text, fontSize: 15 }}>{fmt(m.v, 0)} g</Text>
+              </View>
+            ))}
+          </View>
+          {quality.protein && (
+            <Text style={s.small}>
+              Proteína {PROTEIN_LABELS[quality.protein].toLowerCase()}
+              {quality.proteinNote ? `: ${quality.proteinNote}.` : "."}
+            </Text>
+          )}
+          {(quality.carbSpeed || quality.fat) && (
+            <Text style={s.small}>
+              {[quality.carbSpeed && `Carboidrato ${CARB_LABELS[quality.carbSpeed].toLowerCase()}`, quality.fat && `Gorduras ${FAT_LABELS[quality.fat].toLowerCase()}`]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          )}
+          <AlertsLine per100g={totals.per100g} />
+          <Text style={[s.small, { color: c.textSubtle }]}>Qualidade estimada: proteína ponderada pela proteína de cada ingrediente.</Text>
+        </FormCard>
+
+        {!isNew && original && !readOnly && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
+        {error && <Text style={s.error}>{error}</Text>}
+      </ScrollView>
+
+      <View style={[s.footer, { paddingBottom: 10 + insets.bottom }]}>
+        {readOnly ? <Button label="Editar receita" onPress={() => setReadOnly(false)} /> : <Button label="Salvar receita" onPress={save} busy={busy} />}
+      </View>
+
+      <Sheet visible={editingIng != null} onClose={() => setEditing(null)} title={editingIng?.name}>
+        {editingIng && (
+          <View style={{ gap: 12 }}>
+            <QuantityEditor
+              per100g={editingIng.per100g}
+              servings={ingredientServings(editingIng, original)}
+              initial={{ grams: editingIng.grams, ...(editingIng.serving ? { serving: editingIng.serving } : {}) }}
+              onChange={(v: QuantityValue | null) => {
+                if (!v || editing == null) return;
+                setIngredients((list) => list.map((x, j) => (j === editing ? { ...x, grams: v.grams, serving: v.serving } : x)));
+              }}
+            />
+            <Button label="Pronto" onPress={() => setEditing(null)} />
+            <Button
+              label="Remover ingrediente"
+              kind="danger"
+              onPress={() => {
+                setIngredients((list) => list.filter((_, j) => j !== editing));
+                setEditing(null);
+              }}
+            />
+          </View>
+        )}
+      </Sheet>
+
+      {original && <LogRecipeSheet visible={logOpen} recipe={original} onClose={() => setLogOpen(false)} />}
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Porções de um ingrediente: as do alimento (se estiver no cache) ou a porção da receita. */
+function ingredientServings(ing: ResolvedIngredient, parent: ResolvedRecipe | null) {
+  if (ing.type === "food") {
+    const food = cachedFood(ing.refId);
+    return food ? foodServings(food) : [];
+  }
+  // Porção da receita aninhada: a salva (gramas ÷ quantidade) quando houver.
+  if (ing.serving) return [{ name: ing.serving.name, grams: ing.grams / ing.serving.quantity }];
+  void parent;
+  return [];
+}
+
+/** Lança a receita no Diário: quantidade (porções ou gramas), refeição e dia. */
+function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe: ResolvedRecipe; onClose: () => void }) {
+  const c = usePalette();
+  const { user } = useAuth();
+  const { add } = useDiary();
+  const toast = useToast();
+  const meals = useMemo(() => [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order), [user]);
+  const [value, setValue] = useState<QuantityValue | null>(null);
+  const [meal, setMeal] = useState(meals[0]?.id ?? "");
+  const [date, setDate] = useState(todayISO());
+  const [calendar, setCalendar] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const initial = useMemo(() => ({ grams: recipe.servingGrams, serving: { name: "porção", quantity: 1 } }), [recipe.servingGrams]);
+  useEffect(() => {
+    if (!visible) return;
+    setValue(initial);
+    setDate(todayISO());
+    setCalendar(false);
+    setError(null);
+  }, [visible, initial]);
+  const mealName = meals.find((m) => m.id === meal)?.name ?? "";
+
+  const submit = async () => {
+    if (!value) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await add({ date, mealSlotId: meal, type: "recipe", refId: recipe._id, grams: value.grams, ...(value.serving ? { serving: value.serving } : {}) });
+      toast({ message: `${recipe.name} lançada em ${mealName} de ${dayName(date)}` });
+      onClose();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Lançar no Diário">
+      <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
+        <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: "600" }}>Refeição</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {meals.map((m) => (
+            <Chip key={m.id} label={m.name} selected={m.id === meal} onPress={() => setMeal(m.id)} />
+          ))}
+        </View>
+        <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: "600" }}>Dia</Text>
+        <Pressable
+          onPress={() => setCalendar((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel="Escolher dia do lançamento"
+          style={{ alignSelf: "flex-start", minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: c.border, justifyContent: "center" }}
+        >
+          <Text style={{ color: c.text }}>{dayName(date)} ▾</Text>
+        </Pressable>
+        {calendar && (
+          <CalendarPicker
+            value={date}
+            onChange={(d) => {
+              setDate(d);
+              setCalendar(false);
+            }}
+          />
+        )}
+        {visible && <QuantityEditor per100g={recipe.per100g} servings={[{ name: "porção", grams: recipe.servingGrams }]} initial={initial} onChange={setValue} />}
+        {error && <Text style={{ color: c.negative, textAlign: "center" }}>{error}</Text>}
+        <Button label="Lançar" onPress={submit} busy={busy} disabled={!value || !meal} />
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+const styles = (c: Palette) =>
+  StyleSheet.create({
+    center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, backgroundColor: c.background },
+    body: { padding: 12, gap: 10, paddingBottom: 24 },
+    muted: { color: c.textMuted, fontSize: 13 },
+    small: { color: c.textMuted, fontSize: 12 },
+    link: { color: c.primary, fontWeight: "600", fontSize: 13 },
+    error: { color: c.negative, textAlign: "center" },
+    ingRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    ingName: { color: c.text, fontSize: 14 },
+    kcal: { color: c.text, fontWeight: "700" },
+    macroBox: { flex: 1, backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 8, gap: 2 },
+    footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border },
+  });
