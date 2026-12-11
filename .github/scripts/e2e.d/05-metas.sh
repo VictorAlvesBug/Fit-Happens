@@ -14,6 +14,29 @@ restart_app() {
   sleep 1
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 }
+# Como tap, mas no ÚLTIMO elemento com o texto: telas da pilha que ficam por baixo
+# continuam na árvore do uiautomator, e a de cima vem depois delas.
+tap_last() {
+  local pos
+  wait_for "$1"
+  pos="$(python3 - "$OUT/tela.xml" "$1" "$SCREEN_W" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+label, width, last = sys.argv[2].casefold(), int(sys.argv[3]), None
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if label in (node.get("text", "").casefold(), node.get("content-desc", "").casefold()):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+        if 0 < (x1 + x2) // 2 < width and x2 > x1 and y2 > y1:
+            last = f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
+            print("  achado:", node.get("class"), node.get("bounds"), file=sys.stderr)
+print(last or "")
+PY
+)"
+  [ -n "$pos" ] || fail "Não achei \"$1\"."
+  echo "  toque em \"$1\": $pos"
+  adb shell input tap $pos
+  sleep 1
+}
 DEFAULT_SLOTS='[{"id":"cafe","name":"Café da manhã","order":0},{"id":"almoco","name":"Almoço","order":1},{"id":"lanche","name":"Lanche","order":2},{"id":"jantar","name":"Jantar","order":3}]'
 DEFAULT_GOALS='{"daily":{"kcal":2000,"carbs":250,"fat":65,"protein":100}}'
 
@@ -78,8 +101,7 @@ echo "-- 5.4 Liga metas por refeição e confere \"faltam\" no Diário"
 tap "Metas do dia"
 wait_for "Salvar metas"
 sleep 2   # espera a animação de abertura da tela (senão o toque cai fora do interruptor)
-echo "interruptor em: $(find_node "Metas por refeição")"
-tap "Metas por refeição"
+tap_last "Metas por refeição"
 wait_for "Dividir entre as 4 refeições"
 tap "Salvar metas"
 wait_for "Tema"
