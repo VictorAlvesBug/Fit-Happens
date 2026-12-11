@@ -43,6 +43,40 @@ export interface Serving {
 export type FoodSource = "taco" | "tbca" | "off" | "user" | "mfp-import";
 export type Visibility = "private" | "public" | "system";
 
+/** Categorias de alimento usadas para sugerir a qualidade (ver quality.ts). */
+export type FoodCategory =
+  | "cereais"
+  | "leguminosas"
+  | "carnes"
+  | "ovos"
+  | "laticinios"
+  | "soja"
+  | "nozes"
+  | "frutas"
+  | "hortalicas"
+  | "oleos"
+  | "doces"
+  | "bebidas"
+  | "outros";
+
+/** Qualidade da proteína: completa (todos os aminoácidos essenciais), média ou incompleta. */
+export type ProteinQuality = "complete" | "medium" | "incomplete";
+/** Velocidade de absorção do carboidrato. */
+export type CarbSpeed = "fast" | "moderate" | "slow";
+/** Qualidade da gordura (proporção saturada/mono/poli/trans). */
+export type FatQuality = "good" | "mixed" | "bad";
+
+/**
+ * Qualidade escolhida pelo usuário. Campo ausente = estimado pela categoria e
+ * pelos nutrientes (sempre uma estimativa).
+ */
+export interface FoodQuality {
+  category?: FoodCategory;
+  protein?: ProteinQuality;
+  carbSpeed?: CarbSpeed;
+  fat?: FatQuality;
+}
+
 export interface Food {
   _id: Id;
   /** null para alimentos do sistema (TACO, Open Food Facts em cache). */
@@ -55,47 +89,52 @@ export interface Food {
   name: string;
   brand?: string;
   servings: Serving[];
+  /** Porção que vem selecionada ao lançar (nome de uma das `servings`). */
+  defaultServing?: string;
   per100g: Nutrients;
+  /** Porção em que o usuário digitou a tabela (ex.: 30 g); os valores ficam guardados por 100 g. */
+  referenceGrams?: number;
+  quality?: FoodQuality;
+  /** Alimento de origem, quando criado com "Criar cópia". */
+  copiedFrom?: Id;
   /** Alimentos publicados por usuários só aparecem para todos após verificação. */
   verified: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface RecipeIngredient {
-  foodId: Id;
-  grams: number;
-  /** Observação livre, ex.: "picado fino", "pode trocar por ricota". */
-  note?: string;
-}
+export type ItemType = "food" | "recipe";
 
-/** Grupo de ingredientes, ex.: "Massa" e "Cobertura". */
-export interface RecipeGroup {
-  name: string;
-  ingredients: RecipeIngredient[];
+/** Ingrediente de receita: um alimento ou outra receita (pronta), em gramas. */
+export interface RecipeIngredient {
+  type: ItemType;
+  refId: Id;
+  grams: number;
+  /** Como o usuário informou a quantidade (para reexibir igual). */
+  serving?: { name: string; quantity: number };
 }
 
 export interface Recipe {
   _id: Id;
   ownerId: Id;
   name: string;
-  /** Modo de preparo em texto livre. */
-  instructions?: string;
-  groups: RecipeGroup[];
+  /** Texto livre: ingredientes, modo de preparo, observações. */
+  description?: string;
+  ingredients: RecipeIngredient[];
+  /** Quantas porções a receita rende. */
+  servings: number;
   /**
-   * Peso da receita pronta. Se omitido, usa a soma dos ingredientes crus.
-   * Permite lançar "comi 180 g" mesmo quando o cozimento muda o peso.
+   * Peso da receita INTEIRA pronta. Se omitido, usa a soma dos ingredientes.
+   * Os nutrientes por 100 g são a soma dos ingredientes ÷ este peso.
    */
   cookedWeightG?: number;
-  /** Quantas porções a receita rende (opcional). */
-  yieldServings?: number;
-  /** Nome da porção, ex.: "fatia", "pedaço". */
-  servingName?: string;
+  /** Receita criada a partir de itens do Diário ("Agrupar como receita"). */
+  fromDiary?: boolean;
+  /** Receita de origem, quando criada com "Criar cópia". */
+  copiedFrom?: Id;
   createdAt: string;
   updatedAt: string;
 }
-
-export type ItemType = "food" | "recipe";
 
 /** Tipo de lançamento: alimento, receita ou adição rápida (só macros, sem item de origem). */
 export type EntryType = ItemType | "quick";
@@ -109,14 +148,39 @@ export interface QuickMacros {
   alcohol: number;
 }
 
-/** Refeição salva: um conjunto de itens lançados juntos com frequência. */
-export interface SavedMeal {
-  _id: Id;
-  ownerId: Id;
+/** Ingrediente com nome e nutrientes já resolvidos (respostas da API e snapshots). */
+export interface ResolvedIngredient extends RecipeIngredient {
   name: string;
-  items: { type: ItemType; refId: Id; grams: number }[];
-  createdAt: string;
-  updatedAt: string;
+  per100g: Nutrients;
+  /** Pontuação da proteína (1 completa, 0,5 média, 0 incompleta), para a qualidade da receita. */
+  proteinScore?: number | null;
+  category?: FoodCategory;
+  /** O alimento/receita de origem não existe mais (contribui com zero). */
+  missing?: boolean;
+}
+
+/** Receita com os valores calculados (o que a API devolve). */
+export interface ResolvedRecipe extends Omit<Recipe, "ingredients"> {
+  ingredients: ResolvedIngredient[];
+  /** Soma dos ingredientes (crus). */
+  totalRawG: number;
+  /** Peso pronto usado no cálculo (cookedWeightG ou a soma dos ingredientes). */
+  totalWeightG: number;
+  /** Peso de 1 porção. */
+  servingGrams: number;
+  /** Nutrientes por 100 g da receita pronta. */
+  per100g: Nutrients;
+  quality: RecipeQuality;
+}
+
+export interface RecipeQuality {
+  protein: ProteinQuality | null;
+  /** Explicação curta (ex.: "cereal e leguminosa se completam"). */
+  proteinNote?: string;
+  /** 0 a 1, ponderada pela proteína de cada ingrediente. */
+  proteinScore: number | null;
+  carbSpeed: CarbSpeed | null;
+  fat: FatQuality | null;
 }
 
 /** Metas de calorias e macros. */
@@ -194,10 +258,23 @@ export interface DiaryEntry {
   grams: number;
   /** Como o usuário informou a quantidade (para reexibir igual). */
   serving?: { name: string; quantity: number };
-  snapshot: { name: string; per100g: Nutrients };
+  snapshot: { name: string; per100g: Nutrients; recipe?: RecipeSnapshot };
   /** Só na adição rápida: macros digitados (inclui o álcool, que não está em Nutrients). */
   quick?: QuickMacros;
   createdAt: string;
+}
+
+/**
+ * Composição congelada de uma receita lançada. `ingredients` está na escala da
+ * receita inteira (soma = totalRawG); a parte do prato é grams × entry.grams / totalWeightG.
+ * Ajustes "só neste lançamento" mudam só este snapshot (e `customized` fica true).
+ */
+export interface RecipeSnapshot {
+  servings: number;
+  totalWeightG: number;
+  servingGrams: number;
+  ingredients: ResolvedIngredient[];
+  customized?: boolean;
 }
 
 export interface BodyLog {

@@ -1,0 +1,276 @@
+import { randomUUID } from "node:crypto";
+import type { Db } from "mongodb";
+import {
+  foodProteinScore,
+  recipeQuality,
+  recipeTotals,
+  wouldCreateCycle,
+  ZERO_NUTRIENTS,
+  type DiaryEntry,
+  type Food,
+  type Recipe,
+  type RecipeIngredient,
+  type RecipeSnapshot,
+  type ResolvedIngredient,
+  type ResolvedRecipe,
+} from "@fit-happens/shared";
+import { createEntry, deleteEntries } from "./diary.ts";
+import { termRegex, visibleTo } from "./foods.ts";
+import { HttpError } from "./http.ts";
+import { recipesUsing } from "./myFoods.ts";
+import { collections } from "./mongodb.ts";
+
+/**
+ * Receitas ("Minhas Receitas"). Ingredientes podem ser alimentos ou outras
+ * receitas do usuário (aninhadas, sem ciclo). Os nutrientes são calculados na
+ * leitura: soma dos ingredientes ÷ peso da receita pronta, por 100 g.
+ */
+
+export interface RecipeInput {
+  name: string;
+  description?: string | null;
+  ingredients: RecipeIngredient[];
+  servings: number;
+  cookedWeightG?: number | null;
+  copiedFrom?: string;
+}
+export type RecipePatch = Partial<Omit<RecipeInput, "copiedFrom">>;
+
+/** Receitas do usuário e os alimentos que elas usam, para resolver receitas aninhadas. */
+interface Graph {
+  recipes: Map<string, Recipe>;
+  foods: Map<string, Food>;
+}
+
+async function loadGraph(db: Db, userId: string, extraFoodIds: string[] = []): Promise<Graph> {
+  const c = collections(db);
+  const recipes = await c.recipes.find({ ownerId: userId }).toArray();
+  const foodIds = new Set(extraFoodIds);
+  for (const r of recipes) for (const i of r.ingredients) if (i.type === "food") foodIds.add(i.refId);
+  const foods = foodIds.size
+    ? await c.foods.find({ $and: [{ _id: { $in: [...foodIds] } }, visibleTo(userId)] }).toArray()
+    : [];
+  return { recipes: new Map(recipes.map((r) => [r._id, r])), foods: new Map(foods.map((f) => [f._id, f])) };
+}
+
+const foodName = (f: Food) => (f.brand ? `${f.name} (${f.brand})` : f.name);
+
+function resolveIngredient(graph: Graph, ing: RecipeIngredient, memo: Map<string, ResolvedRecipe>, stack: Set<string>): ResolvedIngredient {
+  if (ing.type === "food") {
+    const food = graph.foods.get(ing.refId);
+    if (!food) return { ...ing, name: "Alimento removido", per100g: { ...ZERO_NUTRIENTS }, missing: true };
+    return {
+      ...ing,
+      name: foodName(food),
+      per100g: food.per100g,
+      proteinScore: foodProteinScore(food),
+      ...(food.quality?.category ? { category: food.quality.category } : {}),
+    };
+  }
+  const recipe = graph.recipes.get(ing.refId);
+  if (!recipe || stack.has(recipe._id)) return { ...ing, name: "Receita removida", per100g: { ...ZERO_NUTRIENTS }, missing: true };
+  const nested = resolve(graph, recipe, memo, stack);
+  return { ...ing, name: nested.name, per100g: nested.per100g, proteinScore: nested.quality.proteinScore };
+}
+
+function resolve(graph: Graph, recipe: Recipe, memo = new Map<string, ResolvedRecipe>(), stack = new Set<string>()): ResolvedRecipe {
+  const cached = memo.get(recipe._id);
+  if (cached) return cached;
+  stack.add(recipe._id);
+  const ingredients = recipe.ingredients.map((i) => resolveIngredient(graph, i, memo, stack));
+  stack.delete(recipe._id);
+  const totals = recipeTotals(ingredients, recipe.servings, recipe.cookedWeightG);
+  const resolved: ResolvedRecipe = {
+    ...recipe,
+    ingredients,
+    totalRawG: totals.totalRawG,
+    totalWeightG: totals.totalWeightG,
+    servingGrams: totals.servingGrams,
+    per100g: totals.per100g,
+    quality: recipeQuality(ingredients, totals.per100g),
+  };
+  memo.set(recipe._id, resolved);
+  return resolved;
+}
+
+export async function listRecipes(db: Db, userId: string, query = ""): Promise<ResolvedRecipe[]> {
+  const graph = await loadGraph(db, userId);
+  const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 6).map(termRegex);
+  const memo = new Map<string, ResolvedRecipe>();
+  return [...graph.recipes.values()]
+    .filter((r) => terms.every((t) => t.test(r.name)))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+    .map((r) => resolve(graph, r, memo));
+}
+
+export async function getRecipe(db: Db, userId: string, id: string): Promise<ResolvedRecipe> {
+  const graph = await loadGraph(db, userId);
+  const recipe = graph.recipes.get(id);
+  if (!recipe) throw new HttpError(404, "Receita não encontrada");
+  return resolve(graph, recipe);
+}
+
+/** Confere se os ingredientes existem e se a receita não passaria a conter a si mesma. */
+async function checkIngredients(db: Db, userId: string, recipeId: string, ingredients: RecipeIngredient[]): Promise<void> {
+  const foodIds = ingredients.filter((i) => i.type === "food").map((i) => i.refId);
+  const graph = await loadGraph(db, userId, foodIds);
+  for (const i of ingredients) {
+    if (i.type === "food" && !graph.foods.has(i.refId)) throw new HttpError(404, "Ingrediente não encontrado");
+    if (i.type === "recipe" && !graph.recipes.has(i.refId)) throw new HttpError(404, "Receita do ingrediente não encontrada");
+  }
+  const children = (id: string) =>
+    (graph.recipes.get(id)?.ingredients ?? []).filter((i) => i.type === "recipe").map((i) => i.refId);
+  if (wouldCreateCycle(recipeId, ingredients, children)) {
+    throw new HttpError(400, "Uma receita não pode conter ela mesma (nem por outra receita)");
+  }
+}
+
+export async function createRecipe(db: Db, userId: string, input: RecipeInput, extra: Partial<Recipe> = {}): Promise<ResolvedRecipe> {
+  const _id = randomUUID();
+  await checkIngredients(db, userId, _id, input.ingredients);
+  if (input.copiedFrom && !(await collections(db).recipes.findOne({ _id: input.copiedFrom, ownerId: userId }))) {
+    throw new HttpError(404, "Receita de origem não encontrada");
+  }
+  const now = new Date().toISOString();
+  const recipe: Recipe = {
+    _id,
+    ownerId: userId,
+    name: input.name,
+    ingredients: input.ingredients,
+    servings: input.servings,
+    ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+    ...(input.cookedWeightG ? { cookedWeightG: input.cookedWeightG } : {}),
+    ...(input.copiedFrom ? { copiedFrom: input.copiedFrom } : {}),
+    ...extra,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await collections(db).recipes.insertOne(recipe);
+  return getRecipe(db, userId, _id);
+}
+
+export async function updateRecipe(db: Db, userId: string, id: string, patch: RecipePatch): Promise<ResolvedRecipe> {
+  if (Object.keys(patch).length === 0) throw new HttpError(400, "Nada para alterar");
+  const c = collections(db).recipes;
+  if (!(await c.findOne({ _id: id, ownerId: userId }, { projection: { _id: 1 } }))) throw new HttpError(404, "Receita não encontrada");
+  if (patch.ingredients) await checkIngredients(db, userId, id, patch.ingredients);
+  const $set: Partial<Recipe> = { updatedAt: new Date().toISOString() };
+  const $unset: Record<string, ""> = {};
+  for (const [key, value] of Object.entries(patch)) {
+    const empty = value === null || (key === "description" && typeof value === "string" && !value.trim());
+    if (empty) $unset[key] = "";
+    else ($set as Record<string, unknown>)[key] = typeof value === "string" ? value.trim() : value;
+  }
+  await c.updateOne({ _id: id, ownerId: userId }, Object.keys($unset).length ? { $set, $unset } : { $set });
+  return getRecipe(db, userId, id);
+}
+
+export async function deleteRecipe(db: Db, userId: string, id: string): Promise<void> {
+  const c = collections(db);
+  const recipe = await c.recipes.findOne({ _id: id, ownerId: userId });
+  if (!recipe) throw new HttpError(404, "Receita não encontrada");
+  const usedIn = await recipesUsing(db, userId, "recipe", id);
+  if (usedIn.length) throw new HttpError(409, `Esta receita é ingrediente de: ${usedIn.join(", ")}`);
+  await c.deletedItems.replaceOne(
+    { _id: `recipe:${id}` },
+    { ownerId: userId, kind: "recipe", doc: recipe, deletedAt: new Date() },
+    { upsert: true },
+  );
+  await c.recipes.deleteOne({ _id: id, ownerId: userId });
+}
+
+export async function restoreRecipe(db: Db, userId: string, id: string): Promise<ResolvedRecipe> {
+  const c = collections(db);
+  const item = await c.deletedItems.findOne({ _id: `recipe:${id}`, ownerId: userId, kind: "recipe" });
+  if (!item) throw new HttpError(404, "Nada para desfazer");
+  const { _id, ...fields } = item.doc as Recipe;
+  await c.recipes.updateOne({ _id }, { $setOnInsert: fields }, { upsert: true });
+  await c.deletedItems.deleteOne({ _id: item._id });
+  return getRecipe(db, userId, id);
+}
+
+// ----- Receitas no Diário -----
+
+/** Snapshot de uma receita para um lançamento (nome, nutrientes e composição congelados). */
+export async function recipeSnapshot(db: Db, userId: string, recipeId: string): Promise<{ name: string; per100g: ResolvedRecipe["per100g"]; recipe: RecipeSnapshot }> {
+  const r = await getRecipe(db, userId, recipeId).catch((e: unknown) => {
+    if (e instanceof HttpError && e.status === 404) throw new HttpError(404, "Receita não encontrada");
+    throw e;
+  });
+  return {
+    name: r.name,
+    per100g: r.per100g,
+    recipe: { servings: r.servings, totalWeightG: r.totalWeightG, servingGrams: r.servingGrams, ingredients: r.ingredients },
+  };
+}
+
+/**
+ * Ajusta a composição de uma receita só neste lançamento. `plate` traz quanto
+ * de cada ingrediente foi para o prato (na quantidade `entryGrams`); o snapshot
+ * guarda na escala da receita inteira e recalcula os nutrientes por 100 g.
+ */
+export async function customizeSnapshot(
+  db: Db,
+  userId: string,
+  snapshot: { name: string; recipe: RecipeSnapshot },
+  entryGrams: number,
+  plate: { type: "food" | "recipe"; refId: string; grams: number }[],
+): Promise<{ name: string; per100g: ResolvedRecipe["per100g"]; recipe: RecipeSnapshot }> {
+  const base = snapshot.recipe;
+  const scale = base.totalWeightG / entryGrams;
+  const known = new Map(base.ingredients.map((i) => [`${i.type}:${i.refId}`, i]));
+  const missing = plate.filter((p) => !known.has(`${p.type}:${p.refId}`));
+  if (missing.length) {
+    const graph = await loadGraph(db, userId, missing.filter((m) => m.type === "food").map((m) => m.refId));
+    for (const m of missing) {
+      const ing = resolveIngredient(graph, { type: m.type, refId: m.refId, grams: 0 }, new Map(), new Set());
+      if (ing.missing) throw new HttpError(404, "Ingrediente não encontrado");
+      known.set(`${m.type}:${m.refId}`, ing);
+    }
+  }
+  const ingredients: ResolvedIngredient[] = plate.map((p) => {
+    const { serving: _s, ...ing } = known.get(`${p.type}:${p.refId}`)!;
+    return { ...ing, grams: p.grams * scale };
+  });
+  const totals = recipeTotals(ingredients, base.servings, base.totalWeightG);
+  return { name: snapshot.name, per100g: totals.per100g, recipe: { ...base, ingredients, customized: true } };
+}
+
+/**
+ * "Agrupar como receita": cria uma receita com os itens do Diário (alimentos ou
+ * receitas, nas quantidades lançadas). Com `replace`, troca os itens por um
+ * lançamento da receita (todas as porções) na refeição do primeiro item.
+ */
+export async function recipeFromDiary(
+  db: Db,
+  userId: string,
+  input: { ids: string[]; name: string; servings: number; replace: boolean },
+): Promise<{ recipe: ResolvedRecipe; entry: DiaryEntry | null; removed: string[] }> {
+  const c = collections(db);
+  const found = await c.diaryEntries.find({ _id: { $in: input.ids }, ownerId: userId }).toArray();
+  if (found.length !== new Set(input.ids).size) throw new HttpError(404, "Lançamento não encontrado");
+  const order = new Map(input.ids.map((id, i) => [id, i]));
+  const entries = found.sort((a, b) => order.get(a._id)! - order.get(b._id)!);
+  const ingredients: RecipeIngredient[] = entries.map((e) => {
+    if (e.type !== "food" && e.type !== "recipe") throw new HttpError(400, `"${e.snapshot.name}" não pode virar ingrediente`);
+    return { type: e.type, refId: e.refId, grams: e.grams, ...(e.serving ? { serving: e.serving } : {}) };
+  });
+  const recipe = await createRecipe(db, userId, { name: input.name, servings: input.servings, ingredients }, { fromDiary: true }).catch(
+    (e: unknown) => {
+      if (e instanceof HttpError && e.status === 404) throw new HttpError(400, "Algum item não existe mais como alimento ou receita");
+      throw e;
+    },
+  );
+  if (!input.replace) return { recipe, entry: null, removed: [] };
+  const first = entries[0]!;
+  await deleteEntries(db, userId, input.ids);
+  const entry = await createEntry(db, userId, {
+    date: first.date,
+    mealSlotId: first.mealSlotId,
+    type: "recipe",
+    refId: recipe._id,
+    grams: recipe.totalWeightG,
+    serving: { name: "porção", quantity: input.servings },
+  });
+  return { recipe, entry, removed: input.ids };
+}

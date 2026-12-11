@@ -26,6 +26,13 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     restore: typeof import("./app/api/diary/restore/route.ts");
     copyMeals: typeof import("./app/api/diary/copy-meals/route.ts");
     note: typeof import("./app/api/diary/note/route.ts");
+    foods: typeof import("./app/api/foods/route.ts");
+    food: typeof import("./app/api/foods/[id]/route.ts");
+    foodRestore: typeof import("./app/api/foods/[id]/restore/route.ts");
+    recipes: typeof import("./app/api/recipes/route.ts");
+    recipe: typeof import("./app/api/recipes/[id]/route.ts");
+    recipeRestore: typeof import("./app/api/recipes/[id]/restore/route.ts");
+    fromDiary: typeof import("./app/api/recipes/from-diary/route.ts");
   };
   let db: typeof import("./lib/mongodb.ts");
 
@@ -47,6 +54,13 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       restore: await import("./app/api/diary/restore/route.ts"),
       copyMeals: await import("./app/api/diary/copy-meals/route.ts"),
       note: await import("./app/api/diary/note/route.ts"),
+      foods: await import("./app/api/foods/route.ts"),
+      food: await import("./app/api/foods/[id]/route.ts"),
+      foodRestore: await import("./app/api/foods/[id]/restore/route.ts"),
+      recipes: await import("./app/api/recipes/route.ts"),
+      recipe: await import("./app/api/recipes/[id]/route.ts"),
+      recipeRestore: await import("./app/api/recipes/[id]/restore/route.ts"),
+      fromDiary: await import("./app/api/recipes/from-diary/route.ts"),
     };
     await db.ensureIndexes(await db.getDb());
   });
@@ -463,5 +477,255 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual(recent.foods.map((f) => f._id), ["taco:3", "whey-meu"]);
     assert.deepEqual(recent.lastUsed["whey-meu"], { grams: 60, serving: { name: "scoop", quantity: 2 } });
     assert.deepEqual(recent.lastUsed["taco:3"], { grams: 150 });
+  });
+
+  // ----- Entrega 4: meus alimentos e receitas -----
+
+  type FoodDoc = { _id: string; name: string; ownerId: string | null; brand?: string; servings: { name: string; grams: number }[]; defaultServing?: string; referenceGrams?: number; per100g: { kcal: number; protein: number; saturatedFat?: number | null }; quality?: { category?: string; protein?: string }; copiedFrom?: string };
+  type RecipeDoc = {
+    _id: string;
+    name: string;
+    servings: number;
+    servingGrams: number;
+    totalRawG: number;
+    totalWeightG: number;
+    per100g: { kcal: number; protein: number };
+    ingredients: { type: string; refId: string; grams: number; name: string; missing?: boolean }[];
+    quality: { protein: string | null; proteinNote?: string };
+    fromDiary?: boolean;
+    description?: string;
+  };
+  const close = (a: number, b: number, eps = 0.05) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
+
+  test("alimentos próprios: criar, listar, ver, editar, excluir, desfazer e permissões", async () => {
+    const { token, user } = await login("google-itens", "itens@example.com");
+    const other = await login("google-itens-2", "itens2@example.com");
+    const pasta = {
+      name: "Pasta de amendoim integral",
+      brand: "",
+      referenceGrams: 30,
+      per100g: { kcal: 626.7, carbsTotal: 20, fiber: 8, fat: 53.3, protein: 26.7, saturatedFat: 10, sodiumMg: 650 },
+      servings: [{ name: "Colher de sopa", grams: 15 }],
+      defaultServing: "Colher de sopa",
+      quality: { category: "nozes" },
+    };
+    let r = await routes.foods.POST(json(pasta, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const { food } = (await r.json()) as { food: FoodDoc };
+    assert.equal(food.ownerId, user._id);
+    assert.equal(food.brand, undefined); // marca vazia não é gravada
+    assert.equal(food.referenceGrams, 30);
+
+    // Validações.
+    assert.equal((await routes.foods.POST(json({ ...pasta, name: "" }, token))).status, 400);
+    assert.equal((await routes.foods.POST(json({ ...pasta, per100g: { kcal: 1 } }, token))).status, 400);
+    assert.equal((await routes.foods.POST(json({ ...pasta, defaultServing: "Pote" }, token))).status, 400);
+    assert.equal((await routes.foods.POST(json({ ...pasta, barcode: "12" }, token))).status, 400);
+    assert.equal((await routes.foods.POST(json({ ...pasta, servings: [{ name: "a", grams: 1 }, { name: "A", grams: 2 }], defaultServing: null }, token))).status, 400);
+    assert.equal((await routes.foods.POST(json(pasta))).status, 401);
+
+    // Listar: só os meus, com busca sem acento.
+    const list = async (t: string, q = "") => {
+      const res = await routes.foods.GET(get(t, `http://test/api/foods?q=${encodeURIComponent(q)}`));
+      assert.equal(res.status, 200);
+      return ((await res.json()) as { foods: FoodDoc[] }).foods;
+    };
+    assert.deepEqual((await list(token)).map((f) => f._id), [food._id]);
+    assert.deepEqual((await list(token, "amendo")).map((f) => f._id), [food._id]);
+    assert.deepEqual(await list(token, "arroz"), []);
+    assert.deepEqual(await list(other.token), []);
+
+    // Ver: o meu (mine), o da TACO (só leitura) e o de outra pessoa (404).
+    r = await routes.food.GET(get(token), idParams(food._id));
+    assert.equal(((await r.json()) as { mine: boolean }).mine, true);
+    r = await routes.food.GET(get(token), idParams("taco:3"));
+    const taco = (await r.json()) as { food: FoodDoc; mine: boolean };
+    assert.equal(taco.mine, false);
+    assert.equal(taco.food.quality?.category, "cereais"); // categoria vinda da TACO
+    assert.equal((await routes.food.GET(get(other.token), idParams(food._id))).status, 404);
+
+    // Editar: só o dono; null remove; porção padrão removida da lista deixa de ser padrão.
+    const patch = (id: string, body: unknown, t = token) => routes.food.PATCH(json(body, t, "PATCH"), idParams(id));
+    r = await patch(food._id, { name: "Pasta de amendoim", referenceGrams: null, servings: [{ name: "Pote", grams: 500 }] });
+    assert.equal(r.status, 200, await r.clone().text());
+    const edited = ((await r.json()) as { food: FoodDoc }).food;
+    assert.deepEqual([edited.name, edited.referenceGrams, edited.defaultServing], ["Pasta de amendoim", undefined, undefined]);
+    assert.equal((await patch(food._id, {})).status, 400);
+    assert.equal((await patch(food._id, { defaultServing: "Colher" })).status, 400);
+    assert.equal((await patch(food._id, { name: "x" }, other.token)).status, 404);
+    assert.equal((await patch("taco:3", { name: "Meu arroz" })).status, 403);
+    assert.equal((await routes.food.DELETE(del(token), idParams("taco:3"))).status, 403);
+
+    // Criar cópia de um alimento da TACO.
+    r = await routes.foods.POST(json({ name: "Arroz da casa", per100g: taco.food.per100g, servings: [], copiedFrom: "taco:3", quality: taco.food.quality }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const copy = ((await r.json()) as { food: FoodDoc }).food;
+    assert.equal(copy.copiedFrom, "taco:3");
+    assert.equal((await routes.foods.POST(json({ ...pasta, copiedFrom: "nao-existe" }, token))).status, 404);
+
+    // Excluir e desfazer.
+    assert.equal((await routes.food.DELETE(del(other.token), idParams(copy._id))).status, 404);
+    assert.equal((await routes.food.DELETE(del(token), idParams(copy._id))).status, 204);
+    assert.equal((await routes.food.GET(get(token), idParams(copy._id))).status, 404);
+    assert.equal((await routes.foodRestore.POST(json({}, other.token), idParams(copy._id))).status, 404);
+    assert.equal((await routes.foodRestore.POST(json({}, token), idParams(copy._id))).status, 200);
+    assert.equal((await routes.food.GET(get(token), idParams(copy._id))).status, 200);
+    assert.equal((await routes.foodRestore.POST(json({}, token), idParams(copy._id))).status, 404);
+  });
+
+  test("receitas: cálculo por 100 g da receita pronta, aninhadas, ciclo, cópia e exclusão", async () => {
+    const { token } = await login("google-receitas", "receitas@example.com");
+    const other = await login("google-receitas-2", "receitas2@example.com");
+    const post = (body: unknown, t = token) => routes.recipes.POST(json(body, t));
+    const create = async (body: unknown) => {
+      const r = await post(body);
+      assert.equal(r.status, 201, await r.clone().text());
+      return ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    };
+
+    // Arroz cozido (taco:3, 128 kcal) 200 g + feijão (taco:561) 100 g, pronta pesa 400 g, rende 2.
+    const feijao = (await (await routes.food.GET(get(token), idParams("taco:561"))).json()) as { food: FoodDoc };
+    const base = await create({
+      name: "Arroz com feijão",
+      description: "  Refogar e cozinhar.  ",
+      servings: 2,
+      cookedWeightG: 400,
+      ingredients: [
+        { type: "food", refId: "taco:3", grams: 200 },
+        { type: "food", refId: "taco:561", grams: 100 },
+      ],
+    });
+    assert.equal(base.totalRawG, 300);
+    assert.equal(base.totalWeightG, 400);
+    assert.equal(base.servingGrams, 200);
+    assert.equal(base.description, "Refogar e cozinhar.");
+    close(base.per100g.kcal, (128 * 2 + feijao.food.per100g.kcal) / 4);
+    assert.deepEqual(base.ingredients.map((i) => i.name), ["Arroz, tipo 1, cozido", feijao.food.name]);
+
+    // Receita aninhada: 1 porção (200 g) da anterior + 100 g de arroz, sem peso pronto.
+    const prato = await create({
+      name: "Prato completo",
+      servings: 1,
+      ingredients: [
+        { type: "recipe", refId: base._id, grams: 200, serving: { name: "porção", quantity: 1 } },
+        { type: "food", refId: "taco:3", grams: 100 },
+      ],
+    });
+    assert.equal(prato.totalWeightG, 300);
+    close(prato.per100g.kcal, (base.per100g.kcal * 2 + 128) / 3);
+    assert.equal(prato.ingredients[0]!.name, "Arroz com feijão");
+
+    // Ciclo: a base não pode passar a conter o prato (que já a contém), nem a si mesma.
+    const patch = (id: string, body: unknown, t = token) => routes.recipe.PATCH(json(body, t, "PATCH"), idParams(id));
+    let r = await patch(base._id, { ingredients: [{ type: "recipe", refId: prato._id, grams: 100 }] });
+    assert.equal(r.status, 400, await r.clone().text());
+    assert.match(((await r.json()) as { error: string }).error, /ela mesma/);
+    assert.equal((await patch(base._id, { ingredients: [{ type: "recipe", refId: base._id, grams: 100 }] })).status, 400);
+
+    // Validações e privacidade.
+    assert.equal((await post({ name: "Vazia", servings: 1, ingredients: [] })).status, 400);
+    assert.equal((await post({ name: "X", servings: 0, ingredients: [{ type: "food", refId: "taco:3", grams: 1 }] })).status, 400);
+    assert.equal((await post({ name: "X", servings: 1, ingredients: [{ type: "food", refId: "nao-existe", grams: 1 }] })).status, 404);
+    assert.equal((await post({ name: "X", servings: 1, ingredients: [{ type: "recipe", refId: base._id, grams: 1 }] }, other.token)).status, 404);
+    assert.equal((await routes.recipe.GET(get(other.token), idParams(base._id))).status, 404);
+    assert.equal((await patch(base._id, { name: "Minha" }, other.token)).status, 404);
+
+    // Editar: peso pronto null volta para a soma; muda o cálculo.
+    r = await patch(base._id, { cookedWeightG: null, description: "" });
+    assert.equal(r.status, 200, await r.clone().text());
+    const edited = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    assert.equal(edited.totalWeightG, 300);
+    assert.equal(edited.servingGrams, 150);
+    assert.equal(edited.description, undefined);
+
+    // Contrato da busca: GET /api/recipes?q= devolve { recipes: [{ _id, name, servings, servingGrams, per100g }] }.
+    r = await routes.recipes.GET(get(token, `http://test/api/recipes?q=${encodeURIComponent("arroz feij")}`));
+    assert.equal(r.status, 200);
+    const found = ((await r.json()) as { recipes: RecipeDoc[] }).recipes;
+    assert.deepEqual(found.map((x) => x._id), [base._id]);
+    assert.ok(found[0]!.per100g.kcal > 0 && found[0]!.servingGrams === 150 && found[0]!.servings === 2);
+    r = await routes.recipes.GET(get(other.token, "http://test/api/recipes"));
+    assert.deepEqual(((await r.json()) as { recipes: unknown[] }).recipes, []);
+
+    // Qualidade: cereal + leguminosa se completam.
+    assert.equal(edited.quality.protein, "complete");
+    assert.match(edited.quality.proteinNote ?? "", /completam/);
+
+    // Copiar.
+    const copy = await create({ name: "Arroz com feijão (cópia)", servings: 2, ingredients: edited.ingredients.map(({ type, refId, grams }) => ({ type, refId, grams })), copiedFrom: base._id });
+    assert.equal(copy.totalRawG, 300);
+
+    // Excluir: a base é ingrediente do prato (409); o prato pode; desfazer volta.
+    assert.equal((await routes.recipe.DELETE(del(token), idParams(base._id))).status, 409);
+    assert.equal((await routes.recipe.DELETE(del(token), idParams(prato._id))).status, 204);
+    assert.equal((await routes.recipe.GET(get(token), idParams(prato._id))).status, 404);
+    assert.equal((await routes.recipeRestore.POST(json({}, token), idParams(prato._id))).status, 200);
+    assert.equal((await routes.recipe.GET(get(token), idParams(prato._id))).status, 200);
+
+    // Alimento meu usado numa receita não pode ser excluído.
+    const mine = ((await (await routes.foods.POST(json({ name: "Tempero", per100g: { kcal: 10, carbsTotal: 1, fiber: null, fat: 0, protein: 0 }, servings: [] }, token))).json()) as { food: FoodDoc }).food;
+    await create({ name: "Com tempero", servings: 1, ingredients: [{ type: "food", refId: mine._id, grams: 5 }] });
+    assert.equal((await routes.food.DELETE(del(token), idParams(mine._id))).status, 409);
+  });
+
+  test("receitas no diário: lançar, ajustar só neste lançamento e agrupar como receita", async () => {
+    const { token } = await login("google-rec-diario", "recdiario@example.com");
+    const r0 = await routes.recipes.POST(
+      json({ name: "Marmita", servings: 2, cookedWeightG: 500, ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] }, token),
+    );
+    const recipe = ((await r0.json()) as { recipe: RecipeDoc }).recipe;
+
+    type REntry = Entry & { type: string; snapshot: { name: string; per100g: { kcal: number }; recipe?: { totalWeightG: number; servingGrams: number; customized?: boolean; ingredients: { refId: string; grams: number }[] } } };
+    // Lança 1 porção (250 g).
+    let r = await routes.diary.POST(json({ date: "2026-12-20", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 250, serving: { name: "porção", quantity: 1 } }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const entry = ((await r.json()) as { entry: REntry }).entry;
+    assert.equal(entry.type, "recipe");
+    assert.equal(entry.snapshot.name, "Marmita");
+    close(entry.snapshot.per100g.kcal, recipe.per100g.kcal);
+    assert.equal(entry.snapshot.recipe!.totalWeightG, 500);
+    assert.equal((await routes.diary.POST(json({ date: "2026-12-20", mealSlotId: "almoco", type: "recipe", refId: "nao-existe", grams: 10 }, token))).status, 404);
+    assert.equal((await routes.diary.POST(json({ date: "2026-12-20", mealSlotId: "almoco", refId: "taco:3", grams: 10, ingredients: [{ type: "food", refId: "taco:3", grams: 10 }] }, token))).status, 400);
+
+    // Só neste lançamento: no prato foram 150 g de arroz (sem feijão) + 20 g de azeite (taco:?) extra.
+    const azeite = (await search(token, "azeite")).foods[0]!;
+    r = await routes.entry.PATCH(
+      json({ ingredients: [{ type: "food", refId: "taco:3", grams: 150 }, { type: "food", refId: azeite._id, grams: 10 }] }, token, "PATCH"),
+      idParams(entry._id),
+    );
+    assert.equal(r.status, 200, await r.clone().text());
+    const custom = ((await r.json()) as { entry: REntry }).entry;
+    assert.equal(custom.snapshot.recipe!.customized, true);
+    // Escala da receita inteira: 150 g no prato de 250 g → 300 g na receita de 500 g.
+    assert.deepEqual(custom.snapshot.recipe!.ingredients.map((i) => [i.refId, i.grams]), [["taco:3", 300], [azeite._id, 20]]);
+    const azeiteKcal = (await (await routes.food.GET(get(token), idParams(azeite._id))).json()) as { food: FoodDoc };
+    close(custom.snapshot.per100g.kcal, (128 * 3 + azeiteKcal.food.per100g.kcal * 0.2) / 5);
+    // A receita original não muda.
+    const again = ((await (await routes.recipe.GET(get(token), idParams(recipe._id))).json()) as { recipe: RecipeDoc }).recipe;
+    assert.equal(again.ingredients.length, 2);
+    // Alimento não lançado como receita não tem ingredientes.
+    const foodEntry = ((await (await routes.diary.POST(json({ date: "2026-12-20", mealSlotId: "jantar", refId: "taco:3", grams: 150 }, token))).json()) as { entry: Entry }).entry;
+    assert.equal((await routes.entry.PATCH(json({ ingredients: [{ type: "food", refId: "taco:3", grams: 1 }] }, token, "PATCH"), idParams(foodEntry._id))).status, 400);
+
+    // Agrupar como receita: arroz 150 g + feijão 120 g no jantar, trocando pela receita.
+    const feijaoEntry = ((await (await routes.diary.POST(json({ date: "2026-12-20", mealSlotId: "jantar", refId: "taco:561", grams: 120 }, token))).json()) as { entry: Entry }).entry;
+    const day = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-20"))).json()) as { entries: REntry[] }).entries;
+    const kcalBefore = (await day()).filter((e) => e.mealSlotId === "jantar").reduce((t, e) => t + (e.snapshot.per100g.kcal * e.grams) / 100, 0);
+    r = await routes.fromDiary.POST(json({ ids: [foodEntry._id, feijaoEntry._id], name: "Prato feito", servings: 1 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const grouped = (await r.json()) as { recipe: RecipeDoc; entry: REntry; removed: string[] };
+    assert.equal(grouped.recipe.fromDiary, true);
+    assert.equal(grouped.recipe.totalWeightG, 270);
+    assert.deepEqual(grouped.removed.sort(), [foodEntry._id, feijaoEntry._id].sort());
+    const jantar = (await day()).filter((e) => e.mealSlotId === "jantar");
+    assert.deepEqual(jantar.map((e) => [e.type, e.snapshot.name, e.grams]), [["recipe", "Prato feito", 270]]);
+    const kcalAfter = jantar.reduce((t, e) => t + (e.snapshot.per100g.kcal * e.grams) / 100, 0);
+    close(kcalAfter, kcalBefore, 0.5); // os valores não mudam
+    // Sem trocar: os itens ficam.
+    r = await routes.fromDiary.POST(json({ ids: [entry._id], name: "Só a receita", servings: 1, replace: false }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal(((await r.json()) as { entry: unknown }).entry, null);
+    assert.ok((await day()).some((e) => e._id === entry._id));
+    assert.equal((await routes.fromDiary.POST(json({ ids: ["nao-existe"], name: "X", servings: 1 }, token))).status, 404);
   });
 });

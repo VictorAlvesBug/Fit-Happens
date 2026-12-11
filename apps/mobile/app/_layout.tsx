@@ -69,6 +69,9 @@ function Routes() {
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}
           />
           <Stack.Screen name="conta" options={{ title: "Conta" }} />
+          <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
+          <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />
+          <Stack.Screen name="pick-ingredient" options={{ title: "Adicionar ingrediente" }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
