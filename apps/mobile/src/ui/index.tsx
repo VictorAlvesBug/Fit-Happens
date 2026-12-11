@@ -1,0 +1,374 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Animated,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePalette, type Palette } from "@/theme";
+import { Icon, type IconName } from "./Icon";
+
+export { Icon, type IconName };
+
+/**
+ * Componentes de interface compartilhados, no estilo dos wireframes:
+ * cards brancos com borda clara, raio 16, alvos de toque de pelo menos 44 px.
+ */
+
+const useStyles = <T,>(make: (c: Palette) => T): [T, Palette] => {
+  const c = usePalette();
+  return [useMemo(() => make(c), [c, make]), c];
+};
+
+/** Tela de aba: título grande no topo, conteúdo rolável e área segura. */
+export function Screen({ title, right, children, scroll = true }: { title: string; right?: ReactNode; children: ReactNode; scroll?: boolean }) {
+  const [s] = useStyles(screenStyles);
+  return (
+    <SafeAreaView edges={["top"]} style={s.root}>
+      <View style={s.header}>
+        <Text style={s.title} accessibilityRole="header">
+          {title}
+        </Text>
+        {right}
+      </View>
+      {scroll ? <ScrollView contentContainerStyle={s.body}>{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
+    </SafeAreaView>
+  );
+}
+const screenStyles = (c: Palette) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: c.background },
+    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: c.surface },
+    title: { fontSize: 22, fontWeight: "700", color: c.text },
+    body: { padding: 12, gap: 16 },
+  });
+
+export function Card({ children, style, dashed }: { children: ReactNode; style?: StyleProp<ViewStyle>; dashed?: boolean }) {
+  const c = usePalette();
+  return (
+    <View
+      style={[
+        { backgroundColor: c.surface, borderWidth: 1, borderColor: dashed ? c.borderStrong : c.border, borderStyle: dashed ? "dashed" : "solid", borderRadius: 16, padding: 14 },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** Rótulo de seção acima de um grupo de linhas ("Diário", "App", "Dados"…). */
+export function SectionLabel({ children }: { children: ReactNode }) {
+  const c = usePalette();
+  return <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted, paddingHorizontal: 4, marginBottom: 6 }}>{children}</Text>;
+}
+
+/** Grupo de linhas dentro de um card (como em Ajustes). */
+export function ListGroup({ children }: { children: ReactNode }) {
+  const c = usePalette();
+  return <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14 }}>{children}</View>;
+}
+
+export function ListRow({
+  label,
+  hint,
+  value,
+  onPress,
+  last,
+  disabled,
+  valueColor,
+}: {
+  label: string;
+  hint?: string;
+  value?: string;
+  onPress?: () => void;
+  last?: boolean;
+  disabled?: boolean;
+  valueColor?: string;
+}) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || !onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        minHeight: 52,
+        gap: 8,
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: c.surfaceAlt,
+        opacity: disabled ? 0.5 : pressed ? 0.6 : 1,
+      })}
+    >
+      <View style={{ flex: 1, paddingVertical: 8, gap: 2 }}>
+        <Text style={{ fontSize: 15, color: c.text }}>{label}</Text>
+        {hint && <Text style={{ fontSize: 12, color: c.textMuted }}>{hint}</Text>}
+      </View>
+      {value != null && <Text style={{ fontSize: 13, color: valueColor ?? c.textMuted, fontWeight: valueColor ? "600" : "400" }}>{value}</Text>}
+      {onPress && !disabled && <Icon name="chevronRight" size={16} color={c.borderStrong} />}
+    </Pressable>
+  );
+}
+
+type ButtonKind = "primary" | "secondary" | "danger" | "link";
+export function Button({
+  label,
+  onPress,
+  kind = "primary",
+  busy,
+  disabled,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  kind?: ButtonKind;
+  busy?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = usePalette();
+  const box: ViewStyle =
+    kind === "primary"
+      ? { backgroundColor: c.primary, minHeight: 52, borderRadius: 14 }
+      : kind === "link"
+        ? { minHeight: 44 }
+        : { backgroundColor: c.surface, borderWidth: 1, borderColor: kind === "danger" ? c.negativeSoft : c.border, minHeight: 48, borderRadius: 12 };
+  const color = kind === "primary" ? c.onPrimary : kind === "danger" ? c.negative : kind === "link" ? c.primary : c.text;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || busy}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+      style={({ pressed }) => [{ alignItems: "center", justifyContent: "center", paddingHorizontal: 16, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }, box, style]}
+    >
+      {busy ? <ActivityIndicator color={color} /> : <Text style={{ color, fontSize: kind === "primary" ? 16 : 15, fontWeight: "600" }}>{label}</Text>}
+    </Pressable>
+  );
+}
+
+/** Etiqueta selecionável (borda azul de 2 px quando marcada). */
+export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      style={{
+        minHeight: 36,
+        paddingHorizontal: 12,
+        borderRadius: 18,
+        justifyContent: "center",
+        backgroundColor: c.surface,
+        borderWidth: selected ? 2 : 1,
+        borderColor: selected ? c.primary : c.border,
+      }}
+    >
+      <Text style={{ fontSize: 13, color: selected ? c.primary : c.textMuted, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Etiqueta só informativa (fundo cinza, sem borda). */
+export function Tag({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "positive" | "negative" | "warning" }) {
+  const c = usePalette();
+  const bg = { neutral: c.surfaceAlt, positive: c.positiveSoft, negative: c.negativeSoft, warning: c.warningSoft }[tone];
+  const fg = { neutral: c.textMuted, positive: c.positive, negative: c.negative, warning: c.warning }[tone];
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
+      <Text style={{ fontSize: 12, color: fg }}>{label}</Text>
+    </View>
+  );
+}
+
+export function Radio({ label, hint, selected, onPress }: { label: string; hint?: string; selected: boolean; onPress: () => void }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, borderTopWidth: 1, borderTopColor: c.surfaceAlt }}
+    >
+      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: selected ? 6 : 2, borderColor: selected ? c.primary : c.borderStrong }} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: 15, color: c.text }}>{label}</Text>
+        {selected && hint && <Text style={{ fontSize: 12, color: c.textMuted }}>{hint}</Text>}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Controle segmentado (ex.: "Calorias e macros | Micronutrientes"). */
+export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const c = usePalette();
+  return (
+    <View style={{ flexDirection: "row", backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 4 }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={{ flex: 1, minHeight: 38, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.surface : "transparent" }}
+          >
+            <Text style={{ fontSize: 13, color: on ? c.text : c.textMuted, fontWeight: on ? "600" : "400" }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Painel que sobe de baixo, com o fundo escurecido. Toque fora fecha. */
+export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} accessibilityLabel="Fechar" />
+      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 + insets.bottom, gap: 4 }}>
+        <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 8 }} />
+        {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+/** Botão "i" (contorno cinza) que mostra um balão com a explicação. */
+export function InfoTip({ text, label }: { text: string; label: string }) {
+  const c = usePalette();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable onPress={() => setOpen((o) => !o)} hitSlop={10} accessibilityRole="button" accessibilityLabel={label} style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
+        <Icon name="info" size={16} color={c.textSubtle} />
+      </Pressable>
+      {open && (
+        <Pressable onPress={() => setOpen(false)} style={{ position: "absolute", right: 0, top: 30, zIndex: 10, backgroundColor: c.toast, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 180 }}>
+          <Text style={{ color: c.onToast, fontSize: 12, lineHeight: 18 }}>{text}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Círculo com as iniciais do nome. */
+export function Avatar({ name, size }: { name: string; size: number }) {
+  const c = usePalette();
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ color: c.textMuted, fontWeight: "700", fontSize: size * 0.36 }}>{initials}</Text>
+    </View>
+  );
+}
+
+/** Tela temporária de uma aba que chega numa próxima entrega. */
+export function ComingSoon({ title, items }: { title: string; items: string[] }) {
+  const c = usePalette();
+  return (
+    <Card dashed style={{ gap: 8 }}>
+      <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>{title}</Text>
+      {items.map((t) => (
+        <Text key={t} style={{ fontSize: 13, lineHeight: 19, color: c.textMuted }}>
+          • {t}
+        </Text>
+      ))}
+    </Card>
+  );
+}
+
+// ---------- Aviso na parte de baixo, com ação opcional (ex.: "Desfazer") ----------
+
+interface ToastOptions {
+  message: string;
+  action?: { label: string; onPress: () => void };
+  /** Duração em ms (padrão 5 s). */
+  duration?: number;
+}
+const ToastContext = createContext<(t: ToastOptions) => void>(() => {});
+
+export const useToast = () => useContext(ToastContext);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
+  const [toast, setToast] = useState<ToastOptions | null>(null);
+  const opacity = useRef(new Animated.Value(0)).current;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const hide = useCallback(() => {
+    Animated.timing(opacity, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => setToast(null));
+  }, [opacity]);
+
+  const show = useCallback(
+    (t: ToastOptions) => {
+      if (timer.current) clearTimeout(timer.current);
+      setToast(t);
+      Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+      timer.current = setTimeout(hide, t.duration ?? 5000);
+    },
+    [opacity, hide],
+  );
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      {toast && (
+        <Animated.View
+          accessibilityLiveRegion="polite"
+          style={{
+            position: "absolute",
+            left: 12,
+            right: 12,
+            bottom: insets.bottom + 72,
+            opacity,
+            backgroundColor: c.toast,
+            borderRadius: 12,
+            minHeight: 52,
+            paddingLeft: 16,
+            paddingRight: 8,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Text style={{ color: c.onToast, fontSize: 14, flex: 1 }}>{toast.message}</Text>
+          {toast.action && (
+            <Pressable
+              onPress={() => {
+                toast.action!.onPress();
+                hide();
+              }}
+              accessibilityRole="button"
+              style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}
+            >
+              <Text style={{ color: c.toastAction, fontSize: 14, fontWeight: "700" }}>{toast.action.label}</Text>
+            </Pressable>
+          )}
+        </Animated.View>
+      )}
+    </ToastContext.Provider>
+  );
+}

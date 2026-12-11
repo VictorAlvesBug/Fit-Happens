@@ -1,0 +1,19 @@
+// Só para a checagem de tipos: a raiz do monorepo tem os tipos do React da API (outra versão),
+// e bibliotecas instaladas na raiz (ex.: react-native-svg) os puxariam. O Metro lê o tsconfig.json,
+// por isso este mapeamento não pode ficar lá (ele quebraria o bundle).
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ]
+    }
+  }
+}

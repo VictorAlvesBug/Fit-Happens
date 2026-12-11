@@ -12,7 +12,7 @@ export const DEFAULT_MEAL_SLOTS: MealSlot[] = [
 export function defaultUserSettings(): UserSettings {
   return {
     carbDisplay: "total",
-    theme: "dark",
+    theme: "system",
     locale: "pt-BR",
     mealSlots: DEFAULT_MEAL_SLOTS.map((slot) => ({ ...slot })),
     goals: { daily: { kcal: 2000, carbs: 250, fat: 65, protein: 100 } },
