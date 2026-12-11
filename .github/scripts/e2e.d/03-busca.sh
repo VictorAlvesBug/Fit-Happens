@@ -38,8 +38,8 @@ tap "Buscar alimento"
 adb shell input text "arroz%sxyzw"
 wait_for 'Nada encontrado para "arroz xyzw"' 30
 wait_for "Com menos palavras"
-wait_for "Fotografar a tabela nutricional"
 hide_keyboard
+scroll_to "Fotografar a tabela nutricional"
 shot busca-vazia
 tap "Buscar só arroz"
 wait_for "Arroz, tipo 1, cozido" 30
