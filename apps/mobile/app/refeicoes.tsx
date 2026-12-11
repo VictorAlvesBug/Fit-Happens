@@ -13,7 +13,7 @@ import {
   type User,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { GoalEditor, goalsLine, Toggle } from "@/components/GoalEditor";
+import { GoalEditor, goalsLine, ToggleRow } from "@/components/GoalEditor";
 import { errorMessage } from "@/diaryActions";
 import { fmt } from "@/format";
 import { leaveScreen, mealSlotsFor } from "@/goals";
@@ -147,15 +147,12 @@ export default function RefeicoesScreen() {
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 6 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>Metas por refeição</Text>
-            <Toggle
+            <ToggleRow
               value={mealOn}
               disabled={weekdayMode}
-              label="Interruptor de metas por refeição"
+              label="Metas por refeição"
               onChange={(on) => setSlots((list) => mealSlotsFor(on, daily, list))}
             />
-          </View>
           <Text style={{ fontSize: 12, lineHeight: 18, color: c.textMuted }}>
             {weekdayMode
               ? "Sua meta muda por dia da semana. Metas por refeição usam a mesma meta todo dia: escolha “Igual todo dia” em Metas para ligar."

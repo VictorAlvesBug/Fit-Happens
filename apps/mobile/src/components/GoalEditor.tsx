@@ -274,8 +274,11 @@ function StepButton({ label, text, onPress }: { label: string; text: string; onP
   );
 }
 
-/** Interruptor (liga/desliga) no estilo dos wireframes. */
-export function Toggle({ value, onChange, label, disabled }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+/**
+ * Linha com título e interruptor (liga/desliga) no estilo dos wireframes.
+ * A linha inteira é o alvo do toque.
+ */
+export function ToggleRow({ value, onChange, label, disabled }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   const c = usePalette();
   return (
     <Pressable
@@ -284,19 +287,23 @@ export function Toggle({ value, onChange, label, disabled }: { value: boolean; o
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value, disabled: !!disabled }}
-      hitSlop={8}
-      style={{
-        width: 48,
-        height: 28,
-        borderRadius: 14,
-        padding: 3,
-        justifyContent: "center",
-        alignItems: value ? "flex-end" : "flex-start",
-        backgroundColor: value ? c.primary : c.borderStrong,
-        opacity: disabled ? 0.4 : 1,
-      }}
+      style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 44 }}
     >
-      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: "#FFFFFF" }} />
+      <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>{label}</Text>
+      <View
+        style={{
+          width: 48,
+          height: 28,
+          borderRadius: 14,
+          padding: 3,
+          justifyContent: "center",
+          alignItems: value ? "flex-end" : "flex-start",
+          backgroundColor: value ? c.primary : c.borderStrong,
+          opacity: disabled ? 0.4 : 1,
+        }}
+      >
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: "#FFFFFF" }} />
+      </View>
     </Pressable>
   );
 }

@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { hasMealGoals, roundGoals, type GoalsConfig, type MacroGoals, type Weekday } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { GoalEditor, Toggle } from "@/components/GoalEditor";
+import { GoalEditor, ToggleRow } from "@/components/GoalEditor";
 import { errorMessage } from "@/diaryActions";
 import { leaveScreen, mealSlotsFor } from "@/goals";
 import { useUpdateSettings } from "@/settings";
@@ -114,10 +114,7 @@ export default function MetasScreen() {
         </Card>
 
         <Card style={{ gap: 6 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>Metas por refeição</Text>
-            <Toggle value={mealOn && mode === "same"} onChange={setMealOn} label="Interruptor de metas por refeição" disabled={mode === "weekday"} />
-          </View>
+          <ToggleRow value={mealOn && mode === "same"} onChange={setMealOn} label="Metas por refeição" disabled={mode === "weekday"} />
           <Text style={{ fontSize: 12, lineHeight: 18, color: c.textMuted }}>
             {mode === "weekday"
               ? "Metas por refeição usam a mesma meta todo dia. Escolha “Igual todo dia” para ligar."
