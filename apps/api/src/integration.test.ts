@@ -26,6 +26,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     restore: typeof import("./app/api/diary/restore/route.ts");
     copyMeals: typeof import("./app/api/diary/copy-meals/route.ts");
     note: typeof import("./app/api/diary/note/route.ts");
+    progress: typeof import("./app/api/progress/route.ts");
   };
   let db: typeof import("./lib/mongodb.ts");
 
@@ -47,6 +48,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       restore: await import("./app/api/diary/restore/route.ts"),
       copyMeals: await import("./app/api/diary/copy-meals/route.ts"),
       note: await import("./app/api/diary/note/route.ts"),
+      progress: await import("./app/api/progress/route.ts"),
     };
     await db.ensureIndexes(await db.getDb());
   });
@@ -140,6 +142,24 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Busca por texto (índice em português) encontra o arroz.
     const found = await foods.find({ $text: { $search: "arroz cozido" } }).limit(50).toArray();
     assert.ok(found.some((f) => f._id === "taco:3"));
+    // Micronutrientes por 100 g; açúcar não existe na TACO.
+    assert.equal(arroz?.per100g.sodiumMg, 1.2);
+    assert.equal(arroz?.per100g.saturatedFat, 0.2);
+    assert.equal(arroz?.per100g.sugars, null);
+  });
+
+  test("importação da TACO atualiza alimentos antigos que só tinham macros", async () => {
+    const { importTaco } = await import("./lib/importers/taco.ts");
+    const taco = JSON.parse(readFileSync(new URL("../../../data/taco.json", import.meta.url), "utf8"));
+    const d = await db.getDb();
+    const foods = db.collections(d).foods;
+    await foods.updateOne({ _id: "taco:3" }, { $set: { per100g: { kcal: 128, carbsTotal: 28.06, fiber: 1.56, fat: 0.23, protein: 2.52 } } });
+    const res = await importTaco(d, taco);
+    assert.equal(res.inserted, 0);
+    const arroz = await foods.findOne({ _id: "taco:3" });
+    assert.equal(arroz?.per100g.potassiumMg, 14.67);
+    assert.equal(arroz?.per100g.ironMg, 0.08);
+    assert.equal(await foods.countDocuments({ source: "taco" }), 592);
   });
 
   test("importação dos alimentos pessoais fica privada para o dono", async () => {
@@ -354,5 +374,66 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await day("2026-12-10")).note, "");
     assert.equal((await note({ date: "2026-12-10", text: "x".repeat(4001) })).status, 400);
     assert.equal((await routes.note.PUT(json({ date: "2026-12-10", text: "x" }, undefined, "PUT"))).status, 401);
+  });
+
+  test("progresso: totais por dia, metas, parciais, semanas e validação", async () => {
+    const { token, user } = await login("google-progresso", "progresso@example.com");
+    const add = async (date: string, refId: string, grams: number) => {
+      const r = await routes.diary.POST(json({ date, mealSlotId: "almoco", refId, grams }, token));
+      assert.equal(r.status, 201, await r.clone().text());
+    };
+    await add("2026-12-07", "taco:3", 200); // segunda: 256 kcal
+    await add("2026-12-09", "taco:3", 100);
+    // Lançamento antigo, sem micronutrientes no snapshot.
+    const c = db.collections(await db.getDb());
+    await c.diaryEntries.insertOne({
+      _id: randomUUID(),
+      ownerId: user._id,
+      date: "2026-12-09",
+      mealSlotId: "almoco",
+      type: "food",
+      refId: "taco:3",
+      grams: 100,
+      snapshot: { name: "Antigo", per100g: { kcal: 100, carbsTotal: 10, fiber: null, fat: 5, protein: 5 } },
+      createdAt: new Date().toISOString(),
+    });
+    await routes.settings.PATCH(
+      json({ goals: { daily: { kcal: 1800, carbs: 200, fat: 60, protein: 120 }, byWeekday: { "3": { kcal: 2200, carbs: 250, fat: 70, protein: 130 } } } }, token, "PATCH"),
+    );
+
+    const progress = async (qs: string, t: string | undefined = token) => routes.progress.GET(get(t, `http://test/api/progress?${qs}`));
+    let r = await progress("from=2026-12-07&to=2026-12-13");
+    assert.equal(r.status, 200, await r.clone().text());
+    type Row = { start: string; daysLogged: number; avg: Record<string, number | null>; partial: string[]; goals: { kcal: number } };
+    let body = (await r.json()) as { rows: Row[]; summary: Row; firstDate: string };
+    assert.equal(body.rows.length, 7);
+    assert.equal(body.firstDate, "2026-12-07");
+    const [seg, , qua, , , , dom] = body.rows;
+    assert.equal(seg!.avg.kcal, 256);
+    assert.ok(Math.abs(seg!.avg.sodiumMg! - 2.4) < 0.01);
+    assert.deepEqual(seg!.partial, ["sugars", "transFat"]);
+    assert.equal(seg!.goals.kcal, 1800);
+    assert.equal(qua!.goals.kcal, 2200); // quarta-feira
+    assert.equal(qua!.avg.kcal, 228);
+    assert.ok(qua!.partial.includes("sodiumMg"));
+    assert.equal(dom!.daysLogged, 0);
+    assert.equal(body.summary.daysLogged, 2);
+    assert.equal(body.summary.avg.kcal, 242);
+
+    // Semanas, e sem "from" = desde o primeiro lançamento.
+    r = await progress("to=2026-12-20&group=week");
+    body = (await r.json()) as typeof body;
+    assert.deepEqual(body.rows.map((x) => [x.start, x.daysLogged]), [["2026-12-07", 2], ["2026-12-14", 0]]);
+
+    // Só os lançamentos do próprio usuário.
+    const other = await login("google-progresso-2", "outro-progresso@example.com");
+    body = (await (await progress("from=2026-12-07&to=2026-12-13", other.token)).json()) as typeof body;
+    assert.equal(body.summary.daysLogged, 0);
+
+    assert.equal((await progress("from=2026-12-13&to=2026-12-07")).status, 400);
+    assert.equal((await progress("from=2020-01-01&to=2026-12-07")).status, 400); // longo demais por dia
+    assert.equal((await progress("to=2026-13-01")).status, 400);
+    assert.equal((await progress("to=2026-12-01&group=ano")).status, 400);
+    assert.equal((await routes.progress.GET(get(undefined, "http://test/api/progress?to=2026-12-01"))).status, 401);
   });
 });

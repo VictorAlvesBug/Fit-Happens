@@ -85,3 +85,12 @@ export const copyMeals = z
   .strict();
 
 export const dayNote = z.object({ date: isoDate, text: z.string().max(4000) }).strict();
+
+/** GET /api/progress: sem "from", vai desde o primeiro lançamento. */
+export const progressQuery = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate,
+    group: z.enum(["day", "week", "month"]).default("day"),
+  })
+  .strict();
