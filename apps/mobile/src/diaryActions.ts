@@ -25,6 +25,8 @@ export function useDeleteWithUndo() {
             );
           },
         },
+        // 8 s: tempo para perceber o engano e tocar em "Desfazer" (5 s era curto).
+        duration: 8000,
       });
     },
     [remove, removeMany, restore, toast],
