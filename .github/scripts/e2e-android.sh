@@ -281,7 +281,7 @@ shot tema-escuro
 adb shell input keyevent KEYCODE_BACK
 wait_gone "Sempre escuro, mesmo com o celular no outro tema."
 tap "Progresso"
-wait_for "Chega na entrega 6"
+wait_for "Calorias e macros"
 tap "Diário"
 wait_for "Café da manhã"
 check_alive "base"

@@ -368,7 +368,7 @@ const DayPage = memo(function DayPage({
 
   return (
     <ScrollView style={{ width }} contentContainerStyle={s.page}>
-      <Summary goals={goals} consumed={consumed} settings={settings} c={c} s={s} />
+      <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />
 
       {error && !entries && (
         <Pressable onPress={onRetry} style={s.errorBox}>
@@ -423,12 +423,14 @@ const DayPage = memo(function DayPage({
 });
 
 function Summary({
+  date,
   goals,
   consumed,
   settings,
   c,
   s,
 }: {
+  date: string;
   goals: MacroGoals;
   consumed: Nutrients;
   settings: UserSettings;
@@ -443,9 +445,19 @@ function Summary({
   ] as const;
   return (
     <View style={s.card}>
-      <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
-        {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
+        <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
+          {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
+        </Text>
+        <Pressable
+          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Nutrientes do dia"
+        >
+          <Text style={s.link}>Nutrientes ›</Text>
+        </Pressable>
+      </View>
       <Bar value={consumed.kcal} goal={goals.kcal} c={c} height={8} />
       <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "flex-start" }}>
         {macros.map((m) => {
