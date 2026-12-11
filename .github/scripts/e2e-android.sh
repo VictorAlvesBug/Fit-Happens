@@ -284,6 +284,17 @@ tap "Progresso"
 wait_for "Chega na entrega 6"
 tap "Diário"
 wait_for "Café da manhã"
+check_alive "base"
+
+# Passos das entregas seguintes: um arquivo por entrega, rodados em ordem.
+# Cada um começa e termina no Diário de hoje, sem painel aberto.
+for step in "$(dirname "$0")"/e2e.d/*.sh; do
+  [ -e "$step" ] || continue
+  echo "== $(basename "$step")"
+  # shellcheck source=/dev/null
+  source "$step"
+  check_alive "$(basename "$step")"
+done
 check_alive "fim"
 
 adb logcat -d > "$OUT/logcat.txt"
