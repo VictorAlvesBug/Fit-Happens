@@ -42,3 +42,26 @@ export function quantityLabel(e: Pick<DiaryEntry, "grams" | "serving">): string 
   if (!e.serving) return `${fmt(e.grams)} g`;
   return `${fmt(e.serving.quantity, 2)} ${e.serving.name} (${fmt(e.grams)} g)`;
 }
+
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+/** "Qui, 10/12/2026". */
+export function shortDate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${WEEKDAYS[new Date(`${iso}T12:00:00`).getDay()]}, ${d}/${m}/${y}`;
+}
+
+/** "10/12/2026". */
+export function brDate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+/** "Hoje", "Ontem", "Amanhã" ou "10/12/2026": para frases como "Almoço de Hoje". */
+export function dayName(iso: string): string {
+  const today = todayISO();
+  if (iso === today) return "Hoje";
+  if (iso === addDays(today, -1)) return "Ontem";
+  if (iso === addDays(today, 1)) return "Amanhã";
+  return brDate(iso);
+}

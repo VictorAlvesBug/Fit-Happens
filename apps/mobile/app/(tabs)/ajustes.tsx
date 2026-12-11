@@ -53,8 +53,8 @@ export default function AjustesScreen() {
       <View>
         <SectionLabel>App</SectionLabel>
         <ListGroup>
-          <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} />
-          <ListRow label="Idioma" value="Português" last />
+          {/* Idioma fica escondido enquanto o app só tem português. */}
+          <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} last />
         </ListGroup>
       </View>
 

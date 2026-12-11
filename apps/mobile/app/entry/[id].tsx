@@ -1,165 +1,240 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
+import { CalendarSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
+import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { addDays, dayLabel, todayISO } from "@/format";
+import { dayName, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
+import { Button, Chip, Icon, Sheet, useToast, type IconName } from "@/ui";
 
 /**
- * Item lançado: editar quantidade, mover ou copiar para outra refeição/dia e excluir.
+ * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
+ * Trocar refeição/dia aqui edita o lançamento; copiar e o resto ficam no "⋯".
  */
 export default function EntryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const { findEntry, update, remove, copy } = useDiary();
-  const entry = findEntry(id);
+  const { findEntry, update, copy, setSelection } = useDiary();
+  const toast = useToast();
+  const deleteWithUndo = useDeleteWithUndo();
+  // Guarda o item da abertura: depois de excluir, a tela ainda mostra o nome enquanto fecha.
+  const [opened] = useState(() => findEntry(id));
+  const entry = findEntry(id) ?? opened;
+
   const [value, setValue] = useState<QuantityValue | null>(
     entry ? { grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) } : null,
   );
-  const [targetDate, setTargetDate] = useState(entry?.date ?? todayISO());
-  const [targetMeal, setTargetMeal] = useState(entry?.mealSlotId ?? "");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [date, setDate] = useState(entry?.date ?? "");
+  const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
+  const [sheet, setSheet] = useState<"actions" | "meal" | "day" | DestinationMode | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!entry || !user) {
-    return <Text style={[s.error, { margin: 24 }]}>Lançamento não encontrado.</Text>;
+    return (
+      <View style={[s.backdrop, { justifyContent: "center", alignItems: "center" }]}>
+        <Text style={s.error}>Lançamento não encontrado.</Text>
+        <Button label="Voltar" kind="link" onPress={() => router.back()} />
+      </View>
+    );
   }
 
+  const meals = [...user.settings.mealSlots].sort((a, b) => a.order - b.order);
+  const mealName = (mid: string) => meals.find((m) => m.id === mid)?.name ?? "";
   // Porções vêm do alimento, se ele estiver no cache da busca; senão só a porção salva.
   const servings = cachedFood(entry.refId)?.servings ?? [];
-  const meals = [...user.settings.mealSlots].sort((a, b) => a.order - b.order);
-  const dates = [...new Set([entry.date, addDays(entry.date, -1), addDays(entry.date, 1), todayISO()])].sort();
-  const sameTarget = targetDate === entry.date && targetMeal === entry.mealSlotId;
+  const source = entry.refId.startsWith("taco:") ? "TACO" : "Meu alimento";
   const quantityChanged =
     value != null && (value.grams !== entry.grams || JSON.stringify(value.serving) !== JSON.stringify(entry.serving));
+  const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
 
-  const run = async (label: string, action: () => Promise<unknown>) => {
-    setBusy(label);
+  const run = async (action: () => Promise<unknown>, close = true) => {
+    setBusy(true);
     setError(null);
     try {
       await action();
-      router.back();
+      if (close) router.back();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(null);
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   };
 
   const save = () =>
-    run("save", () => update(entry._id, { grams: value!.grams, serving: value!.serving ?? null }));
-  const move = () =>
-    run("move", () =>
+    run(() =>
       update(entry._id, {
-        date: targetDate,
-        mealSlotId: targetMeal,
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
+        ...(placeChanged ? { date, mealSlotId: meal } : {}),
       }),
     );
-  const duplicate = () => run("copy", () => copy([entry._id], { date: targetDate, mealSlotId: targetMeal }));
-  const confirmDelete = () =>
-    Alert.alert("Excluir item?", entry.snapshot.name, [
-      { text: "Cancelar", style: "cancel" },
-      { text: "Excluir", style: "destructive", onPress: () => run("delete", () => remove(entry._id)) },
-    ]);
+
+  const onDestination = (mode: DestinationMode, target: { date: string; mealSlotId: string }) =>
+    run(async () => {
+      if (mode === "move") await update(entry._id, target);
+      else await copy([entry._id], target);
+      setSheet(null);
+      toast({ message: `${mode === "move" ? "Movido" : "Copiado"} para ${mealName(target.mealSlotId)} de ${dayName(target.date)}` });
+    });
+
+  const actions: { icon: IconName; label: string; hint: string; onPress?: () => void; danger?: boolean }[] = [
+    {
+      icon: "list",
+      label: "Selecionar vários",
+      hint: "Marque outros itens e aplique a mesma ação",
+      onPress: () => {
+        setSheet(null);
+        setSelection([entry._id]);
+        router.back();
+      },
+    },
+    { icon: "move", label: "Mover para…", hint: "Escolhe refeição e dia; sai daqui", onPress: () => setSheet("move") },
+    { icon: "copy", label: "Copiar para…", hint: "Escolhe refeição e dia; fica aqui também", onPress: () => setSheet("copy") },
+    { icon: "group", label: "Agrupar como receita", hint: "Chega com as receitas (entrega 4)" },
+    { icon: "info", label: "Informações nutricionais", hint: "Chega com Meus itens (entrega 4)" },
+    {
+      icon: "trash",
+      label: "Excluir",
+      hint: "Dá para desfazer logo depois",
+      danger: true,
+      onPress: () => {
+        setSheet(null);
+        void run(() => deleteWithUndo([entry]));
+      },
+    },
+  ];
 
   return (
-    <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled">
-      <Text style={s.name}>{entry.snapshot.name}</Text>
+    <View style={s.backdrop}>
+      <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={[s.panel, { paddingBottom: 16 + insets.bottom }]}>
+          <View style={s.grabber} />
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: 560 }}>
+            <View style={s.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.name}>{entry.snapshot.name}</Text>
+                <Text style={s.source}>{source}</Text>
+              </View>
+              <Pressable
+                onPress={() => setSheet("actions")}
+                hitSlop={10}
+                style={s.more}
+                accessibilityRole="button"
+                accessibilityLabel="Mais ações"
+              >
+                <Icon name="more" size={24} color={c.text} />
+              </Pressable>
+            </View>
 
-      <QuantityEditor
-        per100g={entry.snapshot.per100g}
-        servings={servings}
-        initial={{ grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
-        onChange={setValue}
+            <QuantityEditor
+              per100g={entry.snapshot.per100g}
+              servings={servings}
+              initial={{ grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
+              onChange={setValue}
+            />
+
+            <Text style={s.label}>Refeição e dia</Text>
+            <View style={s.placeRow}>
+              <Chip label={`${mealName(meal)} ▾`} onPress={() => setSheet("meal")} selected={meal !== entry.mealSlotId} />
+              <Text style={{ color: c.textMuted }}>de</Text>
+              <Chip label={`${dayName(date)} ▾`} onPress={() => setSheet("day")} selected={date !== entry.date} />
+            </View>
+            <Text style={s.hint}>Trocar aqui edita o lançamento. Para copiar, use o ⋯.</Text>
+
+            {error && <Text style={s.error}>{error}</Text>}
+            <Button label="Salvar" onPress={save} disabled={!value || (!quantityChanged && !placeChanged)} busy={busy} />
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+
+      <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>
+        <Text style={s.hint}>
+          {entry.snapshot.name} · {quantityLabel(entry)} · {mealName(entry.mealSlotId)} de {dayName(entry.date)}
+        </Text>
+        {actions.map((a) => (
+          <Pressable
+            key={a.label}
+            onPress={a.onPress}
+            disabled={!a.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+            accessibilityState={{ disabled: !a.onPress }}
+            style={({ pressed }) => [s.action, !a.onPress && { opacity: 0.4 }, pressed && { opacity: 0.6 }]}
+          >
+            <Icon name={a.icon} size={22} color={a.danger ? c.negative : c.text} />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.actionLabel, a.danger && { color: c.negative }]}>{a.label}</Text>
+              <Text style={s.actionHint}>{a.hint}</Text>
+            </View>
+          </Pressable>
+        ))}
+      </Sheet>
+
+      <Sheet visible={sheet === "meal"} onClose={() => setSheet(null)} title="Refeição">
+        <View style={s.placeRow}>
+          {meals.map((m) => (
+            <Chip
+              key={m.id}
+              label={m.name}
+              selected={m.id === meal}
+              onPress={() => {
+                setMeal(m.id);
+                setSheet(null);
+              }}
+            />
+          ))}
+        </View>
+      </Sheet>
+
+      <CalendarSheet
+        visible={sheet === "day"}
+        value={date}
+        confirmLabel="Usar este dia"
+        onClose={() => setSheet(null)}
+        onPick={(d) => {
+          setDate(d);
+          setSheet(null);
+        }}
       />
-      <Button label="Salvar quantidade" onPress={save} disabled={!quantityChanged || !!busy} loading={busy === "save"} s={s} c={c} />
 
-      <Text style={s.section}>Mover ou copiar para</Text>
-      <View style={s.chips}>
-        {dates.map((d) => (
-          <Chip key={d} label={dayLabel(d)} selected={d === targetDate} onPress={() => setTargetDate(d)} s={s} />
-        ))}
-      </View>
-      <View style={s.chips}>
-        {meals.map((m) => (
-          <Chip key={m.id} label={m.name} selected={m.id === targetMeal} onPress={() => setTargetMeal(m.id)} s={s} />
-        ))}
-      </View>
-      <View style={s.row}>
-        <Button label="Mover" onPress={move} disabled={sameTarget || !value || !!busy} loading={busy === "move"} s={s} c={c} outline />
-        <Button label="Copiar" onPress={duplicate} disabled={!!busy} loading={busy === "copy"} s={s} c={c} outline />
-      </View>
-
-      {error && <Text style={s.error}>{error}</Text>}
-      <Pressable onPress={confirmDelete} disabled={!!busy} style={s.delete} accessibilityRole="button">
-        {busy === "delete" ? <ActivityIndicator color={c.negative} /> : <Text style={s.deleteText}>Excluir item</Text>}
-      </Pressable>
-    </ScrollView>
-  );
-}
-
-function Chip({ label, selected, onPress, s }: { label: string; selected: boolean; onPress: () => void; s: ReturnType<typeof styles> }) {
-  return (
-    <Pressable onPress={onPress} style={[s.chip, selected && s.chipSelected]}>
-      <Text style={[s.chipText, selected && s.chipTextSelected]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function Button({
-  label,
-  onPress,
-  disabled,
-  loading,
-  outline,
-  s,
-  c,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  loading?: boolean;
-  outline?: boolean;
-  s: ReturnType<typeof styles>;
-  c: Palette;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => [s.button, outline && s.buttonOutline, disabled && s.disabled, pressed && { opacity: 0.8 }]}
-    >
-      {loading ? (
-        <ActivityIndicator color={outline ? c.primary : "#FFFFFF"} />
-      ) : (
-        <Text style={[s.buttonText, outline && { color: c.primary }]}>{label}</Text>
-      )}
-    </Pressable>
+      <DestinationSheet
+        visible={sheet === "move" || sheet === "copy"}
+        mode={sheet === "copy" ? "copy" : "move"}
+        count={1}
+        meals={meals}
+        defaultDate={entry.date}
+        defaultMeal={entry.mealSlotId}
+        busy={busy}
+        onClose={() => setSheet(null)}
+        onConfirm={onDestination}
+      />
+    </View>
   );
 }
 
 const styles = (c: Palette) =>
   StyleSheet.create({
-    container: { padding: 16, gap: 12 },
-    name: { color: c.text, fontSize: 20, fontWeight: "700" },
-    section: { color: c.textMuted, fontWeight: "600", marginTop: 12 },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    chip: { borderRadius: 999, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12, paddingVertical: 6 },
-    chipSelected: { backgroundColor: c.primary, borderColor: c.primary },
-    chipText: { color: c.text },
-    chipTextSelected: { color: "#FFFFFF", fontWeight: "600" },
-    row: { flexDirection: "row", gap: 12 },
-    button: { flex: 1, backgroundColor: c.primary, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-    buttonOutline: { backgroundColor: "transparent", borderWidth: 1, borderColor: c.primary },
-    disabled: { opacity: 0.4 },
-    buttonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+    backdrop: { flex: 1, backgroundColor: c.overlay },
+    panel: { backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 10 },
+    grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 10 },
+    titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+    name: { color: c.text, fontSize: 18, fontWeight: "700" },
+    source: { color: c.textSubtle, fontSize: 12, marginTop: 2 },
+    more: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+    label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
+    placeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+    hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
     error: { color: c.negative, textAlign: "center" },
-    delete: { alignItems: "center", paddingVertical: 16, marginTop: 8 },
-    deleteText: { color: c.negative, fontWeight: "600" },
+    action: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingVertical: 6 },
+    actionLabel: { color: c.text, fontSize: 15, fontWeight: "600" },
+    actionHint: { color: c.textMuted, fontSize: 12, marginTop: 1 },
   });

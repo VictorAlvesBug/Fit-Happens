@@ -10,6 +10,7 @@ PKG="com.victoralvesbug.fithappens"
 API="http://localhost:3000"
 TODAY="$(adb shell date +%F | tr -d '\r')"
 SCREEN_W="$(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1/' | tr -d '\r')"
+SCREEN_H="$(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\2/' | tr -d '\r')"
 mkdir -p "$OUT"
 STEP=0
 
@@ -99,6 +100,23 @@ scroll_to() {
   find_node "$1" >/dev/null || fail "\"$1\" não apareceu nem rolando a tela."
 }
 
+# Fecha o teclado virtual, se estiver aberto (BACK sem teclado fecharia a tela).
+hide_keyboard() {
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then
+    adb shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+}
+
+# Segura o dedo sobre $1 (abre a seleção de vários no Diário).
+long_press() {
+  local pos
+  wait_for "$1"
+  pos="$(find_node "$1")" || fail "Não achei \"$1\"."
+  adb shell input swipe $pos $pos 900
+  sleep 1
+}
+
 # Digita substituindo o conteúdo do campo (o campo seleciona tudo ao receber foco).
 type_into() {
   tap "$1"
@@ -120,13 +138,14 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 
 echo "== 1. Abre logado no diário de hoje"
 wait_for "Café da manhã" 60
-wait_for "Hoje"
-wait_for "2.000"   # meta padrão, nada lançado
+wait_for "Hoje ▾"
+wait_for "0 / 2.000 kcal"   # meta padrão, nada lançado
+wait_for "Nada lançado neste dia ainda"
 shot diario-vazio
 check_alive "abrir"
 
 echo "== 2. Busca e lança 150 g de arroz no café da manhã"
-tap "+ Adicionar alimento"
+tap "Adicionar em Café da manhã"
 wait_for "Adicionar alimento"
 adb shell input text "arroz%stipo%s1"
 tap "Arroz, tipo 1, cozido" 30
@@ -135,54 +154,91 @@ type_into "Campo de quantidade" "150"
 wait_for "192"     # 128 kcal/100 g × 1,5
 shot quantidade
 tap "Adicionar"
-wait_for "Arroz, tipo 1, cozido"
-wait_for "150 g"
+wait_for "Arroz, tipo 1, cozido · 150 g"
 wait_for "192 kcal"
-wait_for "1.808"   # 2.000 − 192 restantes
+wait_for "192 / 2.000 kcal"
 shot lancado
 [ "$(meals_of_entries)" = "cafe:150" ] || fail "Banco: esperado cafe:150, veio '$(meals_of_entries)'."
 check_alive "lançar"
 
 echo "== 3. Edita a quantidade para 100 g"
-tap "Arroz, tipo 1, cozido"
-wait_for "Salvar quantidade"
+tap "Arroz, tipo 1, cozido · 150 g"
+wait_for "Salvar"
 type_into "Campo de quantidade" "100"
-tap "Salvar quantidade"
-wait_for "128 kcal"
-wait_for "1.872"
+hide_keyboard
+tap "Salvar"
+wait_for "128 / 2.000 kcal"
 shot editado
 [ "$(meals_of_entries)" = "cafe:100" ] || fail "Banco: esperado cafe:100, veio '$(meals_of_entries)'."
 
-echo "== 4. Move para o almoço"
-tap "Arroz, tipo 1, cozido"
+echo "== 4. Troca a refeição no próprio item (edita o lançamento)"
+tap "Arroz, tipo 1, cozido · 100 g"
+tap "Café da manhã ▾"
 tap "Almoço"
-tap "Mover"
-wait_for "Café da manhã"
+tap "Salvar"
+wait_for "128 / 2.000 kcal"
+sleep 1
 [ "$(meals_of_entries)" = "almoco:100" ] || fail "Banco: esperado almoco:100, veio '$(meals_of_entries)'."
 shot movido
 
-echo "== 5. Copia para o jantar"
-tap "Arroz, tipo 1, cozido"
+echo "== 5. Copia para o jantar pelo menu ⋯"
+tap "Arroz, tipo 1, cozido · 100 g"
+tap "Mais ações"
+shot menu-acoes
+tap "Copiar para…"
 tap "Jantar"
-tap "Copiar"
-wait_for "Café da manhã"
+tap "Copiar 1 item"
+wait_for "256 / 2.000 kcal"   # 2 × 128
 [ "$(meals_of_entries)" = "almoco:100 jantar:100" ] || fail "Banco: esperado almoco e jantar, veio '$(meals_of_entries)'."
-wait_for "1.744"   # 2.000 − 2 × 128
 shot copiado
 
-echo "== 6. Exclui um dos itens"
-tap "Arroz, tipo 1, cozido"
-wait_for "Mover ou copiar para"
-scroll_to "Excluir item"
-tap "Excluir item"
-tap "Excluir"      # botão do diálogo de confirmação
-wait_for "Café da manhã"
+echo "== 6. Seleciona vários (segurando) e move para o lanche"
+long_press "Arroz, tipo 1, cozido · 100 g"
+wait_for "1 selecionado"
+tap "Todos"
+wait_for "2 selecionados"
+shot selecao
+tap "Mover"
+tap "Lanche"
+tap "Mover 2 itens"
+wait_gone "2 selecionados"
+sleep 1
+[ "$(meals_of_entries)" = "lanche:100 lanche:100" ] || fail "Banco: esperado 2 no lanche, veio '$(meals_of_entries)'."
+
+echo "== 7. Exclui os dois (com confirmação) e desfaz"
+long_press "Arroz, tipo 1, cozido · 100 g"
+tap "Todos"
+tap "Excluir"
+wait_for "Excluir 2 itens?"
+shot confirmar-exclusao
+tap "Excluir"
+tap "Desfazer" 6
+sleep 2
+[ "$(count_entries)" = "2" ] || fail "Banco: esperado 2 lançamentos após desfazer, veio $(count_entries)."
+wait_for "256 / 2.000 kcal"
+
+echo "== 8. Exclui um item pelo menu ⋯ (sem confirmação)"
+tap "Arroz, tipo 1, cozido · 100 g"
+tap "Mais ações"
+tap "Excluir"
+wait_for "128 / 2.000 kcal"
 [ "$(count_entries)" = "1" ] || fail "Banco: esperado 1 lançamento, veio $(count_entries)."
-wait_for "1.872"
 shot excluido
 
-echo "== 7. Recentes na busca"
-tap "+ Adicionar alimento"
+echo "== 9. Nota do dia"
+scroll_to "Nota do dia"
+tap "Nota do dia"
+type_into "Texto da nota" "Churrasco"
+hide_keyboard
+tap "Salvar nota"
+sleep 2
+note="$(entries_json | python3 -c "import json,sys; print(json.load(sys.stdin)['note'])")"
+[ "$note" = "Churrasco" ] || fail "Banco: nota esperada 'Churrasco', veio '$note'."
+shot nota
+
+echo "== 10. Recentes na busca"
+adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
+tap "Adicionar em Café da manhã"
 wait_for "Recentes"
 wait_for "Arroz, tipo 1, cozido"
 shot recentes
@@ -191,18 +247,31 @@ sleep 1
 adb shell input keyevent KEYCODE_BACK
 wait_for "Café da manhã"
 
-echo "== 8. Arrasta para ontem e volta"
-read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
-adb shell input swipe $((W * 2 / 10)) $((H / 2)) $((W * 8 / 10)) $((H / 2)) 300
-wait_for "Ontem"
-wait_for "2.000"
-adb shell input swipe $((W * 8 / 10)) $((H / 2)) $((W * 2 / 10)) $((H / 2)) 300
-wait_for "1.872"
+echo "== 11. Calendário: vai para ontem e copia as refeições de hoje"
+tap "Escolher dia"
+tap "Ontem"
+tap "Ir para o dia"
+wait_for "Ontem ▾"
+wait_for "0 / 2.000 kcal"
+tap "Copiar de Hoje"
+wait_for "Lanche"
+shot copiar-refeicoes
+tap "Copiar"
+wait_for "128 / 2.000 kcal"
+YESTERDAY="$(python3 -c "import datetime; print(datetime.date.fromisoformat('$TODAY') - datetime.timedelta(days=1))")"
+n="$(api "/api/diary?date=$YESTERDAY" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['entries']))")"
+[ "$n" = "1" ] || fail "Banco: esperado 1 lançamento ontem, veio $n."
 
-echo "== 9. Menu inferior, Ajustes e tema"
+echo "== 12. Arrasta de volta para hoje"
+adb shell input swipe $((SCREEN_W * 8 / 10)) $((SCREEN_H / 2)) $((SCREEN_W * 2 / 10)) $((SCREEN_H / 2)) 300
+wait_for "Hoje ▾"
+wait_for "128 / 2.000 kcal"
+
+echo "== 13. Menu inferior, Ajustes e tema"
 tap "Ajustes"
 wait_for "Tema"
 wait_for "Automático"   # padrão de usuário novo
+find_node "Idioma" >/dev/null && fail "Idioma deveria estar escondido."
 tap "Tema"
 tap "Escuro"
 sleep 2

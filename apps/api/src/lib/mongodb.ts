@@ -1,5 +1,5 @@
 import { MongoClient, type Db } from "mongodb";
-import type { BodyLog, DiaryEntry, Food, Recipe, SavedMeal, User } from "@fit-happens/shared";
+import type { BodyLog, DayNote, DiaryEntry, Food, Recipe, SavedMeal, User } from "@fit-happens/shared";
 
 /**
  * Cliente único reaproveitado entre requisições. Em funções serverless (Vercel)
@@ -33,6 +33,9 @@ export function collections(db: Db) {
     recipes: db.collection<Recipe>("recipes"),
     savedMeals: db.collection<SavedMeal>("savedMeals"),
     diaryEntries: db.collection<DiaryEntry>("diaryEntries"),
+    /** Lançamentos excluídos, guardados por 7 dias para o "Desfazer". */
+    deletedEntries: db.collection<DiaryEntry & { deletedAt: Date }>("deletedEntries"),
+    dayNotes: db.collection<DayNote>("dayNotes"),
     bodyLogs: db.collection<BodyLog>("bodyLogs"),
   };
 }
@@ -55,6 +58,9 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.savedMeals.createIndex({ ownerId: 1, name: 1 }),
     c.diaryEntries.createIndex({ ownerId: 1, date: 1 }),
     c.diaryEntries.createIndex({ ownerId: 1, createdAt: -1 }),
+    c.deletedEntries.createIndex({ deletedAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 }),
+    c.deletedEntries.createIndex({ ownerId: 1 }),
+    c.dayNotes.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
     c.bodyLogs.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
   ]);
 }

@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
+import { addDays, brDate, dayName, entryNutrients, fmt, todayISO } from "@/format";
+import { usePalette, type Palette } from "@/theme";
+import { Button, Chip, Icon, Segmented, Sheet } from "@/ui";
+
+/**
+ * Painéis do Diário: escolher dia, mover/copiar, copiar refeições,
+ * nota do dia e confirmar exclusão de vários itens.
+ */
+
+const WEEK = ["D", "S", "T", "Q", "Q", "S", "S"];
+const MONTHS = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Atalhos Ontem/Hoje/Amanhã + grade do mês. Sem modal: é encaixado nos painéis. */
+export function CalendarPicker({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const today = todayISO();
+  const [month, setMonth] = useState(value.slice(0, 7)); // "2026-12"
+  useEffect(() => setMonth(value.slice(0, 7)), [value]);
+
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const first = new Date(y, m - 1, 1).getDay();
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const cells: (string | null)[] = [
+    ...Array<null>(first).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => `${month}-${pad(i + 1)}`),
+  ];
+  const shift = (delta: number) => {
+    const d = new Date(y, m - 1 + delta, 1);
+    setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+  };
+
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={s.chips}>
+        {[
+          { label: "Ontem", iso: addDays(today, -1) },
+          { label: "Hoje", iso: today },
+          { label: "Amanhã", iso: addDays(today, 1) },
+        ].map((o) => (
+          <Chip key={o.label} label={o.label} selected={value === o.iso} onPress={() => onChange(o.iso)} />
+        ))}
+      </View>
+      <View style={s.monthRow}>
+        <Pressable onPress={() => shift(-1)} hitSlop={10} accessibilityLabel="Mês anterior" style={s.monthBtn}>
+          <Icon name="chevronLeft" size={20} color={c.text} />
+        </Pressable>
+        <Text style={s.monthLabel}>
+          {MONTHS[m - 1]} de {y}
+        </Text>
+        <Pressable onPress={() => shift(1)} hitSlop={10} accessibilityLabel="Próximo mês" style={s.monthBtn}>
+          <Icon name="chevronRight" size={20} color={c.text} />
+        </Pressable>
+      </View>
+      <View style={s.grid}>
+        {WEEK.map((w, i) => (
+          <Text key={`w${i}`} style={s.weekday}>
+            {w}
+          </Text>
+        ))}
+        {cells.map((iso, i) => (
+          <View key={iso ?? `e${i}`} style={s.cell}>
+            {iso && (
+              <Pressable
+                onPress={() => onChange(iso)}
+                accessibilityLabel={brDate(iso)}
+                accessibilityState={{ selected: iso === value }}
+                style={[s.day, iso === today && s.dayToday, iso === value && s.daySelected]}
+              >
+                <Text style={[s.dayText, iso === value && { color: c.onPrimary, fontWeight: "700" }]}>{Number(iso.slice(8))}</Text>
+              </Pressable>
+            )}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function CalendarSheet({
+  visible,
+  value,
+  onClose,
+  onPick,
+  title = "Escolher dia",
+  confirmLabel = "Ir para o dia",
+}: {
+  visible: boolean;
+  value: string;
+  onClose: () => void;
+  onPick: (iso: string) => void;
+  title?: string;
+  confirmLabel?: string;
+}) {
+  const c = usePalette();
+  const [picked, setPicked] = useState(value);
+  useEffect(() => {
+    if (visible) setPicked(value);
+  }, [visible, value]);
+  return (
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      <CalendarPicker value={picked} onChange={setPicked} />
+      <Text style={{ color: c.textMuted, marginVertical: 8 }}>
+        Selecionado: <Text style={{ fontWeight: "700", color: c.text }}>{brDate(picked)}</Text>
+      </Text>
+      <Button label={confirmLabel} onPress={() => onPick(picked)} />
+    </Sheet>
+  );
+}
+
+export type DestinationMode = "move" | "copy";
+
+/** Escolhe refeição e dia de destino para mover ou copiar itens. */
+export function DestinationSheet({
+  visible,
+  mode: initialMode,
+  count,
+  meals,
+  defaultDate,
+  defaultMeal,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  mode: DestinationMode;
+  count: number;
+  meals: MealSlot[];
+  defaultDate: string;
+  defaultMeal: string;
+  busy?: boolean;
+  onClose: () => void;
+  onConfirm: (mode: DestinationMode, target: { date: string; mealSlotId: string }) => void;
+}) {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const [mode, setMode] = useState(initialMode);
+  const [meal, setMeal] = useState(defaultMeal);
+  const [date, setDate] = useState(defaultDate);
+  const [pickingDay, setPickingDay] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    setMode(initialMode);
+    setMeal(defaultMeal);
+    setDate(defaultDate);
+    setPickingDay(false);
+  }, [visible, initialMode, defaultMeal, defaultDate]);
+
+  const today = todayISO();
+  const quick = [addDays(today, -1), today, addDays(today, 1)];
+  const mealName = meals.find((m) => m.id === meal)?.name ?? "";
+  const same = mode === "move" && meal === defaultMeal && date === defaultDate;
+  const items = count === 1 ? "1 item" : `${count} itens`;
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title={mode === "move" ? `Mover ${items} para…` : `Copiar ${items} para…`}>
+      {pickingDay ? (
+        <>
+          <CalendarPicker value={date} onChange={setDate} />
+          <Button label="Usar este dia" onPress={() => setPickingDay(false)} style={{ marginTop: 8 }} />
+        </>
+      ) : (
+        <View style={{ gap: 12 }}>
+          <Segmented
+            options={[
+              { value: "move", label: "Mover" },
+              { value: "copy", label: "Copiar" },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+          <Text style={s.label}>Refeição</Text>
+          <View style={s.chips}>
+            {meals.map((m) => (
+              <Chip key={m.id} label={m.name} selected={m.id === meal} onPress={() => setMeal(m.id)} />
+            ))}
+          </View>
+          <Text style={s.label}>Dia</Text>
+          <View style={s.chips}>
+            {quick.map((d) => (
+              <Chip key={d} label={dayName(d)} selected={d === date} onPress={() => setDate(d)} />
+            ))}
+            <Chip
+              label={quick.includes(date) ? "Outro dia" : brDate(date)}
+              selected={!quick.includes(date)}
+              onPress={() => setPickingDay(true)}
+            />
+          </View>
+          <Text style={s.hint}>
+            {mode === "move" ? "Vai para" : "Uma cópia vai para"}{" "}
+            <Text style={{ fontWeight: "700", color: c.text }}>
+              {mealName} de {dayName(date)}
+            </Text>
+            {mode === "move" ? " e sai de onde está." : "; o original fica onde está."}
+          </Text>
+          <Button
+            label={`${mode === "move" ? "Mover" : "Copiar"} ${items}`}
+            onPress={() => onConfirm(mode, { date, mealSlotId: meal })}
+            disabled={same}
+            busy={busy}
+          />
+        </View>
+      )}
+    </Sheet>
+  );
+}
+
+/** Copia refeições inteiras de outro dia para o dia aberto. */
+export function CopyMealsSheet({
+  visible,
+  from,
+  to,
+  meals,
+  entries,
+  busy,
+  onChangeFrom,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  from: string;
+  to: string;
+  meals: MealSlot[];
+  /** Lançamentos do dia de origem (undefined = carregando). */
+  entries: DiaryEntry[] | undefined;
+  busy?: boolean;
+  onChangeFrom: (iso: string) => void;
+  onClose: () => void;
+  onConfirm: (mealSlotIds: string[]) => void;
+}) {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const [pickingDay, setPickingDay] = useState(false);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const withItems = meals
+    .map((m) => {
+      const list = (entries ?? []).filter((e) => e.mealSlotId === m.id);
+      return { meal: m, count: list.length, kcal: list.reduce((t, e) => t + entryNutrients(e).kcal, 0) };
+    })
+    .filter((m) => m.count > 0);
+  // Ao trocar a origem, marca todas as refeições que têm itens.
+  const key = withItems.map((m) => m.meal.id).join(",");
+  useEffect(() => {
+    setChecked(new Set(key ? key.split(",") : []));
+  }, [key, from]);
+  useEffect(() => {
+    if (visible) setPickingDay(false);
+  }, [visible]);
+
+  const toggle = (id: string) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title={`Copiar de ${dayName(from)}`}>
+      {pickingDay ? (
+        <>
+          <CalendarPicker value={from} onChange={onChangeFrom} />
+          <Button label="Usar este dia" onPress={() => setPickingDay(false)} style={{ marginTop: 8 }} />
+        </>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Pressable onPress={() => setPickingDay(true)} accessibilityRole="button">
+            <Text style={s.hint}>
+              Origem: <Text style={{ color: c.primary, fontWeight: "600" }}>{brDate(from)} ▾</Text> · destino: {dayName(to)}
+            </Text>
+          </Pressable>
+          {entries === undefined && <Text style={s.hint}>Carregando…</Text>}
+          {entries && withItems.length === 0 && <Text style={s.hint}>Nada lançado em {dayName(from)}.</Text>}
+          {withItems.map(({ meal, count, kcal }) => {
+            const on = checked.has(meal.id);
+            return (
+              <Pressable
+                key={meal.id}
+                onPress={() => toggle(meal.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                style={s.checkRow}
+              >
+                <Checkbox on={on} c={c} />
+                <Text style={{ flex: 1, color: c.text, fontSize: 15 }}>{meal.name}</Text>
+                <Text style={s.hint}>
+                  {count} {count === 1 ? "item" : "itens"} · {fmt(kcal, 0)} kcal
+                </Text>
+              </Pressable>
+            );
+          })}
+          <Text style={s.hint}>Cada item entra na mesma refeição de origem. Depois é só ajustar o que mudou.</Text>
+          <Button
+            label="Copiar"
+            onPress={() => onConfirm(withItems.map((m) => m.meal.id).filter((id) => checked.has(id)))}
+            disabled={checked.size === 0}
+            busy={busy}
+          />
+        </View>
+      )}
+    </Sheet>
+  );
+}
+
+export function NoteSheet({
+  visible,
+  date,
+  initial,
+  busy,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  date: string;
+  initial: string;
+  busy?: boolean;
+  onClose: () => void;
+  onSave: (text: string) => void;
+}) {
+  const c = usePalette();
+  const [text, setText] = useState(initial);
+  useEffect(() => {
+    if (visible) setText(initial);
+  }, [visible, initial]);
+  return (
+    <Sheet visible={visible} onClose={onClose} title={`Nota do dia · ${dayName(date)}`}>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        multiline
+        autoFocus
+        maxLength={4000}
+        placeholder="Ex.: almocei fora e lancei os macros aproximados."
+        placeholderTextColor={c.textSubtle}
+        accessibilityLabel="Texto da nota"
+        style={{
+          minHeight: 120,
+          maxHeight: 240,
+          borderWidth: 1,
+          borderColor: c.border,
+          borderRadius: 12,
+          padding: 12,
+          color: c.text,
+          fontSize: 15,
+          textAlignVertical: "top",
+          backgroundColor: c.surfaceAlt,
+        }}
+      />
+      <Text style={{ color: c.textSubtle, fontSize: 12, marginVertical: 6 }}>Só você vê. Apagar todo o texto remove a nota.</Text>
+      <Button label="Salvar nota" onPress={() => onSave(text)} busy={busy} disabled={text.trim() === initial.trim()} />
+    </Sheet>
+  );
+}
+
+export function ConfirmDeleteSheet({
+  visible,
+  entries,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  entries: DiaryEntry[];
+  busy?: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const c = usePalette();
+  const kcal = entries.reduce((t, e) => t + entryNutrients(e).kcal, 0);
+  return (
+    <Sheet visible={visible} onClose={onClose} title={`Excluir ${entries.length} itens?`}>
+      <Text style={{ color: c.textMuted, fontSize: 14, marginBottom: 4 }}>
+        {entries
+          .slice(0, 4)
+          .map((e) => e.snapshot.name)
+          .join(", ")}
+        {entries.length > 4 ? ` e mais ${entries.length - 4}` : ""}.
+      </Text>
+      <Text style={{ color: c.text, fontSize: 14, marginBottom: 12 }}>
+        O dia fica com <Text style={{ fontWeight: "700" }}>{fmt(kcal, 0)} kcal</Text> a menos. Dá para desfazer logo depois.
+      </Text>
+      <Button label="Excluir" kind="danger" onPress={onConfirm} busy={busy} />
+      <Button label="Cancelar" kind="link" onPress={onClose} />
+    </Sheet>
+  );
+}
+
+export function Checkbox({ on, c }: { on: boolean; c: Palette }) {
+  return (
+    <View
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        borderWidth: on ? 0 : 1.5,
+        borderColor: c.borderStrong,
+        backgroundColor: on ? c.primary : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {on && <Icon name="check" size={16} color={c.onPrimary} strokeWidth={3} />}
+    </View>
+  );
+}
+
+const styles = (c: Palette) =>
+  StyleSheet.create({
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
+    hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
+    monthRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    monthBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+    monthLabel: { color: c.text, fontSize: 15, fontWeight: "600" },
+    grid: { flexDirection: "row", flexWrap: "wrap" },
+    weekday: { width: `${100 / 7}%`, textAlign: "center", color: c.textSubtle, fontSize: 12, paddingVertical: 4 },
+    cell: { width: `${100 / 7}%`, height: 40, alignItems: "center", justifyContent: "center" },
+    day: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+    dayToday: { borderWidth: 1, borderColor: c.primary },
+    daySelected: { backgroundColor: c.primary },
+    dayText: { color: c.text, fontSize: 14 },
+    checkRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
+  });

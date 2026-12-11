@@ -22,6 +22,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     diary: typeof import("./app/api/diary/route.ts");
     entry: typeof import("./app/api/diary/[id]/route.ts");
     copy: typeof import("./app/api/diary/copy/route.ts");
+    batch: typeof import("./app/api/diary/batch/route.ts");
+    restore: typeof import("./app/api/diary/restore/route.ts");
+    copyMeals: typeof import("./app/api/diary/copy-meals/route.ts");
+    note: typeof import("./app/api/diary/note/route.ts");
   };
   let db: typeof import("./lib/mongodb.ts");
 
@@ -39,6 +43,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       diary: await import("./app/api/diary/route.ts"),
       entry: await import("./app/api/diary/[id]/route.ts"),
       copy: await import("./app/api/diary/copy/route.ts"),
+      batch: await import("./app/api/diary/batch/route.ts"),
+      restore: await import("./app/api/diary/restore/route.ts"),
+      copyMeals: await import("./app/api/diary/copy-meals/route.ts"),
+      note: await import("./app/api/diary/note/route.ts"),
     };
     await db.ensureIndexes(await db.getDb());
   });
@@ -271,5 +279,80 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const recent = await search(token, "");
     assert.equal(recent.recent, true);
     assert.deepEqual(recent.foods.map((f) => f._id).sort(), ["taco:3", "taco:561"]);
+  });
+
+  test("diário: mover e excluir vários, desfazer, copiar refeições e nota do dia", async () => {
+    const { token } = await login("google-lote", "lote@example.com");
+    const other = await login("google-lote-2", "lote2@example.com");
+    const add = async (date: string, mealSlotId: string, refId: string, grams: number) => {
+      const r = await routes.diary.POST(json({ date, mealSlotId, refId, grams }, token));
+      assert.equal(r.status, 201, await r.clone().text());
+      return ((await r.json()) as { entry: Entry }).entry;
+    };
+    const day = async (date: string, t = token) => {
+      const r = await routes.diary.GET(get(t, `http://test/api/diary?date=${date}`));
+      assert.equal(r.status, 200);
+      return (await r.json()) as { entries: Entry[]; note: string };
+    };
+    const batch = (body: unknown, t = token) => routes.batch.POST(json(body, t));
+
+    const a = await add("2026-12-10", "cafe", "taco:3", 100);
+    const b = await add("2026-12-10", "cafe", "taco:561", 80);
+    const c = await add("2026-12-10", "almoco", "taco:3", 200);
+
+    // Mover vários.
+    let r = await batch({ action: "move", ids: [a._id, b._id], date: "2026-12-11", mealSlotId: "jantar" });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual(((await r.json()) as { entries: Entry[] }).entries.map((e) => [e.date, e.mealSlotId]), [
+      ["2026-12-11", "jantar"],
+      ["2026-12-11", "jantar"],
+    ]);
+    assert.deepEqual((await day("2026-12-10")).entries.map((e) => e._id), [c._id]);
+    assert.equal((await batch({ action: "move", ids: [a._id], date: "2026-12-11", mealSlotId: "nao-existe" })).status, 400);
+    assert.equal((await batch({ action: "move", ids: [a._id], date: "2026-12-11", mealSlotId: "cafe" }, other.token)).status, 404);
+    assert.equal((await batch({ action: "voar", ids: [a._id] })).status, 400);
+
+    // Excluir vários e desfazer.
+    assert.equal((await batch({ action: "delete", ids: [a._id] }, other.token)).status, 404);
+    r = await batch({ action: "delete", ids: [a._id, b._id] });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal(((await r.json()) as { entries: Entry[] }).entries.length, 2);
+    assert.deepEqual((await day("2026-12-11")).entries, []);
+    assert.equal((await routes.restore.POST(json({ ids: [a._id, b._id] }, other.token))).status, 404);
+    r = await routes.restore.POST(json({ ids: [a._id, b._id] }, token));
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual((await day("2026-12-11")).entries.map((e) => e._id).sort(), [a._id, b._id].sort());
+    assert.equal((await routes.restore.POST(json({ ids: [a._id] }, token))).status, 404);
+
+    // Excluir um só (DELETE) também pode ser desfeito.
+    assert.equal((await routes.entry.DELETE(del(token), idParams(c._id))).status, 204);
+    assert.equal((await routes.restore.POST(json({ ids: [c._id] }, token))).status, 200);
+    assert.deepEqual((await day("2026-12-10")).entries.map((e) => e._id), [c._id]);
+
+    // Copiar refeições: só as escolhidas, mantendo cada item na sua refeição.
+    await add("2026-12-11", "cafe", "taco:3", 30);
+    r = await routes.copyMeals.POST(json({ from: "2026-12-11", to: "2026-12-12", mealSlotIds: ["jantar"] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const copied = (await day("2026-12-12")).entries;
+    assert.deepEqual(copied.map((e) => e.mealSlotId), ["jantar", "jantar"]);
+    assert.ok(copied.every((e) => ![a._id, b._id].includes(e._id)));
+    assert.deepEqual((await day("2026-12-12", other.token)).entries, []);
+    r = await routes.copyMeals.POST(json({ from: "2026-12-01", to: "2026-12-12", mealSlotIds: ["cafe"] }, token));
+    assert.deepEqual(((await r.json()) as { entries: Entry[] }).entries, []);
+    assert.equal((await routes.copyMeals.POST(json({ from: "x", to: "2026-12-12", mealSlotIds: ["cafe"] }, token))).status, 400);
+
+    // Nota do dia: grava, é privada, e texto vazio apaga.
+    const note = (body: unknown, t = token) => routes.note.PUT(json(body, t, "PUT"));
+    assert.equal((await day("2026-12-10")).note, "");
+    r = await note({ date: "2026-12-10", text: "  Churrasco, macros aproximados.  " });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal((await day("2026-12-10")).note, "Churrasco, macros aproximados.");
+    assert.equal((await day("2026-12-10", other.token)).note, "");
+    await note({ date: "2026-12-10", text: "Editada" });
+    assert.equal((await day("2026-12-10")).note, "Editada");
+    await note({ date: "2026-12-10", text: "   " });
+    assert.equal((await day("2026-12-10")).note, "");
+    assert.equal((await note({ date: "2026-12-10", text: "x".repeat(4001) })).status, 400);
+    assert.equal((await routes.note.PUT(json({ date: "2026-12-10", text: "x" }, undefined, "PUT"))).status, 401);
   });
 });
