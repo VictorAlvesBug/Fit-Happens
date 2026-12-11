@@ -14,6 +14,14 @@ Regras (legenda da TACO):
 - O carboidrato da TACO já inclui a fibra, igual à convenção do app (carbsTotal).
 - A TACO calcula o carboidrato por diferença; em 4 alimentos isso dá valores como
   -0,03 g (arredondamento). Valores negativos viram 0.
+
+Nutrientes gravados (por 100 g): kcal, carboidrato, gordura, proteína, fibra (g),
+colesterol, sódio, potássio, cálcio, ferro (mg), vitaminas A (µg RAE) e C (mg) da aba
+"CMVCol taco3"; gorduras saturadas, monoinsaturadas, poli-insaturadas e trans (g) da
+aba "AGtaco3" (trans = 18:1t + 18:2t).
+- Alimento sem linha na aba de ácidos graxos: os quatro ficam ausentes (não informado),
+  exceto quando a gordura total é 0 (ou traço): aí os ácidos graxos também são 0.
+- Açúcar não existe na TACO: "sugars" fica null (não informado).
 """
 
 import json
@@ -94,12 +102,16 @@ def main(caminho_xls):
             ignorados.append(f"{numero} {descricao}")
             continue
         por100g = {c: arredonda(v, 0 if c == "kcal" else 2) for c, v in por100g.items()}
-        por100g.update(graxos.get(numero, {}))
+        if numero in graxos:
+            por100g.update(graxos[numero])
+        elif por100g["fat"] == 0:
+            por100g.update({campo: 0.0 for campo in (*COLUNAS_AG, "transFat")})
+        por100g["sugars"] = None
         alimentos.append({"sourceRef": str(numero), "name": descricao, "category": categoria, "per100g": por100g})
 
     saida = {
         "fonte": "Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revisada e ampliada. NEPA/UNICAMP, 2011.",
-        "convencao": "Valores por 100 g da parte comestível. carbsTotal inclui fibra. NA e Tr da TACO = 0; '*' (em reanálise) e vazio = null.",
+        "convencao": "Valores por 100 g da parte comestível. carbsTotal inclui fibra. NA e Tr da TACO = 0; '*' (em reanálise) e vazio = null. Sem açúcar (sugars = null). Ácidos graxos ausentes = não analisados (0 quando a gordura total é 0).",
         "ignorados": ignorados,
         "alimentos": alimentos,
     }

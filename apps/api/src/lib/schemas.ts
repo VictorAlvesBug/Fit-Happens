@@ -275,3 +275,12 @@ export const recipeFromDiary = z
     replace: z.boolean().default(true),
   })
   .strict();
+
+/** GET /api/progress: sem "from", vai desde o primeiro lançamento. */
+export const progressQuery = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate,
+    group: z.enum(["day", "week", "month"]).default("day"),
+  })
+  .strict();
