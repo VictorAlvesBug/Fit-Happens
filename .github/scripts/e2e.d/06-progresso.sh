@@ -51,7 +51,12 @@ scroll_to "$(p6_label "$TODAY" ano)"
 
 echo "-- Toca na segunda-feira e vê o card do dia"
 p6_top
-tap "$(p6_label "$P6_MONDAY")"
+sleep 2   # deixa a rolagem parar: o 1º toque numa lista ainda rolando só a para
+for p6_try in 1 2 3; do
+  tap "$(p6_label "$P6_MONDAY")"
+  sleep 1
+  find_node "$(p6_label "$P6_MONDAY" ano)" >/dev/null && break
+done
 scroll_to "$(p6_label "$P6_MONDAY" ano)"
 scroll_to "$(p6_card "$P6_MONDAY")"
 shot progresso-dia
