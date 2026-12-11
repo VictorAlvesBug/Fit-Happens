@@ -14,6 +14,11 @@ restart_app() {
   sleep 1
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 }
+# Rola o conteúdo para cima (mostra o fim de telas curtas, acima da barra de baixo).
+swipe_up() {
+  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 7 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) 300
+  sleep 1
+}
 # Como tap, mas no ÚLTIMO elemento com o texto: telas da pilha que ficam por baixo
 # continuam na árvore do uiautomator, e a de cima vem depois delas.
 tap_last() {
@@ -26,7 +31,8 @@ label, width, last = sys.argv[2].casefold(), int(sys.argv[3]), None
 for node in ET.parse(sys.argv[1]).iter("node"):
     if label in (node.get("text", "").casefold(), node.get("content-desc", "").casefold()):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
-        if 0 < (x1 + x2) // 2 < width and x2 > x1 and y2 > y1:
+        # Ignora o que está cortado pela borda da área rolável (menos de 20 px à mostra).
+        if 0 < (x1 + x2) // 2 < width and x2 > x1 and y2 - y1 >= 20:
             last = f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
             print("  achado:", node.get("class"), node.get("bounds"), file=sys.stderr)
 print(last or "")
@@ -100,9 +106,10 @@ wait_for "2.400 kcal"
 echo "-- 5.4 Liga metas por refeição e confere \"faltam\" no Diário"
 tap "Metas do dia"
 wait_for "Salvar metas"
-sleep 2   # espera a animação de abertura da tela (senão o toque cai fora do interruptor)
+sleep 2   # espera a animação de abertura da tela
+swipe_up  # em telas baixas o interruptor fica abaixo da dobra
 tap_last "Metas por refeição"
-wait_for "Dividir entre as 4 refeições"
+scroll_to "Dividir entre as 4 refeições"
 tap "Salvar metas"
 wait_for "Tema"
 sleep 2
@@ -158,6 +165,8 @@ tap "Refeições e metas por refeição"
 wait_for "Soma das refeições"
 sleep 2
 tap "Lanche"
+scroll_to "Nome da refeição"
+swipe_up
 type_into "Nome da refeição" "Merenda"
 hide_keyboard
 shot renomear
