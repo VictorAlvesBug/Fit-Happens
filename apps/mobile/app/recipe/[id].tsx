@@ -33,7 +33,8 @@ export default function RecipeScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
-  const { id, copyOf, view } = useLocalSearchParams<{ id: string; copyOf?: string; view?: string }>();
+  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string }>();
+  const { id, copyOf, view } = params;
   const { call } = useAuth();
   const toast = useToast();
   const isNew = id === "new";
@@ -43,7 +44,7 @@ export default function RecipeScreen() {
   const [readOnly, setReadOnly] = useState(!isNew && view === "1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(isNew && !copyOf ? (params.name ?? "") : "");
   const [description, setDescription] = useState("");
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
   const [servingsText, setServingsText] = useState("1");

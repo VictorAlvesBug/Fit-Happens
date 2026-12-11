@@ -134,3 +134,19 @@ tap "Escolher dia"
 tap "Hoje"
 tap "Ir para o dia"
 wait_for "Hoje ▾"
+
+echo "-- 4.7 A receita aparece na busca do Diário e lança por lá"
+tap "Adicionar em Café da manhã"
+wait_for "Adicionar ao"
+hide_keyboard
+tap "Minhas Receitas"
+tap "Arroz com feijao e2e"
+wait_for "Adicionar"
+shot receita-na-busca
+hide_keyboard
+tap "Adicionar"
+wait_for "Hoje ▾"
+rid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entries'] if e['type'] == 'recipe' and e['snapshot']['name'] == 'Arroz com feijao e2e')")"
+[ -n "$rid" ] || fail "Banco: a receita lançada pela busca não apareceu hoje."
+# Tira o lançamento para não mexer no total de hoje dos passos seguintes.
+curl -sf -X DELETE -H "Authorization: Bearer $E2E_TOKEN" "$API/api/diary/$rid" >/dev/null || fail "Não consegui apagar o lançamento de teste."
