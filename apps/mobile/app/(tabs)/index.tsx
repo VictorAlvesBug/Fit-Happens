@@ -442,7 +442,8 @@ function Summary({
     { key: "protein", letter: "P", left: left.protein ?? 0, goal: goals.protein },
   ] as const;
   return (
-    <View style={s.card}>
+    // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
+    <Pressable onPress={() => router.push("/metas")} accessible={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
       <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
         {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
       </Text>
@@ -462,7 +463,7 @@ function Summary({
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
