@@ -77,6 +77,7 @@ type_into "Campo de quantidade" "100"
 hide_keyboard
 tap "Incluir na receita"
 wait_for "Feijão, carioca, cozido · 100 g"
+scroll_to "Peso da receita inteira pronta"
 type_into "Porções que a receita rende" "2"
 type_into "Peso da receita inteira pronta" "400"
 hide_keyboard
