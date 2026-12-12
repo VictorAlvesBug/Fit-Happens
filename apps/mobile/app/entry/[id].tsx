@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { QUICK_ADD_NAME } from "@fit-happens/shared";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
@@ -14,7 +14,7 @@ import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
 import { dayName, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Segmented, Sheet, useToast, type IconName } from "@/ui";
+import { Button, Chip, Icon, Segmented, Sheet, useKeyboardHeight, useToast, type IconName } from "@/ui";
 
 /**
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
@@ -24,6 +24,8 @@ export default function EntryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
   const { findEntry, update, copy, setSelection, entriesByDate } = useDiary();
@@ -213,10 +215,9 @@ export default function EntryScreen() {
   return (
     <View style={s.backdrop}>
       <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={[s.panel, { paddingBottom: 16 + insets.bottom }]}>
+      <View style={[s.panel, { paddingBottom: keyboard > 0 ? keyboard + 12 : 16 + insets.bottom }]}>
           <View style={s.grabber} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: 560 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - keyboard - insets.top - 80) }}>
             <View style={s.titleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{entry.snapshot.name}</Text>
@@ -273,8 +274,7 @@ export default function EntryScreen() {
               busy={busy}
             />
           </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
+      </View>
 
       <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>
         <Text style={s.hint}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import type { Food, ResolvedRecipe, Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -80,7 +80,7 @@ export default function PickIngredientScreen() {
     const name = picked.kind === "food" ? picked.food.name : picked.recipe.name;
     const per100g = picked.kind === "food" ? picked.food.per100g : picked.recipe.per100g;
     return (
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {header}
         <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
           <View>
