@@ -100,23 +100,35 @@ function ChoiceRow<T extends string>({
   label,
   labels,
   value,
+  suggested,
   onChange,
   readOnly,
 }: {
   label: string;
   labels: Record<T, string>;
   value: T | null;
-  onChange: (v: T | undefined) => void;
+  /** O valor mostrado é a sugestão (o usuário ainda não escolheu). */
+  suggested: boolean;
+  onChange: (v: T | null | undefined) => void;
   readOnly?: boolean;
 }) {
   const c = usePalette();
+  // Tocar de novo na escolha desfaz (volta para a sugestão).
+  const pick = (v: T | null) => (readOnly ? undefined : () => onChange(!suggested && value === v ? undefined : v));
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-      <Text style={{ width: 84, fontSize: 12, color: c.textMuted }}>{label}</Text>
-      {(Object.keys(labels) as T[]).map((k) => (
-        <Chip key={k} label={labels[k]} selected={value === k} onPress={readOnly ? undefined : () => onChange(value === k ? undefined : k)} />
-      ))}
-      {value == null && <Text style={{ fontSize: 12, color: c.textSubtle }}>não se aplica</Text>}
+    <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <Text style={{ width: 70, fontSize: 12, color: c.textMuted }} numberOfLines={1}>
+          {label}
+        </Text>
+        <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+          {(Object.keys(labels) as T[]).map((k) => (
+            <Chip key={k} compact label={labels[k]} selected={value === k} onPress={pick(k)} />
+          ))}
+          <Chip compact label="Não se aplica" selected={value == null} onPress={pick(null)} />
+        </View>
+      </View>
+      {suggested && <Text style={{ marginLeft: 74, fontSize: 11, color: c.textSubtle }}>Sugestão: toque para confirmar ou trocar</Text>}
     </View>
   );
 }
@@ -128,17 +140,20 @@ function ChoiceRow<T extends string>({
 export function QualityCard({
   quality,
   per100g,
+  name,
   onChange,
   readOnly,
 }: {
   quality: FoodQuality;
   per100g: Nutrients;
+  /** Nome do alimento: sem categoria escolhida, sugere uma pelo nome. */
+  name?: string;
   onChange?: (q: FoodQuality) => void;
   readOnly?: boolean;
 }) {
   const c = usePalette();
   const [pickCategory, setPickCategory] = useState(false);
-  const eff = effectiveQuality({ quality, per100g });
+  const eff = effectiveQuality({ quality, per100g, name });
   const set = <K extends keyof FoodQuality>(key: K, value: FoodQuality[K] | undefined) => {
     const next = { ...quality };
     if (value === undefined) delete next[key];
@@ -149,30 +164,32 @@ export function QualityCard({
     eff.protein && eff.protein !== "complete" && (eff.category === "cereais" || eff.category === "leguminosas")
       ? "Cereal + leguminosa (ex.: arroz e feijão) se completam."
       : null;
+  const anySuggested = !readOnly && (eff.estimated.category || eff.estimated.protein || eff.estimated.carbSpeed || eff.estimated.fat);
   return (
     <FormCard>
-      <CardTitle title="Qualidade" right={<Text style={{ fontSize: 12, color: c.textMuted }}>opcional · sugerida pela categoria</Text>} />
+      <CardTitle title="Qualidade" right={<Text style={{ fontSize: 12, color: c.textMuted }}>opcional</Text>} />
       <Pressable
         onPress={readOnly ? undefined : () => setPickCategory(true)}
         accessibilityRole="button"
         accessibilityLabel="Categoria do alimento"
         style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, paddingHorizontal: 12, minHeight: 44 }}
       >
-        <Text style={{ fontSize: 14, color: c.text }}>
+        <Text style={{ fontSize: 14, color: c.text, flex: 1 }}>
           <Text style={{ fontSize: 12, color: c.textMuted }}>Categoria </Text>
-          {categoryLabel(quality.category) ?? "não informada"}
+          {categoryLabel(eff.category) ?? "não informada"}
+          {eff.estimated.category && <Text style={{ fontSize: 12, color: c.textSubtle }}> · sugerida pelo nome</Text>}
         </Text>
         {!readOnly && <Text style={{ color: c.textMuted }}>▾</Text>}
       </Pressable>
-      <ChoiceRow<ProteinQuality> label="Proteína" labels={PROTEIN_LABELS} value={eff.protein} onChange={(v) => set("protein", v)} readOnly={readOnly} />
-      <ChoiceRow<CarbSpeed> label="Carboidrato" labels={CARB_LABELS} value={eff.carbSpeed} onChange={(v) => set("carbSpeed", v)} readOnly={readOnly} />
-      <ChoiceRow<FatQuality> label="Gorduras" labels={FAT_LABELS} value={eff.fat} onChange={(v) => set("fat", v)} readOnly={readOnly} />
+      <ChoiceRow<ProteinQuality> label="Proteína" labels={PROTEIN_LABELS} value={eff.protein} suggested={!readOnly && eff.estimated.protein && eff.protein != null} onChange={(v) => set("protein", v)} readOnly={readOnly} />
+      <ChoiceRow<CarbSpeed> label="Carboidrato" labels={CARB_LABELS} value={eff.carbSpeed} suggested={!readOnly && eff.estimated.carbSpeed && eff.carbSpeed != null} onChange={(v) => set("carbSpeed", v)} readOnly={readOnly} />
+      <ChoiceRow<FatQuality> label="Gorduras" labels={FAT_LABELS} value={eff.fat} suggested={!readOnly && eff.estimated.fat && eff.fat != null} onChange={(v) => set("fat", v)} readOnly={readOnly} />
       {tip && <Text style={{ fontSize: 12, color: c.textMuted }}>{tip}</Text>}
       <Text style={{ fontSize: 12, color: c.textSubtle }}>
-        Estimativa{eff.estimated.protein || eff.estimated.carbSpeed || eff.estimated.fat ? " pela categoria e pelos nutrientes" : ""}. Carboidrato pela categoria e
-        pela fibra; gordura pela proporção saturada/mono/poli/trans.
+        {anySuggested ? "As sugestões vêm do nome, da categoria e dos nutrientes; nada é salvo até você tocar. " : ""}
+        Sempre uma estimativa: carboidrato pela categoria e pela fibra; gordura pela proporção saturada/mono/poli/trans.
       </Text>
-      <AlertsLine per100g={per100g} category={quality.category} />
+      <AlertsLine per100g={per100g} category={eff.category} />
 
       <Sheet visible={pickCategory} onClose={() => setPickCategory(false)} title="Categoria">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 8 }}>
@@ -180,9 +197,9 @@ export function QualityCard({
             <Chip
               key={cat.id}
               label={cat.label}
-              selected={quality.category === cat.id}
+              selected={eff.category === cat.id}
               onPress={() => {
-                // Trocar a categoria refaz as sugestões (escolhas anteriores saem).
+                // Escolher a categoria refaz as sugestões (escolhas anteriores saem).
                 onChange?.(quality.category === cat.id ? {} : { category: cat.id as FoodCategory });
                 setPickCategory(false);
               }}
