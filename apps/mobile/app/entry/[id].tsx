@@ -192,7 +192,7 @@ export default function EntryScreen() {
     });
 
   type Action = { icon: IconName; label: string; hint: string; onPress?: () => void; danger?: boolean };
-  const actions = ([
+  const actions = [
     {
       icon: "list",
       label: "Selecionar vários",
@@ -219,22 +219,6 @@ export default function EntryScreen() {
       },
     },
     {
-      icon: "info",
-      label: "Informações nutricionais",
-      hint: "Valores, porções e qualidade",
-      onPress: () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" }),
-    },
-    isRecipe
-      ? { icon: "note", label: "Editar receita", hint: "Abre a receita salva, como está hoje", onPress: () => openItem("/recipe/[id]", { id: entry.refId }) }
-      : mine
-        ? { icon: "note", label: "Editar alimento", hint: "Abre o cadastro deste alimento", onPress: () => openItem("/food/[id]", { id: entry.refId }) }
-        : {
-            icon: "copy",
-            label: "Criar cópia",
-            hint: "Alimento nativo: abre um novo alimento seu com estes valores.",
-            onPress: () => openItem("/food/[id]", { id: "new", copyOf: entry.refId }),
-          },
-    {
       icon: "trash",
       label: "Excluir",
       hint: "Dá para desfazer logo depois",
@@ -244,12 +228,7 @@ export default function EntryScreen() {
         void run(() => deleteWithUndo([entry]));
       },
     },
-  ] as Action[]).filter(
-    (a) =>
-      !(isQuick && (a.label === "Informações nutricionais" || a.label === "Criar cópia")) &&
-      // Receita original excluída: não há o que abrir.
-      !(recipeDeleted && (a.label === "Informações nutricionais" || a.label === "Editar receita")),
-  );
+  ] as Action[];
 
   /** "Salvar versão lançada": vira uma receita nova (ex.: "Feijoada (21/12)") e abre para renomear. */
   const saveLaunched = () =>
@@ -271,6 +250,18 @@ export default function EntryScreen() {
                 <Text style={s.name}>{entry.snapshot.name}</Text>
                 <Text style={s.source}>{source}</Text>
               </View>
+              {/* Detalhes: valores, porções e qualidade; lá dá para editar (se é meu) ou criar uma cópia. */}
+              {!isQuick && !recipeDeleted && (
+                <Pressable
+                  onPress={() => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
+                  hitSlop={8}
+                  style={s.details}
+                  accessibilityRole="button"
+                  accessibilityLabel="Detalhes"
+                >
+                  <Text style={s.detailsText}>Detalhes</Text>
+                </Pressable>
+              )}
               <Pressable
                 onPress={() => setSheet("actions")}
                 hitSlop={10}
@@ -428,6 +419,8 @@ const styles = (c: Palette) =>
     label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
     placeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
+    details: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+    detailsText: { color: c.primary, fontSize: 15, fontWeight: "600" },
     outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
     outdatedTitle: { color: c.warning, fontSize: 14, fontWeight: "700" },
     outdatedText: { color: c.text, fontSize: 13, lineHeight: 19 },
