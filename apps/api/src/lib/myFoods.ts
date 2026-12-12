@@ -107,7 +107,24 @@ export async function updateFood(db: Db, userId: string, id: string, raw: FoodPa
     { returnDocument: "after" },
   );
   if (!food) throw new HttpError(404, "Alimento não encontrado");
+  // Texto acompanha nos lançamentos (o alimento lançado e as receitas que o usam);
+  // valores não: as receitas lançadas com ele ficam "desatualizadas".
+  if ("name" in patch || "brand" in patch) await syncLaunchedNames(db, userId, "food", id, food.brand ? `${food.name} (${food.brand})` : food.name);
   return food;
+}
+
+/**
+ * Renomeia um alimento/receita nos lançamentos do Diário: o próprio lançamento
+ * (alimento) e os ingredientes das receitas lançadas que o usam.
+ */
+export async function syncLaunchedNames(db: Db, userId: string, type: "food" | "recipe", id: string, name: string): Promise<void> {
+  const c = collections(db).diaryEntries;
+  if (type === "food") await c.updateMany({ ownerId: userId, type: "food", refId: id }, { $set: { "snapshot.name": name } });
+  await c.updateMany(
+    { ownerId: userId, type: "recipe", "snapshot.recipe.ingredients": { $elemMatch: { type, refId: id } } },
+    { $set: { "snapshot.recipe.ingredients.$[i].name": name } },
+    { arrayFilters: [{ "i.type": type, "i.refId": id }] },
+  );
 }
 
 /** Nomes das receitas do usuário que usam o item (para não deixar ingrediente órfão). */
