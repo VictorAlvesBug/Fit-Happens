@@ -31,3 +31,9 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
 - **Receita original excluída:** o painel mostra "Receita original excluída" e oferece só salvar a versão lançada.
 - **Receita ou alimento meu usado como ingrediente:** se os valores mudam, as receitas lançadas que o usam ficam desatualizadas; se só o texto muda (nome, marca), o nome acompanha na composição do lançamento (e no alimento lançado direto no Diário).
 - Depois de "Salvar versão lançada", o lançamento passa a apontar para a receita nova (e deixa de ficar desatualizado).
+
+### Composição ajustada num lançamento
+
+- Ajustar a composição de uma receita lançada muda o peso do lançamento: soma dos ingredientes do prato × (peso pronto ÷ peso cru da receita). O lançamento vira "1 porção" desse peso.
+- As abas Quantidade e Composição ficam ligadas: ao trocar de aba, a outra já mostra o valor novo.
+- Mudar a quantidade depois escala os ingredientes do prato juntos.
