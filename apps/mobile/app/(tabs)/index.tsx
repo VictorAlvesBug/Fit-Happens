@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, PanResponder, Pressable, ScrollView, Style
 import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  goalsAt,
   goalsForDate,
   remaining,
   sumNutrients,
@@ -439,7 +440,18 @@ const DayPage = memo(function DayPage({
   const selectedCount = selection?.length ?? 0;
 
   const consumed = sumNutrients(list.map(entryNutrients));
-  const goals = goalsForDate(settings.goals, date);
+  // Metas que valiam naquele dia: dias antigos usam a meta da época, não a de hoje.
+  const goalsOnDate = useMemo(() => goalsAt(settings, date), [settings, date]);
+  const mealsOnDate = useMemo(
+    () =>
+      meals.map((m) => {
+        const { goals: _atual, ...rest } = m;
+        const goals = goalsOnDate.mealGoals[m.id];
+        return goals ? { ...rest, goals } : rest;
+      }),
+    [meals, goalsOnDate],
+  );
+  const goals = goalsForDate(goalsOnDate.goals, date);
   const today = todayISO();
   const copySource = date === today ? addDays(today, -1) : today;
 
@@ -471,7 +483,7 @@ const DayPage = memo(function DayPage({
         </View>
       )}
 
-      {meals.map((meal) => (
+      {mealsOnDate.map((meal) => (
         <MealCard
           key={meal.id}
           meal={meal}

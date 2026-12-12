@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export const PATCH = handle(async (req: Request) => {
   const userId = await requireUser(req);
-  const patch = await readJson(req, settingsPatch);
-  const user = await updateSettings(await getDb(), userId, patch);
+  const { goalsFrom, ...patch } = await readJson(req, settingsPatch);
+  const user = await updateSettings(await getDb(), userId, patch, goalsFrom);
   return Response.json({ user });
 });

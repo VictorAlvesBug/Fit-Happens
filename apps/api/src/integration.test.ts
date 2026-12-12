@@ -123,6 +123,36 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(((await res.json()) as { user: { _id: string } }).user._id, user._id);
   });
 
+  test("mudar a meta guarda a anterior com o período em que valeu", async () => {
+    const { token } = await login();
+    type Hist = { settings: { goalsSince?: string; goalHistory?: { from: string; to: string; goals: { daily: { kcal: number } } }[] } };
+    const patch = async (body: object) => {
+      const res = await routes.settings.PATCH(json(body, token, "PATCH"));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { user: Hist }).user.settings;
+    };
+    const g = (kcal: number) => ({ daily: { kcal, carbs: 200, fat: 60, protein: 120 } });
+    await patch({ onboardingDone: true });
+    const antes = (await patch({ goals: g(1900), goalsFrom: "2099-01-05" })).goalHistory?.length ?? 0;
+
+    const a = await patch({ goals: g(2100), goalsFrom: "2099-01-10" });
+    assert.equal(a.goalHistory?.length, antes + 1);
+    const last = a.goalHistory!.at(-1)!;
+    assert.equal(last.goals.daily.kcal, 1900); // a meta que acabou de sair
+    assert.equal(last.from, "2099-01-05");
+    assert.equal(last.to, "2099-01-09"); // até a véspera da nova
+    assert.equal(a.goalsSince, "2099-01-10");
+
+    // Mesma meta de novo: nada muda. Outra mudança no mesmo dia: só substitui, sem bloco vazio.
+    assert.equal((await patch({ goals: g(2100), goalsFrom: "2099-01-12" })).goalHistory?.length, antes + 1);
+    const c = await patch({ goals: g(2300), goalsFrom: "2099-01-10" });
+    assert.equal(c.goalHistory?.length, antes + 1);
+    assert.equal(c.goalsSince, "2099-01-10");
+
+    // Mudar outra coisa (tema) não mexe no histórico.
+    assert.equal((await patch({ theme: "dark" })).goalHistory?.length, antes + 1);
+  });
+
   test("PATCH /api/me/settings altera só o que foi enviado e valida", async () => {
     const { token } = await login();
     const res = await routes.settings.PATCH(
