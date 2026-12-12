@@ -29,5 +29,5 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
   - **Salvar versão lançada:** cria uma receita nova em Minhas Receitas com a composição do lançamento, sem mexer na original.
 - Editar a quantidade ou os ingredientes do lançamento sempre parte da composição lançada, não da receita atual.
 - **Receita original excluída:** o painel mostra "Receita original excluída" e oferece só salvar a versão lançada.
-- **Receita usada como ingrediente mudou** (ou um alimento usado nela): as receitas que a usam também ficam desatualizadas.
+- **Receita ou alimento meu usado como ingrediente:** se os valores mudam, as receitas lançadas que o usam ficam desatualizadas; se só o texto muda (nome, marca), o nome acompanha na composição do lançamento (e no alimento lançado direto no Diário).
 - Depois de "Salvar versão lançada", o lançamento passa a apontar para a receita nova (e deixa de ficar desatualizado).

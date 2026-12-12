@@ -17,7 +17,7 @@ import {
 import { createEntry, deleteEntries } from "./diary.ts";
 import { termRegex, visibleTo } from "./foods.ts";
 import { HttpError } from "./http.ts";
-import { recipesUsing } from "./myFoods.ts";
+import { recipesUsing, syncLaunchedNames } from "./myFoods.ts";
 import { collections } from "./mongodb.ts";
 
 /**
@@ -174,6 +174,8 @@ export async function updateRecipe(db: Db, userId: string, id: string, patch: Re
       { ...(Object.keys(entrySet).length ? { $set: entrySet } : {}), ...(Object.keys(entryUnset).length ? { $unset: entryUnset } : {}) },
     );
   }
+  // Receita usada como ingrediente de outras receitas lançadas: o nome acompanha lá também.
+  if (typeof $set.name === "string") await syncLaunchedNames(db, userId, "recipe", id, $set.name);
   return getRecipe(db, userId, id);
 }
 

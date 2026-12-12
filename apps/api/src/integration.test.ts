@@ -739,7 +739,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       type: string;
       refId: string;
       recipeStatus?: string;
-      snapshot: { name: string; per100g: { kcal: number }; recipe?: { description?: string; totalWeightG: number; ingredients: { refId: string; grams: number }[] } };
+      snapshot: { name: string; per100g: { kcal: number }; recipe?: { description?: string; totalWeightG: number; ingredients: { refId: string; grams: number; name: string }[] } };
     };
     const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
     let r = await routes.recipes.POST(json({ name: "Feijoada", description: "Original", servings: 2, ingredients: ings }, token));
@@ -797,6 +797,37 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     close(saved.recipe.per100g.kcal, e!.snapshot.per100g.kcal);
     [e] = await day();
     assert.equal(e!.recipeStatus, undefined);
+
+    // Alimento meu como ingrediente: texto acompanha (na composição e no alimento lançado), valores deixam desatualizado.
+    r = await routes.foods.POST(json({ name: "Caldo caseiro", brand: "", referenceGrams: 100, per100g: { kcal: 20, carbsTotal: 2, fiber: 0, fat: 1, protein: 1 }, servings: [], defaultServing: null }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const caldo = ((await r.json()) as { food: FoodDoc }).food;
+    r = await routes.recipes.POST(json({ name: "Sopa", servings: 1, ingredients: [{ type: "food", refId: caldo._id, grams: 300 }, { type: "recipe", refId: outer._id, grams: 100 }] }, token));
+    const sopa = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-22", mealSlotId: "jantar", type: "recipe", refId: sopa._id, grams: 200 }, token));
+    const sopaEntry = ((await r.json()) as { entry: SEntry }).entry;
+    await routes.diary.POST(json({ date: "2026-12-22", mealSlotId: "lanche", refId: caldo._id, grams: 100 }, token));
+    const day22 = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-22"))).json()) as { entries: SEntry[] }).entries;
+    const foodPatch = async (body: unknown) => {
+      const res = await routes.food.PATCH(json(body, token, "PATCH"), idParams(caldo._id));
+      assert.equal(res.status, 200, await res.clone().text());
+    };
+    await foodPatch({ name: "Caldo de legumes", brand: "Casa" });
+    await patchRecipe({ name: "Feijoada da casa" }); // receita aninhada dentro do Prato, que está dentro da Sopa
+    let d22 = await day22();
+    let sopaNow = d22.find((x) => x._id === sopaEntry._id)!;
+    assert.deepEqual(sopaNow.snapshot.recipe!.ingredients.map((i) => i.name), ["Caldo de legumes (Casa)", "Prato"]);
+    assert.equal(sopaNow.recipeStatus, undefined);
+    assert.equal(d22.find((x) => x.type === "food")!.snapshot.name, "Caldo de legumes (Casa)");
+    r = await routes.recipe.PATCH(json({ name: "Prato do dia" }, token, "PATCH"), idParams(outer._id));
+    assert.equal(r.status, 200);
+    assert.deepEqual((await day22()).find((x) => x._id === sopaEntry._id)!.snapshot.recipe!.ingredients.map((i) => i.name), ["Caldo de legumes (Casa)", "Prato do dia"]);
+    await foodPatch({ per100g: { kcal: 40, carbsTotal: 4, fiber: 0, fat: 2, protein: 2 } });
+    d22 = await day22();
+    sopaNow = d22.find((x) => x._id === sopaEntry._id)!;
+    assert.equal(sopaNow.recipeStatus, "outdated");
+    await routes.entry.DELETE(del(token), idParams(sopaEntry._id));
+    assert.equal((await routes.recipe.DELETE(del(token), idParams(sopa._id))).status, 204);
 
     // Original excluída: "deleted" (o prato que usa a receita impede a exclusão, então exclui ele antes).
     const pratoEntry = (await day()).find((x) => x.refId === outer._id)!;
