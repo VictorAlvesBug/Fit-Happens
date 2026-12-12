@@ -1,16 +1,641 @@
-import { ComingSoon, Screen } from "@/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Path, Rect } from "react-native-svg";
+import {
+  MICRO_REFERENCES,
+  MICRO_REFERENCE_NOTE,
+  NUTRIENT_INFO,
+  outOfReference,
+  type ProgressGroup,
+  type ProgressResponse,
+  type ProgressRow,
+} from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { CalendarSheet } from "@/components/DiarySheets";
+import { errorMessage } from "@/diaryActions";
+import { addDays, fmt, shortDate, todayISO } from "@/format";
+import {
+  addMonths,
+  dayMonth,
+  firstOfMonth,
+  fmtNutrient,
+  goalStatus,
+  lastOfMonth,
+  mondayOf,
+  monthLong,
+  monthShort,
+  rangeLabel,
+  statusColors,
+  weekdayShort,
+} from "@/nutrients";
+import { usePalette, type Palette } from "@/theme";
+import { InfoTip, Radio, Segmented, Sheet } from "@/ui";
+
+/**
+ * Progresso:
+ * - abas Calorias e macros / Micronutrientes;
+ * - uma linha por dia (ou por semana/mês nos períodos longos), uma coluna por macro;
+ *   a marca em 3/4 da coluna é a meta, e a barra pode passar dela;
+ * - « » troca a semana (seg a dom), ‹ › anda um dia (ou uma linha); tocar na data
+ *   escolhe o período;
+ * - as médias usam só os dias com lançamento. A agregação por semana/mês vem pronta
+ *   da API (GET /api/progress).
+ */
+
+type Period = "week" | "3m" | "6m" | "1y" | "all";
+type Tab = "macros" | "micro";
+
+const PERIODS: { value: Period; label: string; hint: string }[] = [
+  { value: "week", label: "Semana", hint: "« » troca a semana (seg a dom) · ‹ › anda um dia" },
+  { value: "3m", label: "Últimos 3 meses", hint: "Cada linha é a média de uma semana · « » volta 3 meses · ‹ › anda uma semana" },
+  { value: "6m", label: "Últimos 6 meses", hint: "Cada linha é a média de uma semana · « » volta 6 meses · ‹ › anda uma semana" },
+  { value: "1y", label: "Último ano", hint: "Cada linha é a média de um mês · « » volta um ano · ‹ › anda um mês" },
+  { value: "all", label: "Todo o período", hint: "Desde o primeiro lançamento · cada linha é a média de um mês" },
+];
+
+/** Posição da meta na coluna: sobra 1/4 para mostrar o quanto passou. */
+const GOAL_AT = 0.75;
+
+interface Range {
+  from?: string;
+  to: string;
+  group: ProgressGroup;
+}
+
+function rangeFor(period: Period, anchor: string, end: string): Range {
+  switch (period) {
+    case "week": {
+      const from = mondayOf(anchor);
+      return { from, to: addDays(from, 6), group: "day" };
+    }
+    case "3m":
+    case "6m": {
+      const weeks = period === "3m" ? 13 : 26;
+      const monday = mondayOf(end);
+      return { from: addDays(monday, -7 * (weeks - 1)), to: addDays(monday, 6), group: "week" };
+    }
+    case "1y":
+      return { from: firstOfMonth(addMonths(end, -11)), to: lastOfMonth(end), group: "month" };
+    case "all":
+      return { to: lastOfMonth(end), group: "month" };
+  }
+}
+
+/** Anda uma linha (dia, semana ou mês). */
+function step(period: Period, iso: string, n: number): string {
+  if (period === "week") return addDays(iso, n);
+  if (period === "3m" || period === "6m") return addDays(iso, 7 * n);
+  return addMonths(iso, n);
+}
+
+/** Pula o período inteiro. */
+function jump(period: Period, iso: string, n: number): string {
+  if (period === "week") return addDays(iso, 7 * n);
+  if (period === "3m") return addDays(iso, 7 * 13 * n);
+  if (period === "6m") return addDays(iso, 7 * 26 * n);
+  return addMonths(iso, 12 * n);
+}
 
 export default function ProgressoScreen() {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const { call } = useAuth();
+  const [tab, setTab] = useState<Tab>("macros");
+  const [period, setPeriod] = useState<Period>("week");
+  const [anchor, setAnchor] = useState(todayISO);
+  const [end, setEnd] = useState(todayISO);
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [cache, setCache] = useState<Record<string, ProgressResponse | undefined>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+
+  const range = rangeFor(period, anchor, end);
+  const key = `${range.from ?? ""}|${range.to}|${range.group}`;
+  const data = cache[key];
+
+  // Ao voltar para a aba, recarrega (pode ter lançamento novo no Diário).
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedOnce.current) {
+        focusedOnce.current = true;
+        return;
+      }
+      setCache({});
+      setVersion((v) => v + 1);
+    }, []),
+  );
+
+  useEffect(() => {
+    if (cache[key]) return;
+    let alive = true;
+    setError(null);
+    const qs = `${range.from ? `from=${range.from}&` : ""}to=${range.to}&group=${range.group}`;
+    call<ProgressResponse>(`/api/progress?${qs}`)
+      .then((res) => alive && setCache((prev) => ({ ...prev, [key]: res })))
+      .catch((e: unknown) => alive && setError(errorMessage(e)));
+    return () => {
+      alive = false;
+    };
+  }, [key, version, call]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rows = data?.rows ?? [];
+  const selectedIndex = (() => {
+    const i = rows.findIndex((r) => r.start <= anchor && anchor <= r.end);
+    return i >= 0 ? i : rows.length - 1;
+  })();
+  const selected = rows[selectedIndex];
+  const from = range.from ?? data?.from ?? range.to;
+  const crossesYear = from.slice(0, 4) !== range.to.slice(0, 4);
+
+  const moveAnchor = (n: number) => {
+    const next = step(period, anchor, n);
+    if (period !== "week" && period !== "all") {
+      // Saiu da janela: a janela anda junto.
+      if (next < from) setEnd(step(period, end, -1));
+      else if (next > range.to) setEnd(step(period, end, 1));
+    }
+    if (period === "all" && (next < from || next > range.to)) return;
+    setAnchor(next);
+  };
+  const jumpPeriod = (n: number) => {
+    setAnchor(jump(period, anchor, n));
+    setEnd(jump(period, end, n));
+  };
+  const choosePeriod = (p: Period) => {
+    setPeriodOpen(false);
+    if (p !== "week") setEnd(p === "all" ? todayISO() : anchor);
+    if (p === "all") setAnchor(todayISO());
+    setPeriod(p);
+  };
+
+  const week = period === "week";
+
   return (
-    <Screen title="Progresso">
-      <ComingSoon
-        title="Chega na entrega 6"
-        items={[
-          "Calorias e macros da semana, com um gráfico por dia (uma linha por dia, uma coluna por macro).",
-          "Micronutrientes com média, meta e os 7 dias.",
-          "Períodos de 3 meses, 6 meses, 1 ano e todo o histórico.",
-        ]}
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
+      <View style={s.header}>
+        <Text style={s.title} accessibilityRole="header">
+          Progresso
+        </Text>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "macros", label: "Calorias e macros" },
+            { value: "micro", label: "Micronutrientes" },
+          ]}
+        />
+        <View style={s.nav}>
+          <View style={{ flexDirection: "row" }}>
+            <NavButton
+              icon="double-left"
+              label={week ? "Semana anterior" : "Período anterior"}
+              onPress={() => jumpPeriod(-1)}
+              disabled={period === "all"}
+              c={c}
+            />
+            <NavButton icon="left" label={week ? "Dia anterior" : "Linha anterior"} onPress={() => moveAnchor(-1)} c={c} />
+          </View>
+          <Pressable onPress={() => setPeriodOpen(true)} accessibilityRole="button" accessibilityLabel="Escolher período" style={s.rangeBtn}>
+            <Text style={s.rangeText}>{rangeLabel(from, range.to)} ▾</Text>
+          </Pressable>
+          <View style={{ flexDirection: "row" }}>
+            <NavButton icon="right" label={week ? "Próximo dia" : "Próxima linha"} onPress={() => moveAnchor(1)} c={c} />
+            <NavButton
+              icon="double-right"
+              label={week ? "Próxima semana" : "Próximo período"}
+              onPress={() => jumpPeriod(1)}
+              disabled={period === "all"}
+              c={c}
+            />
+          </View>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={s.body}>
+        {error && !data && (
+          <Pressable onPress={() => setVersion((v) => v + 1)} style={s.card}>
+            <Text style={{ color: c.negative, textAlign: "center" }}>{error}</Text>
+            <Text style={{ color: c.primary, fontWeight: "600", textAlign: "center", marginTop: 4 }}>Tentar de novo</Text>
+          </Pressable>
+        )}
+        {!data && !error && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+        {data &&
+          (tab === "macros" ? (
+            <>
+              <Averages summary={data.summary} period={period} c={c} s={s} />
+              <View style={s.card}>
+                <Chart
+                  rows={rows}
+                  period={period}
+                  crossesYear={crossesYear}
+                  selectedIndex={selectedIndex}
+                  onSelect={(r) => setAnchor(r.start)}
+                  c={c}
+                  s={s}
+                />
+                {selected && <Details row={selected} period={period} c={c} s={s} />}
+                <Legend c={c} s={s} />
+              </View>
+            </>
+          ) : (
+            <Micros data={data} period={period} c={c} s={s} />
+          ))}
+      </ScrollView>
+
+      <Sheet visible={periodOpen} onClose={() => setPeriodOpen(false)} title="Período">
+        {PERIODS.map((p) => (
+          <Radio key={p.value} label={p.label} hint={p.hint} selected={p.value === period} onPress={() => choosePeriod(p.value)} />
+        ))}
+        <Pressable
+          onPress={() => {
+            setPeriodOpen(false);
+            setCalendarOpen(true);
+          }}
+          accessibilityRole="button"
+          style={s.calendarLink}
+        >
+          <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Rect x={3} y={5} width={18} height={16} rx={2} stroke={c.primary} strokeWidth={2} fill="none" />
+            <Path d="M3 10h18M8 3v4M16 3v4" stroke={c.primary} strokeWidth={2} strokeLinecap="round" fill="none" />
+          </Svg>
+          <Text style={{ color: c.primary, fontSize: 15, fontWeight: "600" }}>Ir para uma semana específica</Text>
+        </Pressable>
+        <Text style={s.note}>
+          As médias usam só os dias com lançamento: um dia sem nada registrado não conta como 0 kcal. O Progresso mostra
+          quantos dias entraram, por exemplo &quot;média de 5 de 7 dias&quot;.
+        </Text>
+      </Sheet>
+      <CalendarSheet
+        visible={calendarOpen}
+        value={anchor}
+        title="Ir para a semana"
+        confirmLabel="Ver a semana"
+        onClose={() => setCalendarOpen(false)}
+        onPick={(d) => {
+          setCalendarOpen(false);
+          setPeriod("week");
+          setAnchor(d);
+        }}
       />
-    </Screen>
+    </SafeAreaView>
   );
 }
+
+type Styles = ReturnType<typeof styles>;
+
+function NavButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  c,
+}: {
+  icon: "left" | "right" | "double-left" | "double-right";
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  c: Palette;
+}) {
+  const d = { left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", "double-left": "M12 6l-6 6 6 6M19 6l-6 6 6 6", "double-right": "M5 6l6 6-6 6M12 6l6 6-6 6" }[icon];
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.3 : pressed ? 0.5 : 1 })}
+    >
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Path d={d} stroke={c.textMuted} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+    </Pressable>
+  );
+}
+
+const daysText = (r: ProgressRow) =>
+  r.daysLogged === 0 ? "nenhum dia com lançamento" : `média de ${r.daysLogged} de ${r.daysTotal} ${r.daysTotal === 1 ? "dia" : "dias"}`;
+
+/** Médias do período, no mesmo formato do resumo do Diário. */
+function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Period; c: Palette; s: Styles }) {
+  const kcal = summary.avg.kcal ?? 0;
+  const g = summary.goals;
+  const macros = [
+    { letter: "C", value: summary.avg.carbsTotal ?? 0, goal: g.carbs },
+    { letter: "G", value: summary.avg.fat ?? 0, goal: g.fat },
+    { letter: "P", value: summary.avg.protein ?? 0, goal: g.protein },
+  ];
+  return (
+    <View style={s.card}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+        <Text style={s.kcalBig}>
+          {summary.daysLogged ? fmt(kcal, 0) : "—"} <Text style={s.kcalGoal}>/ {fmt(g.kcal, 0)} kcal</Text>
+        </Text>
+        <Text style={s.muted} accessibilityLabel={`Dias na média: ${daysText(summary)}`}>
+          {summary.daysLogged ? (period === "week" ? `média de ${summary.daysLogged} de ${summary.daysTotal} dias` : daysText(summary)) : "sem lançamentos"}
+        </Text>
+      </View>
+      <MeterBar value={kcal} goal={g.kcal} height={8} c={c} />
+      <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "flex-start" }}>
+        {macros.map((m) => {
+          const left = m.goal - m.value;
+          const over = left < 0;
+          return (
+            <View key={m.letter} style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: over ? c.negative : c.text, fontSize: 14 }}>
+                <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {fmt(Math.abs(left), 0)} g
+              </Text>
+              <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{over ? "excedidos" : "restantes"}</Text>
+              <MeterBar value={m.value} goal={m.goal} height={4} c={c} />
+            </View>
+          );
+        })}
+        <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas\nMédia por dia com lançamento."} />
+      </View>
+    </View>
+  );
+}
+
+function MeterBar({ value, goal, height, c }: { value: number; goal: number; height: number; c: Palette }) {
+  const ratio = goal > 0 ? value / goal : 0;
+  return (
+    <View style={{ height, borderRadius: height / 2, backgroundColor: c.surfaceAlt, overflow: "hidden", marginTop: 6 }}>
+      <View
+        style={{
+          width: `${Math.min(100, Math.max(0, ratio * 100))}%`,
+          height: "100%",
+          borderRadius: height / 2,
+          backgroundColor: ratio > 1 ? c.negative : c.primary,
+        }}
+      />
+    </View>
+  );
+}
+
+function rowLabel(r: ProgressRow, period: Period, crossesYear: boolean): { short: string; a11y: string } {
+  if (period === "week") return { short: weekdayShort(r.start), a11y: `${weekdayShort(r.start)}, ${dayMonth(r.start)}` };
+  if (period === "3m" || period === "6m") {
+    const short = crossesYear ? `${dayMonth(r.start)}/${r.start.slice(2, 4)}` : dayMonth(r.start);
+    return { short, a11y: `Semana de ${dayMonth(r.start)}` };
+  }
+  return { short: monthShort(r.start, crossesYear), a11y: monthLong(r.start) };
+}
+
+const MACRO_COLUMNS = [
+  { key: "carbsTotal", goal: "carbs", name: "Carboidratos" },
+  { key: "fat", goal: "fat", name: "Gorduras" },
+  { key: "protein", goal: "protein", name: "Proteínas" },
+] as const;
+
+function Chart({
+  rows,
+  period,
+  crossesYear,
+  selectedIndex,
+  onSelect,
+  c,
+  s,
+}: {
+  rows: ProgressRow[];
+  period: Period;
+  crossesYear: boolean;
+  selectedIndex: number;
+  onSelect: (r: ProgressRow) => void;
+  c: Palette;
+  s: Styles;
+}) {
+  const colors = statusColors(c);
+  const labelWidth = period === "week" ? 34 : crossesYear ? 58 : 44;
+  return (
+    <View style={{ gap: 2 }}>
+      <View style={[s.chartRow, { paddingVertical: 2 }]}>
+        <View style={{ width: labelWidth }} />
+        {MACRO_COLUMNS.map((m) => (
+          <Text key={m.key} style={s.columnTitle} numberOfLines={1}>
+            {m.name}
+          </Text>
+        ))}
+      </View>
+      {rows.map((r, i) => {
+        const on = i === selectedIndex;
+        const label = rowLabel(r, period, crossesYear);
+        return (
+          <Pressable
+            key={r.start}
+            onPress={() => onSelect(r)}
+            accessibilityRole="button"
+            accessibilityLabel={label.a11y}
+            accessibilityState={{ selected: on }}
+            style={[s.chartRow, { backgroundColor: on ? c.surfaceAlt : "transparent" }]}
+          >
+            <Text style={{ width: labelWidth, fontSize: 12, color: on ? c.text : c.textSubtle, fontWeight: on ? "700" : "400" }}>{label.short}</Text>
+            {MACRO_COLUMNS.map((m) => {
+              const v = r.avg[m.key];
+              const goal = r.goals[m.goal];
+              const st = goalStatus(v ?? 0, goal);
+              const ratio = goal > 0 ? (v ?? 0) / goal : 0;
+              const width = r.daysLogged && v ? Math.max(0.04, Math.min(1, ratio * GOAL_AT)) : 0;
+              return (
+                <View key={m.key} style={[s.track, { backgroundColor: on ? c.surface : c.surfaceAlt }]}>
+                  {width > 0 && <View style={{ width: `${width * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors.bar[st] }} />}
+                  <View style={[s.goalMark, { backgroundColor: c.borderStrong }]} />
+                </View>
+              );
+            })}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Details({ row, period, c, s }: { row: ProgressRow; period: Period; c: Palette; s: Styles }) {
+  const colors = statusColors(c);
+  const title =
+    period === "week"
+      ? shortDate(row.start)
+      : period === "3m" || period === "6m"
+        ? `Semana de ${rangeLabel(row.start, row.end)}`
+        : monthLong(row.start);
+  return (
+    <View style={s.details}>
+      <Text style={s.detailsTitle}>
+        {title}
+        {period !== "week" ? <Text style={s.muted}> · {daysText(row)}</Text> : null}
+      </Text>
+      {row.daysLogged === 0 ? (
+        <Text style={s.muted}>{period === "week" ? "Nada lançado neste dia." : "Nenhum lançamento neste período."}</Text>
+      ) : (
+        <>
+          <Text style={{ color: c.text, fontSize: 14 }}>
+            Consumido: {fmt(row.avg.kcal ?? 0, 0)} / {fmt(row.goals.kcal, 0)} kcal
+          </Text>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {MACRO_COLUMNS.map((m) => {
+              const v = row.avg[m.key] ?? 0;
+              const goal = row.goals[m.goal];
+              const st = goalStatus(v, goal);
+              const diff = Math.round(goal - v);
+              return (
+                <View key={m.key} style={[s.chip, { backgroundColor: colors.soft[st] }]}>
+                  <Text style={{ fontSize: 11, color: colors.ink[st] }}>{m.name}</Text>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: colors.ink[st] }}>
+                    {fmt(v, 0)} / {fmt(goal, 0)} g
+                  </Text>
+                  <Text style={{ fontSize: 11, color: colors.ink[st] }}>
+                    {st === "ok" ? "na meta" : diff >= 0 ? `${fmt(diff, 0)} g restantes` : `${fmt(-diff, 0)} g excedidos`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+function Legend({ c, s }: { c: Palette; s: Styles }) {
+  const dot = (color: string) => <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />;
+  return (
+    <View style={s.legend}>
+      <View style={s.legendItem}>
+        {dot(c.chartOk)}
+        <Text style={s.legendText}>Na meta (±10%)</Text>
+      </View>
+      <View style={s.legendItem}>
+        {dot(c.chartUnder)}
+        <Text style={s.legendText}>Abaixo</Text>
+      </View>
+      <View style={s.legendItem}>
+        {dot(c.chartOver)}
+        <Text style={s.legendText}>Acima</Text>
+      </View>
+      <View style={[s.legendItem, { marginLeft: "auto" }]}>
+        <View style={{ width: 2, height: 10, backgroundColor: c.borderStrong }} />
+        <Text style={s.legendText}>meta</Text>
+      </View>
+    </View>
+  );
+}
+
+function Micros({ data, period, c, s }: { data: ProgressResponse; period: Period; c: Palette; s: Styles }) {
+  const { summary, rows } = data;
+  const chartTitle = period === "week" ? "Seg–Dom" : period === "1y" || period === "all" ? "Meses" : "Semanas";
+  return (
+    <>
+      <View style={[s.card, { paddingTop: 4, paddingBottom: 8 }]}>
+        <View style={[s.microRow, { borderBottomColor: c.border }]}>
+          <Text style={[s.microHead, { flex: 1 }]}>Nutriente</Text>
+          <Text style={[s.microHead, s.microAvg]}>Média</Text>
+          <Text style={[s.microHead, s.microGoal]}>Meta</Text>
+          <Text style={[s.microHead, s.microChart, { textAlign: "center" }]}>{chartTitle}</Text>
+        </View>
+        {MICRO_REFERENCES.map((ref) => {
+          const info = NUTRIENT_INFO[ref.key];
+          const avg = summary.avg[ref.key];
+          const goal = ref.goal(summary.goals.kcal);
+          const partial = summary.partial.includes(ref.key) && avg != null;
+          const bad = avg != null && summary.daysLogged > 0 && outOfReference(avg, goal, ref.kind);
+          const values = rows.map((r) => ({ v: r.daysLogged ? r.avg[ref.key] : null, goal: ref.goal(r.goals.kcal) }));
+          const max = Math.max(goal, ...values.map((x) => x.v ?? 0)) * 1.05 || 1;
+          const avgText = summary.daysLogged ? fmtNutrient(ref.key, avg) : "—";
+          return (
+            <View
+              key={ref.key}
+              style={[s.microRow, { borderBottomColor: c.surfaceAlt }]}
+              accessible
+              accessibilityLabel={`${info.name}: ${avgText}${partial ? ", parcial" : ""}, meta ${ref.kind === "max" ? "máximo" : "mínimo"} ${fmtNutrient(ref.key, goal)}`}
+            >
+              <Text style={{ flex: 1, fontSize: 13, color: c.text }}>
+                {info.short}
+                {partial ? " *" : ""}
+              </Text>
+              <Text style={[s.microAvg, { fontSize: 13, fontWeight: "600", color: bad ? c.negative : c.text }]}>{avgText}</Text>
+              <View style={[s.microGoal, { alignItems: "flex-end", gap: 1 }]}>
+                <Text style={{ fontSize: 13, color: c.textMuted }}>{fmtNutrient(ref.key, goal)}</Text>
+                <View style={{ borderRadius: 4, paddingHorizontal: 4, backgroundColor: ref.kind === "max" ? c.negativeSoft : c.positiveSoft }}>
+                  <Text style={{ fontSize: 10, fontWeight: "600", color: ref.kind === "max" ? c.negative : c.positive }}>
+                    {ref.kind === "max" ? "↓ máximo" : "↑ mínimo"}
+                  </Text>
+                </View>
+              </View>
+              <View style={[s.microChart, { height: 22, flexDirection: "row", alignItems: "flex-end", gap: 1 }]}>
+                <View style={{ position: "absolute", left: 0, right: 0, bottom: Math.round((goal / max) * 22), borderTopWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong }} />
+                {values.map((x, i) => (
+                  <View key={i} style={{ flex: 1, alignItems: "center" }}>
+                    {x.v != null && (
+                      <View
+                        style={{
+                          width: "100%",
+                          maxWidth: 6,
+                          height: Math.max(2, Math.round((x.v / max) * 22)),
+                          borderRadius: 3,
+                          backgroundColor: outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk,
+                        }}
+                      />
+                    )}
+                  </View>
+                ))}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      <View style={[s.legend, { paddingHorizontal: 4 }]}>
+        <View style={s.legendItem}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.chartOk }} />
+          <Text style={s.legendText}>Dentro da meta</Text>
+        </View>
+        <View style={s.legendItem}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.chartOver }} />
+          <Text style={s.legendText}>Fora</Text>
+        </View>
+        <View style={s.legendItem}>
+          <View style={{ width: 12, borderTopWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong }} />
+          <Text style={s.legendText}>meta</Text>
+        </View>
+      </View>
+      <Text style={[s.note, { paddingHorizontal: 4 }]}>
+        Média por dia com lançamento ({daysText(summary)}). Embaixo de cada meta: <Text style={{ fontWeight: "700" }}>máximo</Text> = o ideal é
+        não passar; <Text style={{ fontWeight: "700" }}>mínimo</Text> = o ideal é atingir ou passar. * Parcial: algum item não informa o
+        nutriente, então a média pode ser maior. {MICRO_REFERENCE_NOTE}
+      </Text>
+    </>
+  );
+}
+
+const styles = (c: Palette) =>
+  StyleSheet.create({
+    header: { backgroundColor: c.surface, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, gap: 8 },
+    title: { fontSize: 22, fontWeight: "700", color: c.text },
+    nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    rangeBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+    rangeText: { fontSize: 15, fontWeight: "600", color: c.text },
+    body: { padding: 12, gap: 8, paddingBottom: 32 },
+    card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 12, gap: 10 },
+    kcalBig: { color: c.text, fontSize: 22, fontWeight: "700" },
+    kcalGoal: { color: c.textMuted, fontSize: 14, fontWeight: "500" },
+    muted: { color: c.textMuted, fontSize: 12, fontWeight: "400" },
+    chartRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, minHeight: 32 },
+    columnTitle: { flex: 1, fontSize: 11, fontWeight: "600", color: c.textSubtle },
+    track: { flex: 1, height: 8, borderRadius: 4 },
+    goalMark: { position: "absolute", left: `${GOAL_AT * 100}%`, top: -3, width: 2, height: 14, borderRadius: 1, opacity: 0.6 },
+    details: { gap: 6, borderTopWidth: 1, borderTopColor: c.surfaceAlt, paddingTop: 10 },
+    detailsTitle: { fontSize: 13, fontWeight: "600", color: c.text },
+    chip: { flex: 1, gap: 1, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10 },
+    legend: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+    legendText: { fontSize: 11, color: c.textMuted },
+    microRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, borderBottomWidth: 1 },
+    microHead: { fontSize: 11, color: c.textMuted },
+    microAvg: { width: 70, textAlign: "right" },
+    microGoal: { width: 64, textAlign: "right" },
+    microChart: { width: 62 },
+    calendarLink: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, borderTopWidth: 1, borderTopColor: c.surfaceAlt },
+    note: { fontSize: 12, lineHeight: 18, color: c.textMuted, paddingTop: 6 },
+  });

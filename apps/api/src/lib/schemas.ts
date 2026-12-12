@@ -276,6 +276,15 @@ export const recipeFromDiary = z
   })
   .strict();
 
+/** GET /api/progress: sem "from", vai desde o primeiro lançamento. */
+export const progressQuery = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate,
+    group: z.enum(["day", "week", "month"]).default("day"),
+  })
+  .strict();
+
 /** "Salvar versão lançada": receita nova com a composição de um lançamento. */
 export const recipeFromEntry = z
   .object({

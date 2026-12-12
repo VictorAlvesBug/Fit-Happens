@@ -1,6 +1,6 @@
 {
  "fonte": "Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revisada e ampliada. NEPA/UNICAMP, 2011.",
- "convencao": "Valores por 100 g da parte comestível. carbsTotal inclui fibra. NA e Tr da TACO = 0; '*' (em reanálise) e vazio = null.",
+ "convencao": "Valores por 100 g da parte comestível. carbsTotal inclui fibra. NA e Tr da TACO = 0; '*' (em reanálise) e vazio = null. Sem açúcar (sugars = null). Ácidos graxos ausentes = não analisados (0 quando a gordura total é 0).",
  "ignorados": [
   "450 Iogurte, sabor abacaxi",
   "457 Leite, de vaca, desnatado, UHT",
@@ -29,7 +29,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -52,7 +53,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -75,7 +77,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -98,7 +101,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -121,7 +125,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -144,7 +149,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -167,7 +173,8 @@
     "saturatedFat": 1.54,
     "monounsaturatedFat": 3.16,
     "polyunsaturatedFat": 3.02,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -190,7 +197,8 @@
     "saturatedFat": 3.9,
     "monounsaturatedFat": 3.7,
     "polyunsaturatedFat": 2.2,
-    "transFat": 1.58
+    "transFat": 1.58,
+    "sugars": null
    }
   },
   {
@@ -213,7 +221,8 @@
     "saturatedFat": 6.2,
     "monounsaturatedFat": 6.6,
     "polyunsaturatedFat": 1.7,
-    "transFat": 4.21
+    "transFat": 4.21,
+    "sugars": null
    }
   },
   {
@@ -236,7 +245,8 @@
     "saturatedFat": 6.1,
     "monounsaturatedFat": 6.5,
     "polyunsaturatedFat": 1.7,
-    "transFat": 4.53
+    "transFat": 4.53,
+    "sugars": null
    }
   },
   {
@@ -259,7 +269,8 @@
     "saturatedFat": 6.5,
     "monounsaturatedFat": 8.1,
     "polyunsaturatedFat": 1.9,
-    "transFat": 7.05
+    "transFat": 7.05,
+    "sugars": null
    }
   },
   {
@@ -282,7 +293,8 @@
     "saturatedFat": 6.7,
     "monounsaturatedFat": 8.9,
     "polyunsaturatedFat": 1.8,
-    "transFat": 7.8
+    "transFat": 7.8,
+    "sugars": null
    }
   },
   {
@@ -305,7 +317,8 @@
     "saturatedFat": 4.4,
     "monounsaturatedFat": 4.6,
     "polyunsaturatedFat": 2.9,
-    "transFat": 1.8
+    "transFat": 1.8,
+    "sugars": null
    }
   },
   {
@@ -328,7 +341,8 @@
     "saturatedFat": 2.1,
     "monounsaturatedFat": 1.89,
     "polyunsaturatedFat": 0.81,
-    "transFat": 1.08
+    "transFat": 1.08,
+    "sugars": null
    }
   },
   {
@@ -351,7 +365,8 @@
     "saturatedFat": 5.0,
     "monounsaturatedFat": 3.9,
     "polyunsaturatedFat": 1.1,
-    "transFat": 1.99
+    "transFat": 1.99,
+    "sugars": null
    }
   },
   {
@@ -374,7 +389,8 @@
     "saturatedFat": 5.5,
     "monounsaturatedFat": 6.2,
     "polyunsaturatedFat": 3.0,
-    "transFat": 2.91
+    "transFat": 2.91,
+    "sugars": null
    }
   },
   {
@@ -397,7 +413,8 @@
     "saturatedFat": 4.9,
     "monounsaturatedFat": 3.0,
     "polyunsaturatedFat": 1.8,
-    "transFat": 1.08
+    "transFat": 1.08,
+    "sugars": null
    }
   },
   {
@@ -420,7 +437,8 @@
     "saturatedFat": 4.5,
     "monounsaturatedFat": 3.9,
     "polyunsaturatedFat": 1.5,
-    "transFat": 1.99
+    "transFat": 1.99,
+    "sugars": null
    }
   },
   {
@@ -443,7 +461,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -466,7 +485,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.37,
     "polyunsaturatedFat": 0.15,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -489,7 +509,8 @@
     "saturatedFat": 0.5,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 0.9,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -512,7 +533,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.3,
     "polyunsaturatedFat": 0.6,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -535,7 +557,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.3,
     "polyunsaturatedFat": 0.5,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -558,7 +581,8 @@
     "saturatedFat": 0.5,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 1.0,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -581,7 +605,8 @@
     "saturatedFat": 0.36,
     "monounsaturatedFat": 0.32,
     "polyunsaturatedFat": 0.33,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -604,7 +629,8 @@
     "saturatedFat": 0.23,
     "monounsaturatedFat": 0.29,
     "polyunsaturatedFat": 0.33,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -627,7 +653,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.3,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -650,7 +677,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 0.8,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -673,7 +701,8 @@
     "saturatedFat": 0.82,
     "monounsaturatedFat": 0.47,
     "polyunsaturatedFat": 0.17,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -696,7 +725,8 @@
     "saturatedFat": 3.0,
     "monounsaturatedFat": 4.9,
     "polyunsaturatedFat": 1.4,
-    "transFat": 3.44
+    "transFat": 3.44,
+    "sugars": null
    }
   },
   {
@@ -719,7 +749,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -742,7 +773,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.3,
     "polyunsaturatedFat": 0.8,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -765,7 +797,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.6,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -788,7 +821,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.8,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -811,7 +845,8 @@
     "saturatedFat": 0.31,
     "monounsaturatedFat": 0.15,
     "polyunsaturatedFat": 0.45,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -834,7 +869,8 @@
     "saturatedFat": 3.3,
     "monounsaturatedFat": 1.4,
     "polyunsaturatedFat": 0.6,
-    "transFat": 0.15
+    "transFat": 0.15,
+    "sugars": null
    }
   },
   {
@@ -857,7 +893,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -880,7 +917,8 @@
     "saturatedFat": 0.5,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -899,7 +937,8 @@
     "sodiumMg": 1515.53,
     "potassiumMg": 147.92,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -918,7 +957,8 @@
     "sodiumMg": 7.17,
     "potassiumMg": 147.06,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -941,7 +981,8 @@
     "saturatedFat": 0.54,
     "monounsaturatedFat": 0.38,
     "polyunsaturatedFat": 0.76,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -960,7 +1001,12 @@
     "sodiumMg": 8.08,
     "potassiumMg": 8.54,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -983,7 +1029,8 @@
     "saturatedFat": 0.43,
     "monounsaturatedFat": 0.89,
     "polyunsaturatedFat": 1.32,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1006,7 +1053,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.6,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1029,7 +1077,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.8,
     "polyunsaturatedFat": 0.9,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1052,7 +1101,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1075,7 +1125,8 @@
     "saturatedFat": 0.5,
     "monounsaturatedFat": 0.7,
     "polyunsaturatedFat": 1.4,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -1098,7 +1149,8 @@
     "saturatedFat": 1.1,
     "monounsaturatedFat": 1.0,
     "polyunsaturatedFat": 1.6,
-    "transFat": 0.12
+    "transFat": 0.12,
+    "sugars": null
    }
   },
   {
@@ -1121,7 +1173,8 @@
     "saturatedFat": 0.7,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 1.6,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -1144,7 +1197,8 @@
     "saturatedFat": 0.5,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 0.7,
-    "transFat": 0.16
+    "transFat": 0.16,
+    "sugars": null
    }
   },
   {
@@ -1167,7 +1221,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 1.0,
-    "transFat": 0.07
+    "transFat": 0.07,
+    "sugars": null
    }
   },
   {
@@ -1190,7 +1245,8 @@
     "saturatedFat": 0.7,
     "monounsaturatedFat": 0.8,
     "polyunsaturatedFat": 1.1,
-    "transFat": 0.28
+    "transFat": 0.28,
+    "sugars": null
    }
   },
   {
@@ -1213,7 +1269,8 @@
     "saturatedFat": 1.0,
     "monounsaturatedFat": 0.9,
     "polyunsaturatedFat": 0.7,
-    "transFat": 0.37
+    "transFat": 0.37,
+    "sugars": null
    }
   },
   {
@@ -1236,7 +1293,8 @@
     "saturatedFat": 0.8,
     "monounsaturatedFat": 0.7,
     "polyunsaturatedFat": 0.7,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -1259,7 +1317,8 @@
     "saturatedFat": 3.69,
     "monounsaturatedFat": 2.91,
     "polyunsaturatedFat": 1.1,
-    "transFat": 0.59
+    "transFat": 0.59,
+    "sugars": null
    }
   },
   {
@@ -1282,7 +1341,8 @@
     "saturatedFat": 4.83,
     "monounsaturatedFat": 5.88,
     "polyunsaturatedFat": 7.6,
-    "transFat": 0.69
+    "transFat": 0.69,
+    "sugars": null
    }
   },
   {
@@ -1301,7 +1361,8 @@
     "sodiumMg": 984.57,
     "potassiumMg": 102.58,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -1320,7 +1381,8 @@
     "sodiumMg": 821.38,
     "potassiumMg": 123.75,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -1343,7 +1405,8 @@
     "saturatedFat": 2.1,
     "monounsaturatedFat": 1.7,
     "polyunsaturatedFat": 0.9,
-    "transFat": 0.52
+    "transFat": 0.52,
+    "sugars": null
    }
   },
   {
@@ -1366,7 +1429,8 @@
     "saturatedFat": 6.9,
     "monounsaturatedFat": 10.1,
     "polyunsaturatedFat": 21.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1389,7 +1453,8 @@
     "saturatedFat": 2.36,
     "monounsaturatedFat": 3.69,
     "polyunsaturatedFat": 9.19,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1408,7 +1473,8 @@
     "sodiumMg": 441.89,
     "potassiumMg": 99.64,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -1431,7 +1497,8 @@
     "saturatedFat": 0.9,
     "monounsaturatedFat": 0.8,
     "polyunsaturatedFat": 1.0,
-    "transFat": 0.45
+    "transFat": 0.45,
+    "sugars": null
    }
   },
   {
@@ -1454,7 +1521,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1477,7 +1545,8 @@
     "saturatedFat": 0.12,
     "monounsaturatedFat": 0.08,
     "polyunsaturatedFat": 0.05,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1496,7 +1565,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 164.6,
     "vitaminAMcg": 554.0,
-    "vitaminCMg": 1.5
+    "vitaminCMg": 1.5,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -1515,7 +1589,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 124.87,
     "vitaminAMcg": 139.0,
-    "vitaminCMg": 9.65
+    "vitaminCMg": 9.65,
+    "sugars": null
    }
   },
   {
@@ -1538,7 +1613,8 @@
     "saturatedFat": 0.12,
     "monounsaturatedFat": 0.19,
     "polyunsaturatedFat": 0.45,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1557,7 +1633,8 @@
     "sodiumMg": 0.74,
     "potassiumMg": 263.88,
     "vitaminAMcg": null,
-    "vitaminCMg": 2.09
+    "vitaminCMg": 2.09,
+    "sugars": null
    }
   },
   {
@@ -1580,7 +1657,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1599,7 +1677,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 253.38,
     "vitaminAMcg": 20.25,
-    "vitaminCMg": 6.87
+    "vitaminCMg": 6.87,
+    "sugars": null
    }
   },
   {
@@ -1622,7 +1701,8 @@
     "saturatedFat": 0.13,
     "monounsaturatedFat": 0.18,
     "polyunsaturatedFat": 0.46,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1641,7 +1721,8 @@
     "sodiumMg": 0.5,
     "potassiumMg": 212.87,
     "vitaminAMcg": null,
-    "vitaminCMg": 17.55
+    "vitaminCMg": 17.55,
+    "sugars": null
    }
   },
   {
@@ -1660,7 +1741,8 @@
     "sodiumMg": 1.18,
     "potassiumMg": 239.82,
     "vitaminAMcg": null,
-    "vitaminCMg": 22.55
+    "vitaminCMg": 22.55,
+    "sugars": null
    }
   },
   {
@@ -1679,7 +1761,8 @@
     "sodiumMg": 7.46,
     "potassiumMg": 217.66,
     "vitaminAMcg": 229.0,
-    "vitaminCMg": 60.1
+    "vitaminCMg": 60.1,
+    "sugars": null
    }
   },
   {
@@ -1698,7 +1781,8 @@
     "sodiumMg": 9.52,
     "potassiumMg": 273.6,
     "vitaminAMcg": 458.0,
-    "vitaminCMg": 5.88
+    "vitaminCMg": 5.88,
+    "sugars": null
    }
   },
   {
@@ -1717,7 +1801,8 @@
     "sodiumMg": 7.31,
     "potassiumMg": 136.0,
     "vitaminAMcg": null,
-    "vitaminCMg": 10.96
+    "vitaminCMg": 10.96,
+    "sugars": null
    }
   },
   {
@@ -1736,7 +1821,8 @@
     "sodiumMg": 3.38,
     "potassiumMg": 267.13,
     "vitaminAMcg": 117.0,
-    "vitaminCMg": 15.58
+    "vitaminCMg": 15.58,
+    "sugars": null
    }
   },
   {
@@ -1755,7 +1841,8 @@
     "sodiumMg": 4.23,
     "potassiumMg": 348.71,
     "vitaminAMcg": 184.0,
-    "vitaminCMg": 21.39
+    "vitaminCMg": 21.39,
+    "sugars": null
    }
   },
   {
@@ -1774,7 +1861,8 @@
     "sodiumMg": 7.12,
     "potassiumMg": 308.44,
     "vitaminAMcg": 156.21,
-    "vitaminCMg": 13.47
+    "vitaminCMg": 13.47,
+    "sugars": null
    }
   },
   {
@@ -1797,7 +1885,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -1816,7 +1905,8 @@
     "sodiumMg": 5.36,
     "potassiumMg": 534.89,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -1835,7 +1925,8 @@
     "sodiumMg": 1.76,
     "potassiumMg": 224.47,
     "vitaminAMcg": 8.08,
-    "vitaminCMg": 14.15
+    "vitaminCMg": 14.15,
+    "sugars": null
    }
   },
   {
@@ -1854,7 +1945,8 @@
     "sodiumMg": 2.35,
     "potassiumMg": 369.12,
     "vitaminAMcg": 283.0,
-    "vitaminCMg": 1.69
+    "vitaminCMg": 1.69,
+    "sugars": null
    }
   },
   {
@@ -1877,7 +1969,8 @@
     "saturatedFat": 0.8,
     "monounsaturatedFat": 1.1,
     "polyunsaturatedFat": 2.6,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -1896,7 +1989,8 @@
     "sodiumMg": 2.1,
     "potassiumMg": 258.33,
     "vitaminAMcg": null,
-    "vitaminCMg": 17.1
+    "vitaminCMg": 17.1,
+    "sugars": null
    }
   },
   {
@@ -1915,7 +2009,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 505.18,
     "vitaminAMcg": 12.25,
-    "vitaminCMg": 7.55
+    "vitaminCMg": 7.55,
+    "sugars": null
    }
   },
   {
@@ -1934,7 +2029,8 @@
     "sodiumMg": 2.7,
     "potassiumMg": 148.44,
     "vitaminAMcg": null,
-    "vitaminCMg": 23.79
+    "vitaminCMg": 23.79,
+    "sugars": null
    }
   },
   {
@@ -1953,7 +2049,8 @@
     "sodiumMg": 8.77,
     "potassiumMg": 340.2,
     "vitaminAMcg": null,
-    "vitaminCMg": 16.48
+    "vitaminCMg": 16.48,
+    "sugars": null
    }
   },
   {
@@ -1976,7 +2073,8 @@
     "saturatedFat": 12.9,
     "monounsaturatedFat": 11.9,
     "polyunsaturatedFat": 4.0,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -1995,7 +2093,12 @@
     "sodiumMg": 2.29,
     "potassiumMg": 161.33,
     "vitaminAMcg": null,
-    "vitaminCMg": 3.76
+    "vitaminCMg": 3.76,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2014,7 +2117,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 302.05,
     "vitaminAMcg": null,
-    "vitaminCMg": 31.08
+    "vitaminCMg": 31.08,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2037,7 +2145,8 @@
     "saturatedFat": 2.1,
     "monounsaturatedFat": 3.4,
     "polyunsaturatedFat": 6.6,
-    "transFat": 0.07
+    "transFat": 0.07,
+    "sugars": null
    }
   },
   {
@@ -2060,7 +2169,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2079,7 +2189,8 @@
     "sodiumMg": 1.32,
     "potassiumMg": 105.48,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2098,7 +2209,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 204.55,
     "vitaminAMcg": 12.0,
-    "vitaminCMg": 3.01
+    "vitaminCMg": 3.01,
+    "sugars": null
    }
   },
   {
@@ -2117,7 +2229,8 @@
     "sodiumMg": 22.76,
     "potassiumMg": 245.48,
     "vitaminAMcg": null,
-    "vitaminCMg": 1.24
+    "vitaminCMg": 1.24,
+    "sugars": null
    }
   },
   {
@@ -2136,7 +2249,8 @@
     "sodiumMg": 9.72,
     "potassiumMg": 375.07,
     "vitaminAMcg": null,
-    "vitaminCMg": 3.12
+    "vitaminCMg": 3.12,
+    "sugars": null
    }
   },
   {
@@ -2159,7 +2273,8 @@
     "saturatedFat": 2.4,
     "monounsaturatedFat": 4.3,
     "polyunsaturatedFat": 0.6,
-    "transFat": 4.45
+    "transFat": 4.45,
+    "sugars": null
    }
   },
   {
@@ -2182,7 +2297,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2205,7 +2321,8 @@
     "saturatedFat": 0.14,
     "monounsaturatedFat": 0.06,
     "polyunsaturatedFat": 0.19,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2224,7 +2341,8 @@
     "sodiumMg": 1.01,
     "potassiumMg": 203.25,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2243,7 +2361,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 211.67,
     "vitaminAMcg": null,
-    "vitaminCMg": 8.79
+    "vitaminCMg": 8.79,
+    "sugars": null
    }
   },
   {
@@ -2266,7 +2385,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2289,7 +2409,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2312,7 +2433,8 @@
     "saturatedFat": 0.71,
     "monounsaturatedFat": 1.07,
     "polyunsaturatedFat": 2.98,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -2331,7 +2453,8 @@
     "sodiumMg": 0.6,
     "potassiumMg": 176.12,
     "vitaminAMcg": null,
-    "vitaminCMg": 4.67
+    "vitaminCMg": 4.67,
+    "sugars": null
    }
   },
   {
@@ -2350,7 +2473,8 @@
     "sodiumMg": 1.6,
     "potassiumMg": 206.44,
     "vitaminAMcg": 67.21,
-    "vitaminCMg": 31.78
+    "vitaminCMg": 31.78,
+    "sugars": null
    }
   },
   {
@@ -2373,7 +2497,8 @@
     "saturatedFat": 0.0,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2392,7 +2517,8 @@
     "sodiumMg": 3.33,
     "potassiumMg": 314.81,
     "vitaminAMcg": 663.0,
-    "vitaminCMg": 5.12
+    "vitaminCMg": 5.12,
+    "sugars": null
    }
   },
   {
@@ -2411,7 +2537,8 @@
     "sodiumMg": 13.52,
     "potassiumMg": 424.9,
     "vitaminAMcg": null,
-    "vitaminCMg": 6.54
+    "vitaminCMg": 6.54,
+    "sugars": null
    }
   },
   {
@@ -2430,7 +2557,12 @@
     "sodiumMg": 1.81,
     "potassiumMg": 54.35,
     "vitaminAMcg": null,
-    "vitaminCMg": 5.57
+    "vitaminCMg": 5.57,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2449,7 +2581,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 125.99,
     "vitaminAMcg": null,
-    "vitaminCMg": 10.61
+    "vitaminCMg": 10.61,
+    "sugars": null
    }
   },
   {
@@ -2468,7 +2601,8 @@
     "sodiumMg": 18.26,
     "potassiumMg": 3222.77,
     "vitaminAMcg": null,
-    "vitaminCMg": 40.77
+    "vitaminCMg": 40.77,
+    "sugars": null
    }
   },
   {
@@ -2491,7 +2625,8 @@
     "saturatedFat": 0.12,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.13,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2514,7 +2649,8 @@
     "saturatedFat": 1.0,
     "monounsaturatedFat": 1.6,
     "polyunsaturatedFat": 3.6,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2533,7 +2669,8 @@
     "sodiumMg": 3.44,
     "potassiumMg": 256.01,
     "vitaminAMcg": 1.0,
-    "vitaminCMg": 36.05
+    "vitaminCMg": 36.05,
+    "sugars": null
    }
   },
   {
@@ -2556,7 +2693,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2575,7 +2713,8 @@
     "sodiumMg": 17.09,
     "potassiumMg": 336.01,
     "vitaminAMcg": 242.0,
-    "vitaminCMg": 2.42
+    "vitaminCMg": 2.42,
+    "sugars": null
    }
   },
   {
@@ -2598,7 +2737,8 @@
     "saturatedFat": 0.9,
     "monounsaturatedFat": 1.3,
     "polyunsaturatedFat": 2.9,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -2621,7 +2761,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.1
+    "transFat": 0.1,
+    "sugars": null
    }
   },
   {
@@ -2644,7 +2785,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2667,7 +2809,8 @@
     "saturatedFat": 0.23,
     "monounsaturatedFat": 0.19,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2686,7 +2829,8 @@
     "sodiumMg": 2.45,
     "potassiumMg": 48.13,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2705,7 +2849,8 @@
     "sodiumMg": 1.79,
     "potassiumMg": 189.22,
     "vitaminAMcg": null,
-    "vitaminCMg": 12.0
+    "vitaminCMg": 12.0,
+    "sugars": null
    }
   },
   {
@@ -2728,7 +2873,8 @@
     "saturatedFat": 0.08,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.08,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2751,7 +2897,8 @@
     "saturatedFat": 0.07,
     "monounsaturatedFat": 0.05,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2774,7 +2921,8 @@
     "saturatedFat": 0.5,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 2.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2797,7 +2945,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2820,7 +2969,8 @@
     "saturatedFat": 0.06,
     "monounsaturatedFat": 0.12,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -2843,7 +2993,8 @@
     "saturatedFat": 1.9,
     "monounsaturatedFat": 2.4,
     "polyunsaturatedFat": 2.5,
-    "transFat": 0.63
+    "transFat": 0.63,
+    "sugars": null
    }
   },
   {
@@ -2866,7 +3017,8 @@
     "saturatedFat": 1.7,
     "monounsaturatedFat": 2.77,
     "polyunsaturatedFat": 6.18,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -2889,7 +3041,8 @@
     "saturatedFat": 0.13,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.27,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2908,7 +3061,8 @@
     "sodiumMg": 10.99,
     "potassiumMg": 327.7,
     "vitaminAMcg": 2.75,
-    "vitaminCMg": 9.63
+    "vitaminCMg": 9.63,
+    "sugars": null
    }
   },
   {
@@ -2927,7 +3081,8 @@
     "sodiumMg": 2.88,
     "potassiumMg": 363.57,
     "vitaminAMcg": null,
-    "vitaminCMg": 38.55
+    "vitaminCMg": 38.55,
+    "sugars": null
    }
   },
   {
@@ -2950,7 +3105,8 @@
     "saturatedFat": 0.56,
     "monounsaturatedFat": 0.47,
     "polyunsaturatedFat": 0.78,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -2969,7 +3125,8 @@
     "sodiumMg": 2.46,
     "potassiumMg": 279.65,
     "vitaminAMcg": null,
-    "vitaminCMg": 9.55
+    "vitaminCMg": 9.55,
+    "sugars": null
    }
   },
   {
@@ -2992,7 +3149,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3011,7 +3169,8 @@
     "sodiumMg": 562.69,
     "potassiumMg": 206.42,
     "vitaminAMcg": null,
-    "vitaminCMg": 8.66
+    "vitaminCMg": 8.66,
+    "sugars": null
    }
   },
   {
@@ -3030,7 +3189,8 @@
     "sodiumMg": 773.49,
     "potassiumMg": 93.09,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -3053,7 +3213,8 @@
     "saturatedFat": 3.4,
     "monounsaturatedFat": 3.0,
     "polyunsaturatedFat": 4.1,
-    "transFat": 0.75
+    "transFat": 0.75,
+    "sugars": null
    }
   },
   {
@@ -3072,7 +3233,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 153.69,
     "vitaminAMcg": 1.79,
-    "vitaminCMg": 4.99
+    "vitaminCMg": 4.99,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3091,7 +3257,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 221.33,
     "vitaminAMcg": 20.0,
-    "vitaminCMg": 201.36
+    "vitaminCMg": 201.36,
+    "sugars": null
    }
   },
   {
@@ -3110,7 +3277,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 174.33,
     "vitaminAMcg": 23.0,
-    "vitaminCMg": 100.21
+    "vitaminCMg": 100.21,
+    "sugars": null
    }
   },
   {
@@ -3129,7 +3297,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 210.92,
     "vitaminAMcg": 43.0,
-    "vitaminCMg": 158.21
+    "vitaminCMg": 158.21,
+    "sugars": null
    }
   },
   {
@@ -3148,7 +3317,12 @@
     "sodiumMg": 1.58,
     "potassiumMg": 37.63,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3167,7 +3341,8 @@
     "sodiumMg": 0.89,
     "potassiumMg": 248.8,
     "vitaminAMcg": 24.65,
-    "vitaminCMg": 5.6
+    "vitaminCMg": 5.6,
+    "sugars": null
    }
   },
   {
@@ -3186,7 +3361,8 @@
     "sodiumMg": 10.99,
     "potassiumMg": 327.7,
     "vitaminAMcg": null,
-    "vitaminCMg": 9.63
+    "vitaminCMg": 9.63,
+    "sugars": null
    }
   },
   {
@@ -3205,7 +3381,8 @@
     "sodiumMg": 3.64,
     "potassiumMg": 150.09,
     "vitaminAMcg": 3.0,
-    "vitaminCMg": 18.72
+    "vitaminCMg": 18.72,
+    "sugars": null
    }
   },
   {
@@ -3224,7 +3401,8 @@
     "sodiumMg": 2.34,
     "potassiumMg": 328.07,
     "vitaminAMcg": null,
-    "vitaminCMg": 43.2
+    "vitaminCMg": 43.2,
+    "sugars": null
    }
   },
   {
@@ -3247,7 +3425,8 @@
     "saturatedFat": 0.19,
     "monounsaturatedFat": 0.28,
     "polyunsaturatedFat": 0.68,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3266,7 +3445,8 @@
     "sodiumMg": 9.42,
     "potassiumMg": 233.4,
     "vitaminAMcg": 266.38,
-    "vitaminCMg": 46.29
+    "vitaminCMg": 46.29,
+    "sugars": null
    }
   },
   {
@@ -3289,7 +3469,8 @@
     "saturatedFat": 0.08,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3312,7 +3493,8 @@
     "saturatedFat": 0.12,
     "monounsaturatedFat": 0.22,
     "polyunsaturatedFat": 0.21,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3335,7 +3517,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3358,7 +3541,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3377,7 +3561,8 @@
     "sodiumMg": 1.02,
     "potassiumMg": 222.39,
     "vitaminAMcg": 27.0,
-    "vitaminCMg": 21.21
+    "vitaminCMg": 21.21,
+    "sugars": null
    }
   },
   {
@@ -3396,7 +3581,8 @@
     "sodiumMg": 497.93,
     "potassiumMg": 679.91,
     "vitaminAMcg": 83.0,
-    "vitaminCMg": 18.01
+    "vitaminCMg": 18.01,
+    "sugars": null
    }
   },
   {
@@ -3419,7 +3605,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3438,7 +3625,12 @@
     "sodiumMg": 103.93,
     "potassiumMg": 308.24,
     "vitaminAMcg": 45.0,
-    "vitaminCMg": 5.38
+    "vitaminCMg": 5.38,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3457,7 +3649,12 @@
     "sodiumMg": 5.24,
     "potassiumMg": 161.16,
     "vitaminAMcg": null,
-    "vitaminCMg": 12.8
+    "vitaminCMg": 12.8,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3476,7 +3673,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 208.2,
     "vitaminAMcg": 16.04,
-    "vitaminCMg": 1.15
+    "vitaminCMg": 1.15,
+    "sugars": null
    }
   },
   {
@@ -3499,7 +3697,8 @@
     "saturatedFat": 2.3,
     "monounsaturatedFat": 4.3,
     "polyunsaturatedFat": 1.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3518,7 +3717,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 131.34,
     "vitaminAMcg": null,
-    "vitaminCMg": 34.62
+    "vitaminCMg": 34.62,
+    "sugars": null
    }
   },
   {
@@ -3537,7 +3737,8 @@
     "sodiumMg": 1.24,
     "potassiumMg": 106.68,
     "vitaminAMcg": 1.13,
-    "vitaminCMg": 1.25
+    "vitaminCMg": 1.25,
+    "sugars": null
    }
   },
   {
@@ -3560,7 +3761,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3583,7 +3785,8 @@
     "saturatedFat": 0.7,
     "monounsaturatedFat": 1.9,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3606,7 +3809,8 @@
     "saturatedFat": 0.73,
     "monounsaturatedFat": 2.01,
     "polyunsaturatedFat": 0.38,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3625,7 +3829,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 164.99,
     "vitaminAMcg": 123.5,
-    "vitaminCMg": 941.37
+    "vitaminCMg": 941.37,
+    "sugars": null
    }
   },
   {
@@ -3644,7 +3849,12 @@
     "sodiumMg": 1.28,
     "potassiumMg": 111.99,
     "vitaminAMcg": 96.0,
-    "vitaminCMg": 623.24
+    "vitaminCMg": 623.24,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3663,7 +3873,12 @@
     "sodiumMg": 2.7,
     "potassiumMg": 221.19,
     "vitaminAMcg": null,
-    "vitaminCMg": 4.27
+    "vitaminCMg": 4.27,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3682,7 +3897,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 134.05,
     "vitaminAMcg": 13.6,
-    "vitaminCMg": 7.63
+    "vitaminCMg": 7.63,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3705,7 +3925,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3728,7 +3949,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -3747,7 +3969,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 328.03,
     "vitaminAMcg": 119.42,
-    "vitaminCMg": 15.75
+    "vitaminCMg": 15.75,
+    "sugars": null
    }
   },
   {
@@ -3766,7 +3989,8 @@
     "sodiumMg": 9.88,
     "potassiumMg": 518.25,
     "vitaminAMcg": 13.68,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3785,7 +4009,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 386.59,
     "vitaminAMcg": null,
-    "vitaminCMg": 17.5
+    "vitaminCMg": 17.5,
+    "sugars": null
    }
   },
   {
@@ -3804,7 +4029,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 264.39,
     "vitaminAMcg": 3.21,
-    "vitaminCMg": 10.47
+    "vitaminCMg": 10.47,
+    "sugars": null
    }
   },
   {
@@ -3823,7 +4049,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 376.47,
     "vitaminAMcg": 6.81,
-    "vitaminCMg": 5.86
+    "vitaminCMg": 5.86,
+    "sugars": null
    }
   },
   {
@@ -3842,7 +4069,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 354.81,
     "vitaminAMcg": 24.85,
-    "vitaminCMg": 7.56
+    "vitaminCMg": 7.56,
+    "sugars": null
    }
   },
   {
@@ -3861,7 +4089,8 @@
     "sodiumMg": 0.94,
     "potassiumMg": 267.35,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3880,7 +4109,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 357.68,
     "vitaminAMcg": 16.21,
-    "vitaminCMg": 21.59
+    "vitaminCMg": 21.59,
+    "sugars": null
    }
   },
   {
@@ -3899,7 +4129,8 @@
     "sodiumMg": 0.7,
     "potassiumMg": 71.64,
     "vitaminAMcg": null,
-    "vitaminCMg": 13.56
+    "vitaminCMg": 13.56,
+    "sugars": null
    }
   },
   {
@@ -3918,7 +4149,12 @@
     "sodiumMg": 1.44,
     "potassiumMg": 119.4,
     "vitaminAMcg": null,
-    "vitaminCMg": 26.7
+    "vitaminCMg": 26.7,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3937,7 +4173,8 @@
     "sodiumMg": 6.95,
     "potassiumMg": 148.07,
     "vitaminAMcg": 53.0,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -3956,7 +4193,8 @@
     "sodiumMg": 2.97,
     "potassiumMg": 123.86,
     "vitaminAMcg": 7.33,
-    "vitaminCMg": 219.33
+    "vitaminCMg": 219.33,
+    "sugars": null
    }
   },
   {
@@ -3975,7 +4213,8 @@
     "sodiumMg": 4.16,
     "potassiumMg": 87.66,
     "vitaminAMcg": 11.0,
-    "vitaminCMg": 119.72
+    "vitaminCMg": 119.72,
+    "sugars": null
    }
   },
   {
@@ -3994,7 +4233,8 @@
     "sodiumMg": 45.04,
     "potassiumMg": 106.99,
     "vitaminAMcg": 5.0,
-    "vitaminCMg": 138.7
+    "vitaminCMg": 138.7,
+    "sugars": null
    }
   },
   {
@@ -4013,7 +4253,8 @@
     "sodiumMg": 2.18,
     "potassiumMg": 163.55,
     "vitaminAMcg": null,
-    "vitaminCMg": 29.61
+    "vitaminCMg": 29.61,
+    "sugars": null
    }
   },
   {
@@ -4032,7 +4273,8 @@
     "sodiumMg": 4.09,
     "potassiumMg": 132.58,
     "vitaminAMcg": null,
-    "vitaminCMg": 60.87
+    "vitaminCMg": 60.87,
+    "sugars": null
    }
   },
   {
@@ -4055,7 +4297,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4078,7 +4321,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4101,7 +4345,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4120,7 +4365,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 174.42,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.79
+    "vitaminCMg": 0.79,
+    "sugars": null
    }
   },
   {
@@ -4139,7 +4385,8 @@
     "sodiumMg": 6.87,
     "potassiumMg": 39.35,
     "vitaminAMcg": null,
-    "vitaminCMg": 5.24
+    "vitaminCMg": 5.24,
+    "sugars": null
    }
   },
   {
@@ -4162,7 +4409,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4185,7 +4433,8 @@
     "saturatedFat": 0.06,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.23,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4204,7 +4453,12 @@
     "sodiumMg": 3.7,
     "potassiumMg": 164.81,
     "vitaminAMcg": 68.21,
-    "vitaminCMg": 23.06
+    "vitaminCMg": 23.06,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4223,7 +4477,8 @@
     "sodiumMg": 11.03,
     "potassiumMg": 250.72,
     "vitaminAMcg": 25.17,
-    "vitaminCMg": 34.33
+    "vitaminCMg": 34.33,
+    "sugars": null
    }
   },
   {
@@ -4246,7 +4501,8 @@
     "saturatedFat": 0.05,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.26,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4269,7 +4525,8 @@
     "saturatedFat": 0.0,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4288,7 +4545,8 @@
     "sodiumMg": 3.05,
     "potassiumMg": 169.96,
     "vitaminAMcg": null,
-    "vitaminCMg": 10.48
+    "vitaminCMg": 10.48,
+    "sugars": null
    }
   },
   {
@@ -4307,7 +4565,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 129.72,
     "vitaminAMcg": null,
-    "vitaminCMg": 16.17
+    "vitaminCMg": 16.17,
+    "sugars": null
    }
   },
   {
@@ -4330,7 +4589,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4349,7 +4609,8 @@
     "sodiumMg": 21.66,
     "potassiumMg": 134.87,
     "vitaminAMcg": null,
-    "vitaminCMg": 3.77
+    "vitaminCMg": 3.77,
+    "sugars": null
    }
   },
   {
@@ -4368,7 +4629,8 @@
     "sodiumMg": 1.37,
     "potassiumMg": 394.34,
     "vitaminAMcg": 3.76,
-    "vitaminCMg": 27.07
+    "vitaminCMg": 27.07,
+    "sugars": null
    }
   },
   {
@@ -4391,7 +4653,8 @@
     "saturatedFat": 0.06,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.35,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4410,7 +4673,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 174.15,
     "vitaminAMcg": 1.94,
-    "vitaminCMg": 56.87
+    "vitaminCMg": 56.87,
+    "sugars": null
    }
   },
   {
@@ -4429,7 +4693,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 172.56,
     "vitaminAMcg": 2.0,
-    "vitaminCMg": 94.48
+    "vitaminCMg": 94.48,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4448,7 +4717,8 @@
     "sodiumMg": 0.83,
     "potassiumMg": 172.52,
     "vitaminAMcg": null,
-    "vitaminCMg": 34.68
+    "vitaminCMg": 34.68,
+    "sugars": null
    }
   },
   {
@@ -4467,7 +4737,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 145.24,
     "vitaminAMcg": 2.23,
-    "vitaminCMg": 44.32
+    "vitaminCMg": 44.32,
+    "sugars": null
    }
   },
   {
@@ -4486,7 +4757,8 @@
     "sodiumMg": 1.11,
     "potassiumMg": 129.87,
     "vitaminAMcg": null,
-    "vitaminCMg": 43.46
+    "vitaminCMg": 43.46,
+    "sugars": null
    }
   },
   {
@@ -4505,7 +4777,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 128.74,
     "vitaminAMcg": null,
-    "vitaminCMg": 41.3
+    "vitaminCMg": 41.3,
+    "sugars": null
    }
   },
   {
@@ -4524,7 +4797,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 162.82,
     "vitaminAMcg": 0.46,
-    "vitaminCMg": 53.73
+    "vitaminCMg": 53.73,
+    "sugars": null
    }
   },
   {
@@ -4543,7 +4817,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 148.76,
     "vitaminAMcg": 0.6,
-    "vitaminCMg": 73.34
+    "vitaminCMg": 73.34,
+    "sugars": null
    }
   },
   {
@@ -4562,7 +4837,8 @@
     "sodiumMg": 0.63,
     "potassiumMg": 157.9,
     "vitaminAMcg": null,
-    "vitaminCMg": 47.85
+    "vitaminCMg": 47.85,
+    "sugars": null
    }
   },
   {
@@ -4581,7 +4857,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 143.42,
     "vitaminAMcg": 1.0,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -4600,7 +4877,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 119.88,
     "vitaminAMcg": 15.71,
-    "vitaminCMg": 32.78
+    "vitaminCMg": 32.78,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4619,7 +4901,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 112.51,
     "vitaminAMcg": null,
-    "vitaminCMg": 34.5
+    "vitaminCMg": 34.5,
+    "sugars": null
    }
   },
   {
@@ -4638,7 +4921,8 @@
     "sodiumMg": 1.25,
     "potassiumMg": 128.29,
     "vitaminAMcg": null,
-    "vitaminCMg": 38.24
+    "vitaminCMg": 38.24,
+    "sugars": null
    }
   },
   {
@@ -4661,7 +4945,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4680,7 +4965,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 74.71,
     "vitaminAMcg": 1.75,
-    "vitaminCMg": 2.41
+    "vitaminCMg": 2.41,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4703,7 +4993,8 @@
     "saturatedFat": 7.1,
     "monounsaturatedFat": 25.3,
     "polyunsaturatedFat": 6.5,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4722,7 +5013,8 @@
     "sodiumMg": 2.91,
     "potassiumMg": 68.24,
     "vitaminAMcg": null,
-    "vitaminCMg": 3.9
+    "vitaminCMg": 3.9,
+    "sugars": null
    }
   },
   {
@@ -4741,7 +5033,8 @@
     "sodiumMg": 3.26,
     "potassiumMg": 221.8,
     "vitaminAMcg": 74.0,
-    "vitaminCMg": 78.53
+    "vitaminCMg": 78.53,
+    "sugars": null
    }
   },
   {
@@ -4760,7 +5053,8 @@
     "sodiumMg": 1.63,
     "potassiumMg": 126.15,
     "vitaminAMcg": 59.0,
-    "vitaminCMg": 82.21
+    "vitaminCMg": 82.21,
+    "sugars": null
    }
   },
   {
@@ -4779,7 +5073,8 @@
     "sodiumMg": 4.74,
     "potassiumMg": 8.67,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4802,7 +5097,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4821,7 +5117,8 @@
     "sodiumMg": 1.86,
     "potassiumMg": 156.53,
     "vitaminAMcg": 393.46,
-    "vitaminCMg": 65.52
+    "vitaminCMg": 65.52,
+    "sugars": null
    }
   },
   {
@@ -4844,7 +5141,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4867,7 +5165,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4890,7 +5189,8 @@
     "saturatedFat": 0.22,
     "monounsaturatedFat": 0.28,
     "polyunsaturatedFat": 0.94,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -4909,7 +5209,8 @@
     "sodiumMg": 8.1,
     "potassiumMg": 227.91,
     "vitaminAMcg": null,
-    "vitaminCMg": 7.26
+    "vitaminCMg": 7.26,
+    "sugars": null
    }
   },
   {
@@ -4928,7 +5229,8 @@
     "sodiumMg": 21.69,
     "potassiumMg": 200.7,
     "vitaminAMcg": null,
-    "vitaminCMg": 13.68
+    "vitaminCMg": 13.68,
+    "sugars": null
    }
   },
   {
@@ -4947,7 +5249,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 104.03,
     "vitaminAMcg": 30.5,
-    "vitaminCMg": 6.15
+    "vitaminCMg": 6.15,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4966,7 +5273,12 @@
     "sodiumMg": 11.17,
     "potassiumMg": 216.0,
     "vitaminAMcg": 1.0,
-    "vitaminCMg": 8.68
+    "vitaminCMg": 8.68,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -4985,7 +5297,8 @@
     "sodiumMg": 1.17,
     "potassiumMg": 158.54,
     "vitaminAMcg": null,
-    "vitaminCMg": 21.8
+    "vitaminCMg": 21.8,
+    "sugars": null
    }
   },
   {
@@ -5004,7 +5317,8 @@
     "sodiumMg": 1.82,
     "potassiumMg": 124.99,
     "vitaminAMcg": null,
-    "vitaminCMg": 111.97
+    "vitaminCMg": 111.97,
+    "sugars": null
    }
   },
   {
@@ -5023,7 +5337,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 184.4,
     "vitaminAMcg": null,
-    "vitaminCMg": 63.6
+    "vitaminCMg": 63.6,
+    "sugars": null
    }
   },
   {
@@ -5042,7 +5357,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 112.85,
     "vitaminAMcg": 85.0,
-    "vitaminCMg": 3.16
+    "vitaminCMg": 3.16,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5061,7 +5381,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 297.79,
     "vitaminAMcg": 30.0,
-    "vitaminCMg": 8.28
+    "vitaminCMg": 8.28,
+    "sugars": null
    }
   },
   {
@@ -5084,7 +5405,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5103,7 +5425,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 115.87,
     "vitaminAMcg": null,
-    "vitaminCMg": 2.83
+    "vitaminCMg": 2.83,
+    "sugars": null
    }
   },
   {
@@ -5122,7 +5445,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 123.79,
     "vitaminAMcg": null,
-    "vitaminCMg": 3.25
+    "vitaminCMg": 3.25,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5141,7 +5469,12 @@
     "sodiumMg": 3.2,
     "potassiumMg": 94.72,
     "vitaminAMcg": 23.77,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5164,7 +5497,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5183,7 +5517,8 @@
     "sodiumMg": 1.7,
     "potassiumMg": 113.44,
     "vitaminAMcg": 77.0,
-    "vitaminCMg": 24.87
+    "vitaminCMg": 24.87,
+    "sugars": null
    }
   },
   {
@@ -5202,7 +5537,8 @@
     "sodiumMg": 5.03,
     "potassiumMg": 87.31,
     "vitaminAMcg": 72.77,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5221,7 +5557,12 @@
     "sodiumMg": 0.59,
     "potassiumMg": 484.57,
     "vitaminAMcg": null,
-    "vitaminCMg": 8.12
+    "vitaminCMg": 8.12,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5244,7 +5585,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5263,7 +5605,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 131.44,
     "vitaminAMcg": 23.69,
-    "vitaminCMg": 48.82
+    "vitaminCMg": 48.82,
+    "sugars": null
    }
   },
   {
@@ -5282,7 +5625,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 119.0,
     "vitaminAMcg": 25.58,
-    "vitaminCMg": 41.75
+    "vitaminCMg": 41.75,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5305,7 +5653,8 @@
     "saturatedFat": 4.69,
     "monounsaturatedFat": 9.68,
     "polyunsaturatedFat": 0.88,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5324,7 +5673,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 151.83,
     "vitaminAMcg": null,
-    "vitaminCMg": 24.06
+    "vitaminCMg": 24.06,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5343,7 +5697,8 @@
     "sodiumMg": 5.77,
     "potassiumMg": 153.88,
     "vitaminAMcg": null,
-    "vitaminCMg": 3.95
+    "vitaminCMg": 3.95,
+    "sugars": null
    }
   },
   {
@@ -5362,7 +5717,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 161.94,
     "vitaminAMcg": 2.67,
-    "vitaminCMg": 3.29
+    "vitaminCMg": 3.29,
+    "sugars": null
    }
   },
   {
@@ -5381,7 +5737,8 @@
     "sodiumMg": 7.92,
     "potassiumMg": 158.89,
     "vitaminAMcg": null,
-    "vitaminCMg": 1.86
+    "vitaminCMg": 1.86,
+    "sugars": null
    }
   },
   {
@@ -5400,7 +5757,12 @@
     "sodiumMg": 9.58,
     "potassiumMg": 53.73,
     "vitaminAMcg": null,
-    "vitaminCMg": 20.97
+    "vitaminCMg": 20.97,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5423,7 +5785,8 @@
     "saturatedFat": 43.1,
     "monounsaturatedFat": 40.1,
     "polyunsaturatedFat": 16.6,
-    "transFat": 0.14
+    "transFat": 0.14,
+    "sugars": null
    }
   },
   {
@@ -5446,7 +5809,8 @@
     "saturatedFat": 14.9,
     "monounsaturatedFat": 75.5,
     "polyunsaturatedFat": 9.5,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5469,7 +5833,8 @@
     "saturatedFat": 49.2,
     "monounsaturatedFat": 20.4,
     "polyunsaturatedFat": 1.2,
-    "transFat": 3.3
+    "transFat": 3.3,
+    "sugars": null
    }
   },
   {
@@ -5492,7 +5857,8 @@
     "saturatedFat": 51.5,
     "monounsaturatedFat": 21.9,
     "polyunsaturatedFat": 1.5,
-    "transFat": 2.82
+    "transFat": 2.82,
+    "sugars": null
    }
   },
   {
@@ -5515,7 +5881,8 @@
     "saturatedFat": 14.9,
     "monounsaturatedFat": 18.2,
     "polyunsaturatedFat": 21.4,
-    "transFat": 9.99
+    "transFat": 9.99,
+    "sugars": null
    }
   },
   {
@@ -5534,7 +5901,8 @@
     "sodiumMg": 77.89,
     "potassiumMg": 1.77,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5557,7 +5925,8 @@
     "saturatedFat": 21.9,
     "monounsaturatedFat": 15.0,
     "polyunsaturatedFat": 27.6,
-    "transFat": 0.33
+    "transFat": 0.33,
+    "sugars": null
    }
   },
   {
@@ -5580,7 +5949,8 @@
     "saturatedFat": 20.9,
     "monounsaturatedFat": 14.4,
     "polyunsaturatedFat": 26.5,
-    "transFat": 0.32
+    "transFat": 0.32,
+    "sugars": null
    }
   },
   {
@@ -5603,7 +5973,8 @@
     "saturatedFat": 50.9,
     "monounsaturatedFat": 18.6,
     "polyunsaturatedFat": 30.2,
-    "transFat": 0.19
+    "transFat": 0.19,
+    "sugars": null
    }
   },
   {
@@ -5626,7 +5997,8 @@
     "saturatedFat": 7.9,
     "monounsaturatedFat": 62.6,
     "polyunsaturatedFat": 28.4,
-    "transFat": 0.37
+    "transFat": 0.37,
+    "sugars": null
    }
   },
   {
@@ -5649,7 +6021,8 @@
     "saturatedFat": 10.8,
     "monounsaturatedFat": 25.4,
     "polyunsaturatedFat": 62.6,
-    "transFat": 1.14
+    "transFat": 1.14,
+    "sugars": null
    }
   },
   {
@@ -5672,7 +6045,8 @@
     "saturatedFat": 15.2,
     "monounsaturatedFat": 33.4,
     "polyunsaturatedFat": 50.9,
-    "transFat": 0.48
+    "transFat": 0.48,
+    "sugars": null
    }
   },
   {
@@ -5695,7 +6069,8 @@
     "saturatedFat": 39.9,
     "monounsaturatedFat": 55.8,
     "polyunsaturatedFat": 4.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5718,7 +6093,8 @@
     "saturatedFat": 15.2,
     "monounsaturatedFat": 23.3,
     "polyunsaturatedFat": 60.0,
-    "transFat": 0.5
+    "transFat": 0.5,
+    "sugars": null
    }
   },
   {
@@ -5741,7 +6117,8 @@
     "saturatedFat": 0.57,
     "monounsaturatedFat": 0.35,
     "polyunsaturatedFat": 0.15,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5764,7 +6141,8 @@
     "saturatedFat": 0.38,
     "monounsaturatedFat": 0.26,
     "polyunsaturatedFat": 0.17,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5787,7 +6165,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5810,7 +6189,8 @@
     "saturatedFat": 0.55,
     "monounsaturatedFat": 0.32,
     "polyunsaturatedFat": 0.56,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5833,7 +6213,8 @@
     "saturatedFat": 1.0,
     "monounsaturatedFat": 1.3,
     "polyunsaturatedFat": 3.2,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -5856,7 +6237,8 @@
     "saturatedFat": 0.5,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5879,7 +6261,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.3,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -5902,7 +6285,8 @@
     "saturatedFat": 0.9,
     "monounsaturatedFat": 1.1,
     "polyunsaturatedFat": 1.2,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -5925,7 +6309,8 @@
     "saturatedFat": 1.5,
     "monounsaturatedFat": 2.21,
     "polyunsaturatedFat": 5.22,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5948,7 +6333,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5971,7 +6357,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -5994,7 +6381,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6017,7 +6405,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -6040,7 +6429,8 @@
     "saturatedFat": 2.47,
     "monounsaturatedFat": 3.61,
     "polyunsaturatedFat": 8.83,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6063,7 +6453,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6086,7 +6477,8 @@
     "saturatedFat": 2.5,
     "monounsaturatedFat": 2.3,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -6109,7 +6501,8 @@
     "saturatedFat": 4.8,
     "monounsaturatedFat": 6.39,
     "polyunsaturatedFat": 2.58,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6132,7 +6525,8 @@
     "saturatedFat": 4.45,
     "monounsaturatedFat": 6.47,
     "polyunsaturatedFat": 2.28,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6155,7 +6549,8 @@
     "saturatedFat": 1.2,
     "monounsaturatedFat": 0.7,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6178,7 +6573,8 @@
     "saturatedFat": 0.7,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6201,7 +6597,8 @@
     "saturatedFat": 1.5,
     "monounsaturatedFat": 1.2,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -6224,7 +6621,8 @@
     "saturatedFat": 0.75,
     "monounsaturatedFat": 0.62,
     "polyunsaturatedFat": 0.63,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6247,7 +6645,8 @@
     "saturatedFat": 2.97,
     "monounsaturatedFat": 1.42,
     "polyunsaturatedFat": 0.36,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -6270,7 +6669,8 @@
     "saturatedFat": 2.0,
     "monounsaturatedFat": 2.2,
     "polyunsaturatedFat": 1.2,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6293,7 +6693,8 @@
     "saturatedFat": 5.5,
     "monounsaturatedFat": 7.0,
     "polyunsaturatedFat": 8.1,
-    "transFat": 0.1
+    "transFat": 0.1,
+    "sugars": null
    }
   },
   {
@@ -6316,7 +6717,8 @@
     "saturatedFat": 3.4,
     "monounsaturatedFat": 3.28,
     "polyunsaturatedFat": 1.1,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -6339,7 +6741,8 @@
     "saturatedFat": 5.46,
     "monounsaturatedFat": 5.36,
     "polyunsaturatedFat": 10.43,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -6362,7 +6765,8 @@
     "saturatedFat": 5.3,
     "monounsaturatedFat": 6.0,
     "polyunsaturatedFat": 11.7,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6385,7 +6789,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6408,7 +6813,8 @@
     "saturatedFat": 0.9,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6431,7 +6837,8 @@
     "saturatedFat": 1.4,
     "monounsaturatedFat": 2.09,
     "polyunsaturatedFat": 4.27,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6454,7 +6861,8 @@
     "saturatedFat": 0.8,
     "monounsaturatedFat": 2.4,
     "polyunsaturatedFat": 0.9,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6477,7 +6885,8 @@
     "saturatedFat": 2.3,
     "monounsaturatedFat": 3.2,
     "polyunsaturatedFat": 5.2,
-    "transFat": 0.07
+    "transFat": 0.07,
+    "sugars": null
    }
   },
   {
@@ -6500,7 +6909,8 @@
     "saturatedFat": 2.18,
     "monounsaturatedFat": 4.44,
     "polyunsaturatedFat": 9.05,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6523,7 +6933,8 @@
     "saturatedFat": 0.9,
     "monounsaturatedFat": 2.3,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6546,7 +6957,8 @@
     "saturatedFat": 1.0,
     "monounsaturatedFat": 1.1,
     "polyunsaturatedFat": 1.2,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -6569,7 +6981,8 @@
     "saturatedFat": 1.31,
     "monounsaturatedFat": 2.95,
     "polyunsaturatedFat": 4.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6592,7 +7005,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6615,7 +7029,8 @@
     "saturatedFat": 1.8,
     "monounsaturatedFat": 1.3,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6638,7 +7053,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -6661,7 +7077,8 @@
     "saturatedFat": 1.1,
     "monounsaturatedFat": 0.7,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -6684,7 +7101,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -6707,7 +7125,8 @@
     "saturatedFat": 3.14,
     "monounsaturatedFat": 4.36,
     "polyunsaturatedFat": 6.97,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6730,7 +7149,8 @@
     "saturatedFat": 2.47,
     "monounsaturatedFat": 2.9,
     "polyunsaturatedFat": 3.13,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6753,7 +7173,8 @@
     "saturatedFat": 3.58,
     "monounsaturatedFat": 4.15,
     "polyunsaturatedFat": 4.98,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -6776,7 +7197,8 @@
     "saturatedFat": 1.7,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6799,7 +7221,8 @@
     "saturatedFat": 4.1,
     "monounsaturatedFat": 5.5,
     "polyunsaturatedFat": 11.9,
-    "transFat": 0.07
+    "transFat": 0.07,
+    "sugars": null
    }
   },
   {
@@ -6822,7 +7245,8 @@
     "saturatedFat": 2.6,
     "monounsaturatedFat": 3.1,
     "polyunsaturatedFat": 6.1,
-    "transFat": 0.09
+    "transFat": 0.09,
+    "sugars": null
    }
   },
   {
@@ -6845,7 +7269,8 @@
     "saturatedFat": 1.7,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -6868,7 +7293,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.4,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -6891,7 +7317,8 @@
     "saturatedFat": 1.93,
     "monounsaturatedFat": 2.59,
     "polyunsaturatedFat": 1.13,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -6914,7 +7341,8 @@
     "saturatedFat": 7.8,
     "monounsaturatedFat": 2.5,
     "polyunsaturatedFat": 0.1,
-    "transFat": 5.42
+    "transFat": 5.42,
+    "sugars": null
    }
   },
   {
@@ -6937,7 +7365,8 @@
     "saturatedFat": 9.4,
     "monounsaturatedFat": 3.2,
     "polyunsaturatedFat": 0.2,
-    "transFat": 6.3
+    "transFat": 6.3,
+    "sugars": null
    }
   },
   {
@@ -6960,7 +7389,8 @@
     "saturatedFat": 4.8,
     "monounsaturatedFat": 4.6,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.24
+    "transFat": 0.24,
+    "sugars": null
    }
   },
   {
@@ -6983,7 +7413,8 @@
     "saturatedFat": 2.7,
     "monounsaturatedFat": 2.4,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.1
+    "transFat": 0.1,
+    "sugars": null
    }
   },
   {
@@ -7006,7 +7437,8 @@
     "saturatedFat": 5.5,
     "monounsaturatedFat": 3.7,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.3
+    "transFat": 0.3,
+    "sugars": null
    }
   },
   {
@@ -7029,7 +7461,8 @@
     "saturatedFat": 2.8,
     "monounsaturatedFat": 2.3,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.19
+    "transFat": 0.19,
+    "sugars": null
    }
   },
   {
@@ -7052,7 +7485,8 @@
     "saturatedFat": 3.9,
     "monounsaturatedFat": 3.5,
     "polyunsaturatedFat": 0.9,
-    "transFat": 0.36
+    "transFat": 0.36,
+    "sugars": null
    }
   },
   {
@@ -7075,7 +7509,8 @@
     "saturatedFat": 4.2,
     "monounsaturatedFat": 5.0,
     "polyunsaturatedFat": 5.5,
-    "transFat": 0.22
+    "transFat": 0.22,
+    "sugars": null
    }
   },
   {
@@ -7098,7 +7533,8 @@
     "saturatedFat": 2.4,
     "monounsaturatedFat": 1.4,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.14
+    "transFat": 0.14,
+    "sugars": null
    }
   },
   {
@@ -7121,7 +7557,8 @@
     "saturatedFat": 3.3,
     "monounsaturatedFat": 1.4,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.08
+    "transFat": 0.08,
+    "sugars": null
    }
   },
   {
@@ -7144,7 +7581,8 @@
     "saturatedFat": 6.9,
     "monounsaturatedFat": 6.2,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.31
+    "transFat": 0.31,
+    "sugars": null
    }
   },
   {
@@ -7167,7 +7605,8 @@
     "saturatedFat": 8.8,
     "monounsaturatedFat": 8.7,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.3
+    "transFat": 0.3,
+    "sugars": null
    }
   },
   {
@@ -7190,7 +7629,8 @@
     "saturatedFat": 1.9,
     "monounsaturatedFat": 1.9,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -7213,7 +7653,8 @@
     "saturatedFat": 4.3,
     "monounsaturatedFat": 4.3,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.15
+    "transFat": 0.15,
+    "sugars": null
    }
   },
   {
@@ -7236,7 +7677,8 @@
     "saturatedFat": 4.8,
     "monounsaturatedFat": 5.4,
     "polyunsaturatedFat": 0.4,
-    "transFat": 0.4
+    "transFat": 0.4,
+    "sugars": null
    }
   },
   {
@@ -7259,7 +7701,8 @@
     "saturatedFat": 8.7,
     "monounsaturatedFat": 6.6,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.8
+    "transFat": 0.8,
+    "sugars": null
    }
   },
   {
@@ -7282,7 +7725,8 @@
     "saturatedFat": 7.24,
     "monounsaturatedFat": 8.08,
     "polyunsaturatedFat": 6.9,
-    "transFat": 0.36
+    "transFat": 0.36,
+    "sugars": null
    }
   },
   {
@@ -7305,7 +7749,8 @@
     "saturatedFat": 6.7,
     "monounsaturatedFat": 4.6,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.25
+    "transFat": 0.25,
+    "sugars": null
    }
   },
   {
@@ -7328,7 +7773,8 @@
     "saturatedFat": 8.8,
     "monounsaturatedFat": 5.6,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.25
+    "transFat": 0.25,
+    "sugars": null
    }
   },
   {
@@ -7351,7 +7797,8 @@
     "saturatedFat": 5.6,
     "monounsaturatedFat": 5.5,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.19
+    "transFat": 0.19,
+    "sugars": null
    }
   },
   {
@@ -7374,7 +7821,8 @@
     "saturatedFat": 7.4,
     "monounsaturatedFat": 6.3,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.2
+    "transFat": 0.2,
+    "sugars": null
    }
   },
   {
@@ -7397,7 +7845,8 @@
     "saturatedFat": 2.7,
     "monounsaturatedFat": 2.6,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.09
+    "transFat": 0.09,
+    "sugars": null
    }
   },
   {
@@ -7420,7 +7869,8 @@
     "saturatedFat": 2.03,
     "monounsaturatedFat": 1.9,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -7443,7 +7893,8 @@
     "saturatedFat": 11.8,
     "monounsaturatedFat": 12.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.86
+    "transFat": 0.86,
+    "sugars": null
    }
   },
   {
@@ -7466,7 +7917,8 @@
     "saturatedFat": 14.9,
     "monounsaturatedFat": 12.7,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.91
+    "transFat": 0.91,
+    "sugars": null
    }
   },
   {
@@ -7489,7 +7941,8 @@
     "saturatedFat": 3.5,
     "monounsaturatedFat": 4.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.24
+    "transFat": 0.24,
+    "sugars": null
    }
   },
   {
@@ -7512,7 +7965,8 @@
     "saturatedFat": 2.86,
     "monounsaturatedFat": 2.4,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.14
+    "transFat": 0.14,
+    "sugars": null
    }
   },
   {
@@ -7535,7 +7989,8 @@
     "saturatedFat": 4.3,
     "monounsaturatedFat": 3.4,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.2
+    "transFat": 0.2,
+    "sugars": null
    }
   },
   {
@@ -7558,7 +8013,8 @@
     "saturatedFat": 3.9,
     "monounsaturatedFat": 3.7,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.14
+    "transFat": 0.14,
+    "sugars": null
    }
   },
   {
@@ -7581,7 +8037,8 @@
     "saturatedFat": 5.5,
     "monounsaturatedFat": 5.4,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.23
+    "transFat": 0.23,
+    "sugars": null
    }
   },
   {
@@ -7604,7 +8061,8 @@
     "saturatedFat": 6.8,
     "monounsaturatedFat": 6.4,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.33
+    "transFat": 0.33,
+    "sugars": null
    }
   },
   {
@@ -7627,7 +8085,8 @@
     "saturatedFat": 2.79,
     "monounsaturatedFat": 1.5,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.21
+    "transFat": 0.21,
+    "sugars": null
    }
   },
   {
@@ -7650,7 +8109,8 @@
     "saturatedFat": 4.7,
     "monounsaturatedFat": 2.2,
     "polyunsaturatedFat": 1.1,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -7673,7 +8133,8 @@
     "saturatedFat": 2.9,
     "monounsaturatedFat": 1.9,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -7696,7 +8157,8 @@
     "saturatedFat": 4.5,
     "monounsaturatedFat": 3.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.16
+    "transFat": 0.16,
+    "sugars": null
    }
   },
   {
@@ -7719,7 +8181,8 @@
     "saturatedFat": 3.9,
     "monounsaturatedFat": 2.8,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.16
+    "transFat": 0.16,
+    "sugars": null
    }
   },
   {
@@ -7742,7 +8205,8 @@
     "saturatedFat": 3.1,
     "monounsaturatedFat": 2.3,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.13
+    "transFat": 0.13,
+    "sugars": null
    }
   },
   {
@@ -7765,7 +8229,8 @@
     "saturatedFat": 12.1,
     "monounsaturatedFat": 10.4,
     "polyunsaturatedFat": 0.5,
-    "transFat": 0.55
+    "transFat": 0.55,
+    "sugars": null
    }
   },
   {
@@ -7788,7 +8253,8 @@
     "saturatedFat": 7.3,
     "monounsaturatedFat": 6.5,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.43
+    "transFat": 0.43,
+    "sugars": null
    }
   },
   {
@@ -7811,7 +8277,8 @@
     "saturatedFat": 3.9,
     "monounsaturatedFat": 4.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.22
+    "transFat": 0.22,
+    "sugars": null
    }
   },
   {
@@ -7834,7 +8301,8 @@
     "saturatedFat": 2.3,
     "monounsaturatedFat": 2.3,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.08
+    "transFat": 0.08,
+    "sugars": null
    }
   },
   {
@@ -7857,7 +8325,8 @@
     "saturatedFat": 11.2,
     "monounsaturatedFat": 10.3,
     "polyunsaturatedFat": 0.5,
-    "transFat": 0.43
+    "transFat": 0.43,
+    "sugars": null
    }
   },
   {
@@ -7880,7 +8349,8 @@
     "saturatedFat": 6.8,
     "monounsaturatedFat": 6.8,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.3
+    "transFat": 0.3,
+    "sugars": null
    }
   },
   {
@@ -7903,7 +8373,8 @@
     "saturatedFat": 3.1,
     "monounsaturatedFat": 3.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.09
+    "transFat": 0.09,
+    "sugars": null
    }
   },
   {
@@ -7926,7 +8397,8 @@
     "saturatedFat": 9.7,
     "monounsaturatedFat": 7.7,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.48
+    "transFat": 0.48,
+    "sugars": null
    }
   },
   {
@@ -7949,7 +8421,8 @@
     "saturatedFat": 3.4,
     "monounsaturatedFat": 3.3,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.17
+    "transFat": 0.17,
+    "sugars": null
    }
   },
   {
@@ -7972,7 +8445,8 @@
     "saturatedFat": 5.1,
     "monounsaturatedFat": 4.9,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.22
+    "transFat": 0.22,
+    "sugars": null
    }
   },
   {
@@ -7995,7 +8469,8 @@
     "saturatedFat": 2.9,
     "monounsaturatedFat": 2.8,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.18
+    "transFat": 0.18,
+    "sugars": null
    }
   },
   {
@@ -8018,7 +8493,8 @@
     "saturatedFat": 2.2,
     "monounsaturatedFat": 2.6,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.1
+    "transFat": 0.1,
+    "sugars": null
    }
   },
   {
@@ -8041,7 +8517,8 @@
     "saturatedFat": 3.5,
     "monounsaturatedFat": 2.9,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.21
+    "transFat": 0.21,
+    "sugars": null
    }
   },
   {
@@ -8064,7 +8541,8 @@
     "saturatedFat": 3.4,
     "monounsaturatedFat": 3.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.16
+    "transFat": 0.16,
+    "sugars": null
    }
   },
   {
@@ -8087,7 +8565,8 @@
     "saturatedFat": 2.7,
     "monounsaturatedFat": 2.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.18
+    "transFat": 0.18,
+    "sugars": null
    }
   },
   {
@@ -8110,7 +8589,8 @@
     "saturatedFat": 2.0,
     "monounsaturatedFat": 1.9,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.08
+    "transFat": 0.08,
+    "sugars": null
    }
   },
   {
@@ -8133,7 +8613,8 @@
     "saturatedFat": 3.1,
     "monounsaturatedFat": 3.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.12
+    "transFat": 0.12,
+    "sugars": null
    }
   },
   {
@@ -8156,7 +8637,8 @@
     "saturatedFat": 11.7,
     "monounsaturatedFat": 11.5,
     "polyunsaturatedFat": 0.4,
-    "transFat": 0.72
+    "transFat": 0.72,
+    "sugars": null
    }
   },
   {
@@ -8179,7 +8661,8 @@
     "saturatedFat": 8.2,
     "monounsaturatedFat": 9.2,
     "polyunsaturatedFat": 0.5,
-    "transFat": 0.58
+    "transFat": 0.58,
+    "sugars": null
    }
   },
   {
@@ -8202,7 +8685,8 @@
     "saturatedFat": 6.1,
     "monounsaturatedFat": 6.7,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.25
+    "transFat": 0.25,
+    "sugars": null
    }
   },
   {
@@ -8225,7 +8709,8 @@
     "saturatedFat": 7.9,
     "monounsaturatedFat": 9.2,
     "polyunsaturatedFat": 0.4,
-    "transFat": 0.27
+    "transFat": 0.27,
+    "sugars": null
    }
   },
   {
@@ -8248,7 +8733,8 @@
     "saturatedFat": 2.0,
     "monounsaturatedFat": 2.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -8271,7 +8757,8 @@
     "saturatedFat": 4.5,
     "monounsaturatedFat": 5.2,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.13
+    "transFat": 0.13,
+    "sugars": null
    }
   },
   {
@@ -8294,7 +8781,8 @@
     "saturatedFat": 10.5,
     "monounsaturatedFat": 8.3,
     "polyunsaturatedFat": 0.4,
-    "transFat": 0.93
+    "transFat": 0.93,
+    "sugars": null
    }
   },
   {
@@ -8317,7 +8805,8 @@
     "saturatedFat": 8.7,
     "monounsaturatedFat": 7.5,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.66
+    "transFat": 0.66,
+    "sugars": null
    }
   },
   {
@@ -8340,7 +8829,8 @@
     "saturatedFat": 2.6,
     "monounsaturatedFat": 3.4,
     "polyunsaturatedFat": 4.7,
-    "transFat": 0.58
+    "transFat": 0.58,
+    "sugars": null
    }
   },
   {
@@ -8359,7 +8849,8 @@
     "sodiumMg": 710.64,
     "potassiumMg": 221.4,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -8382,7 +8873,8 @@
     "saturatedFat": 5.08,
     "monounsaturatedFat": 7.35,
     "polyunsaturatedFat": 11.54,
-    "transFat": 0.27
+    "transFat": 0.27,
+    "sugars": null
    }
   },
   {
@@ -8401,7 +8893,8 @@
     "sodiumMg": 524.93,
     "potassiumMg": 137.66,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -8424,7 +8917,8 @@
     "saturatedFat": 5.4,
     "monounsaturatedFat": 5.2,
     "polyunsaturatedFat": 1.4,
-    "transFat": 7.17
+    "transFat": 7.17,
+    "sugars": null
    }
   },
   {
@@ -8447,7 +8941,8 @@
     "saturatedFat": 4.4,
     "monounsaturatedFat": 6.6,
     "polyunsaturatedFat": 3.0,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -8470,7 +8965,8 @@
     "saturatedFat": 4.4,
     "monounsaturatedFat": 7.5,
     "polyunsaturatedFat": 2.3,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -8493,7 +8989,8 @@
     "saturatedFat": 2.2,
     "monounsaturatedFat": 3.4,
     "polyunsaturatedFat": 1.2,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -8516,7 +9013,8 @@
     "saturatedFat": 4.9,
     "monounsaturatedFat": 6.3,
     "polyunsaturatedFat": 3.4,
-    "transFat": 0.09
+    "transFat": 0.09,
+    "sugars": null
    }
   },
   {
@@ -8539,7 +9037,8 @@
     "saturatedFat": 3.5,
     "monounsaturatedFat": 4.26,
     "polyunsaturatedFat": 1.59,
-    "transFat": 0.1
+    "transFat": 0.1,
+    "sugars": null
    }
   },
   {
@@ -8562,7 +9061,8 @@
     "saturatedFat": 3.1,
     "monounsaturatedFat": 3.8,
     "polyunsaturatedFat": 2.2,
-    "transFat": 0.14
+    "transFat": 0.14,
+    "sugars": null
    }
   },
   {
@@ -8585,7 +9085,8 @@
     "saturatedFat": 3.0,
     "monounsaturatedFat": 4.1,
     "polyunsaturatedFat": 2.2,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -8608,7 +9109,8 @@
     "saturatedFat": 2.0,
     "monounsaturatedFat": 2.1,
     "polyunsaturatedFat": 1.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -8631,7 +9133,8 @@
     "saturatedFat": 1.6,
     "monounsaturatedFat": 2.1,
     "polyunsaturatedFat": 0.8,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -8654,7 +9157,8 @@
     "saturatedFat": 1.3,
     "monounsaturatedFat": 0.7,
     "polyunsaturatedFat": 0.6,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -8677,7 +9181,8 @@
     "saturatedFat": 1.6,
     "monounsaturatedFat": 2.4,
     "polyunsaturatedFat": 3.3,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -8700,7 +9205,8 @@
     "saturatedFat": 5.2,
     "monounsaturatedFat": 7.2,
     "polyunsaturatedFat": 3.9,
-    "transFat": 0.07
+    "transFat": 0.07,
+    "sugars": null
    }
   },
   {
@@ -8723,7 +9229,8 @@
     "saturatedFat": 2.1,
     "monounsaturatedFat": 2.6,
     "polyunsaturatedFat": 1.8,
-    "transFat": 0.12
+    "transFat": 0.12,
+    "sugars": null
    }
   },
   {
@@ -8746,7 +9253,8 @@
     "saturatedFat": 2.2,
     "monounsaturatedFat": 2.5,
     "polyunsaturatedFat": 1.5,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -8769,7 +9277,8 @@
     "saturatedFat": 1.4,
     "monounsaturatedFat": 1.9,
     "polyunsaturatedFat": 1.0,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -8792,7 +9301,8 @@
     "saturatedFat": 2.2,
     "monounsaturatedFat": 2.7,
     "polyunsaturatedFat": 1.8,
-    "transFat": 0.12
+    "transFat": 0.12,
+    "sugars": null
    }
   },
   {
@@ -8815,7 +9325,8 @@
     "saturatedFat": 2.2,
     "monounsaturatedFat": 3.2,
     "polyunsaturatedFat": 0.9,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -8838,7 +9349,8 @@
     "saturatedFat": 1.1,
     "monounsaturatedFat": 1.1,
     "polyunsaturatedFat": 0.6,
-    "transFat": 0.05
+    "transFat": 0.05,
+    "sugars": null
    }
   },
   {
@@ -8861,7 +9373,8 @@
     "saturatedFat": 1.1,
     "monounsaturatedFat": 1.3,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -8884,7 +9397,8 @@
     "saturatedFat": 0.9,
     "monounsaturatedFat": 0.9,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -8907,7 +9421,8 @@
     "saturatedFat": 4.2,
     "monounsaturatedFat": 5.4,
     "polyunsaturatedFat": 3.9,
-    "transFat": 0.23
+    "transFat": 0.23,
+    "sugars": null
    }
   },
   {
@@ -8930,7 +9445,8 @@
     "saturatedFat": 6.5,
     "monounsaturatedFat": 9.6,
     "polyunsaturatedFat": 3.6,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -8953,7 +9469,8 @@
     "saturatedFat": 3.3,
     "monounsaturatedFat": 4.2,
     "polyunsaturatedFat": 3.1,
-    "transFat": 0.18
+    "transFat": 0.18,
+    "sugars": null
    }
   },
   {
@@ -8976,7 +9493,8 @@
     "saturatedFat": 3.0,
     "monounsaturatedFat": 4.5,
     "polyunsaturatedFat": 1.6,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -8999,7 +9517,8 @@
     "saturatedFat": 5.7,
     "monounsaturatedFat": 5.8,
     "polyunsaturatedFat": 0.8,
-    "transFat": 1.0
+    "transFat": 1.0,
+    "sugars": null
    }
   },
   {
@@ -9022,7 +9541,8 @@
     "saturatedFat": 5.9,
     "monounsaturatedFat": 6.0,
     "polyunsaturatedFat": 3.7,
-    "transFat": 0.44
+    "transFat": 0.44,
+    "sugars": null
    }
   },
   {
@@ -9045,7 +9565,8 @@
     "saturatedFat": 5.1,
     "monounsaturatedFat": 4.8,
     "polyunsaturatedFat": 1.2,
-    "transFat": 0.36
+    "transFat": 0.36,
+    "sugars": null
    }
   },
   {
@@ -9068,7 +9589,8 @@
     "saturatedFat": 5.2,
     "monounsaturatedFat": 7.3,
     "polyunsaturatedFat": 3.5,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -9091,7 +9613,8 @@
     "saturatedFat": 5.0,
     "monounsaturatedFat": 7.2,
     "polyunsaturatedFat": 4.3,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -9114,7 +9637,8 @@
     "saturatedFat": 4.7,
     "monounsaturatedFat": 6.8,
     "polyunsaturatedFat": 3.4,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -9137,7 +9661,8 @@
     "saturatedFat": 4.0,
     "monounsaturatedFat": 5.0,
     "polyunsaturatedFat": 1.7,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -9160,7 +9685,8 @@
     "saturatedFat": 6.5,
     "monounsaturatedFat": 8.2,
     "polyunsaturatedFat": 2.7,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -9183,7 +9709,8 @@
     "saturatedFat": 7.0,
     "monounsaturatedFat": 8.7,
     "polyunsaturatedFat": 2.6,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -9206,7 +9733,8 @@
     "saturatedFat": 6.12,
     "monounsaturatedFat": 8.12,
     "polyunsaturatedFat": 4.68,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9229,7 +9757,8 @@
     "saturatedFat": 1.6,
     "monounsaturatedFat": 1.2,
     "polyunsaturatedFat": 1.4,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -9252,7 +9781,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.7,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9275,7 +9805,8 @@
     "saturatedFat": 3.5,
     "monounsaturatedFat": 3.9,
     "polyunsaturatedFat": 1.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9298,7 +9829,8 @@
     "saturatedFat": 5.97,
     "monounsaturatedFat": 6.58,
     "polyunsaturatedFat": 4.56,
-    "transFat": 0.21
+    "transFat": 0.21,
+    "sugars": null
    }
   },
   {
@@ -9321,7 +9853,8 @@
     "saturatedFat": 7.5,
     "monounsaturatedFat": 7.7,
     "polyunsaturatedFat": 1.2,
-    "transFat": 0.09
+    "transFat": 0.09,
+    "sugars": null
    }
   },
   {
@@ -9344,7 +9877,8 @@
     "saturatedFat": 11.8,
     "monounsaturatedFat": 13.9,
     "polyunsaturatedFat": 3.1,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -9367,7 +9901,8 @@
     "saturatedFat": 7.4,
     "monounsaturatedFat": 8.3,
     "polyunsaturatedFat": 2.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9390,7 +9925,8 @@
     "saturatedFat": 2.6,
     "monounsaturatedFat": 2.9,
     "polyunsaturatedFat": 0.7,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -9413,7 +9949,8 @@
     "saturatedFat": 3.3,
     "monounsaturatedFat": 3.7,
     "polyunsaturatedFat": 1.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9436,7 +9973,8 @@
     "saturatedFat": 7.3,
     "monounsaturatedFat": 11.2,
     "polyunsaturatedFat": 2.8,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9459,7 +9997,8 @@
     "saturatedFat": 4.8,
     "monounsaturatedFat": 6.4,
     "polyunsaturatedFat": 1.9,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9482,7 +10021,8 @@
     "saturatedFat": 4.2,
     "monounsaturatedFat": 5.0,
     "polyunsaturatedFat": 1.7,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9505,7 +10045,8 @@
     "saturatedFat": 11.6,
     "monounsaturatedFat": 16.7,
     "polyunsaturatedFat": 4.3,
-    "transFat": 0.07
+    "transFat": 0.07,
+    "sugars": null
    }
   },
   {
@@ -9528,7 +10069,8 @@
     "saturatedFat": 1.95,
     "monounsaturatedFat": 2.58,
     "polyunsaturatedFat": 1.0,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -9551,7 +10093,8 @@
     "saturatedFat": 0.86,
     "monounsaturatedFat": 1.13,
     "polyunsaturatedFat": 0.46,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9574,7 +10117,8 @@
     "saturatedFat": 1.23,
     "monounsaturatedFat": 0.95,
     "polyunsaturatedFat": 0.27,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -9597,7 +10141,8 @@
     "saturatedFat": 0.65,
     "monounsaturatedFat": 0.7,
     "polyunsaturatedFat": 0.28,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -9620,7 +10165,8 @@
     "saturatedFat": 4.58,
     "monounsaturatedFat": 5.03,
     "polyunsaturatedFat": 5.0,
-    "transFat": 0.26
+    "transFat": 0.26,
+    "sugars": null
    }
   },
   {
@@ -9643,7 +10189,8 @@
     "saturatedFat": 9.57,
     "monounsaturatedFat": 12.08,
     "polyunsaturatedFat": 4.67,
-    "transFat": 0.1
+    "transFat": 0.1,
+    "sugars": null
    }
   },
   {
@@ -9666,7 +10213,8 @@
     "saturatedFat": 17.7,
     "monounsaturatedFat": 20.1,
     "polyunsaturatedFat": 10.1,
-    "transFat": 0.21
+    "transFat": 0.21,
+    "sugars": null
    }
   },
   {
@@ -9689,7 +10237,8 @@
     "saturatedFat": 20.0,
     "monounsaturatedFat": 26.2,
     "polyunsaturatedFat": 14.6,
-    "transFat": 0.58
+    "transFat": 0.58,
+    "sugars": null
    }
   },
   {
@@ -9712,7 +10261,8 @@
     "saturatedFat": 1.1,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -9735,7 +10285,8 @@
     "saturatedFat": 11.82,
     "monounsaturatedFat": 5.1,
     "polyunsaturatedFat": 0.45,
-    "transFat": 0.63
+    "transFat": 0.63,
+    "sugars": null
    }
   },
   {
@@ -9758,7 +10309,8 @@
     "saturatedFat": 1.8,
     "monounsaturatedFat": 0.9,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9781,7 +10333,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": null,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -9804,7 +10357,8 @@
     "saturatedFat": 1.4,
     "monounsaturatedFat": 0.7,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -9827,7 +10381,8 @@
     "saturatedFat": 1.4,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -9850,7 +10405,8 @@
     "saturatedFat": 4.2,
     "monounsaturatedFat": 1.7,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.23
+    "transFat": 0.23,
+    "sugars": null
    }
   },
   {
@@ -9873,7 +10429,8 @@
     "saturatedFat": 2.4,
     "monounsaturatedFat": 0.8,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.12
+    "transFat": 0.12,
+    "sugars": null
    }
   },
   {
@@ -9896,7 +10453,8 @@
     "saturatedFat": 1.1,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.22
+    "transFat": 0.22,
+    "sugars": null
    }
   },
   {
@@ -9919,7 +10477,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -9942,7 +10501,8 @@
     "saturatedFat": 16.3,
     "monounsaturatedFat": 7.1,
     "polyunsaturatedFat": 0.5,
-    "transFat": 0.94
+    "transFat": 0.94,
+    "sugars": null
    }
   },
   {
@@ -9961,7 +10521,8 @@
     "sodiumMg": 33.43,
     "potassiumMg": 94.48,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.49
+    "vitaminCMg": 0.49,
+    "sugars": null
    }
   },
   {
@@ -9984,7 +10545,8 @@
     "saturatedFat": 11.4,
     "monounsaturatedFat": 5.8,
     "polyunsaturatedFat": 0.4,
-    "transFat": 0.66
+    "transFat": 0.66,
+    "sugars": null
    }
   },
   {
@@ -10007,7 +10569,8 @@
     "saturatedFat": 13.23,
     "monounsaturatedFat": 5.59,
     "polyunsaturatedFat": 0.34,
-    "transFat": 0.99
+    "transFat": 0.99,
+    "sugars": null
    }
   },
   {
@@ -10030,7 +10593,8 @@
     "saturatedFat": 14.23,
     "monounsaturatedFat": 5.95,
     "polyunsaturatedFat": 0.5,
-    "transFat": 0.86
+    "transFat": 0.86,
+    "sugars": null
    }
   },
   {
@@ -10053,7 +10617,8 @@
     "saturatedFat": 19.7,
     "monounsaturatedFat": 8.7,
     "polyunsaturatedFat": 0.4,
-    "transFat": 1.17
+    "transFat": 1.17,
+    "sugars": null
    }
   },
   {
@@ -10076,7 +10641,8 @@
     "saturatedFat": 15.9,
     "monounsaturatedFat": 7.3,
     "polyunsaturatedFat": 0.4,
-    "transFat": 1.03
+    "transFat": 1.03,
+    "sugars": null
    }
   },
   {
@@ -10099,7 +10665,8 @@
     "saturatedFat": 1.6,
     "monounsaturatedFat": 0.8,
     "polyunsaturatedFat": 0.0,
-    "transFat": 0.09
+    "transFat": 0.09,
+    "sugars": null
    }
   },
   {
@@ -10122,7 +10689,8 @@
     "saturatedFat": 16.29,
     "monounsaturatedFat": 6.78,
     "polyunsaturatedFat": 0.53,
-    "transFat": 0.87
+    "transFat": 0.87,
+    "sugars": null
    }
   },
   {
@@ -10145,7 +10713,8 @@
     "saturatedFat": 13.7,
     "monounsaturatedFat": 6.4,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.66
+    "transFat": 0.66,
+    "sugars": null
    }
   },
   {
@@ -10168,7 +10737,8 @@
     "saturatedFat": 4.5,
     "monounsaturatedFat": 2.4,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.25
+    "transFat": 0.25,
+    "sugars": null
    }
   },
   {
@@ -10187,7 +10757,12 @@
     "sodiumMg": 44.08,
     "potassiumMg": 13.03,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10206,7 +10781,8 @@
     "sodiumMg": 1.03,
     "potassiumMg": 155.7,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -10225,7 +10801,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 17.97,
     "vitaminAMcg": null,
-    "vitaminCMg": 2.78
+    "vitaminCMg": 2.78,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10244,7 +10825,12 @@
     "sodiumMg": 4.23,
     "potassiumMg": 29.47,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10263,7 +10849,12 @@
     "sodiumMg": 0.63,
     "potassiumMg": 9.93,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10282,7 +10873,8 @@
     "sodiumMg": 0.0,
     "potassiumMg": 5.34,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -10301,7 +10893,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 13.44,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10320,7 +10917,12 @@
     "sodiumMg": 1.78,
     "potassiumMg": 161.65,
     "vitaminAMcg": null,
-    "vitaminCMg": 2.41
+    "vitaminCMg": 2.41,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10339,7 +10941,12 @@
     "sodiumMg": 8.29,
     "potassiumMg": 1.51,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10358,7 +10965,12 @@
     "sodiumMg": 7.12,
     "potassiumMg": 0.91,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10377,7 +10989,12 @@
     "sodiumMg": 9.01,
     "potassiumMg": 1.38,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10396,7 +11013,12 @@
     "sodiumMg": 9.27,
     "potassiumMg": 15.5,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10415,7 +11037,12 @@
     "sodiumMg": 8.8,
     "potassiumMg": 4.27,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10438,7 +11065,8 @@
     "saturatedFat": 6.4,
     "monounsaturatedFat": 6.99,
     "polyunsaturatedFat": 6.2,
-    "transFat": 0.15
+    "transFat": 0.15,
+    "sugars": null
    }
   },
   {
@@ -10461,7 +11089,8 @@
     "saturatedFat": 8.9,
     "monounsaturatedFat": 12.1,
     "polyunsaturatedFat": 2.7,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -10480,7 +11109,8 @@
     "sodiumMg": 180.54,
     "potassiumMg": 145.87,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -10503,7 +11133,8 @@
     "saturatedFat": 9.2,
     "monounsaturatedFat": 12.1,
     "polyunsaturatedFat": 4.0,
-    "transFat": 0.08
+    "transFat": 0.08,
+    "sugars": null
    }
   },
   {
@@ -10526,7 +11157,8 @@
     "saturatedFat": 2.9,
     "monounsaturatedFat": 3.8,
     "polyunsaturatedFat": 1.1,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -10549,7 +11181,8 @@
     "saturatedFat": 2.6,
     "monounsaturatedFat": 3.6,
     "polyunsaturatedFat": 1.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -10572,7 +11205,8 @@
     "saturatedFat": 4.12,
     "monounsaturatedFat": 5.73,
     "polyunsaturatedFat": 4.91,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -10595,7 +11229,8 @@
     "saturatedFat": 1.1,
     "monounsaturatedFat": 0.6,
     "polyunsaturatedFat": 0.3,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -10614,7 +11249,12 @@
     "sodiumMg": 0.0,
     "potassiumMg": 2.56,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10633,7 +11273,8 @@
     "sodiumMg": 25.2,
     "potassiumMg": 521.63,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10652,7 +11293,12 @@
     "sodiumMg": 12.16,
     "potassiumMg": 6.35,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10675,7 +11321,8 @@
     "saturatedFat": 17.5,
     "monounsaturatedFat": 10.0,
     "polyunsaturatedFat": 0.9,
-    "transFat": 0.27
+    "transFat": 0.27,
+    "sugars": null
    }
   },
   {
@@ -10698,7 +11345,8 @@
     "saturatedFat": 14.1,
     "monounsaturatedFat": 9.3,
     "polyunsaturatedFat": 3.2,
-    "transFat": 0.2
+    "transFat": 0.2,
+    "sugars": null
    }
   },
   {
@@ -10721,7 +11369,8 @@
     "saturatedFat": 19.2,
     "monounsaturatedFat": 11.4,
     "polyunsaturatedFat": 1.5,
-    "transFat": 0.18
+    "transFat": 0.18,
+    "sugars": null
    }
   },
   {
@@ -10744,7 +11393,8 @@
     "saturatedFat": 13.1,
     "monounsaturatedFat": 8.1,
     "polyunsaturatedFat": 1.0,
-    "transFat": 0.14
+    "transFat": 0.14,
+    "sugars": null
    }
   },
   {
@@ -10767,7 +11417,8 @@
     "saturatedFat": 8.4,
     "monounsaturatedFat": 0.4,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -10790,7 +11441,8 @@
     "saturatedFat": 0.0,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -10813,7 +11465,8 @@
     "saturatedFat": 1.32,
     "monounsaturatedFat": 3.86,
     "polyunsaturatedFat": 1.95,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -10836,7 +11489,8 @@
     "saturatedFat": 0.0,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -10855,7 +11509,12 @@
     "sodiumMg": 58.93,
     "potassiumMg": 5.06,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10874,7 +11533,8 @@
     "sodiumMg": 15.31,
     "potassiumMg": 23.56,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10893,7 +11553,8 @@
     "sodiumMg": 14.29,
     "potassiumMg": 35.96,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10912,7 +11573,8 @@
     "sodiumMg": 10.88,
     "potassiumMg": 83.15,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10931,7 +11593,12 @@
     "sodiumMg": 6.04,
     "potassiumMg": 99.32,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.74
+    "vitaminCMg": 0.74,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10950,7 +11617,12 @@
     "sodiumMg": 4.01,
     "potassiumMg": 395.06,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -10973,7 +11645,8 @@
     "saturatedFat": 11.33,
     "monounsaturatedFat": 4.75,
     "polyunsaturatedFat": 4.7,
-    "transFat": 0.05
+    "transFat": 0.05,
+    "sugars": null
    }
   },
   {
@@ -10992,7 +11665,8 @@
     "sodiumMg": 21.71,
     "potassiumMg": 458.87,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -11015,7 +11689,8 @@
     "saturatedFat": 5.3,
     "monounsaturatedFat": 1.1,
     "polyunsaturatedFat": 4.9,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11038,7 +11713,8 @@
     "saturatedFat": 4.0,
     "monounsaturatedFat": 1.6,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.59
+    "transFat": 0.59,
+    "sugars": null
    }
   },
   {
@@ -11057,7 +11733,8 @@
     "sodiumMg": 10052.41,
     "potassiumMg": null,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -11076,7 +11753,8 @@
     "sodiumMg": 39.61,
     "potassiumMg": 576.24,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -11095,7 +11773,12 @@
     "sodiumMg": 234.92,
     "potassiumMg": 7.25,
     "vitaminAMcg": null,
-    "vitaminCMg": 40.0
+    "vitaminCMg": 40.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -11114,7 +11797,12 @@
     "sodiumMg": 23431.52,
     "potassiumMg": 20467.64,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -11133,7 +11821,12 @@
     "sodiumMg": 39943.2,
     "potassiumMg": null,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -11156,7 +11849,8 @@
     "saturatedFat": 0.0,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11175,7 +11869,8 @@
     "sodiumMg": 32560.0,
     "potassiumMg": null,
     "vitaminAMcg": null,
-    "vitaminCMg": null
+    "vitaminCMg": null,
+    "sugars": null
    }
   },
   {
@@ -11198,7 +11893,8 @@
     "saturatedFat": 3.5,
     "monounsaturatedFat": 11.0,
     "polyunsaturatedFat": 3.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11221,7 +11917,8 @@
     "saturatedFat": 2.3,
     "monounsaturatedFat": 8.3,
     "polyunsaturatedFat": 1.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11244,7 +11941,8 @@
     "saturatedFat": 25.9,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11267,7 +11965,8 @@
     "saturatedFat": 15.6,
     "monounsaturatedFat": 0.9,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11290,7 +11989,8 @@
     "saturatedFat": 4.1,
     "monounsaturatedFat": 6.4,
     "polyunsaturatedFat": 15.4,
-    "transFat": 0.17
+    "transFat": 0.17,
+    "sugars": null
    }
   },
   {
@@ -11313,7 +12013,8 @@
     "saturatedFat": 9.1,
     "monounsaturatedFat": 7.8,
     "polyunsaturatedFat": 2.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11336,7 +12037,8 @@
     "saturatedFat": 3.2,
     "monounsaturatedFat": 3.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": 0.21
+    "transFat": 0.21,
+    "sugars": null
    }
   },
   {
@@ -11359,7 +12061,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 1.0,
     "polyunsaturatedFat": 1.5,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -11382,7 +12085,8 @@
     "saturatedFat": 3.33,
     "monounsaturatedFat": 4.26,
     "polyunsaturatedFat": 1.41,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -11405,7 +12109,8 @@
     "saturatedFat": 7.94,
     "monounsaturatedFat": 8.2,
     "polyunsaturatedFat": 3.26,
-    "transFat": 0.4
+    "transFat": 0.4,
+    "sugars": null
    }
   },
   {
@@ -11428,7 +12133,8 @@
     "saturatedFat": 1.8,
     "monounsaturatedFat": 2.5,
     "polyunsaturatedFat": 3.5,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -11451,7 +12157,8 @@
     "saturatedFat": 1.64,
     "monounsaturatedFat": 0.9,
     "polyunsaturatedFat": 1.52,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11474,7 +12181,8 @@
     "saturatedFat": 0.46,
     "monounsaturatedFat": 0.47,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.03
+    "transFat": 0.03,
+    "sugars": null
    }
   },
   {
@@ -11497,7 +12205,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11520,7 +12229,8 @@
     "saturatedFat": 1.8,
     "monounsaturatedFat": 1.8,
     "polyunsaturatedFat": 0.8,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -11543,7 +12253,8 @@
     "saturatedFat": 0.59,
     "monounsaturatedFat": 1.27,
     "polyunsaturatedFat": 1.55,
-    "transFat": 0.02
+    "transFat": 0.02,
+    "sugars": null
    }
   },
   {
@@ -11566,7 +12277,8 @@
     "saturatedFat": 2.5,
     "monounsaturatedFat": 1.2,
     "polyunsaturatedFat": 0.1,
-    "transFat": 0.2
+    "transFat": 0.2,
+    "sugars": null
    }
   },
   {
@@ -11589,7 +12301,8 @@
     "saturatedFat": 5.26,
     "monounsaturatedFat": 3.32,
     "polyunsaturatedFat": 0.86,
-    "transFat": 0.27
+    "transFat": 0.27,
+    "sugars": null
    }
   },
   {
@@ -11612,7 +12325,8 @@
     "saturatedFat": 3.69,
     "monounsaturatedFat": 2.24,
     "polyunsaturatedFat": 1.01,
-    "transFat": 0.2
+    "transFat": 0.2,
+    "sugars": null
    }
   },
   {
@@ -11635,7 +12349,8 @@
     "saturatedFat": 2.16,
     "monounsaturatedFat": 2.87,
     "polyunsaturatedFat": 1.53,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11658,7 +12373,8 @@
     "saturatedFat": 1.92,
     "monounsaturatedFat": 2.59,
     "polyunsaturatedFat": 1.58,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11681,7 +12397,8 @@
     "saturatedFat": 1.61,
     "monounsaturatedFat": 2.51,
     "polyunsaturatedFat": 1.79,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -11704,7 +12421,8 @@
     "saturatedFat": 0.27,
     "monounsaturatedFat": 0.26,
     "polyunsaturatedFat": 0.29,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -11727,7 +12445,8 @@
     "saturatedFat": 2.89,
     "monounsaturatedFat": 3.68,
     "polyunsaturatedFat": 1.67,
-    "transFat": 0.04
+    "transFat": 0.04,
+    "sugars": null
    }
   },
   {
@@ -11750,7 +12469,8 @@
     "saturatedFat": 1.04,
     "monounsaturatedFat": 1.11,
     "polyunsaturatedFat": 0.24,
-    "transFat": 0.06
+    "transFat": 0.06,
+    "sugars": null
    }
   },
   {
@@ -11773,7 +12493,8 @@
     "saturatedFat": 1.09,
     "monounsaturatedFat": 1.77,
     "polyunsaturatedFat": 3.82,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -11796,7 +12517,8 @@
     "saturatedFat": 0.06,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.16,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11819,7 +12541,8 @@
     "saturatedFat": 1.34,
     "monounsaturatedFat": 2.08,
     "polyunsaturatedFat": 4.0,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -11842,7 +12565,8 @@
     "saturatedFat": 1.39,
     "monounsaturatedFat": 1.11,
     "polyunsaturatedFat": 0.72,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -11865,7 +12589,8 @@
     "saturatedFat": 0.21,
     "monounsaturatedFat": 0.83,
     "polyunsaturatedFat": 0.23,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11888,7 +12613,8 @@
     "saturatedFat": 0.18,
     "monounsaturatedFat": 0.13,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11911,7 +12637,8 @@
     "saturatedFat": 6.05,
     "monounsaturatedFat": 2.96,
     "polyunsaturatedFat": 0.19,
-    "transFat": 0.33
+    "transFat": 0.33,
+    "sugars": null
    }
   },
   {
@@ -11934,7 +12661,8 @@
     "saturatedFat": 0.06,
     "monounsaturatedFat": 0.15,
     "polyunsaturatedFat": 0.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -11957,7 +12685,8 @@
     "saturatedFat": 4.14,
     "monounsaturatedFat": 3.16,
     "polyunsaturatedFat": 1.23,
-    "transFat": 0.21
+    "transFat": 0.21,
+    "sugars": null
    }
   },
   {
@@ -11980,7 +12709,8 @@
     "saturatedFat": 7.5,
     "monounsaturatedFat": 9.67,
     "polyunsaturatedFat": 4.73,
-    "transFat": 0.15
+    "transFat": 0.15,
+    "sugars": null
    }
   },
   {
@@ -12003,7 +12733,8 @@
     "saturatedFat": 8.28,
     "monounsaturatedFat": 10.58,
     "polyunsaturatedFat": 5.12,
-    "transFat": 0.17
+    "transFat": 0.17,
+    "sugars": null
    }
   },
   {
@@ -12026,7 +12757,8 @@
     "saturatedFat": 0.58,
     "monounsaturatedFat": 0.87,
     "polyunsaturatedFat": 0.99,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -12049,7 +12781,8 @@
     "saturatedFat": 8.7,
     "monounsaturatedFat": 17.2,
     "polyunsaturatedFat": 16.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12072,7 +12805,8 @@
     "saturatedFat": 9.74,
     "monounsaturatedFat": 29.06,
     "polyunsaturatedFat": 14.23,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12095,7 +12829,8 @@
     "saturatedFat": 0.0,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12118,7 +12853,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12141,7 +12877,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12164,7 +12901,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.9,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12187,7 +12925,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12210,7 +12949,8 @@
     "saturatedFat": 0.7,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.9,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12233,7 +12973,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12256,7 +12997,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.6,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12279,7 +13021,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12302,7 +13045,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.8,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12325,7 +13069,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12348,7 +13093,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.8,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12371,7 +13117,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.0,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12394,7 +13141,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.7,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12417,7 +13165,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12440,7 +13189,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.8,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12463,7 +13213,8 @@
     "saturatedFat": 0.9,
     "monounsaturatedFat": 1.4,
     "polyunsaturatedFat": 2.8,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12486,7 +13237,8 @@
     "saturatedFat": 0.6,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.9,
-    "transFat": 0.0
+    "transFat": 0.0,
+    "sugars": null
    }
   },
   {
@@ -12509,7 +13261,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12532,7 +13285,8 @@
     "saturatedFat": 0.1,
     "monounsaturatedFat": 0.2,
     "polyunsaturatedFat": 0.4,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12555,7 +13309,8 @@
     "saturatedFat": 4.1,
     "monounsaturatedFat": 10.0,
     "polyunsaturatedFat": 7.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12578,7 +13333,8 @@
     "saturatedFat": 5.08,
     "monounsaturatedFat": 14.39,
     "polyunsaturatedFat": 8.25,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12597,7 +13353,8 @@
     "sodiumMg": 5.75,
     "potassiumMg": 1922.39,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -12620,7 +13377,8 @@
     "saturatedFat": 0.2,
     "monounsaturatedFat": 0.3,
     "polyunsaturatedFat": 0.6,
-    "transFat": 0.01
+    "transFat": 0.01,
+    "sugars": null
    }
   },
   {
@@ -12643,7 +13401,8 @@
     "saturatedFat": 3.3,
     "monounsaturatedFat": 6.4,
     "polyunsaturatedFat": 12.9,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12666,7 +13425,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 0.5,
     "polyunsaturatedFat": 1.7,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12689,7 +13449,8 @@
     "saturatedFat": 1.2,
     "monounsaturatedFat": 5.4,
     "polyunsaturatedFat": 1.7,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12712,7 +13473,8 @@
     "saturatedFat": 0.4,
     "monounsaturatedFat": 1.9,
     "polyunsaturatedFat": 0.6,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12735,7 +13497,8 @@
     "saturatedFat": 4.8,
     "monounsaturatedFat": 32.3,
     "polyunsaturatedFat": 16.2,
-    "transFat": 0.12
+    "transFat": 0.12,
+    "sugars": null
    }
   },
   {
@@ -12758,7 +13521,8 @@
     "saturatedFat": 7.7,
     "monounsaturatedFat": 26.5,
     "polyunsaturatedFat": 8.1,
-    "transFat": 0.11
+    "transFat": 0.11,
+    "sugars": null
    }
   },
   {
@@ -12781,7 +13545,8 @@
     "saturatedFat": 15.3,
     "monounsaturatedFat": 27.4,
     "polyunsaturatedFat": 21.0,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12804,7 +13569,8 @@
     "saturatedFat": 30.0,
     "monounsaturatedFat": 1.5,
     "polyunsaturatedFat": 0.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12823,7 +13589,8 @@
     "sodiumMg": 12.46,
     "potassiumMg": 362.07,
     "vitaminAMcg": null,
-    "vitaminCMg": 0.0
+    "vitaminCMg": 0.0,
+    "sugars": null
    }
   },
   {
@@ -12846,7 +13613,8 @@
     "saturatedFat": 7.8,
     "monounsaturatedFat": 19.9,
     "polyunsaturatedFat": 22.5,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12869,7 +13637,8 @@
     "saturatedFat": 4.2,
     "monounsaturatedFat": 7.1,
     "polyunsaturatedFat": 25.3,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12892,7 +13661,8 @@
     "saturatedFat": 0.3,
     "monounsaturatedFat": 0.1,
     "polyunsaturatedFat": 0.2,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12915,7 +13685,8 @@
     "saturatedFat": 3.07,
     "monounsaturatedFat": 6.78,
     "polyunsaturatedFat": 0.36,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   },
   {
@@ -12938,7 +13709,8 @@
     "saturatedFat": 5.6,
     "monounsaturatedFat": 8.7,
     "polyunsaturatedFat": 44.1,
-    "transFat": null
+    "transFat": null,
+    "sugars": null
    }
   }
  ]

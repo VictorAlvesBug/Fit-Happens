@@ -80,12 +80,19 @@ wait_gone() {
   fail "\"$1\" continuou na tela."
 }
 
+# Toca no elemento assim que ele aparece (um só dump por tentativa: avisos como o
+# "Desfazer" somem em 5 s, e dois dumps seguidos já levam quase isso).
 tap() {
-  local pos
-  wait_for "$1" "${2:-20}"
-  pos="$(find_node "$1")" || fail "Não achei \"$1\"."
-  adb shell input tap $pos
-  sleep 1
+  local pos limit="${2:-20}" i
+  for ((i = 0; i < limit; i += 2)); do
+    if pos="$(find_node "$1")"; then
+      adb shell input tap $pos
+      sleep 1
+      return 0
+    fi
+    sleep 2
+  done
+  fail "\"$1\" não apareceu na tela."
 }
 
 # Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
@@ -281,7 +288,7 @@ shot tema-escuro
 adb shell input keyevent KEYCODE_BACK
 wait_gone "Sempre escuro, mesmo com o celular no outro tema."
 tap "Progresso"
-wait_for "Chega na entrega 6"
+wait_for "Calorias e macros"
 tap "Diário"
 wait_for "Café da manhã"
 check_alive "base"

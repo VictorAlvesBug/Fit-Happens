@@ -4,3 +4,4 @@ export * from "./defaults.ts";
 export * from "./recipes.ts";
 export * from "./quality.ts";
 export * from "./goals.ts";
+export * from "./report.ts";
