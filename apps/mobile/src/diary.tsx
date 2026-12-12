@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiaryEntry } from "@fit-happens/shared";
 import { useAuth } from "./auth";
+import { cacheWindow, clearDiaryCache, readDiaryCache, writeDiaryCache } from "./diaryCache";
+import { todayISO } from "./format";
 
 /**
  * Lançamentos do diário em memória, por data. As telas leem daqui e as
@@ -85,32 +87,93 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const entriesRef = useRef(entriesByDate);
   entriesRef.current = entriesByDate;
 
-  // Outra conta (ou saiu): descarta o que estava em memória.
+  // Dias vindos do cache local: aparecem na hora, mas ainda precisam conferir com a API.
+  const hydrated = useRef(new Set<string>());
+  const lastUser = useRef<string | undefined>(undefined);
+
+  // Outra conta (ou saiu): descarta o que estava em memória; com a conta nova,
+  // mostra o que o aparelho já guardou dos 15 dias em volta de hoje.
   const userId = user?._id;
   useEffect(() => {
+    if (lastUser.current && lastUser.current !== userId) void clearDiaryCache(lastUser.current); // saiu da conta
+    lastUser.current = userId;
+    hydrated.current = new Set();
     setEntriesByDate({});
     setErrorByDate({});
     setNotesByDate({});
     setSelection(null);
+    if (!userId) return;
+    let alive = true;
+    void readDiaryCache(userId, todayISO()).then((cached) => {
+      if (!alive || !cached) return;
+      for (const date of Object.keys(cached.entriesByDate)) hydrated.current.add(date);
+      setEntriesByDate((prev) => ({ ...cached.entriesByDate, ...prev }));
+      setNotesByDate((prev) => ({ ...cached.notesByDate, ...prev }));
+    });
+    return () => {
+      alive = false;
+    };
   }, [userId]);
 
   const load = useCallback(
     async (date: string, force = false) => {
-      if (inFlight.current.has(date) || (!force && entriesRef.current[date])) return;
+      const cachedOnly = hydrated.current.has(date);
+      if (inFlight.current.has(date) || (!force && entriesRef.current[date] && !cachedOnly)) return;
       inFlight.current.add(date);
       try {
         const { entries, note } = await call<{ entries: DiaryEntry[]; note?: string }>(`/api/diary?date=${date}`);
+        hydrated.current.delete(date);
         setEntriesByDate((prev) => ({ ...prev, [date]: entries }));
         setNotesByDate((prev) => ({ ...prev, [date]: note ?? "" }));
         setErrorByDate((prev) => ({ ...prev, [date]: undefined }));
       } catch (e) {
-        setErrorByDate((prev) => ({ ...prev, [date]: e instanceof Error ? e.message : String(e) }));
+        // Sem conexão: o que veio do cache continua na tela.
+        if (!entriesRef.current[date]) setErrorByDate((prev) => ({ ...prev, [date]: e instanceof Error ? e.message : String(e) }));
       } finally {
         inFlight.current.delete(date);
       }
     },
     [call],
   );
+
+  // Guarda no aparelho os 15 dias em volta de hoje (com uma pequena espera, para juntar alterações).
+  const notesRef = useRef(notesByDate);
+  notesRef.current = notesByDate;
+  useEffect(() => {
+    if (!userId) return;
+    const timer = setTimeout(() => {
+      const days = new Set(cacheWindow(todayISO()));
+      const entries: Record<string, DiaryEntry[]> = {};
+      const notes: Record<string, string> = {};
+      for (const date of days) {
+        // Dias que ainda são só do cache antigo não precisam ser regravados, mas também não atrapalham.
+        if (entriesByDate[date]) entries[date] = entriesByDate[date]!;
+        if (notesRef.current[date] != null) notes[date] = notesRef.current[date]!;
+      }
+      void writeDiaryCache(userId, { entriesByDate: entries, notesByDate: notes }, todayISO());
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [userId, entriesByDate, notesByDate]);
+
+  // Depois do login, busca em segundo plano os 15 dias que ainda não estão em memória (ou vieram do cache).
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    const run = async () => {
+      await new Promise((r) => setTimeout(r, 1500)); // deixa o dia aberto carregar primeiro
+      const today = todayISO();
+      // Do mais perto de hoje para o mais longe.
+      const order = cacheWindow(today).sort((a, b) => Math.abs(Date.parse(a) - Date.parse(today)) - Math.abs(Date.parse(b) - Date.parse(today)));
+      for (const date of order) {
+        if (!alive) return;
+        if (!entriesRef.current[date] || hydrated.current.has(date)) await load(date);
+      }
+    };
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [userId, load]);
 
   const findEntry = useCallback(
     (id: string) => Object.values(entriesRef.current).flatMap((list) => list ?? []).find((e) => e._id === id),
