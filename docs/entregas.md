@@ -7,8 +7,7 @@ Wireframes: canvas "Fit Happens – wireframes" (claude.ai). Cada entrega gera u
 | 1 | Fundação: menu inferior, tema, componentes, Ajustes e Conta | 19, 19a, 19b, menu | — |
 | 2 | Diário completo: resumo com barras, saldo por refeição, nota do dia, ações do item, seleção múltipla, mover/copiar/agrupar/excluir com desfazer, copiar refeições, diário vazio | 1, 1a–1d, 2, 3, 3a–3e | — |
 | 3 | Busca e lançamento: abas, quantidade com porções, adição rápida, busca sem resultado, código de barras | 4, 4a, 5, 6, 8, 8a | — |
-| 4 | Meus itens: alimentos (porções, qualidade, criar cópia) e receitas aninhadas | 9, 9a, 10, 10a, 11, 12 | — |
-| 4.1 | Receita lançada desatualizada: aviso no painel do item, atualizar o lançamento, abrir a original, salvar a versão lançada | 3, 12 | — |
+| 4 | Meus itens: alimentos (porções, qualidade, criar cópia), receitas aninhadas e receita lançada desatualizada | 9, 9a, 10, 10a, 11, 12 | — |
 | 5 | Metas e primeiro acesso: metas do dia e por refeição, refeições, onboarding | 17, 18, 22a | — |
 | 6 | Progresso: macros, micronutrientes, períodos, nutrientes do dia | 13, 13a, 13b, 14 | Reimportar a TACO com micronutrientes |
 | 7 | Corpo: registros, fotos, gráfico, comparar | 15, 16, 16a, 16b | Armazenamento de fotos (Vercel Blob) |
@@ -17,7 +16,7 @@ Wireframes: canvas "Fit Happens – wireframes" (claude.ai). Cada entrega gera u
 | 10 | Sem conexão (fila local e sincronização) | 1c | Banco local no celular (SQLite) |
 | 11 | Publicação na Play Store | — | Conta de desenvolvedor Google Play |
 
-## Entrega 4.1: receita lançada desatualizada
+## Entrega 4: receita lançada desatualizada
 
 O lançamento de uma receita guarda a composição do momento em que foi lançado. Quando a receita original muda depois:
 
@@ -29,4 +28,6 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
   - **Ver receita original:** abre a receita como está hoje em Minhas Receitas.
   - **Salvar versão lançada:** cria uma receita nova em Minhas Receitas com a composição do lançamento, sem mexer na original.
 - Editar a quantidade ou os ingredientes do lançamento sempre parte da composição lançada, não da receita atual.
-- A confirmar (sugestão): receita original excluída mostra "Receita original excluída" e oferece só salvar a versão lançada; mudança numa receita usada como ingrediente também deixa desatualizadas as receitas que a usam.
+- **Receita original excluída:** o painel mostra "Receita original excluída" e oferece só salvar a versão lançada.
+- **Receita usada como ingrediente mudou** (ou um alimento usado nela): as receitas que a usam também ficam desatualizadas.
+- Depois de "Salvar versão lançada", o lançamento passa a apontar para a receita nova (e deixa de ficar desatualizado).

@@ -275,3 +275,11 @@ export const recipeFromDiary = z
     replace: z.boolean().default(true),
   })
   .strict();
+
+/** "Salvar versão lançada": receita nova com a composição de um lançamento. */
+export const recipeFromEntry = z
+  .object({
+    entryId: id,
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();

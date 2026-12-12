@@ -150,3 +150,49 @@ rid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entri
 [ -n "$rid" ] || fail "Banco: a receita lançada pela busca não apareceu hoje."
 # Tira o lançamento para não mexer no total de hoje dos passos seguintes.
 curl -sf -X DELETE -H "Authorization: Bearer $E2E_TOKEN" "$API/api/diary/$rid" >/dev/null || fail "Não consegui apagar o lançamento de teste."
+
+echo "-- 4.8 Receita lançada fica desatualizada: atualizar e salvar a versão lançada"
+api_patch() { curl -sf -X PATCH -H "Authorization: Bearer $E2E_TOKEN" -H "content-type: application/json" -d "$2" "$API$1"; }
+api_delete() { curl -sf -X DELETE -H "Authorization: Bearer $E2E_TOKEN" "$API$1" >/dev/null; }
+sid="$(api_post /api/recipes '{"name":"Sopa e2e","servings":1,"ingredients":[{"type":"food","refId":"taco:3","grams":100}]}' | jq_py "d['recipe']['_id']")" || fail "Não consegui criar a receita pela API."
+eid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"recipe\",\"refId\":\"$sid\",\"grams\":100,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
+# Só o nome muda: o lançamento acompanha e não fica desatualizado.
+api_patch "/api/recipes/$sid" '{"name":"Sopa leve e2e"}' >/dev/null || fail "Não consegui renomear a receita."
+api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":200}]}' >/dev/null || fail "Não consegui alterar a receita."
+status_of() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['snapshot']['name'], e.get('recipeStatus'), e['refId'] == '$sid') for e in d['entries'] if e['_id'] == '$eid')"; }
+[ "$(status_of)" = "Sopa leve e2e:outdated:True" ] || fail "Banco: esperado lançamento renomeado e desatualizado, veio '$(status_of)'."
+# Sai e volta para a aba: o Diário recarrega o dia.
+tap "Meus itens"
+tap "Diário"
+scroll_to "Sopa leve e2e · 1 porção (100 g)"
+tap "Sopa leve e2e · 1 porção (100 g)"
+wait_for "Receita alterada depois deste lançamento"
+shot receita-desatualizada
+tap "Atualizar lançamento"
+wait_for "Hoje ▾"
+[ "$(status_of)" = "Sopa leve e2e:None:True" ] || fail "Banco: esperado lançamento atualizado, veio '$(status_of)'."
+grams="$(api "/api/diary?date=$TODAY" | jq_py "' '.join('%g' % i['grams'] for e in d['entries'] if e['_id'] == '$eid' for i in e['snapshot']['recipe']['ingredients'])")"
+[ "$grams" = "200" ] || fail "Banco: composição atualizada esperada (200 g), veio '$grams'."
+
+api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":300}]}' >/dev/null || fail "Não consegui alterar a receita."
+tap "Meus itens"
+tap "Diário"
+scroll_to "Sopa leve e2e · 1 porção (100 g)"
+tap "Sopa leve e2e · 1 porção (100 g)"
+wait_for "Receita alterada depois deste lançamento"
+tap "Salvar versão lançada"
+wait_for "Sopa leve e2e (${TODAY:8:2}/${TODAY:5:2})"
+shot versao-lancada
+saved="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join('%s:%g' % (r['name'], r['ingredients'][0]['grams']) for r in d['recipes'] if r['_id'] != '$sid')")"
+case "$saved" in "Sopa leve e2e ("*"):200") ;; *) fail "Banco: versão lançada esperada com 200 g, veio '$saved'." ;; esac
+newid="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join(r['_id'] for r in d['recipes'] if r['_id'] != '$sid')")"
+[ "$(status_of)" = "Sopa leve e2e:None:False" ] || fail "Banco: lançamento deveria apontar para a versão salva, veio '$(status_of)'."
+adb shell input keyevent KEYCODE_BACK
+wait_for "Hoje ▾"
+# Limpa: lançamento e as duas receitas.
+api_delete "/api/diary/$eid" || fail "Não consegui apagar o lançamento de teste."
+api_delete "/api/recipes/$newid" || fail "Não consegui apagar a versão salva."
+api_delete "/api/recipes/$sid" || fail "Não consegui apagar a receita de teste."
+tap "Meus itens"
+tap "Diário"
+wait_for "Hoje ▾"
