@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { deliverScannedFood } from "@/items";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Food } from "@fit-happens/shared";
@@ -25,7 +26,7 @@ export default function ScanScreen() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const { call } = useAuth();
-  const { date, meal } = useLocalSearchParams<{ date: string; meal: string }>();
+  const { date, meal, pick } = useLocalSearchParams<{ date: string; meal: string; pick?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,7 +51,8 @@ export default function ScanScreen() {
     try {
       const { food } = await call<{ food: Food }>(`/api/foods/barcode/${code}`);
       rememberFoods([food]);
-      router.replace({ pathname: "/quantity", params: { foodId: food._id, date, meal } });
+      if (pick === "1" && deliverScannedFood(food)) router.back();
+      else router.replace({ pathname: "/quantity", params: { foodId: food._id, date, meal } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setNotFound(code);
       else setError(errorMessage(e));

@@ -9,7 +9,7 @@ import { errorMessage } from "@/diaryActions";
 import { leaveScreen, mealSlotsFor } from "@/goals";
 import { useUpdateSettings } from "@/settings";
 import { usePalette } from "@/theme";
-import { Button, Card, Chip, Icon, Segmented, useKeyboardHeight, useToast } from "@/ui";
+import { Button, Card, Chip, Icon, Segmented, KeyboardSpacer, useToast } from "@/ui";
 
 /**
  * Metas do dia: calorias e divisão C/G/P, igual todo dia ou por dia da semana,
@@ -30,7 +30,6 @@ type Mode = "same" | "weekday";
 
 export default function MetasScreen() {
   const c = usePalette();
-  const keyboard = useKeyboardHeight();
   const settings = useAuth().user!.settings;
   const update = useUpdateSettings();
   const toast = useToast();
@@ -67,7 +66,7 @@ export default function MetasScreen() {
 
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ padding: 12, gap: 12, paddingBottom: keyboard > 0 ? keyboard + 24 : undefined }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Segmented<Mode>
           options={[
             { value: "same", label: "Igual todo dia" },
@@ -133,6 +132,7 @@ export default function MetasScreen() {
             </Pressable>
           )}
         </Card>
+        <KeyboardSpacer />
       </ScrollView>
       <View style={{ padding: 12, paddingHorizontal: 16, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border }}>
         <Button

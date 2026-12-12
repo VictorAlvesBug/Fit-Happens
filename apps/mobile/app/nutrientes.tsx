@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   NUTRIENT_INFO,
   REPORT_NUTRIENTS,
+  SUB_NUTRIENTS,
   goalsForDate,
   nutrientGoal,
   totalNutrients,
@@ -115,15 +116,16 @@ export default function NutrientesScreen() {
             const pct = goal && goal.goal > 0 && value != null ? value / goal.goal : 0;
             const over = pct > 1 && goal?.kind !== "min";
             const valueText = fmtNutrient(key, value);
+            const sub = SUB_NUTRIENTS.includes(key);
             return (
               <View
                 key={key}
-                style={s.item}
+                style={[s.item, sub && { paddingLeft: 16 }]}
                 accessible
                 accessibilityLabel={`${info.name}: ${valueText}${partial ? ", parcial" : ""}${goal ? `, meta ${fmtNutrient(key, goal.goal)}` : ""}`}
               >
                 <View style={{ flexDirection: "row" }}>
-                  <Text style={{ flex: 1, fontSize: 14, color: c.text }}>
+                  <Text style={{ flex: 1, fontSize: sub ? 13 : 14, color: sub ? c.textMuted : c.text }}>
                     {info.name}
                     {partial ? " *" : ""}
                   </Text>
@@ -138,11 +140,18 @@ export default function NutrientesScreen() {
               </View>
             );
           })}
-          <Text style={s.note}>
-            * Parcial: algum item {mode === "day" ? "do dia" : "da refeição"} não informa esse valor (comum em embalagens, que costumam trazer
-            só o obrigatório, e em lançamentos antigos), então o total pode ser maior. — = nenhum item informa. Metas de referência gerais
-            para adultos; as de calorias e macros são as suas metas.
-          </Text>
+          <View style={{ paddingVertical: 12, gap: 6 }}>
+            {[
+              `* Parcial: algum item ${mode === "day" ? "do dia" : "da refeição"} não informa esse valor (comum em embalagens, que costumam trazer só o obrigatório, e em lançamentos antigos), então o total pode ser maior.`,
+              "— : nenhum item informa o valor.",
+              "Metas de referência gerais para adultos; as de calorias e macros são as suas metas.",
+            ].map((t) => (
+              <View key={t} style={{ flexDirection: "row", gap: 6 }}>
+                <Text style={s.note}>•</Text>
+                <Text style={[s.note, { flex: 1 }]}>{t}</Text>
+              </View>
+            ))}
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -159,5 +168,5 @@ const styles = (c: Palette) =>
     head: { fontSize: 11, color: c.textMuted },
     col: { width: 84, textAlign: "right" },
     item: { gap: 5, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: c.surfaceAlt },
-    note: { paddingVertical: 12, fontSize: 12, lineHeight: 18, color: c.textMuted },
+    note: { fontSize: 12, lineHeight: 18, color: c.textMuted },
   });

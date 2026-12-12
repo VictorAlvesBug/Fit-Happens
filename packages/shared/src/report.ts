@@ -6,18 +6,19 @@ import type { MacroGoals, Nutrients } from "./types.ts";
  * (null ou ausente, como em lançamentos antigos feitos antes da TACO completa).
  */
 
+/** Na ordem das tabelas nutricionais brasileiras (RDC 429/2020). */
 export const REPORT_NUTRIENTS = [
   "kcal",
   "carbsTotal",
-  "fat",
-  "protein",
-  "fiber",
   "sugars",
+  "protein",
+  "fat",
   "saturatedFat",
+  "transFat",
   "monounsaturatedFat",
   "polyunsaturatedFat",
-  "transFat",
   "cholesterolMg",
+  "fiber",
   "sodiumMg",
   "potassiumMg",
   "calciumMg",
@@ -25,6 +26,9 @@ export const REPORT_NUTRIENTS = [
 ] as const satisfies readonly (keyof Nutrients)[];
 
 export type ReportNutrient = (typeof REPORT_NUTRIENTS)[number];
+
+/** Nutrientes mostrados recuados, sob o total (os tipos de gordura sob Gorduras). */
+export const SUB_NUTRIENTS: readonly ReportNutrient[] = ["saturatedFat", "transFat", "monounsaturatedFat", "polyunsaturatedFat"];
 
 /** Nome, unidade e casas decimais de cada nutriente, para a interface. */
 export const NUTRIENT_INFO: Record<ReportNutrient, { name: string; short: string; unit: "kcal" | "g" | "mg"; decimals: number }> = {

@@ -1,6 +1,7 @@
 import { ActivityIndicator, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/auth";
 import { DiaryProvider } from "@/diary";
 import { ThemePreferenceProvider, useIsDark, usePalette } from "@/theme";
@@ -8,6 +9,7 @@ import { ToastProvider } from "@/ui";
 
 export default function RootLayout() {
   return (
+    <KeyboardProvider>
     <AuthProvider>
       <Themed>
         <ToastProvider>
@@ -17,6 +19,7 @@ export default function RootLayout() {
         </ToastProvider>
       </Themed>
     </AuthProvider>
+    </KeyboardProvider>
   );
 }
 

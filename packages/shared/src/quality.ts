@@ -18,6 +18,7 @@ export const FOOD_CATEGORIES: { id: FoodCategory; label: string }[] = [
   { id: "cereais", label: "Cereais" },
   { id: "leguminosas", label: "Leguminosas" },
   { id: "carnes", label: "Carnes" },
+  { id: "frutos_mar", label: "Frutos do mar" },
   { id: "ovos", label: "Ovos" },
   { id: "laticinios", label: "Laticínios" },
   { id: "soja", label: "Soja" },
@@ -41,6 +42,7 @@ const CATEGORY_DEFAULTS: Record<FoodCategory, { protein?: ProteinQuality; carbSp
   cereais: { protein: "incomplete", carbSpeed: "moderate" },
   leguminosas: { protein: "incomplete", carbSpeed: "slow" },
   carnes: { protein: "complete" },
+  frutos_mar: { protein: "complete", fat: "good" },
   ovos: { protein: "complete" },
   laticinios: { protein: "complete", carbSpeed: "moderate" },
   soja: { protein: "complete", carbSpeed: "slow" },
@@ -85,7 +87,7 @@ export interface EffectiveQuality {
   carbSpeed: CarbSpeed | null;
   fat: FatQuality | null;
   /** true quando o valor é a sugestão (não foi escolhido pelo usuário). */
-  estimated: { protein: boolean; carbSpeed: boolean; fat: boolean };
+  estimated: { category: boolean; protein: boolean; carbSpeed: boolean; fat: boolean };
 }
 
 /** Sugestão pela categoria e pelos nutrientes. */
@@ -97,16 +99,44 @@ export function suggestQuality(category: FoodCategory | undefined, n: Nutrients)
   };
 }
 
-/** Qualidade a exibir: a escolhida pelo usuário ou, na falta, a sugerida. */
-export function effectiveQuality(food: { quality?: FoodQuality; per100g: Nutrients }): EffectiveQuality {
+/** Palavras do nome que indicam a categoria (a primeira que bater vale). */
+const NAME_HINTS: [FoodCategory, RegExp][] = [
+  ["frutos_mar", /(?<!\p{L})(camar[aã]o|camar[oõ]es|lula|polvo|mexilh[aã]o|ostra|marisco|siri|caranguejo|lagosta|vieira|sururu|frutos? do mar)(?!\p{L})/u],
+  ["carnes", /(?<!\p{L})(carne|frango|peito|coxa|sobrecoxa|bife|patinho|alcatra|picanha|maminha|fraldinha|cupim|ac[eé]m|cox[aã]o|lombo|pernil|bacon|presunto|salsicha|lingui[cç]a|peru|chester|hamb[uú]rguer|almôndega|alm[oô]ndega|carne mo[ií]da|f[ií]gado|peixe|til[aá]pia|salm[aã]o|atum|sardinha|bacalhau|merluza|pescada|cação|ca[cç][aã]o)(?!\p{L})/u],
+  ["ovos", /(?<!\p{L})(ovos?|clara|gema|omelete)(?!\p{L})/u],
+  ["soja", /(?<!\p{L})(soja|tofu|edamame|pts)(?!\p{L})/u],
+  ["laticinios", /(?<!\p{L})(leite|iogurte|queijo|requeij[aã]o|ricota|cottage|coalhada|kefir|whey|creme de leite|nata|mussarela|muçarela|parmes[aã]o)(?!\p{L})/u],
+  ["leguminosas", /(?<!\p{L})(feij[aã]o|lentilha|gr[aã]o[- ]de[- ]bico|ervilha|fava)(?!\p{L})/u],
+  ["nozes", /(?<!\p{L})(castanha|noz|nozes|am[eê]ndoa|amendoim|avel[aã]|pistache|macad[aâ]mia|chia|linha[cç]a|gergelim|semente|pasta de amendoim)(?!\p{L})/u],
+  ["oleos", /(?<!\p{L})([oó]leo|azeite|manteiga|margarina|banha)(?!\p{L})/u],
+  ["doces", /(?<!\p{L})(chocolate|bolo|biscoito|bolacha|doce|brigadeiro|sorvete|pudim|a[cç][uú]car|mel|geleia|gel[eé]ia|bala|pa[cç]oca|torta|cookie)(?!\p{L})/u],
+  ["bebidas", /(?<!\p{L})(suco|refrigerante|cerveja|vinho|caf[eé]|ch[aá]|bebida|isot[oô]nico|energ[eé]tico|[aá]gua de coco)(?!\p{L})/u],
+  ["cereais", /(?<!\p{L})(arroz|aveia|p[aã]o|macarr[aã]o|massa|trigo|farinha|milho|cuscuz|tapioca|granola|quinoa|cevada|centeio|torrada|cereal|biscoito de arroz)(?!\p{L})/u],
+  ["frutas", /(?<!\p{L})(banana|ma[cç][aã]|laranja|mam[aã]o|manga|uva|morango|abacaxi|melancia|mel[aã]o|pera|p[eê]ssego|kiwi|lim[aã]o|abacate|goiaba|maracuj[aá]|a[cç]a[ií]|ameixa|fruta)(?!\p{L})/u],
+  ["hortalicas", /(?<!\p{L})(alface|tomate|cenoura|br[oó]colis|couve|espinafre|abobrinha|ab[oó]bora|berinjela|pepino|cebola|alho|batata|mandioca|aipim|inhame|beterraba|chuchu|repolho|piment[aã]o|vagem|quiabo|r[uú]cula|agri[aã]o|salada|legumes?)(?!\p{L})/u],
+];
+
+/** Categoria sugerida pelo nome do alimento (só uma sugestão; o usuário confirma ou troca). */
+export function suggestCategory(name: string | undefined): FoodCategory | undefined {
+  const n = (name ?? "").toLowerCase();
+  if (!n.trim()) return undefined;
+  return NAME_HINTS.find(([, re]) => re.test(n))?.[0];
+}
+
+/**
+ * Qualidade a exibir: a escolhida pelo usuário ou, na falta, a sugerida.
+ * Sem categoria escolhida, vale a sugerida pelo nome.
+ */
+export function effectiveQuality(food: { quality?: FoodQuality; per100g: Nutrients; name?: string }): EffectiveQuality {
   const q = food.quality ?? {};
-  const s = suggestQuality(q.category, food.per100g);
+  const category = q.category ?? suggestCategory(food.name);
+  const s = suggestQuality(category, food.per100g);
   return {
-    category: q.category,
-    protein: q.protein ?? s.protein,
-    carbSpeed: q.carbSpeed ?? s.carbSpeed,
-    fat: q.fat ?? s.fat,
-    estimated: { protein: !q.protein, carbSpeed: !q.carbSpeed, fat: !q.fat },
+    category,
+    protein: q.protein !== undefined ? q.protein : s.protein,
+    carbSpeed: q.carbSpeed !== undefined ? q.carbSpeed : s.carbSpeed,
+    fat: q.fat !== undefined ? q.fat : s.fat,
+    estimated: { category: !q.category && !!category, protein: q.protein === undefined, carbSpeed: q.carbSpeed === undefined, fat: q.fat === undefined },
   };
 }
 
@@ -167,7 +197,7 @@ export function recipeQuality(
 }
 
 /** Pontuação da proteína de um alimento (para entrar na qualidade de uma receita). */
-export function foodProteinScore(food: { quality?: FoodQuality; per100g: Nutrients }): number | null {
+export function foodProteinScore(food: { quality?: FoodQuality; per100g: Nutrients; name?: string }): number | null {
   const p = effectiveQuality(food).protein;
   return p ? PROTEIN_SCORE[p] : null;
 }
@@ -192,7 +222,8 @@ export function tacoCategory(group: string | null | undefined, name: string): Fo
   const g = group.toLowerCase();
   if (g.startsWith("cereais")) return "cereais";
   if (g.startsWith("leguminosas")) return "leguminosas";
-  if (g.startsWith("carnes") || g.startsWith("pescados")) return "carnes";
+  if (g.startsWith("pescados")) return /(?<!\p{L})(camar[aã]o|lula|polvo|mexilh[aã]o|ostra|marisco|siri|caranguejo|lagosta|vieira|sururu)(?!\p{L})/iu.test(name) ? "frutos_mar" : "carnes";
+  if (g.startsWith("carnes")) return "carnes";
   if (g.startsWith("ovos")) return "ovos";
   if (g.startsWith("leite")) return "laticinios";
   if (g.startsWith("nozes")) return "nozes";
