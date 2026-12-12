@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   adjustLastMeal,
@@ -18,7 +18,7 @@ import { errorMessage } from "@/diaryActions";
 import { fmt } from "@/format";
 import { leaveScreen, mealSlotsFor } from "@/goals";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Card, Radio, Sheet, useToast } from "@/ui";
+import { Button, Card, Radio, Sheet, useKeyboardHeight, useToast } from "@/ui";
 
 /**
  * Refeições: renomear, reordenar, adicionar e remover; com metas por refeição,
@@ -32,6 +32,7 @@ const ZERO: MacroGoals = { kcal: 0, carbs: 0, fat: 0, protein: 0 };
 
 export default function RefeicoesScreen() {
   const c = usePalette();
+  const keyboard = useKeyboardHeight();
   const { user, setUser, call } = useAuth();
   const settings = user!.settings;
   const toast = useToast();
@@ -144,9 +145,8 @@ export default function RefeicoesScreen() {
   const signed = (n: number) => (n > 0 ? `+${fmt(n, 0)}` : fmt(n, 0));
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: keyboard > 0 ? keyboard + 24 : undefined }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 6 }}>
             <ToggleRow
               value={mealOn}
@@ -265,7 +265,6 @@ export default function RefeicoesScreen() {
         onConfirm={(target) => confirm && remove(confirm, target)}
       />
     </SafeAreaView>
-    </KeyboardAvoidingView>
   );
 }
 
