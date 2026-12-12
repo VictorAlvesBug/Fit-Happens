@@ -84,7 +84,9 @@ Tipos completos em `packages/shared/src/types.ts`. Valores nutricionais sempre p
 | `recipes` | Receitas com grupos de ingredientes | `ownerId + name` |
 | `savedMeals` | Refeições salvas | `ownerId + name` |
 | `diaryEntries` | Lançamentos: data, refeição, item de origem (`refId`), gramas e **snapshot** dos nutrientes | `ownerId + date` |
-| `bodyLogs` | Peso e medidas por data | `ownerId + date` único |
+| `bodyLogs` | Registro corporal por data: peso, exame (bioimpedância/DEXA), fotos e observação | `ownerId + date` único |
+| `bodyPhotos` | Metadados das fotos (os bytes ficam no Vercel Blob privado, ou em `photoFiles` sem token) | `ownerId + logId` |
+| `deletedBodyLogs` | Registros excluídos, por 10 min para o "Desfazer" | `ownerId + deletedAt` |
 
 O **snapshot** congela nome e nutrientes no lançamento, para o histórico não mudar se o alimento
 for editado; o `refId` permite abrir a origem a partir do diário.

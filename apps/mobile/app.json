@@ -28,6 +28,14 @@
           "iosUrlScheme": "com.googleusercontent.apps.533746197195-j4vj7699pl12epuj6i0fl944l2mne8nh"
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Fit Happens usa as suas fotos para os registros corporais (ficam privadas na sua conta).",
+          "cameraPermission": "O Fit Happens usa a câmera para as fotos dos registros corporais.",
+          "microphonePermission": false
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {

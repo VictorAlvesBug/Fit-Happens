@@ -316,10 +316,47 @@ export interface RecipeSnapshot {
   sourceHash?: string;
 }
 
-export interface BodyLog {
+/** Tipo do registro corporal: só a balança, bioimpedância ou densitometria (DEXA). */
+export type BodyExam = "weight" | "bioimpedance" | "dexa";
+
+/** Pose da foto de progresso. */
+export type BodyPose = "front" | "side" | "back";
+
+/** Foto ligada a um registro. A imagem fica no armazenamento privado e só sai pela API (GET /api/body/photos/:id). */
+export interface BodyLogPhoto {
+  id: Id;
+  pose: BodyPose;
+}
+
+/** Valores de composição corporal (todos opcionais; quais aparecem depende do exame). */
+export interface BodyComposition {
+  /** Gordura corporal (BF), em %. */
+  bodyFatPct?: number;
+  leanMassKg?: number;
+  fatMassKg?: number;
+  /** Massa muscular esquelética (bioimpedância). */
+  muscleMassKg?: number;
+  /** Massa óssea (DEXA). */
+  boneMassKg?: number;
+  /**
+   * Gordura visceral: na bioimpedância é o índice da balança (1 a 59);
+   * no DEXA, a massa de tecido adiposo visceral em gramas.
+   */
+  visceralFat?: number;
+  /** Água corporal, em %. */
+  waterPct?: number;
+}
+
+/** Registro corporal: um por dia. */
+export interface BodyLog extends BodyComposition {
   _id: Id;
   ownerId: Id;
+  /** "AAAA-MM-DD". */
   date: string;
-  weightKg?: number;
-  measurementsCm?: Partial<Record<"waist" | "hip" | "chest" | "arm" | "thigh" | "neck", number>>;
+  weightKg: number;
+  exam: BodyExam;
+  photos: BodyLogPhoto[];
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
 }

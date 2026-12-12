@@ -76,6 +76,9 @@ function Routes() {
           <Stack.Screen name="refeicoes" options={{ title: "Refeições" }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="nutrientes" options={{ headerShown: false }} />
+          <Stack.Screen name="body/new" options={{ headerShown: false }} />
+          <Stack.Screen name="body/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="body/compare" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

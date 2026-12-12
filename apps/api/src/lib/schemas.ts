@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -292,3 +293,33 @@ export const recipeFromEntry = z
     name: z.string().trim().min(1).max(120),
   })
   .strict();
+
+/** Registro corporal (POST /api/body e PUT /api/body/:id). Os campos de composição dependem do exame. */
+const bodyNumber = z.number().finite();
+export const bodyLogInput = z
+  .object({
+    date: isoDate,
+    weightKg: z.number().min(WEIGHT_MIN).max(WEIGHT_MAX),
+    exam: z.enum(["weight", "bioimpedance", "dexa"]).default("weight"),
+    bodyFatPct: bodyNumber.optional(),
+    leanMassKg: bodyNumber.optional(),
+    fatMassKg: bodyNumber.optional(),
+    muscleMassKg: bodyNumber.optional(),
+    boneMassKg: bodyNumber.optional(),
+    visceralFat: bodyNumber.optional(),
+    waterPct: bodyNumber.optional(),
+    photos: z
+      .array(z.object({ id, pose: z.enum(["front", "side", "back"]) }).strict())
+      .max(3)
+      .refine((p) => new Set(p.map((x) => x.pose)).size === p.length, "Uma foto por pose")
+      .refine((p) => new Set(p.map((x) => x.id)).size === p.length, "Foto repetida")
+      .default([]),
+    note: z.string().trim().max(2000).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    const error = bodyValuesError(v.exam, v);
+    if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error, path: ["exam"] });
+  });
+
+export const bodyRestore = z.object({ id }).strict();
