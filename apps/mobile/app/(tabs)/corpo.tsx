@@ -1,16 +1,201 @@
-import { ComingSoon, Screen } from "@/ui";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { examLabel, type BodyLog, type BodyMetric } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { kg, logTitle, num, signed, useBodyLogs } from "@/body";
+import { BodyChart } from "@/components/BodyChart";
+import { BodyPhoto } from "@/components/BodyPhoto";
+import { brDate, todayISO } from "@/format";
+import { usePalette, type Palette } from "@/theme";
+import { Button, Card, Screen, SectionLabel, Segmented } from "@/ui";
+
+/** Aba Corpo: gráfico dos registros (peso, BF ou massa magra), lista e comparar fotos. */
+
+type Period = "3m" | "6m" | "1y" | "all";
+const PERIODS: { value: Period; label: string; months: number | null; phrase: string }[] = [
+  { value: "3m", label: "3 meses", months: 3, phrase: "em 3 meses" },
+  { value: "6m", label: "6 meses", months: 6, phrase: "em 6 meses" },
+  { value: "1y", label: "1 ano", months: 12, phrase: "em 1 ano" },
+  { value: "all", label: "Tudo", months: null, phrase: "" },
+];
+
+type Metric = Extract<BodyMetric, "weightKg" | "bodyFatPct" | "leanMassKg">;
+const METRICS: { value: Metric; label: string; name: string; unit: string; deltaUnit: string }[] = [
+  { value: "weightKg", label: "Peso", name: "Peso", unit: " kg", deltaUnit: " kg" },
+  { value: "bodyFatPct", label: "BF", name: "BF", unit: "%", deltaUnit: " pp" },
+  { value: "leanMassKg", label: "Massa", name: "Massa magra", unit: " kg", deltaUnit: " kg" },
+];
+
+function addMonths(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(d, last));
+  return date.toISOString().slice(0, 10);
+}
+
+const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 export default function CorpoScreen() {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const goal = useAuth().user?.settings.profile?.goal;
+  const { logs, error, loading, reload } = useBodyLogs();
+  const [metric, setMetric] = useState<Metric>("weightKg");
+  const [period, setPeriod] = useState<Period>("3m");
+
+  // Recarrega ao voltar para a aba (registros feitos em outro aparelho, por exemplo).
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
+
+  const info = METRICS.find((m) => m.value === metric)!;
+  const per = PERIODS.find((p) => p.value === period)!;
+  const today = todayISO();
+  const asc = useMemo(() => [...(logs ?? [])].reverse(), [logs]);
+  const withMetric = asc.filter((l) => l[metric] != null);
+  const lastDate = asc.length ? asc[asc.length - 1]!.date : today;
+  const to = lastDate > today ? lastDate : today;
+  const from = per.months ? addMonths(today, -per.months) : (withMetric[0]?.date ?? addMonths(today, -1));
+  const points = withMetric.filter((l) => l.date >= from && l.date <= to).map((l) => ({ date: l.date, value: l[metric] as number }));
+  const first = points[0];
+  const last = points[points.length - 1];
+  const diff = first && last && points.length > 1 ? last.value - first.value : null;
+  const good = diff == null || diff === 0 ? null : metric === "bodyFatPct" ? diff < 0 : metric === "leanMassKg" ? diff > 0 : goal === "lose" ? diff < 0 : goal === "gain" ? diff > 0 : null;
+  const fmtValue = (v: number) => (metric === "weightKg" ? kg(v) : num(v, 1)) + info.unit;
+  const a11y = last
+    ? `${info.name} em ${points.length} ${points.length === 1 ? "registro" : "registros"}, de ${fmtValue(first!.value)} em ${dm(first!.date)} a ${fmtValue(last.value)} em ${dm(last.date)}`
+    : `Sem registros de ${info.name} no período`;
+
   return (
-    <Screen title="Corpo">
-      <ComingSoon
-        title="Chega na entrega 7"
-        items={[
-          "Registros de peso (com fotos opcionais) e de exames como bioimpedância e DEXA.",
-          "Gráfico com cada registro na data real.",
-          "Comparar fotos de duas datas lado a lado.",
-        ]}
-      />
-    </Screen>
+      <Screen
+        title="Corpo"
+        right={
+          <Pressable onPress={() => router.push("/body/new")} accessibilityRole="button" style={s.addBtn}>
+            <Text style={s.addText}>+ Registro</Text>
+          </Pressable>
+        }
+      >
+        <Card style={{ gap: 10 }}>
+          <View style={{ width: 220 }}>
+            <Segmented value={metric} onChange={setMetric} options={METRICS.map((m) => ({ value: m.value, label: m.label }))} />
+          </View>
+          <View style={s.periods}>
+            {PERIODS.map((p) => {
+              const on = p.value === period;
+              return (
+                <Pressable
+                  key={p.value}
+                  onPress={() => setPeriod(p.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={[s.period, on && { borderWidth: 2, borderColor: c.primary }]}
+                >
+                  <Text style={[s.periodText, on && { color: c.primary, fontWeight: "600" }]}>{p.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {last ? (
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+              <Text style={s.big}>{fmtValue(last.value)}</Text>
+              {diff != null && (
+                <Text style={{ fontSize: 13, color: good == null ? c.textMuted : good ? c.positive : c.textMuted }}>
+                  {signed(diff)}
+                  {info.deltaUnit} {per.months ? per.phrase : `desde ${brDate(first!.date)}`}
+                </Text>
+              )}
+            </View>
+          ) : (
+            <Text style={s.muted}>
+              {logs == null ? " " : withMetric.length ? `Nenhum registro de ${info.name} neste período.` : metric === "weightKg" ? "Nenhum registro ainda. Toque em + Registro para começar." : `Nenhum registro com ${info.name} ainda (vem dos exames de bioimpedância ou DEXA).`}
+            </Text>
+          )}
+          <BodyChart points={points} from={from} to={to} accessibilityLabel={a11y} />
+          <Text style={s.caption}>Cada ponto é um registro, na data real. Dias sem registro não têm ponto.</Text>
+        </Card>
+
+        <View>
+          <SectionLabel>Registros</SectionLabel>
+          {logs == null ? (
+            error ? (
+              <Card style={{ gap: 8 }}>
+                <Text style={s.muted}>{error}</Text>
+                <Button kind="secondary" label="Tentar de novo" onPress={() => void reload()} busy={loading} />
+              </Card>
+            ) : (
+              <ActivityIndicator color={c.primary} />
+            )
+          ) : logs.length === 0 ? (
+            <Card>
+              <Text style={s.muted}>Registre o peso (e, se quiser, fotos e exames) para acompanhar a evolução.</Text>
+            </Card>
+          ) : (
+            <View style={s.list}>
+              {logs.map((l, i) => (
+                <LogRow key={l._id} log={l} last={i === logs.length - 1} c={c} s={s} />
+              ))}
+            </View>
+          )}
+        </View>
+        {logs && logs.some((l) => l.photos.length) && (
+          <Button kind="secondary" label="Comparar fotos lado a lado" onPress={() => router.push("/body/compare")} />
+        )}
+      </Screen>
   );
 }
+
+function LogRow({ log, last, c, s }: { log: BodyLog; last: boolean; c: Palette; s: Styles }) {
+  const photo = log.photos.find((p) => p.pose === "front") ?? log.photos[0];
+  const details = [
+    examLabel(log.exam, true),
+    log.leanMassKg != null ? `massa magra ${num(log.leanMassKg, 1)} kg` : null,
+    log.photos.length ? `${log.photos.length} ${log.photos.length === 1 ? "foto" : "fotos"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: "/body/[id]", params: { id: log._id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`Registro de ${brDate(log.date)}`}
+      style={({ pressed }) => [s.row, !last && s.rowBorder, pressed && { opacity: 0.6 }]}
+    >
+      {photo ? (
+        <BodyPhoto id={photo.id} style={s.thumb} />
+      ) : (
+        <View style={[s.thumb, { alignItems: "center", justifyContent: "center" }]}>
+          <Text style={{ fontSize: 12, color: c.textSubtle }}>—</Text>
+        </View>
+      )}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={s.rowTitle}>{logTitle(log)}</Text>
+        <Text style={s.rowInfo}>{details}</Text>
+      </View>
+      <Text style={s.rowDate}>{brDate(log.date)}</Text>
+    </Pressable>
+  );
+}
+
+type Styles = ReturnType<typeof styles>;
+const styles = (c: Palette) =>
+  StyleSheet.create({
+    addBtn: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.primary, justifyContent: "center" },
+    addText: { color: c.onPrimary, fontSize: 14, fontWeight: "600" },
+    periods: { flexDirection: "row", gap: 6 },
+    period: { flex: 1, minHeight: 36, borderRadius: 18, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", backgroundColor: c.surface },
+    periodText: { fontSize: 12, color: c.textMuted },
+    big: { fontSize: 28, fontWeight: "700", color: c.text },
+    muted: { fontSize: 13, lineHeight: 19, color: c.textMuted },
+    caption: { fontSize: 12, color: c.textMuted },
+    list: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14 },
+    row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, minHeight: 64 },
+    rowBorder: { borderBottomWidth: 1, borderBottomColor: c.surfaceAlt },
+    thumb: { width: 44, height: 44, borderRadius: 8, backgroundColor: c.surfaceAlt },
+    rowTitle: { fontSize: 15, fontWeight: "600", color: c.text },
+    rowInfo: { fontSize: 12, color: c.textMuted },
+    rowDate: { fontSize: 12, color: c.textMuted },
+  });

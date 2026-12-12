@@ -1097,18 +1097,18 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const { token } = await login("google-fotos", "fotos@example.com");
     const other = await login("google-fotos-2", "fotos2@example.com");
     const jpeg = (fill: number, size = 2000) => {
-      const b = new Uint8Array(size).fill(fill);
+      const b = new Uint8Array(new ArrayBuffer(size)).fill(fill);
       b.set([0xff, 0xd8, 0xff, 0xe0]);
       return b;
     };
-    const upload = (bytes: Uint8Array, t: string | undefined = token, type = "image/jpeg") => {
+    const upload = (bytes: Uint8Array<ArrayBuffer>, t: string | undefined = token, type = "image/jpeg") => {
       const form = new FormData();
       form.append("file", new Blob([bytes], { type }), "foto.jpg");
       return routes.bodyPhotos.POST(
         new Request("http://test/api", { method: "POST", headers: t ? { authorization: `Bearer ${t}` } : {}, body: form }),
       );
     };
-    const sendPhoto = async (bytes: Uint8Array) => {
+    const sendPhoto = async (bytes: Uint8Array<ArrayBuffer>) => {
       const r = await upload(bytes);
       assert.equal(r.status, 201, await r.clone().text());
       return ((await r.json()) as { photo: { _id: string } }).photo._id;
