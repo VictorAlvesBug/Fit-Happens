@@ -42,6 +42,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     bodyRestore: typeof import("./app/api/body/restore/route.ts");
     bodyPhotos: typeof import("./app/api/body/photos/route.ts");
     bodyPhoto: typeof import("./app/api/body/photos/[id]/route.ts");
+    dataImport: typeof import("./app/api/data/import/route.ts");
+    dataExport: typeof import("./app/api/data/export/route.ts");
   };
   let db: typeof import("./lib/mongodb.ts");
 
@@ -79,6 +81,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       bodyRestore: await import("./app/api/body/restore/route.ts"),
       bodyPhotos: await import("./app/api/body/photos/route.ts"),
       bodyPhoto: await import("./app/api/body/photos/[id]/route.ts"),
+      dataImport: await import("./app/api/data/import/route.ts"),
+      dataExport: await import("./app/api/data/export/route.ts"),
     };
     await db.ensureIndexes(await db.getDb());
   });
@@ -1164,5 +1168,284 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const orphan = await sendPhoto(jpeg(9));
     await body.purgeExpired(database, owner, Date.now() + body.ORPHAN_PHOTO_MS + 1000);
     assert.equal((await readPhoto(orphan, token)).status, 404);
+  });
+
+  // ----- Entrega 9: importar/exportar CSV e excluir conta -----
+
+  type ImportPreviewBody = {
+    counts: { ok: number; warning: number; error: number };
+    rows: { line: number; status: string; label: string; messages: string[] }[];
+    decisions: { id: string; title: string; options: { value: string; label: string }[]; default: string; lines: number[] }[];
+    ignoredColumns: string[];
+    summary: string;
+    importable: number;
+    errorCsv: string | null;
+  };
+  type ImportBody = {
+    preview: ImportPreviewBody;
+    result?: { imported: number; summary: string; created: Record<string, number> };
+    error?: string;
+  };
+  const runImport = async (token: string, body: object) => {
+    const res = await routes.dataImport.POST(json(body, token));
+    return { status: res.status, body: (await res.json()) as ImportBody };
+  };
+  const rowAt = (p: ImportPreviewBody, line: number) => {
+    const row = p.rows.find((r) => r.line === line);
+    assert.ok(row, `linha ${line} não está na prévia`);
+    return row;
+  };
+
+  test("importar alimentos: prévia com avisos e erros, BOM, colunas extras e confirmação", async () => {
+    const { token, user } = await login("google-csv", "csv@example.com");
+    const foods = db.collections(await db.getDb()).foods;
+    const csv =
+      "﻿nome;marca;codigo_barras;kcal;carb;gord;prot;fibra;acucar;gord_sat;sodio_mg;porcoes;potassio_mg;coluna_estranha\r\n" +
+      "Pão de queijo;;;330;38;16;7,5;1,2;0,8;6;450;unidade=25|porção=100;120;x\r\n" +
+      "\r\n" +
+      '"Iogurte; natural";Marca X;7891234567895;61;4.7;3,2;3,5;;;;;pote=170;;\r\n' +
+      "Errado;;;abc;1;1;1;;;;;;;\r\n" +
+      "Sem kcal;;;;1;1;1;;;;;;;\r\n" +
+      "Calorias estranhas;;;900;10;1;1;;;;;;;\r\n" +
+      "Porção ruim;;;100;10;1;1;;;;;pote;;\r\n";
+
+    const dry = await runImport(token, { kind: "foods", csv, dryRun: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    const p = dry.body.preview;
+    assert.deepEqual(p.counts, { ok: 2, warning: 1, error: 3 });
+    assert.deepEqual(p.ignoredColumns, ["coluna_estranha"]);
+    assert.equal(p.importable, 3);
+    assert.match(p.summary, /3 alimentos seus/);
+    // A linha 3 (em branco) conta na numeração.
+    assert.match(rowAt(p, 5).messages.join(" "), /Valor inválido em kcal/);
+    assert.match(rowAt(p, 6).messages.join(" "), /Sem kcal/);
+    assert.equal(rowAt(p, 7).status, "warning");
+    assert.match(rowAt(p, 7).messages.join(" "), /calorias não batem/);
+    assert.match(rowAt(p, 8).messages.join(" "), /Porção inválida/);
+    // CSV de erros: as colunas originais e a coluna "erro".
+    assert.ok(p.errorCsv);
+    const errorLines = p.errorCsv.replace("﻿", "").trim().split("\r\n");
+    assert.equal(errorLines.length, 4);
+    assert.ok(errorLines[0]!.endsWith(";erro"));
+    assert.ok(errorLines[1]!.startsWith("Errado;"));
+    assert.equal(await foods.countDocuments({ ownerId: user._id }), 0); // a prévia não grava nada
+
+    const done = await runImport(token, { kind: "foods", csv, dryRun: false });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal(done.body.result!.created.foods, 3);
+    const mine = await foods.find({ ownerId: user._id }).toArray();
+    assert.equal(mine.length, 3);
+    const pao = mine.find((f) => f.name === "Pão de queijo")!;
+    assert.equal(pao.per100g.protein, 7.5);
+    assert.equal(pao.per100g.fiber, 1.2);
+    assert.equal(pao.per100g.potassiumMg, 120);
+    assert.deepEqual(pao.servings, [
+      { name: "unidade", grams: 25 },
+      { name: "porção", grams: 100 },
+    ]);
+    const iogurte = mine.find((f) => f.name === "Iogurte; natural")!;
+    assert.equal(iogurte.brand, "Marca X");
+    assert.equal(iogurte.barcode, "7891234567895");
+    assert.equal(iogurte.per100g.carbsTotal, 4.7); // ponto decimal também vale
+    assert.equal(iogurte.per100g.fiber, null);
+    assert.equal(iogurte.visibility, "private");
+
+    // Importar de novo avisa que já existe (mas deixa importar).
+    assert.equal((await runImport(token, { kind: "foods", csv, dryRun: true })).body.preview.counts.warning, 3);
+
+    // Arquivo errado, vazio, tipo inválido, sem login e nada para importar.
+    const wrong = await runImport(token, { kind: "foods", csv: "data;refeicao;alimento\n10/12/2026;Almoço;Arroz\n", dryRun: true });
+    assert.equal(wrong.status, 400);
+    assert.match(wrong.body.error!, /não parece ser de alimentos/);
+    assert.equal((await runImport(token, { kind: "foods", csv: "nome;kcal;carb;gord;prot\n", dryRun: true })).status, 400);
+    assert.equal((await runImport(token, { kind: "x", csv, dryRun: true })).status, 400);
+    assert.equal((await routes.dataImport.POST(json({ kind: "foods", csv, dryRun: true }))).status, 401);
+    assert.equal((await runImport(token, { kind: "foods", csv: "nome;kcal;carb;gord;prot\nX;abc;1;1;1\n", dryRun: false })).status, 400);
+  });
+
+  test("importar receitas: ingredientes por nome, código de barras, porção e receita do arquivo; erro tira a receita", async () => {
+    const { token, user } = await login("google-csv", "csv@example.com");
+    const csv = [
+      "receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade",
+      "Arroz com feijão;4;800;Arroz, tipo 1, cozido;300;g", // 2: TACO
+      "Arroz com feijão;;;feijao, carioca, cozido;200;g", // 3: sem acento
+      "Lanche;2;;Pão de queijo;2;unidades", // 4: alimento meu, porção no plural
+      "Lanche;;;Arroz com feijão;1;porção", // 5: receita do mesmo arquivo (800 g / 4)
+      "Lanche;;;7891234567895;100;g", // 6: código de barras
+      "Ruim;1;;Coisa que não existe;100;g", // 7: erro
+      "Ruim;1;;Arroz, tipo 1, cozido;50;g", // 8: fica de fora junto
+      "Depende;1;;Ruim;1;porção", // 9: usa uma receita com erro
+      "Unidade;1;;Arroz, tipo 1, cozido;2;xícara", // 10: unidade que não existe
+    ].join("\n");
+    const dry = await runImport(token, { kind: "recipes", csv, dryRun: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    const p = dry.body.preview;
+    assert.deepEqual(p.counts, { ok: 5, warning: 0, error: 4 }, JSON.stringify(p.rows));
+    assert.match(rowAt(p, 7).messages.join(" "), /Ingrediente não encontrado/);
+    assert.match(rowAt(p, 8).messages.join(" "), /fica de fora por causa da linha 7/);
+    assert.match(rowAt(p, 9).messages.join(" "), /Usa a receita "Ruim"/);
+    assert.match(rowAt(p, 10).messages.join(" "), /Unidade "xícara"/);
+    assert.match(p.summary, /2 receitas/);
+
+    const done = await runImport(token, { kind: "recipes", csv, dryRun: false });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal(done.body.result!.created.recipes, 2);
+    const res = await routes.recipes.GET(get(token, "http://test/api/recipes"));
+    const { recipes } = (await res.json()) as { recipes: { _id: string; name: string; servings: number; totalWeightG: number; cookedWeightG?: number; ingredients: { type: string; refId: string; grams: number; serving?: { name: string; quantity: number } }[] }[] };
+    const arroz = recipes.find((r) => r.name === "Arroz com feijão")!;
+    assert.equal(arroz.servings, 4);
+    assert.equal(arroz.cookedWeightG, 800);
+    assert.deepEqual(arroz.ingredients.map((i) => [i.type, i.grams]), [["food", 300], ["food", 200]]);
+    assert.equal(arroz.ingredients[0]!.refId, "taco:3");
+    const lanche = recipes.find((r) => r.name === "Lanche")!;
+    const iogurte = await db.collections(await db.getDb()).foods.findOne({ ownerId: user._id, barcode: "7891234567895" });
+    assert.deepEqual(
+      lanche.ingredients.map((i) => [i.type, i.grams, i.serving?.name ?? null]),
+      [["food", 50, "unidade"], ["recipe", 200, "porção"], ["food", 100, null]],
+    );
+    assert.equal(lanche.ingredients[1]!.refId, arroz._id);
+    assert.equal(lanche.ingredients[2]!.refId, iogurte!._id);
+    assert.equal(recipes.some((r) => r.name === "Ruim" || r.name === "Depende"), false);
+  });
+
+  test("importar lançamentos: uma adição rápida por refeição, lista na nota do dia e refeição que não existe", async () => {
+    const { token } = await login("google-csv-lanc", "lanc@example.com");
+    // Um lançamento que já existia no almoço do dia 03/11.
+    await routes.diary.POST(json({ date: "2026-11-03", mealSlotId: "almoco", type: "quick", carbs: 10, fat: 0, protein: 0 }, token));
+    await routes.note.PUT(json({ date: "2026-11-03", text: "Dia corrido." }, token, "PUT"));
+    const csv = [
+      "data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot",
+      "03/11/2026;Almoço;Arroz, tipo 1, cozido;150;g;192;42,2;0,3;3,8", // 2
+      "03/11/2026;almoco;Ovo frito;1;unidade;120;0,6;9,3;8,2", // 3: mesmo almoço (sem acento)
+      "03/11/2026;Ceia;Cerveja;350;ml;147;;;", // 4: só calorias e refeição nova
+      "04/11/2026;Café da manhã;Pão;2;fatias;;30;2;5", // 5: sem kcal
+      "31/02/2026;Almoço;Data errada;1;g;1;1;1;1", // 6: erro
+      "04/11/2026;Ceia;Chá;1;xícara;0;0;0;0", // 7
+    ].join("\n");
+
+    const dry = await runImport(token, { kind: "entries", csv, dryRun: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    const p = dry.body.preview;
+    assert.equal(p.counts.error, 1);
+    assert.match(rowAt(p, 6).messages.join(" "), /Data inválida: 31\/02\/2026/);
+    assert.match(rowAt(p, 2).messages.join(" "), /já tem 1 item no Almoço/);
+    assert.match(rowAt(p, 4).messages.join(" "), /Sem macros, só calorias/);
+    assert.match(rowAt(p, 4).messages.join(" "), /Ceia" não existe/);
+    assert.equal(p.decisions.length, 1);
+    const decision = p.decisions[0]!;
+    assert.equal(decision.title, 'Refeição "Ceia" não existe');
+    assert.equal(decision.default, "create");
+    assert.deepEqual(decision.lines, [4, 7]);
+    assert.ok(decision.options.some((o) => o.value === "lanche" && o.label === "Usar Lanche"));
+    // Almoço de 03/11 e café de 04/11 têm macros; as duas ceias só têm calorias (ou zero).
+    assert.match(p.summary, /2 adições rápidas .* nota de 2 dias/);
+
+    // Usar o Lanche no lugar da Ceia.
+    const done = await runImport(token, { kind: "entries", csv, dryRun: false, choices: { [decision.id]: "lanche" } });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.deepEqual(done.body.result!.created, { entries: 2, notes: 2, meals: 0 });
+    const day = async (date: string) =>
+      (await (await routes.diary.GET(get(token, `http://test/api/diary?date=${date}`))).json()) as {
+        entries: { type: string; mealSlotId: string; snapshot: { name: string; per100g: { kcal: number; carbsTotal: number; fat: number; protein: number } } }[];
+        note: string;
+      };
+    const d3 = await day("2026-11-03");
+    assert.equal(d3.entries.length, 2); // o que já existia + a adição rápida do almoço
+    const quick = d3.entries.find((e) => e.snapshot.name.startsWith("Importado"))!;
+    assert.equal(quick.type, "quick");
+    assert.equal(quick.mealSlotId, "almoco");
+    assert.equal(quick.snapshot.name, "Importado · 2 itens");
+    assert.equal(quick.snapshot.per100g.carbsTotal, 42.8);
+    assert.equal(quick.snapshot.per100g.fat, 9.6);
+    assert.equal(quick.snapshot.per100g.protein, 12);
+    assert.equal(quick.snapshot.per100g.kcal, Math.round((4 * 42.8 + 9 * 9.6 + 4 * 12) * 10) / 10); // como na adição rápida
+    assert.ok(d3.note.startsWith("Dia corrido.\n\nAlmoço (importado)\n- Arroz, tipo 1, cozido · 150 g · 192 kcal · C 42,2 · G 0,3 · P 3,8"), d3.note);
+    assert.ok(d3.note.includes("Lanche (importado)\n- Cerveja · 350 ml · 147 kcal"), d3.note);
+    const d4 = await day("2026-11-04");
+    assert.equal(d4.entries.length, 1);
+    assert.equal(d4.entries[0]!.mealSlotId, "cafe");
+    assert.ok(d4.note.includes("- Pão · 2 fatias · 158 kcal · C 30 · G 2 · P 5"), d4.note); // kcal calculada pelos macros
+
+    // Importar de novo avisa que a lista já está na nota.
+    const again = await runImport(token, { kind: "entries", csv, dryRun: true, choices: { [decision.id]: "lanche" } });
+    assert.match(rowAt(again.body.preview, 2).messages.join(" "), /já tem esta lista/);
+
+    // Criar a refeição que não existe.
+    const ceia = "data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot\n05/11/2026;Ceia;Leite;200;ml;120;10;6;6\n";
+    const created = await runImport(token, { kind: "entries", csv: ceia, dryRun: false });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    assert.equal(created.body.result!.created.meals, 1);
+    const me = (await (await routes.me.GET(get(token))).json()) as { user: { settings: { mealSlots: { id: string; name: string }[] } } };
+    const slot = me.user.settings.mealSlots.find((s) => s.name === "Ceia")!;
+    assert.ok(slot);
+    assert.equal((await day("2026-11-05")).entries[0]!.mealSlotId, slot.id);
+  });
+
+  test("exportar tudo: três CSV no formato da importação, lançamentos um por linha", async () => {
+    const { token } = await login("google-csv", "csv@example.com");
+    await routes.diary.POST(json({ date: "2026-11-10", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 150 }, token));
+    assert.equal((await routes.dataExport.GET(get())).status, 401);
+    const res = await routes.dataExport.GET(get(token));
+    assert.equal(res.status, 200);
+    const { files } = (await res.json()) as { files: { kind: string; filename: string; rows: number; csv: string }[] };
+    assert.deepEqual(files.map((f) => f.filename), ["alimentos.csv", "receitas.csv", "lancamentos.csv"]);
+    const [foodsFile, recipesFile, entriesFile] = files as [(typeof files)[0], (typeof files)[0], (typeof files)[0]];
+    assert.equal(foodsFile.rows, 3);
+    assert.ok(foodsFile.csv.startsWith("﻿nome;marca;codigo_barras;kcal;carb;gord;prot;fibra;acucar;gord_sat;sodio_mg;porcoes;gord_mono"));
+    assert.ok(foodsFile.csv.includes("Pão de queijo;;;330;38;16;7,5;1,2;0,8;6;450;unidade=25|porção=100;;;;;120;"), foodsFile.csv);
+    assert.ok(recipesFile.csv.includes("Lanche;2;;Pão de queijo;2;unidade"), recipesFile.csv);
+    assert.ok(recipesFile.csv.includes("Lanche;2;;Arroz com feijão;1;porção"), recipesFile.csv);
+    assert.ok(entriesFile.csv.includes("10/11/2026;Almoço;Arroz, tipo 1, cozido;150;g;192;"), entriesFile.csv);
+
+    // Os arquivos exportados voltam pela importação (outro usuário).
+    const other = await login("google-csv-volta", "volta@example.com");
+    for (const f of files) {
+      const kind = f.kind;
+      const back = await runImport(other.token, { kind, csv: f.csv, dryRun: true });
+      assert.equal(back.status, 200, `${kind}: ${JSON.stringify(back.body)}`);
+      if (kind === "foods") {
+        assert.equal(back.body.preview.counts.error, 0, JSON.stringify(back.body.preview.rows));
+        await runImport(other.token, { kind, csv: f.csv, dryRun: false });
+      }
+    }
+    const recipesBack = await runImport(other.token, { kind: "recipes", csv: recipesFile.csv, dryRun: true });
+    assert.equal(recipesBack.body.preview.counts.error, 0, JSON.stringify(recipesBack.body.preview.rows));
+  });
+
+  test("excluir conta: exige EXCLUIR e apaga todos os dados do usuário, sem tocar nos outros", async () => {
+    const { token, user } = await login("google-excluir", "excluir@example.com");
+    const keep = await login("google-fica", "fica@example.com");
+    const d = await db.getDb();
+    const c = db.collections(d);
+    await runImport(token, { kind: "foods", csv: "nome;kcal;carb;gord;prot\nMeu;100;10;5;5\n", dryRun: false });
+    await runImport(keep.token, { kind: "foods", csv: "nome;kcal;carb;gord;prot\nDo outro;100;10;5;5\n", dryRun: false });
+    await routes.diary.POST(json({ date: "2026-11-10", mealSlotId: "almoco", type: "quick", carbs: 10, fat: 0, protein: 0 }, token));
+    await routes.note.PUT(json({ date: "2026-11-10", text: "nota" }, token, "PUT"));
+    await c.bodyLogs.insertOne({ _id: `${user._id}:2026-11-10`, ownerId: user._id, date: "2026-11-10", weightKg: 80 } as never);
+    // Foto do Corpo (apagada pelo deleteAllBodyData) e uma coleção qualquer com ownerId.
+    await c.bodyPhotos.insertOne({ _id: `${user._id}-foto`, ownerId: user._id, logId: null, storage: "mongo", key: `body/${user._id}/foto`, contentType: "image/jpeg", size: 1 } as never);
+    await d.collection("algoNovo").insertOne({ ownerId: user._id } as never);
+
+    assert.equal((await routes.me.DELETE(json({ confirm: "excluir não" }, token, "DELETE"))).status, 400);
+    assert.equal((await routes.me.DELETE(json({}, token, "DELETE"))).status, 400);
+    assert.equal((await routes.me.DELETE(json({ confirm: "EXCLUIR" }, undefined, "DELETE"))).status, 401);
+    assert.equal(await c.users.countDocuments({ _id: user._id }), 1);
+
+    const res = await routes.me.DELETE(json({ confirm: "EXCLUIR" }, token, "DELETE"));
+    assert.equal(res.status, 200, await res.clone().text());
+    const { deleted } = (await res.json()) as { deleted: Record<string, number> };
+    assert.equal(deleted.foods, 1);
+    assert.equal(deleted.diaryEntries, 1);
+    assert.equal(deleted.dayNotes, 1);
+    assert.equal(deleted.algoNovo, 1);
+    assert.equal(await c.users.countDocuments({ _id: user._id }), 0);
+    for (const name of ["foods", "recipes", "diaryEntries", "deletedEntries", "deletedItems", "dayNotes", "bodyLogs", "bodyPhotos", "algoNovo"]) {
+      assert.equal(await d.collection(name).countDocuments({ ownerId: user._id }), 0, name);
+    }
+    // O outro usuário e os alimentos do sistema continuam.
+    assert.equal(await c.foods.countDocuments({ ownerId: keep.user._id }), 1);
+    assert.ok(await c.foods.findOne({ _id: "taco:3" }));
+    assert.equal((await routes.me.GET(get(token))).status, 401);
+    assert.equal((await routes.me.DELETE(json({ confirm: "EXCLUIR" }, token, "DELETE"))).status, 404);
   });
 });

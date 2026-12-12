@@ -323,3 +323,18 @@ export const bodyLogInput = z
   });
 
 export const bodyRestore = z.object({ id }).strict();
+
+// ----- Importar e exportar dados (CSV) e excluir conta -----
+
+/** POST /api/data/import: o CSV vai como texto (até ~4 MB, abaixo do limite da Vercel). */
+export const dataImport = z
+  .object({
+    kind: z.enum(["foods", "recipes", "entries"]),
+    csv: z.string().min(1, "O arquivo está vazio.").max(4_000_000, "Arquivo grande demais (máximo de 4 MB). Divida em arquivos menores."),
+    dryRun: z.boolean().default(true),
+    choices: z.record(z.string().max(200), z.string().max(100)).default({}),
+  })
+  .strict();
+
+/** DELETE /api/me: exige digitar EXCLUIR. */
+export const accountDelete = z.object({ confirm: z.string() }).strict();

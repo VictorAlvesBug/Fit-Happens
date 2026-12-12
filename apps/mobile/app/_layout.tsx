@@ -79,6 +79,7 @@ function Routes() {
           <Stack.Screen name="body/new" options={{ headerShown: false }} />
           <Stack.Screen name="body/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="body/compare" options={{ headerShown: false }} />
+          <Stack.Screen name="importar" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

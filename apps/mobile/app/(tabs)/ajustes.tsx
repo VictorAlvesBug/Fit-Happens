@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { fmt } from "@/format";
+import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { useUpdateSettings } from "@/settings";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
@@ -14,6 +15,8 @@ export default function AjustesScreen() {
   const c = usePalette();
   const { user, signOut } = useAuth();
   const [themeOpen, setThemeOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const settings = user!.settings;
 
   return (
@@ -70,14 +73,16 @@ export default function AjustesScreen() {
       <View>
         <SectionLabel>Dados</SectionLabel>
         <ListGroup>
-          <ListRow label="Importar dados (CSV)" hint="Chega na entrega 9" disabled />
-          <ListRow label="Exportar meus dados (CSV)" hint="Chega na entrega 9" disabled last />
+          <ListRow label="Importar dados (CSV)" onPress={() => setImportOpen(true)} />
+          <ListRow label="Exportar meus dados (CSV)" onPress={() => setExportOpen(true)} last />
         </ListGroup>
       </View>
 
       <Button label="Sair" kind="danger" onPress={signOut} />
 
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
+      <ImportSheet visible={importOpen} onClose={() => setImportOpen(false)} />
+      <ExportSheet visible={exportOpen} onClose={() => setExportOpen(false)} />
     </Screen>
   );
 }

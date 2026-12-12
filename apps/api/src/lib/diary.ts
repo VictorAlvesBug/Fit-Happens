@@ -47,7 +47,7 @@ export interface NewQuickEntry {
 export type NewEntry = NewFoodEntry | NewQuickEntry;
 
 /** Snapshot e campos fixos de uma adição rápida (grams = 100, per100g = totais). */
-function quickFields(name: string | undefined, macros: QuickMacros) {
+export function quickFields(name: string | undefined, macros: QuickMacros) {
   return {
     type: "quick" as const,
     refId: "quick",
@@ -267,7 +267,7 @@ export async function copyMeals(
   return copies;
 }
 
-const noteId = (userId: string, date: string) => `${userId}:${date}`;
+export const noteId = (userId: string, date: string) => `${userId}:${date}`;
 
 export async function getNote(db: Db, userId: string, date: string): Promise<DayNote | null> {
   return collections(db).dayNotes.findOne({ _id: noteId(userId, date), ownerId: userId });

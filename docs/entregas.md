@@ -51,3 +51,14 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
 - **Fotos:** frente, lado e costas, da câmera ou da galeria, reduzidas no app (lado maior 1600 px, JPEG) e enviadas na hora. Ficam no Vercel Blob com acesso privado; o app só as vê pela API (GET /api/body/photos/:id), que confere o dono. Sem `BLOB_READ_WRITE_TOKEN` (CI, testes), ficam numa coleção do MongoDB. Máximo de 4 MB por foto (limite da Vercel é 4,5 MB por requisição).
 - **Excluir** não pede confirmação; "Desfazer" vale por 10 minutos. Depois disso o registro e as fotos são apagados de vez. Fotos enviadas e nunca salvas num registro são apagadas depois de 1 dia.
 - **Gráfico:** um ponto por registro, na data real; dias sem registro não têm ponto. Peso, BF ou massa magra; 3 meses, 6 meses, 1 ano ou Tudo.
+
+## Entrega 9: importar/exportar CSV e excluir conta
+
+Formato dos arquivos (genérico, para quem vem de qualquer app; definido em `packages/shared/src/csv.ts`):
+
+- UTF-8 (com ou sem BOM), separador `;`, vírgula decimal (ponto também é aceito), datas dd/MM/aaaa.
+- `alimentos.csv`: `nome;marca;codigo_barras;kcal;carb;gord;prot;fibra;acucar;gord_sat;sodio_mg;porcoes`, valores por 100 g, porções como `colher de sopa=15|pote=500`. Colunas extras opcionais: `gord_mono;gord_poli;gord_trans;colesterol_mg;potassio_mg;calcio_mg;ferro_mg;acucar_adic`. Viram alimentos próprios do usuário.
+- `receitas.csv`: uma linha por ingrediente, `receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade`. O ingrediente é achado pelo nome exato (sem diferenciar acentos e maiúsculas) entre os alimentos do usuário, as receitas do mesmo arquivo, as receitas do usuário e a TACO, ou pelo código de barras. Unidade `g` (ou `kg`, `ml` = g) ou o nome de uma porção do alimento (`porção` para receitas). Uma linha com erro tira a receita inteira (e as que usam ela).
+- `lancamentos.csv`: `data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot`. Cada refeição de cada dia vira **uma adição rápida** ("Importado · N itens") com C, G e P somados (calorias calculadas como na adição rápida), e a lista dos alimentos (peso, calorias e macros) é acrescentada à nota do dia. Linhas só com calorias entram só na nota. Refeição que não existe: a conferência pergunta se cria ou usa outra.
+
+Importar: a API faz a prévia (`dryRun`) com linhas prontas, com aviso e com erro e as decisões; linhas com erro ficam de fora e podem ser baixadas num CSV com a coluna `erro`. Exportar tudo gera os três arquivos no mesmo formato (no export os lançamentos saem um por linha, com kcal e macros calculados). Excluir conta pede para digitar EXCLUIR e apaga, de toda coleção, os documentos com `ownerId` do usuário, e o próprio usuário.
