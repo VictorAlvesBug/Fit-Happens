@@ -28,7 +28,7 @@ export default function EntryScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
-  const { findEntry, update, copy, setSelection, entriesByDate } = useDiary();
+  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, saveLaunchedRecipe } = useDiary();
   const toast = useToast();
   const deleteWithUndo = useDeleteWithUndo();
   // Guarda o item da abertura: depois de excluir, a tela ainda mostra o nome enquanto fecha.
@@ -108,6 +108,8 @@ export default function EntryScreen() {
   const invalid = isQuick ? !quick : !value;
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
   const compositionChanged = !!composition?.dirty;
+  const recipeOutdated = isRecipe && entry.recipeStatus === "outdated";
+  const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
   const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
 
   const run = async (action: () => Promise<unknown>, close = true) => {
@@ -191,7 +193,7 @@ export default function EntryScreen() {
       onPress: () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" }),
     },
     isRecipe
-      ? { icon: "note", label: "Editar receita", hint: "Abre a receita salva", onPress: () => openItem("/recipe/[id]", { id: entry.refId }) }
+      ? { icon: "note", label: "Editar receita", hint: "Abre a receita salva, como está hoje", onPress: () => openItem("/recipe/[id]", { id: entry.refId }) }
       : mine
         ? { icon: "note", label: "Editar alimento", hint: "Abre o cadastro deste alimento", onPress: () => openItem("/food/[id]", { id: entry.refId }) }
         : {
@@ -210,7 +212,21 @@ export default function EntryScreen() {
         void run(() => deleteWithUndo([entry]));
       },
     },
-  ] as Action[]).filter((a) => !(isQuick && (a.label === "Informações nutricionais" || a.label === "Criar cópia")));
+  ] as Action[]).filter(
+    (a) =>
+      !(isQuick && (a.label === "Informações nutricionais" || a.label === "Criar cópia")) &&
+      // Receita original excluída: não há o que abrir.
+      !(recipeDeleted && (a.label === "Informações nutricionais" || a.label === "Editar receita")),
+  );
+
+  /** "Salvar versão lançada": vira uma receita nova (ex.: "Feijoada (21/12)") e abre para renomear. */
+  const saveLaunched = () =>
+    run(async () => {
+      const [, m, d] = entry.date.split("-");
+      const recipe = await saveLaunchedRecipe(entry._id, `${entry.snapshot.name} (${d}/${m})`);
+      toast({ message: "Versão lançada salva em Minhas Receitas" });
+      openItem("/recipe/[id]", { id: recipe._id });
+    }, false);
 
   return (
     <View style={s.backdrop}>
@@ -233,6 +249,33 @@ export default function EntryScreen() {
                 <Icon name="more" size={24} color={c.text} />
               </Pressable>
             </View>
+
+            {(recipeOutdated || recipeDeleted) && (
+              <View style={s.outdated}>
+                <Text style={s.outdatedTitle}>{recipeDeleted ? "Receita original excluída" : "Receita alterada depois deste lançamento"}</Text>
+                <Text style={s.outdatedText}>
+                  {recipeDeleted
+                    ? "Este lançamento guarda a composição da época. Você pode salvá-la como uma receita nova."
+                    : "Os valores aqui são os da época do lançamento, não os da receita atual."}
+                </Text>
+                <View style={s.outdatedActions}>
+                  {recipeOutdated && (
+                    <Chip
+                      label="Atualizar lançamento"
+                      selected
+                      onPress={() =>
+                        void run(async () => {
+                          await refreshRecipe(entry._id);
+                          toast({ message: "Lançamento atualizado com a receita atual" });
+                        })
+                      }
+                    />
+                  )}
+                  {recipeOutdated && <Chip label="Ver receita original" onPress={() => openItem("/recipe/[id]", { id: entry.refId })} />}
+                  <Chip label="Salvar versão lançada" onPress={() => void saveLaunched()} />
+                </View>
+              </View>
+            )}
 
             {isRecipe && composition && (
               <Segmented
@@ -353,6 +396,10 @@ const styles = (c: Palette) =>
     label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
     placeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
+    outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
+    outdatedTitle: { color: c.warning, fontSize: 14, fontWeight: "700" },
+    outdatedText: { color: c.text, fontSize: 13, lineHeight: 19 },
+    outdatedActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
     error: { color: c.negative, textAlign: "center" },
     action: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingVertical: 6 },
     actionLabel: { color: c.text, fontSize: 15, fontWeight: "600" },

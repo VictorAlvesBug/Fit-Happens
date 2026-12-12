@@ -261,6 +261,11 @@ export interface DiaryEntry {
   snapshot: { name: string; per100g: Nutrients; recipe?: RecipeSnapshot };
   /** Só na adição rápida: macros digitados (inclui o álcool, que não está em Nutrients). */
   quick?: QuickMacros;
+  /**
+   * Só nas respostas da API, para receitas: "outdated" quando a receita original
+   * mudou de valores depois do lançamento; "deleted" quando foi excluída.
+   */
+  recipeStatus?: "outdated" | "deleted";
   createdAt: string;
 }
 
@@ -275,6 +280,14 @@ export interface RecipeSnapshot {
   servingGrams: number;
   ingredients: ResolvedIngredient[];
   customized?: boolean;
+  /** Descritivo da receita (acompanha a receita original). */
+  description?: string;
+  /**
+   * Impressão digital dos valores da receita original no momento do lançamento
+   * (ingredientes, quantidades, rendimento, peso pronto e nutrientes). Se a
+   * receita original mudar, o lançamento fica "desatualizado".
+   */
+  sourceHash?: string;
 }
 
 export interface BodyLog {
