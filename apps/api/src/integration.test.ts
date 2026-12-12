@@ -703,10 +703,28 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(r.status, 200, await r.clone().text());
     const custom = ((await r.json()) as { entry: REntry }).entry;
     assert.equal(custom.snapshot.recipe!.customized, true);
-    // Escala da receita inteira: 150 g no prato de 250 g → 300 g na receita de 500 g.
-    assert.deepEqual(custom.snapshot.recipe!.ingredients.map((i) => [i.refId, i.grams]), [["taco:3", 300], [azeite._id, 20]]);
+    // O lançamento vira o prato: 160 g crus × (500 g pronta ÷ 400 g crus) = 200 g, 1 porção.
+    assert.deepEqual(custom.snapshot.recipe!.ingredients.map((i) => [i.refId, i.grams]), [["taco:3", 150], [azeite._id, 10]]);
+    assert.equal(custom.grams, 200);
+    assert.deepEqual((custom as REntry & { serving?: unknown }).serving, { name: "porção", quantity: 1 });
+    assert.equal(custom.snapshot.recipe!.totalWeightG, 200);
+    assert.equal(custom.snapshot.recipe!.servingGrams, 200);
     const azeiteKcal = (await (await routes.food.GET(get(token), idParams(azeite._id))).json()) as { food: FoodDoc };
-    close(custom.snapshot.per100g.kcal, (128 * 3 + azeiteKcal.food.per100g.kcal * 0.2) / 5);
+    close(custom.snapshot.per100g.kcal, (128 * 1.5 + azeiteKcal.food.per100g.kcal * 0.1) / 2);
+    // Mudar a quantidade depois mantém a composição ajustada (os ingredientes escalam juntos no app).
+    r = await routes.entry.PATCH(json({ grams: 100, serving: null }, token, "PATCH"), idParams(entry._id));
+    const half = ((await r.json()) as { entry: REntry }).entry;
+    assert.equal(half.grams, 100);
+    close(half.snapshot.per100g.kcal, custom.snapshot.per100g.kcal);
+    // Lançar já com a composição ajustada: o peso também vem do prato.
+    r = await routes.diary.POST(
+      json({ date: "2026-12-20", mealSlotId: "lanche", type: "recipe", refId: recipe._id, grams: 250, ingredients: [{ type: "food", refId: "taco:3", grams: 80 }] }, token),
+    );
+    assert.equal(r.status, 201, await r.clone().text());
+    const launched = ((await r.json()) as { entry: REntry }).entry;
+    assert.equal(launched.grams, 100); // 80 g × 1,25
+    await routes.entry.DELETE(del(token), idParams(launched._id));
+    assert.equal((await routes.entry.PATCH(json({ ingredients: [{ type: "food", refId: "taco:3", grams: 0 }] }, token, "PATCH"), idParams(entry._id))).status, 400);
     // A receita original não muda.
     const again = ((await (await routes.recipe.GET(get(token), idParams(recipe._id))).json()) as { recipe: RecipeDoc }).recipe;
     assert.equal(again.ingredients.length, 2);
