@@ -43,3 +43,11 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
 - **Seleção múltipla:** além de Mover/Copiar, dá para arrastar os selecionados pela alça (setas em cruz) e soltar sobre outra refeição. Na seleção, refeições vazias aparecem compactas ("Arraste itens para cá").
 - **Painel do item:** botão **Detalhes** ao lado do ⋯ (abre o alimento ou a receita; lá dá para editar, se é seu, ou criar uma cópia). Saíram do ⋯: Selecionar vários (segurar o item já entra na seleção), Informações nutricionais, Editar e Criar cópia.
 - **Receita:** mostra os nutrientes (por 100 g e por porção), como os alimentos.
+
+## Entrega 7: Corpo
+
+- **Um registro por dia** (peso obrigatório). Tipos: "Apenas peso" (padrão), "Bioimpedância" (BF, massa magra, massa muscular, gordura visceral 1–59, massa gorda, água) e "Densitometria (DEXA)" (BF, massa magra, massa gorda, massa óssea, gordura visceral em gramas).
+- **Peso:** roleta vertical (quilos e décimos) que abre no último peso; "Digitar" troca por um campo.
+- **Fotos:** frente, lado e costas, da câmera ou da galeria, reduzidas no app (lado maior 1600 px, JPEG) e enviadas na hora. Ficam no Vercel Blob com acesso privado; o app só as vê pela API (GET /api/body/photos/:id), que confere o dono. Sem `BLOB_READ_WRITE_TOKEN` (CI, testes), ficam numa coleção do MongoDB. Máximo de 4 MB por foto (limite da Vercel é 4,5 MB por requisição).
+- **Excluir** não pede confirmação; "Desfazer" vale por 10 minutos. Depois disso o registro e as fotos são apagados de vez. Fotos enviadas e nunca salvas num registro são apagadas depois de 1 dia.
+- **Gráfico:** um ponto por registro, na data real; dias sem registro não têm ponto. Peso, BF ou massa magra; 3 meses, 6 meses, 1 ano ou Tudo.
