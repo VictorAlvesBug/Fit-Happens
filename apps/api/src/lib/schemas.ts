@@ -189,16 +189,17 @@ export const nutrients = z
   .strict();
 
 const category = z.enum([
-  "cereais", "leguminosas", "carnes", "ovos", "laticinios", "soja", "nozes",
+  "cereais", "leguminosas", "carnes", "frutos_mar", "ovos", "laticinios", "soja", "nozes",
   "frutas", "hortalicas", "oleos", "doces", "bebidas", "outros",
 ]);
 
 const foodQuality = z
   .object({
     category,
-    protein: z.enum(["complete", "medium", "incomplete"]),
-    carbSpeed: z.enum(["fast", "moderate", "slow"]),
-    fat: z.enum(["good", "mixed", "bad"]),
+    // null = "Não se aplica" (escolhido de propósito).
+    protein: z.enum(["complete", "medium", "incomplete"]).nullable(),
+    carbSpeed: z.enum(["fast", "moderate", "slow"]).nullable(),
+    fat: z.enum(["good", "mixed", "bad"]).nullable(),
   })
   .partial()
   .strict();
