@@ -20,7 +20,7 @@ import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { dayName, fmt, parseQuantity, todayISO } from "@/format";
-import { foodServings, ingredientQty, macroLine, onIngredientPicked } from "@/items";
+import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, onIngredientPicked } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, useToast } from "@/ui";
 
@@ -116,7 +116,7 @@ export default function RecipeScreen() {
       options={{
         title: isNew ? "Nova receita" : "Receita",
         headerRight:
-          !isNew && original ? () => <Button label="Criar cópia" kind="link" onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: "new", copyOf: original._id } })} /> : undefined,
+          !isNew && original ? () => <Button label="Criar cópia" kind="link" onPress={() => router.replace({ pathname: "/recipe/[id]", params: { id: "new", copyOf: original._id } })} /> : undefined,
       }}
     />
   );
@@ -232,6 +232,24 @@ export default function RecipeScreen() {
           )}
           <AlertsLine per100g={totals.per100g} />
           <Text style={[s.small, { color: c.textSubtle }]}>Qualidade estimada: proteína ponderada pela proteína de cada ingrediente.</Text>
+        </FormCard>
+
+        <FormCard>
+          <CardTitle title="Nutrientes" right={<Text style={s.muted}>100 g · 1 porção</Text>} />
+          {NUTRIENT_FIELDS.filter((f) => !f.main).map((f) => {
+            const per100 = totals.per100g[f.key] as number | null | undefined;
+            const perPortion = portion[f.key] as number | null | undefined;
+            const unit = f.unit === "mg" ? "mg" : "g";
+            const show = (v: number | null | undefined) => (v == null ? "—" : `${fmt(v, unit === "mg" ? 0 : 1)} ${unit}`);
+            return (
+              <View key={f.key} style={s.nutrientRow} accessible accessibilityLabel={`${f.label}: ${show(per100)} em 100 g, ${show(perPortion)} por porção`}>
+                <Text style={{ flex: 1, color: c.text, fontSize: 14 }}>{f.label}</Text>
+                <Text style={s.nutrientValue}>{show(per100)}</Text>
+                <Text style={[s.nutrientValue, { fontWeight: "700" }]}>{show(perPortion)}</Text>
+              </View>
+            );
+          })}
+          <Text style={[s.small, { color: c.textSubtle }]}>Soma dos ingredientes que informam cada nutriente; "—" quando nenhum informa.</Text>
         </FormCard>
 
         {!isNew && original && !readOnly && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
@@ -369,5 +387,7 @@ const styles = (c: Palette) =>
     ingName: { color: c.text, fontSize: 14 },
     kcal: { color: c.text, fontWeight: "700" },
     macroBox: { flex: 1, backgroundColor: c.surfaceAlt, borderRadius: 10, padding: 8, gap: 2 },
+    nutrientRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 },
+    nutrientValue: { width: 78, textAlign: "right", color: c.textMuted, fontSize: 14 },
     footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border },
   });
