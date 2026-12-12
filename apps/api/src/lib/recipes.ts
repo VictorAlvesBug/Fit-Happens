@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
 import {
   foodProteinScore,
@@ -162,6 +162,18 @@ export async function updateRecipe(db: Db, userId: string, id: string, patch: Re
     else ($set as Record<string, unknown>)[key] = typeof value === "string" ? value.trim() : value;
   }
   await c.updateOne({ _id: id, ownerId: userId }, Object.keys($unset).length ? { $set, $unset } : { $set });
+  // Nome e descritivo acompanham nos lançamentos; valores não (o lançamento fica "desatualizado").
+  const entrySet: Record<string, string> = {};
+  const entryUnset: Record<string, ""> = {};
+  if (typeof $set.name === "string") entrySet["snapshot.name"] = $set.name;
+  if (typeof $set.description === "string") entrySet["snapshot.recipe.description"] = $set.description;
+  if ("description" in $unset) entryUnset["snapshot.recipe.description"] = "";
+  if (Object.keys(entrySet).length || Object.keys(entryUnset).length) {
+    await collections(db).diaryEntries.updateMany(
+      { ownerId: userId, type: "recipe", refId: id },
+      { ...(Object.keys(entrySet).length ? { $set: entrySet } : {}), ...(Object.keys(entryUnset).length ? { $unset: entryUnset } : {}) },
+    );
+  }
   return getRecipe(db, userId, id);
 }
 
@@ -197,11 +209,112 @@ export async function recipeSnapshot(db: Db, userId: string, recipeId: string): 
     if (e instanceof HttpError && e.status === 404) throw new HttpError(404, "Receita não encontrada");
     throw e;
   });
+  return snapshotOf(r);
+}
+
+function snapshotOf(r: ResolvedRecipe): { name: string; per100g: ResolvedRecipe["per100g"]; recipe: RecipeSnapshot } {
   return {
     name: r.name,
     per100g: r.per100g,
-    recipe: { servings: r.servings, totalWeightG: r.totalWeightG, servingGrams: r.servingGrams, ingredients: r.ingredients },
+    recipe: {
+      servings: r.servings,
+      totalWeightG: r.totalWeightG,
+      servingGrams: r.servingGrams,
+      ingredients: r.ingredients,
+      ...(r.description ? { description: r.description } : {}),
+      sourceHash: recipeHash(r),
+    },
   };
+}
+
+/**
+ * Impressão digital dos valores de uma receita: muda quando ingredientes,
+ * quantidades, rendimento, peso pronto ou os nutrientes (de um alimento ou
+ * receita usado dentro dela) mudam. Nome e descritivo não entram.
+ */
+export function recipeHash(r: { servings: number; totalWeightG: number; ingredients: { type: string; refId: string; grams: number }[]; per100g: object }): string {
+  const round = (n: unknown) => (typeof n === "number" ? Math.round(n * 1000) / 1000 : n);
+  const per100g = Object.fromEntries(
+    Object.entries(r.per100g)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => [k, round(v)]),
+  );
+  const data = {
+    servings: round(r.servings),
+    totalWeightG: round(r.totalWeightG),
+    ingredients: r.ingredients.map((i) => [i.type, i.refId, round(i.grams)]),
+    per100g,
+  };
+  return createHash("sha1").update(JSON.stringify(data)).digest("hex").slice(0, 16);
+}
+
+/**
+ * Marca os lançamentos de receita cuja receita original mudou de valores
+ * ("outdated") ou foi excluída ("deleted"). Não grava nada: é calculado na leitura.
+ */
+export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEntry[]): Promise<DiaryEntry[]> {
+  const recipeEntries = entries.filter((e) => e.type === "recipe" && e.snapshot.recipe);
+  if (!recipeEntries.length) return entries;
+  const graph = await loadGraph(db, userId);
+  const memo = new Map<string, ResolvedRecipe>();
+  const hashes = new Map<string, string | null>();
+  const hashOf = (id: string) => {
+    if (!hashes.has(id)) {
+      const recipe = graph.recipes.get(id);
+      hashes.set(id, recipe ? recipeHash(resolve(graph, recipe, memo)) : null);
+    }
+    return hashes.get(id)!;
+  };
+  return entries.map((e) => {
+    if (e.type !== "recipe" || !e.snapshot.recipe) return e;
+    const current = hashOf(e.refId);
+    if (current === null) return { ...e, recipeStatus: "deleted" };
+    // Lançamentos antigos (sem sourceHash): compara com a composição guardada.
+    const launched = e.snapshot.recipe.sourceHash ?? recipeHash({ ...e.snapshot.recipe, per100g: e.snapshot.per100g });
+    return launched === current ? e : { ...e, recipeStatus: "outdated" };
+  });
+}
+
+/** "Atualizar lançamento": troca a composição pela da receita atual, mantendo os gramas. */
+export async function refreshEntryRecipe(db: Db, userId: string, entryId: string): Promise<DiaryEntry> {
+  const c = collections(db).diaryEntries;
+  const entry = await c.findOne({ _id: entryId, ownerId: userId });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  if (entry.type !== "recipe") throw new HttpError(400, "Só lançamentos de receita podem ser atualizados");
+  const snapshot = await recipeSnapshot(db, userId, entry.refId);
+  return (await c.findOneAndUpdate({ _id: entryId, ownerId: userId }, { $set: { snapshot } }, { returnDocument: "after" }))!;
+}
+
+/**
+ * "Salvar versão lançada": cria uma receita com a composição do lançamento
+ * (sem mexer na original) e liga o lançamento a ela, que deixa de ficar desatualizado.
+ */
+export async function recipeFromEntry(db: Db, userId: string, input: { entryId: string; name: string }): Promise<{ recipe: ResolvedRecipe; entry: DiaryEntry }> {
+  const c = collections(db).diaryEntries;
+  const entry = await c.findOne({ _id: input.entryId, ownerId: userId });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  const snap = entry.snapshot.recipe;
+  if (entry.type !== "recipe" || !snap) throw new HttpError(400, "Só lançamentos de receita viram receita");
+  const kept = snap.ingredients.filter((i) => !i.missing);
+  const ingredients: RecipeIngredient[] = kept.map((i) => ({ type: i.type, refId: i.refId, grams: i.grams, ...(i.serving ? { serving: i.serving } : {}) }));
+  const rawG = ingredients.reduce((t, i) => t + i.grams, 0);
+  const recipe = await createRecipe(db, userId, {
+    name: input.name,
+    servings: snap.servings,
+    ingredients,
+    description: snap.description ?? null,
+    cookedWeightG: Math.abs(snap.totalWeightG - rawG) > 0.5 ? snap.totalWeightG : null,
+  }).catch((e: unknown) => {
+    if (e instanceof HttpError && e.status === 404) throw new HttpError(400, "Algum ingrediente não existe mais como alimento ou receita");
+    throw e;
+  });
+  const snapshot = snapshotOf(recipe);
+  const updated = await c.findOneAndUpdate(
+    { _id: entry._id, ownerId: userId },
+    { $set: { refId: recipe._id, snapshot } },
+    { returnDocument: "after" },
+  );
+  return { recipe, entry: updated! };
 }
 
 /**
