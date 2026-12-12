@@ -1,4 +1,5 @@
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
+import { useAuth } from "@/auth";
 import { Icon, type IconName } from "@/ui";
 import { usePalette } from "@/theme";
 
@@ -13,6 +14,9 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 
 export default function TabsLayout() {
   const c = usePalette();
+  // Usuário novo vê o primeiro acesso antes do app (ausência do campo = já concluído).
+  const needsOnboarding = useAuth().user?.settings.onboardingDone === false;
+  if (needsOnboarding) return <Redirect href="/onboarding" />;
   return (
     <Tabs
       screenOptions={{

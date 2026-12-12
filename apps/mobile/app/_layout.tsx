@@ -72,6 +72,9 @@ function Routes() {
           <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
           <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />
           <Stack.Screen name="pick-ingredient" options={{ title: "Adicionar ingrediente" }} />
+          <Stack.Screen name="metas" options={{ title: "Metas do dia" }} />
+          <Stack.Screen name="refeicoes" options={{ title: "Refeições" }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

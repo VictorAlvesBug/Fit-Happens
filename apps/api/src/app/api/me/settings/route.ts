@@ -1,25 +1,19 @@
 import { requireUser } from "@/lib/auth";
-import { handle, HttpError, readJson } from "@/lib/http";
-import { collections, getDb } from "@/lib/mongodb";
+import { handle, readJson } from "@/lib/http";
+import { getDb } from "@/lib/mongodb";
 import { settingsPatch } from "@/lib/schemas";
+import { updateSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 /**
  * PATCH /api/me/settings: altera só os campos enviados das configurações
- * (tema, idioma, modo de carboidrato, refeições, metas). Devolve o usuário atualizado.
+ * (tema, idioma, modo de carboidrato, refeições, metas, perfil, primeiro acesso).
+ * Devolve o usuário atualizado. Remover refeição com lançamentos: use PUT /api/me/meals.
  */
 export const PATCH = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const patch = await readJson(req, settingsPatch);
-  const $set = Object.fromEntries(Object.entries(patch).map(([key, value]) => [`settings.${key}`, value]));
-  if (Object.keys($set).length === 0) throw new HttpError(400, "Nada para alterar");
-
-  const user = await collections(await getDb()).users.findOneAndUpdate(
-    { _id: userId },
-    { $set },
-    { returnDocument: "after" },
-  );
-  if (!user) throw new HttpError(401, "Usuário não encontrado");
+  const user = await updateSettings(await getDb(), userId, patch);
   return Response.json({ user });
 });

@@ -18,22 +18,52 @@ const mealSlot = z.object({
 
 const weekday = z.enum(["0", "1", "2", "3", "4", "5", "6"]);
 
+const mealSlots = z
+  .array(mealSlot)
+  .min(1, "Deixe pelo menos uma refeição")
+  .max(12)
+  .refine((slots) => new Set(slots.map((s) => s.id)).size === slots.length, "Refeições com id repetido")
+  .refine(
+    (slots) => slots.every((s) => s.goals?.kcal != null) || slots.every((s) => s.goals == null),
+    "Metas por refeição: todas as refeições têm meta ou nenhuma tem",
+  );
+
+export const bodyProfile = z
+  .object({
+    goal: z.enum(["lose", "maintain", "gain"]),
+    sex: z.enum(["male", "female"]),
+    age: z.number().int().min(10).max(120),
+    heightCm: z.number().min(80).max(250),
+    weightKg: z.number().min(25).max(400),
+    activity: z.enum(["sedentary", "light", "moderate", "active", "veryActive"]),
+  })
+  .strict();
+
 export const settingsPatch = z
   .object({
     carbDisplay: z.enum(["total", "net"]),
     theme: z.enum(["dark", "light", "system"]),
     locale: z.enum(["pt-BR", "en"]),
-    mealSlots: z
-      .array(mealSlot)
-      .min(1)
-      .max(12)
-      .refine((slots) => new Set(slots.map((s) => s.id)).size === slots.length, "Refeições com id repetido"),
+    mealSlots,
     goals: z.object({
       daily: macroGoals,
       byWeekday: z.record(weekday, macroGoals).optional(),
     }),
+    profile: bodyProfile,
+    onboardingDone: z.boolean(),
   })
   .partial()
+  .strict();
+
+/**
+ * PUT /api/me/meals: grava as refeições e, para cada refeição removida que
+ * tinha lançamentos, para qual refeição eles vão (`moveEntries[removida] = destino`).
+ */
+export const mealsUpdate = z
+  .object({
+    mealSlots,
+    moveEntries: z.record(z.string().min(1).max(40), z.string().min(1).max(40)).default({}),
+  })
   .strict();
 
 export const googleLogin = z.object({ idToken: z.string().min(1) }).strict();
