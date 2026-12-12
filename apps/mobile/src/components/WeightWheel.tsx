@@ -81,6 +81,11 @@ const Wheel = memo(function Wheel({
     if (values[i] !== selected) onSelect(values[i]!);
   };
 
+  // Função estável para os itens memorizados não renderizarem de novo a cada rolagem.
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const select = useCallback((v: number) => onSelectRef.current(v), []);
+
   const step = (delta: number) => {
     const i = Math.min(values.length - 1, Math.max(0, selectedIndex + delta));
     onSelect(values[i]!);
@@ -107,8 +112,8 @@ const Wheel = memo(function Wheel({
         nestedScrollEnabled
         contentContainerStyle={{ paddingVertical: PAD }}
         getItemLayout={(_, index) => ({ length: ITEM_H, offset: PAD + ITEM_H * index, index })}
-        initialNumToRender={20}
-        windowSize={5}
+        initialNumToRender={12}
+        windowSize={3}
         onLayout={() => ref.current?.scrollToOffset({ offset: selectedIndex * ITEM_H, animated: false })}
         onScrollBeginDrag={() => (scrolling.current = true)}
         onScroll={(e) => setCenter(indexAt(e))}
@@ -119,28 +124,44 @@ const Wheel = memo(function Wheel({
           const v = e.nativeEvent.velocity?.y ?? 0;
           if (Math.abs(v) < 0.05) settle(e);
         }}
-        renderItem={({ item, index }) => {
-          const distance = Math.abs(index - center);
-          return (
-            <Pressable
-              onPress={() => onSelect(item)}
-              importantForAccessibility="no"
-              style={{ height: ITEM_H, alignItems: "center", justifyContent: "center" }}
-            >
-              <Text
-                style={{
-                  fontSize: distance === 0 ? 28 : 20,
-                  fontWeight: distance === 0 ? "700" : "400",
-                  color: distance === 0 ? c.text : c.textSubtle,
-                  opacity: distance > 1 ? 0.5 : 1,
-                }}
-              >
-                {format(item)}
-              </Text>
-            </Pressable>
-          );
-        }}
+        renderItem={({ item, index }) => (
+          <WheelItem value={item} label={format(item)} level={Math.min(2, Math.abs(index - center))} onSelect={select} c={c} />
+        )}
       />
     </View>
+  );
+});
+
+/** Linha da roleta (memorizada: só muda quando o destaque dela muda). */
+const WheelItem = memo(function WheelItem({
+  value,
+  label,
+  level,
+  onSelect,
+  c,
+}: {
+  value: number;
+  label: string;
+  level: number;
+  onSelect: (v: number) => void;
+  c: Palette;
+}) {
+  return (
+    <Pressable
+      onPress={() => onSelect(value)}
+      importantForAccessibility="no"
+      style={{ height: ITEM_H, alignItems: "center", justifyContent: "center" }}
+    >
+      <Text
+        style={{
+          fontSize: level === 0 ? 28 : 20,
+          fontWeight: level === 0 ? "700" : "400",
+          color: level === 0 ? c.text : c.textSubtle,
+          opacity: level > 1 ? 0.5 : 1,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 });

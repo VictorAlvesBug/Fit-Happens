@@ -27,11 +27,11 @@ echo "-- Registro só de peso (hoje), digitando o peso"
 tap "+ Registro"
 wait_for "Novo registro"
 wait_for "Data do registro: $C7_TODAY_BR"
-wait_for "Apenas peso"
 tap "Digitar peso"
 sleep 1
 adb shell input text "82.4"   # o campo já abre com o foco
 hide_keyboard
+scroll_to "Apenas peso"   # tipo de exame padrão
 shot novo-registro-peso
 tap "Salvar registro"
 wait_for "Registro de $C7_TODAY_BR"
@@ -51,6 +51,7 @@ tap "Digitar peso"
 sleep 1
 adb shell input text "83.1"
 hide_keyboard
+scroll_to "Bioimpedância"
 tap "Bioimpedância"
 scroll_to "Campo: Gordura corporal (BF)"
 type_into "Campo: Gordura corporal (BF)" "18.2"
