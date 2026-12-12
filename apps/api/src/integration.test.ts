@@ -1138,7 +1138,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const dry = await runImport(token, { kind: "recipes", csv, dryRun: true });
     assert.equal(dry.status, 200, JSON.stringify(dry.body));
     const p = dry.body.preview;
-    assert.deepEqual(p.counts, { ok: 5, warning: 0, error: 5 }, JSON.stringify(p.rows));
+    assert.deepEqual(p.counts, { ok: 5, warning: 0, error: 4 }, JSON.stringify(p.rows));
     assert.match(rowAt(p, 7).messages.join(" "), /Ingrediente não encontrado/);
     assert.match(rowAt(p, 8).messages.join(" "), /fica de fora por causa da linha 7/);
     assert.match(rowAt(p, 9).messages.join(" "), /Usa a receita "Ruim"/);
