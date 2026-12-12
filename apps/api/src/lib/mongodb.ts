@@ -34,6 +34,13 @@ export interface DeletedItem {
   deletedAt: Date;
 }
 
+/** Contador de leituras de tabela de um usuário num dia (_id "<usuário>:<AAAA-MM-DD>"). */
+export interface LabelReads {
+  _id: string;
+  count: number;
+  createdAt: Date;
+}
+
 /** Coleções tipadas. Todos os _id são strings (UUID ou ids determinísticos como "taco:1"). */
 export function collections(db: Db) {
   return {
@@ -47,6 +54,8 @@ export function collections(db: Db) {
     deletedItems: db.collection<DeletedItem>("deletedItems"),
     dayNotes: db.collection<DayNote>("dayNotes"),
     bodyLogs: db.collection<BodyLog>("bodyLogs"),
+    /** Leituras de tabela nutricional por usuário e dia (limite de uso; apagadas após 2 dias). */
+    labelReads: db.collection<LabelReads>("labelReads"),
   };
 }
 
@@ -74,5 +83,6 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.deletedEntries.createIndex({ ownerId: 1 }),
     c.dayNotes.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
     c.bodyLogs.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
+    c.labelReads.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2 * 24 * 3600 }),
   ]);
 }
