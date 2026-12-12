@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -119,6 +119,7 @@ export default function OnboardingScreen() {
   );
 
   return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
     <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: c.surface }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 4 }}>
         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
@@ -220,5 +221,6 @@ export default function OnboardingScreen() {
         ))}
       </Sheet>
     </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }

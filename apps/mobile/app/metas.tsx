@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { hasMealGoals, roundGoals, type GoalsConfig, type MacroGoals, type Weekday } from "@fit-happens/shared";
@@ -65,6 +65,7 @@ export default function MetasScreen() {
   };
 
   return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Segmented<Mode>
@@ -146,5 +147,6 @@ export default function MetasScreen() {
         />
       </View>
     </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }

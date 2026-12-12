@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   adjustLastMeal,
@@ -144,6 +144,7 @@ export default function RefeicoesScreen() {
   const signed = (n: number) => (n > 0 ? `+${fmt(n, 0)}` : fmt(n, 0));
 
   return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 6 }}>
@@ -264,6 +265,7 @@ export default function RefeicoesScreen() {
         onConfirm={(target) => confirm && remove(confirm, target)}
       />
     </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
