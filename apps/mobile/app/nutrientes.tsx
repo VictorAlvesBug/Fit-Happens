@@ -6,6 +6,7 @@ import {
   NUTRIENT_INFO,
   REPORT_NUTRIENTS,
   SUB_NUTRIENTS,
+  goalsAt,
   goalsForDate,
   nutrientGoal,
   totalNutrients,
@@ -49,8 +50,8 @@ export default function NutrientesScreen() {
   const entries = entriesByDate[date];
   const visible = (entries ?? []).filter((e) => mode === "day" || e.mealSlotId === meal);
   const totals = totalNutrients(visible.map((e) => ({ grams: e.grams, per100g: e.snapshot.per100g })));
-  const dayGoals = goalsForDate(settings.goals, date);
-  const mealGoals = meals.find((m) => m.id === meal)?.goals;
+  const dayGoals = goalsForDate(goalsAt(settings, date).goals, date);
+  const mealGoals = goalsAt(settings, date).mealGoals[meal];
   /** Dia: metas do usuário e referências. Refeição: só as metas de macro dela, se tiver. */
   const goalFor = (key: ReportNutrient) => {
     if (mode === "day") return nutrientGoal(key, dayGoals);
