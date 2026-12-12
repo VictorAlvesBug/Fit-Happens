@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
@@ -32,6 +32,9 @@ type Mode = "barcode" | "label";
 export default function ScanScreen() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  // Moldura alta da tabela, sem empurrar os botões para fora da tela (fora dela não recebem toque).
+  const tallHeight = Math.max(160, Math.min(340, windowHeight - insets.top - insets.bottom - 400));
   const { call } = useAuth();
   const params = useLocalSearchParams<{ date: string; meal: string; mode?: string; barcode?: string }>();
   const { date, meal } = params;
@@ -165,7 +168,7 @@ export default function ScanScreen() {
             <Button label="Permitir" onPress={() => void requestPermission()} style={{ alignSelf: "stretch" }} />
           </View>
         ) : (
-          <View style={[s.frame, isLabel && s.frameTall]}>
+          <View style={[s.frame, isLabel && { height: tallHeight, width: Math.min(260, Math.round(tallHeight * 0.8)) }]}>
             {showCamera ? (
               <CameraView
                 ref={camera}
@@ -331,7 +334,6 @@ const s = StyleSheet.create({
   round: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22 },
   torch: { borderWidth: 1, borderColor: DARK.muted },
   middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 24 },
-  frameTall: { width: 260, height: 340 },
   frame: { width: 280, height: 170, borderWidth: 3, borderColor: "#FFFFFF", borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   center: { alignItems: "center", justifyContent: "center" },
   link: { color: DARK.link, fontSize: 14, fontWeight: "600" },
