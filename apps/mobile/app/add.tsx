@@ -108,6 +108,7 @@ export default function AddFoodScreen() {
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
+  const goLabel = () => router.push({ pathname: "/scan", params: { date, meal, mode: "label" } });
   const goNewFood = () => router.push({ pathname: "/food/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
   const goNewRecipe = () => router.push({ pathname: "/recipe/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
 
@@ -244,6 +245,7 @@ export default function AddFoodScreen() {
             onSearch={setQuery}
             onQuick={goQuick}
             onScan={goScan}
+            onLabel={goLabel}
             onNewFood={goNewFood}
             onNewRecipe={goNewRecipe}
             s={s}
@@ -293,6 +295,7 @@ function NoResults({
   onSearch,
   onQuick,
   onScan,
+  onLabel,
   onNewFood,
   onNewRecipe,
   s,
@@ -302,6 +305,7 @@ function NoResults({
   onSearch: (q: string) => void;
   onQuick: () => void;
   onScan: () => void;
+  onLabel: () => void;
   onNewFood: () => void;
   onNewRecipe: () => void;
   s: ReturnType<typeof styles>;
@@ -311,7 +315,7 @@ function NoResults({
     { label: `Criar alimento "${query}"`, hint: "Cadastre com os valores da embalagem", onPress: onNewFood },
     { label: "Adição rápida", hint: "Só os macros, sem cadastrar nada", onPress: onQuick },
     { label: "Escanear código de barras", hint: "Se for um produto embalado", onPress: onScan },
-    { label: "Fotografar a tabela nutricional", hint: "Chega na entrega 8" },
+    { label: "Fotografar a tabela nutricional", hint: "O app lê os valores e você só confere", onPress: onLabel },
   ];
   return (
     <FlatList
