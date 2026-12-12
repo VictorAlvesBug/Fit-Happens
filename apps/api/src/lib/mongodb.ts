@@ -1,4 +1,5 @@
 import { MongoClient, type Db } from "mongodb";
+import type { PhotoStorageKind } from "./photoStore.ts";
 import type { BodyLog, DayNote, DiaryEntry, Food, Recipe, User } from "@fit-happens/shared";
 
 /**
@@ -34,6 +35,22 @@ export interface DeletedItem {
   deletedAt: Date;
 }
 
+/**
+ * Foto de um registro corporal (metadados; os bytes ficam no PhotoStore).
+ * `logId` null = enviada mas ainda não salva num registro (apagada depois de 1 dia).
+ */
+export interface BodyPhoto {
+  _id: string;
+  ownerId: string;
+  logId: string | null;
+  storage: PhotoStorageKind;
+  /** Chave no armazenamento ("body/<dono>/<id>"). */
+  key: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+}
+
 /** Coleções tipadas. Todos os _id são strings (UUID ou ids determinísticos como "taco:1"). */
 export function collections(db: Db) {
   return {
@@ -47,6 +64,9 @@ export function collections(db: Db) {
     deletedItems: db.collection<DeletedItem>("deletedItems"),
     dayNotes: db.collection<DayNote>("dayNotes"),
     bodyLogs: db.collection<BodyLog>("bodyLogs"),
+    /** Registros corporais excluídos, guardados por pouco tempo para o "Desfazer" (depois as fotos são apagadas). */
+    deletedBodyLogs: db.collection<BodyLog & { deletedAt: Date }>("deletedBodyLogs"),
+    bodyPhotos: db.collection<BodyPhoto>("bodyPhotos"),
   };
 }
 
@@ -74,5 +94,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.deletedEntries.createIndex({ ownerId: 1 }),
     c.dayNotes.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
     c.bodyLogs.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
+    c.deletedBodyLogs.createIndex({ ownerId: 1, deletedAt: 1 }),
+    c.bodyPhotos.createIndex({ ownerId: 1, logId: 1 }),
   ]);
 }

@@ -5,3 +5,4 @@ export * from "./recipes.ts";
 export * from "./quality.ts";
 export * from "./goals.ts";
 export * from "./report.ts";
+export * from "./body.ts";

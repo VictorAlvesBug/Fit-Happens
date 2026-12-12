@@ -37,6 +37,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     progress: typeof import("./app/api/progress/route.ts");
     fromEntry: typeof import("./app/api/recipes/from-entry/route.ts");
     refreshRecipe: typeof import("./app/api/diary/[id]/refresh-recipe/route.ts");
+    body: typeof import("./app/api/body/route.ts");
+    bodyLog: typeof import("./app/api/body/[id]/route.ts");
+    bodyRestore: typeof import("./app/api/body/restore/route.ts");
+    bodyPhotos: typeof import("./app/api/body/photos/route.ts");
+    bodyPhoto: typeof import("./app/api/body/photos/[id]/route.ts");
   };
   let db: typeof import("./lib/mongodb.ts");
 
@@ -69,6 +74,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       progress: await import("./app/api/progress/route.ts"),
       fromEntry: await import("./app/api/recipes/from-entry/route.ts"),
       refreshRecipe: await import("./app/api/diary/[id]/refresh-recipe/route.ts"),
+      body: await import("./app/api/body/route.ts"),
+      bodyLog: await import("./app/api/body/[id]/route.ts"),
+      bodyRestore: await import("./app/api/body/restore/route.ts"),
+      bodyPhotos: await import("./app/api/body/photos/route.ts"),
+      bodyPhoto: await import("./app/api/body/photos/[id]/route.ts"),
     };
     await db.ensureIndexes(await db.getDb());
   });
@@ -1022,5 +1032,137 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await day()).find((x) => x._id === pratoEntry._id)!.recipeStatus, "deleted");
     assert.equal((await routes.fromEntry.POST(json({ entryId: "nao-existe", name: "X" }, token))).status, 404);
     assert.equal((await routes.refreshRecipe.POST(json({}, token), idParams(pratoEntry._id))).status, 404);
+  });
+
+  // ----- Entrega 7: registros corporais e fotos -----
+
+  test("corpo: registrar, listar, editar, validar, excluir e desfazer", async () => {
+    type Log = { _id: string; date: string; weightKg: number; exam: string; bodyFatPct?: number; visceralFat?: number; note?: string; photos: { id: string; pose: string }[] };
+    const { token } = await login("google-corpo", "corpo@example.com");
+    const other = await login("google-corpo-2", "corpo2@example.com");
+    const list = async (t = token) => {
+      const r = await routes.body.GET(get(t));
+      assert.equal(r.status, 200);
+      return ((await r.json()) as { logs: Log[] }).logs;
+    };
+
+    // Só o peso (o mais comum).
+    let r = await routes.body.POST(json({ date: "2026-12-01", weightKg: 83.1 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const simple = ((await r.json()) as { log: Log }).log;
+    assert.equal(simple.exam, "weight");
+    assert.deepEqual(simple.photos, []);
+
+    // Bioimpedância com BF e gordura visceral (índice 1 a 59).
+    r = await routes.body.POST(
+      json({ date: "2026-12-10", weightKg: 82.4, exam: "bioimpedance", bodyFatPct: 18.2, visceralFat: 7, waterPct: 55.4, note: "  Em jejum  " }, token),
+    );
+    assert.equal(r.status, 201, await r.clone().text());
+    const bio = ((await r.json()) as { log: Log }).log;
+    assert.equal(bio.note, "Em jejum");
+    assert.deepEqual((await list()).map((l) => l.date), ["2026-12-10", "2026-12-01"]);
+    assert.deepEqual(await list(other.token), []);
+
+    // Validação: um por dia, faixas, campos do exame, sem login.
+    assert.equal((await routes.body.POST(json({ date: "2026-12-01", weightKg: 80 }, token))).status, 409);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 5 }, token))).status, 400);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, exam: "bioimpedance", visceralFat: 60 }, token))).status, 400);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, bodyFatPct: 20 }, token))).status, 400);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, exam: "dexa", visceralFat: 850 }, token))).status, 201);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-03", weightKg: 80 }))).status, 401);
+
+    // Editar: troca para "Apenas peso" e os valores do exame saem.
+    r = await routes.bodyLog.PUT(json({ date: "2026-12-10", weightKg: 82.2, exam: "weight" }, token, "PUT"), idParams(bio._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    const edited = ((await r.json()) as { log: Log }).log;
+    assert.equal(edited.weightKg, 82.2);
+    assert.equal(edited.bodyFatPct, undefined);
+    assert.equal(edited.note, undefined);
+    assert.equal((await routes.bodyLog.PUT(json({ date: "2026-12-01", weightKg: 82 }, token, "PUT"), idParams(bio._id))).status, 409);
+    assert.equal((await routes.bodyLog.PUT(json({ date: "2026-12-10", weightKg: 82 }, other.token, "PUT"), idParams(bio._id))).status, 404);
+    assert.equal((await routes.bodyLog.GET(get(other.token), idParams(bio._id))).status, 404);
+
+    // Excluir e desfazer (só o dono).
+    assert.equal((await routes.bodyLog.DELETE(del(other.token), idParams(simple._id))).status, 404);
+    assert.equal((await routes.bodyLog.DELETE(del(token), idParams(simple._id))).status, 204);
+    assert.ok(!(await list()).some((l) => l._id === simple._id));
+    assert.equal((await routes.bodyRestore.POST(json({ id: simple._id }, other.token))).status, 404);
+    r = await routes.bodyRestore.POST(json({ id: simple._id }, token));
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.ok((await list()).some((l) => l._id === simple._id));
+    assert.equal((await routes.bodyRestore.POST(json({ id: simple._id }, token))).status, 404);
+  });
+
+  test("corpo: fotos privadas (envio, leitura só pelo dono, troca e exclusão)", async () => {
+    const { token } = await login("google-fotos", "fotos@example.com");
+    const other = await login("google-fotos-2", "fotos2@example.com");
+    const jpeg = (fill: number, size = 2000) => {
+      const b = new Uint8Array(size).fill(fill);
+      b.set([0xff, 0xd8, 0xff, 0xe0]);
+      return b;
+    };
+    const upload = (bytes: Uint8Array, t: string | undefined = token, type = "image/jpeg") => {
+      const form = new FormData();
+      form.append("file", new Blob([bytes], { type }), "foto.jpg");
+      return routes.bodyPhotos.POST(
+        new Request("http://test/api", { method: "POST", headers: t ? { authorization: `Bearer ${t}` } : {}, body: form }),
+      );
+    };
+    const sendPhoto = async (bytes: Uint8Array) => {
+      const r = await upload(bytes);
+      assert.equal(r.status, 201, await r.clone().text());
+      return ((await r.json()) as { photo: { _id: string } }).photo._id;
+    };
+    const readPhoto = (id: string, t?: string) => routes.bodyPhoto.GET(get(t), idParams(id));
+
+    // Só imagens, até 4 MB, com login.
+    assert.equal((await upload(jpeg(1), undefined)).status, 401);
+    assert.equal((await upload(new TextEncoder().encode("não é imagem"), token, "image/jpeg")).status, 415);
+    assert.equal((await upload(jpeg(1, 4 * 1024 * 1024 + 10))).status, 413);
+    const raw = new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "x" });
+    assert.equal((await routes.bodyPhotos.POST(raw)).status, 400);
+
+    const front = await sendPhoto(jpeg(7));
+    const side = await sendPhoto(jpeg(8));
+    let r = await readPhoto(front, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-type"), "image/jpeg");
+    assert.deepEqual(new Uint8Array(await r.arrayBuffer()), jpeg(7));
+    assert.equal((await readPhoto(front, other.token)).status, 404);
+    assert.equal((await readPhoto(front)).status, 401);
+
+    // Foto de outro usuário não entra no registro.
+    assert.equal((await routes.body.POST(json({ date: "2026-12-05", weightKg: 80, photos: [{ id: front, pose: "front" }] }, other.token))).status, 400);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-05", weightKg: 80, photos: [{ id: front, pose: "front" }, { id: side, pose: "front" }] }, token))).status, 400);
+
+    r = await routes.body.POST(json({ date: "2026-12-05", weightKg: 80, photos: [{ id: front, pose: "front" }, { id: side, pose: "side" }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const log = ((await r.json()) as { log: { _id: string } }).log;
+    // A mesma foto não vai para outro registro.
+    assert.equal((await routes.body.POST(json({ date: "2026-12-06", weightKg: 80, photos: [{ id: front, pose: "front" }] }, token))).status, 400);
+
+    // Editar tirando a foto de lado: ela é apagada.
+    r = await routes.bodyLog.PUT(json({ date: "2026-12-05", weightKg: 80, photos: [{ id: front, pose: "front" }] }, token, "PUT"), idParams(log._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal((await readPhoto(side, token)).status, 404);
+    assert.equal((await readPhoto(front, token)).status, 200);
+
+    // Excluir: dá para desfazer (a foto continua); passado o prazo, a foto some.
+    const body = await import("./lib/body.ts");
+    const database = await db.getDb();
+    assert.equal((await routes.bodyLog.DELETE(del(token), idParams(log._id))).status, 204);
+    assert.equal((await routes.bodyRestore.POST(json({ id: log._id }, token))).status, 200);
+    assert.equal((await readPhoto(front, token)).status, 200);
+    assert.equal((await routes.bodyLog.DELETE(del(token), idParams(log._id))).status, 204);
+    const owner = (await db.collections(database).bodyPhotos.findOne({ _id: front }))!.ownerId;
+    await body.purgeExpired(database, owner, Date.now() + body.RESTORE_WINDOW_MS + 1000);
+    assert.equal((await readPhoto(front, token)).status, 404);
+    assert.equal(await db.collections(database).bodyPhotos.countDocuments({ _id: front }), 0);
+    assert.equal((await routes.bodyRestore.POST(json({ id: log._id }, token))).status, 404);
+
+    // Foto enviada e nunca salva some depois de 1 dia.
+    const orphan = await sendPhoto(jpeg(9));
+    await body.purgeExpired(database, owner, Date.now() + body.ORPHAN_PHOTO_MS + 1000);
+    assert.equal((await readPhoto(orphan, token)).status, 404);
   });
 });
