@@ -1101,7 +1101,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       b.set([0xff, 0xd8, 0xff, 0xe0]);
       return b;
     };
-    const upload = (bytes: Uint8Array<ArrayBuffer>, t: string | undefined = token, type = "image/jpeg") => {
+    const upload = (bytes: Uint8Array<ArrayBuffer>, t: string | null = token, type = "image/jpeg") => {
       const form = new FormData();
       form.append("file", new Blob([bytes], { type }), "foto.jpg");
       return routes.bodyPhotos.POST(
@@ -1116,7 +1116,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const readPhoto = (id: string, t?: string) => routes.bodyPhoto.GET(get(t), idParams(id));
 
     // Só imagens, até 4 MB, com login.
-    assert.equal((await upload(jpeg(1), undefined)).status, 401);
+    assert.equal((await upload(jpeg(1), null)).status, 401);
     assert.equal((await upload(new TextEncoder().encode("não é imagem"), token, "image/jpeg")).status, 415);
     assert.equal((await upload(jpeg(1, 4 * 1024 * 1024 + 10))).status, 413);
     const raw = new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "x" });
