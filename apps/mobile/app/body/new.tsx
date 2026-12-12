@@ -21,7 +21,7 @@ import { CalendarSheet } from "@/components/DiarySheets";
 import { WeightWheel } from "@/components/WeightWheel";
 import { brDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, InfoTip, Sheet, useKeyboardHeight, useToast } from "@/ui";
+import { Button, Chip, Icon, InfoTip, Sheet, KeyboardSpacer, useToast } from "@/ui";
 
 /**
  * Novo registro corporal (ou edição, com ?id=). O caminho mais comum é rápido:
@@ -42,7 +42,6 @@ export default function NewBodyLogScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { call, token, user } = useAuth();
   const toast = useToast();
-  const keyboard = useKeyboardHeight();
   const { logs, upsert } = useBodyLogs();
   const editing = id ? logs?.find((l) => l._id === id) : undefined;
   const lastWeight = logs?.find((l) => l._id !== id)?.weightKg ?? user?.settings.profile?.weightKg ?? 70;
@@ -176,7 +175,7 @@ export default function NewBodyLogScreen() {
         </Pressable>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.body, keyboard > 0 && { paddingBottom: keyboard + 24 }]}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
         {taken && (
           <Pressable onPress={() => router.replace({ pathname: "/body/[id]", params: { id: taken._id } })} style={s.warning} accessibilityRole="button">
             <Text style={{ color: c.warning, fontSize: 13 }}>Já existe um registro em {brDate(date)}. Toque para abrir.</Text>
@@ -297,6 +296,7 @@ export default function NewBodyLogScreen() {
           />
         </View>
         {error && <Text style={{ color: c.negative, fontSize: 14 }}>{error}</Text>}
+        <KeyboardSpacer />
       </ScrollView>
 
       <View style={s.footer}>

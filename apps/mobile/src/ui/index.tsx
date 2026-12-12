@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   ActivityIndicator,
   Animated,
-  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -32,11 +31,6 @@ const useStyles = <T,>(make: (c: Palette) => T): [T, Palette] => {
 };
 
 /**
- * Altura do teclado aberto (0 quando fechado). Com a tela de ponta a ponta do
- * Android a janela não encolhe quando o teclado abre, então quem fica na parte
- * de baixo da tela precisa subir sozinho.
- */
-/**
  * Espaço com a altura do teclado, menos `minus`. Anima na thread de UI
  * (react-native-keyboard-controller), sem re-renderizar a tela: no Android com
  * a tela de ponta a ponta, mudar o layout pelo JS a cada evento do teclado
@@ -46,19 +40,6 @@ export function KeyboardSpacer({ minus = 0 }: { minus?: number }) {
   const { height } = useReanimatedKeyboardAnimation();
   const style = useAnimatedStyle(() => ({ height: Math.max(0, -height.value - minus) }));
   return <Reanimated.View style={style} />;
-}
-
-export function useKeyboardHeight(): number {
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", (e) => setHeight(e.endCoordinates.height));
-    const hide = Keyboard.addListener("keyboardDidHide", () => setHeight(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return height;
 }
 
 /** Tela de aba: título grande no topo, conteúdo rolável e área segura. */
