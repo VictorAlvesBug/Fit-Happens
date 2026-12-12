@@ -11,6 +11,11 @@ C7_FIXTURE="$(dirname "${BASH_SOURCE[0]}")/../fixtures/corpo-frente.jpg"
 c7_logs() { api /api/body | python3 -c "import json,sys; logs=json.load(sys.stdin)['logs']; print(eval(sys.argv[1]))" "$1"; }
 c7_log_id() { c7_logs "[l['_id'] for l in logs if l['date']=='$1'][0]"; }
 # Peso como o app mostra ("82,4").
+# Volta ao topo da aba (a lista dos registros fica abaixo do gráfico).
+c7_top() {
+  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 4 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 9 / 10)) 300
+  sleep 1
+}
 c7_kg() { python3 -c "print(f'{float(\"$1\"):.1f}'.replace('.', ','))"; }
 # Envia uma foto pela API (multipart) e devolve o id.
 c7_upload() {
@@ -61,15 +66,17 @@ type_into "Campo: Gordura visceral" "7"
 hide_keyboard
 shot novo-registro-bio
 tap "Salvar registro"
-wait_for "Registro de $C7_YESTERDAY_BR"
-wait_for "83,1 kg · BF 18,2%"
-wait_for "Bioimpedância"
+wait_for "Registro de $C7_TODAY_BR"
+wait_for "−0,7 kg em 3 meses"   # variação no período do gráfico (82,4 − 83,1)
+scroll_to "Registro de $C7_YESTERDAY_BR"
+scroll_to "83,1 kg · BF 18,2%"
+scroll_to "Bioimpedância"
 C7_BIO="$(c7_logs "[(l['weightKg'], l['exam'], l.get('bodyFatPct'), l.get('visceralFat')) for l in logs if l['date']=='$C7_YESTERDAY']")"
 [ "$C7_BIO" = "[(83.1, 'bioimpedance', 18.2, 7)]" ] || fail "Banco: bioimpedância não confere: $C7_BIO"
-wait_for "−0,7 kg em 3 meses"   # variação no período do gráfico (82,4 − 83,1)
 shot corpo-lista
 
 echo "-- Abre o registro de hoje: variação desde o anterior"
+c7_top
 tap "Registro de $C7_TODAY_BR"
 wait_for "Editar"
 wait_for "−0,7 kg desde $C7_YESTERDAY_BR"
@@ -107,6 +114,7 @@ adb push "$C7_FIXTURE" /sdcard/Pictures/corpo-frente.jpg >/dev/null || fail "adb
 adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1 || true
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/corpo-frente.jpg >/dev/null 2>&1 || true
 sleep 3
+scroll_to "Registro de $C7_YESTERDAY_BR"
 tap "Registro de $C7_YESTERDAY_BR"
 tap "Editar"
 wait_for "Editar registro"
@@ -159,6 +167,7 @@ else
     "$API/api/body/$(c7_log_id "$C7_YESTERDAY")" >/dev/null || fail "PUT do registro com foto falhou."
   tap "Diário"
   tap "Corpo"
+  scroll_to "Registro de $C7_YESTERDAY_BR"
   tap "Registro de $C7_YESTERDAY_BR"
   wait_for "Foto: Frente" 30
 fi
@@ -183,6 +192,7 @@ tap "Voltar"
 wait_for "Registros"
 tap "Diário"
 tap "Corpo"   # a aba recarrega ao voltar
+c7_top
 wait_for "Registro de $C7_TODAY_BR"
 scroll_to "Comparar fotos lado a lado"
 tap "Comparar fotos lado a lado"
