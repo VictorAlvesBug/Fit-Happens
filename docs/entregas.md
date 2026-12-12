@@ -41,5 +41,5 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
 ### Ajustes no Diário e nos detalhes (pedidos durante os testes)
 
 - **Seleção múltipla:** além de Mover/Copiar, dá para arrastar os selecionados pela alça (setas em cruz) e soltar sobre outra refeição. Na seleção, refeições vazias aparecem compactas ("Arraste itens para cá").
-- **Painel do item:** botão **Detalhes** ao lado do ⋯ (abre o alimento ou a receita; lá dá para editar, se é seu, ou criar uma cópia). Saíram do ⋯: Informações nutricionais, Editar e Criar cópia.
+- **Painel do item:** botão **Detalhes** ao lado do ⋯ (abre o alimento ou a receita; lá dá para editar, se é seu, ou criar uma cópia). Saíram do ⋯: Selecionar vários (segurar o item já entra na seleção), Informações nutricionais, Editar e Criar cópia.
 - **Receita:** mostra os nutrientes (por 100 g e por porção), como os alimentos.
