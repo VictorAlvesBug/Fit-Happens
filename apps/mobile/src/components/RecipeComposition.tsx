@@ -1,0 +1,114 @@
+import { Pressable, Text, TextInput, View } from "react-native";
+import { router } from "expo-router";
+import { scaleNutrients, sumNutrients, type DiaryEntry, type Nutrients } from "@fit-happens/shared";
+import { fmt, parseQuantity } from "@/format";
+import { macroLine, onIngredientPicked } from "@/items";
+import { usePalette } from "@/theme";
+import { Icon } from "@/ui";
+import { Checkbox } from "./DiarySheets";
+
+/** Ingrediente no prato (quantidade que foi para este lançamento). */
+export interface PlateItem {
+  type: "food" | "recipe";
+  refId: string;
+  name: string;
+  per100g: Nutrients;
+  /** Texto do campo (gramas no prato). */
+  text: string;
+}
+
+export interface CompositionState {
+  items: PlateItem[];
+  saveToRecipe: boolean;
+  dirty: boolean;
+}
+
+/** Composição inicial: os ingredientes do snapshot na escala da quantidade lançada. */
+export function initialComposition(entry: DiaryEntry): CompositionState {
+  const r = entry.snapshot.recipe;
+  const scale = r && r.totalWeightG > 0 ? entry.grams / r.totalWeightG : 0;
+  return {
+    items: (r?.ingredients ?? []).map((i) => ({
+      type: i.type,
+      refId: i.refId,
+      name: i.name,
+      per100g: i.per100g,
+      text: fmt(i.grams * scale, 0).replace(/\./g, ""),
+    })),
+    saveToRecipe: false,
+    dirty: false,
+  };
+}
+
+export const plateGrams = (item: PlateItem) => parseQuantity(item.text);
+
+/**
+ * "Receita só neste lançamento" (12): ajusta quanto de cada ingrediente foi
+ * para o prato, sem mudar a receita salva (a não ser que marque "Salvar também na receita").
+ */
+export function RecipeComposition({ state, onChange }: { state: CompositionState; onChange: (s: CompositionState) => void }) {
+  const c = usePalette();
+  const set = (patch: Partial<CompositionState>) => onChange({ ...state, ...patch, dirty: patch.dirty ?? true });
+  const total = sumNutrients(state.items.map((i) => scaleNutrients(i.per100g, plateGrams(i) ?? 0)));
+  const addExtra = () => {
+    onIngredientPicked((ing) =>
+      onChange({
+        ...state,
+        dirty: true,
+        items: [...state.items, { type: ing.type, refId: ing.refId, name: ing.name, per100g: ing.per100g, text: String(Math.round(ing.grams)) }],
+      }),
+    );
+    router.push({ pathname: "/pick-ingredient", params: { title: "Ingrediente extra" } });
+  };
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: c.textMuted, fontSize: 13 }}>Quanto de cada ingrediente foi para o seu prato</Text>
+      {state.items.map((item, i) => (
+        <View key={`${item.type}:${item.refId}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
+          <Text style={{ flex: 1, color: c.text, fontSize: 14 }} numberOfLines={2}>
+            {item.name}
+          </Text>
+          <TextInput
+            value={item.text}
+            onChangeText={(t) => set({ items: state.items.map((x, j) => (j === i ? { ...x, text: t } : x)) })}
+            keyboardType="decimal-pad"
+            selectTextOnFocus
+            accessibilityLabel={`Gramas de ${item.name}`}
+            style={{ width: 76, minHeight: 44, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, textAlign: "center", color: c.text, fontSize: 15 }}
+          />
+          <Text style={{ color: c.textMuted }}>g</Text>
+          <Pressable
+            onPress={() => set({ items: state.items.filter((_, j) => j !== i) })}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Remover ${item.name}`}
+            style={{ width: 40, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="close" size={18} color={c.textMuted} />
+          </Pressable>
+        </View>
+      ))}
+      <Pressable onPress={addExtra} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
+        <Text style={{ color: c.primary, fontWeight: "600" }}>+ Ingrediente extra só aqui</Text>
+      </Pressable>
+      <View style={{ backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 12, flexDirection: "row", justifyContent: "space-between" }}>
+        <Text style={{ color: c.text, fontWeight: "700", fontSize: 16 }}>{fmt(total.kcal, 0)} kcal</Text>
+        <Text style={{ color: c.textMuted }}>{macroLine(total)}</Text>
+      </View>
+      <Pressable
+        onPress={() => set({ saveToRecipe: !state.saveToRecipe, dirty: state.dirty })}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: state.saveToRecipe }}
+        accessibilityLabel="Salvar também na receita"
+        style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}
+      >
+        <Checkbox on={state.saveToRecipe} c={c} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: c.text, fontSize: 15 }}>Salvar também na receita</Text>
+          <Text style={{ color: c.textMuted, fontSize: 12 }}>A receita salva também será alterada com estes ingredientes.</Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+}

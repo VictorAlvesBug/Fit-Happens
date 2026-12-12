@@ -150,11 +150,15 @@ export default function ScanScreen() {
             {notFound}
           </Text>
           <Text style={{ color: c.textMuted, fontSize: 14, lineHeight: 21 }}>
-            Ainda não está nos seus alimentos nem no Open Food Facts. Em breve você vai poder fotografar a tabela nutricional ou
-            digitar os valores, e o código fica ligado ao alimento.
+            Ainda não está nos seus alimentos nem no Open Food Facts. Digite os valores da tabela e o código fica ligado ao
+            alimento para a próxima vez. Fotografar a tabela chega na entrega 8.
           </Text>
           <Button label="Fotografar a tabela (entrega 8)" onPress={() => {}} disabled />
-          <Button label="Digitar os valores (entrega 4)" kind="secondary" onPress={() => {}} disabled />
+          <Button
+            label="Digitar os valores"
+            kind="secondary"
+            onPress={() => router.replace({ pathname: "/food/[id]", params: { id: "new", barcode: notFound } })}
+          />
           <Button label="Ler outro código" kind="link" onPress={() => setNotFound(null)} />
         </View>
       )}

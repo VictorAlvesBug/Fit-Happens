@@ -7,7 +7,7 @@ Wireframes: canvas "Fit Happens – wireframes" (claude.ai). Cada entrega gera u
 | 1 | Fundação: menu inferior, tema, componentes, Ajustes e Conta | 19, 19a, 19b, menu | — |
 | 2 | Diário completo: resumo com barras, saldo por refeição, nota do dia, ações do item, seleção múltipla, mover/copiar/agrupar/excluir com desfazer, copiar refeições, diário vazio | 1, 1a–1d, 2, 3, 3a–3e | — |
 | 3 | Busca e lançamento: abas, quantidade com porções, adição rápida, busca sem resultado, código de barras | 4, 4a, 5, 6, 8, 8a | — |
-| 4 | Meus itens: alimentos (porções, qualidade, criar cópia) e receitas aninhadas | 9, 9a, 10, 10a, 11, 12 | — |
+| 4 | Meus itens: alimentos (porções, qualidade, criar cópia), receitas aninhadas e receita lançada desatualizada | 9, 9a, 10, 10a, 11, 12 | — |
 | 5 | Metas e primeiro acesso: metas do dia e por refeição, refeições, onboarding | 17, 18, 22a | — |
 | 6 | Progresso: macros, micronutrientes, períodos, nutrientes do dia | 13, 13a, 13b, 14 | Reimportar a TACO com micronutrientes |
 | 7 | Corpo: registros, fotos, gráfico, comparar | 15, 16, 16a, 16b | Armazenamento de fotos (Vercel Blob) |
@@ -15,3 +15,31 @@ Wireframes: canvas "Fit Happens – wireframes" (claude.ai). Cada entrega gera u
 | 9 | Importar/exportar CSV e excluir conta | 20, 20a, 19a | — |
 | 10 | Sem conexão (fila local e sincronização) | 1c | Banco local no celular (SQLite) |
 | 11 | Publicação na Play Store | — | Conta de desenvolvedor Google Play |
+
+## Entrega 4: receita lançada desatualizada
+
+O lançamento de uma receita guarda a composição do momento em que foi lançado. Quando a receita original muda depois:
+
+- **Nome ou descritivo mudou:** o lançamento acompanha (nome e descritivo atualizados), sem marcar nada.
+- **Ingredientes, quantidades, rendimento ou peso pronto mudaram:** o lançamento fica *desatualizado*. Os valores dele não mudam sozinhos.
+- O aviso aparece **só no painel do item** (ao tocar no lançamento), não na lista do Diário.
+- No painel do item desatualizado:
+  - **Atualizar o lançamento:** troca a composição pela da receita atual, mantendo os gramas.
+  - **Ver receita original:** abre a receita como está hoje em Minhas Receitas.
+  - **Salvar versão lançada:** cria uma receita nova em Minhas Receitas com a composição do lançamento, sem mexer na original.
+- Editar a quantidade ou os ingredientes do lançamento sempre parte da composição lançada, não da receita atual.
+- **Receita original excluída:** o painel mostra "Receita original excluída" e oferece só salvar a versão lançada.
+- **Receita ou alimento meu usado como ingrediente:** se os valores mudam, as receitas lançadas que o usam ficam desatualizadas; se só o texto muda (nome, marca), o nome acompanha na composição do lançamento (e no alimento lançado direto no Diário).
+- Depois de "Salvar versão lançada", o lançamento passa a apontar para a receita nova (e deixa de ficar desatualizado).
+
+### Composição ajustada num lançamento
+
+- Ajustar a composição de uma receita lançada muda o peso do lançamento: soma dos ingredientes do prato × (peso pronto ÷ peso cru da receita). O lançamento vira "1 porção" desse peso.
+- As abas Quantidade e Composição ficam ligadas: ao trocar de aba, a outra já mostra o valor novo.
+- Mudar a quantidade depois escala os ingredientes do prato juntos.
+
+### Ajustes no Diário e nos detalhes (pedidos durante os testes)
+
+- **Seleção múltipla:** além de Mover/Copiar, dá para arrastar os selecionados pela alça (setas em cruz) e soltar sobre outra refeição. Na seleção, refeições vazias aparecem compactas ("Arraste itens para cá").
+- **Painel do item:** botão **Detalhes** ao lado do ⋯ (abre o alimento ou a receita; lá dá para editar, se é seu, ou criar uma cópia). Saíram do ⋯: Selecionar vários (segurar o item já entra na seleção), Informações nutricionais, Editar e Criar cópia.
+- **Receita:** mostra os nutrientes (por 100 g e por porção), como os alimentos.

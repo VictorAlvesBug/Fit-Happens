@@ -26,9 +26,9 @@ hide_keyboard
 wait_for "Arroz, tipo 1, cozido"   # recentes: o arroz lançado no teste principal
 wait_for "Nativo"
 tap "Meus Alimentos"
-wait_for "Você ainda não tem alimentos próprios. Criar alimento chega na entrega 4."
+wait_for "Você ainda não tem alimentos próprios. Toque em Criar alimento."
 tap "Minhas Receitas"
-wait_for "Chega na entrega 4"
+wait_for "Você ainda não tem receitas. Crie uma em Meus itens."
 shot busca-receitas
 tap "Recentes"
 wait_for "Arroz, tipo 1, cozido"

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { scaleNutrients, type Food } from "@fit-happens/shared";
+import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
@@ -23,6 +23,21 @@ interface SearchResponse {
   total?: number;
   lastUsed?: Record<string, QuantityValue>;
 }
+
+/** Receita no formato de alimento (porção = 1 porção da receita), para a lista e a Quantidade. */
+const recipeAsFood = (r: ResolvedRecipe): Food =>
+  ({
+    _id: r._id,
+    ownerId: r.ownerId,
+    name: r.name,
+    per100g: r.per100g,
+    servings: [{ name: "porção", grams: r.servingGrams }],
+    defaultServing: "porção",
+    source: "user",
+    verified: false,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  }) as unknown as Food;
 
 /** Termos de uma busca, sem repetir, para sugerir "Com menos palavras". */
 const termsOf = (q: string) => [...new Set(q.trim().toLowerCase().split(/\s+/).filter((t) => t.length >= 2))].slice(0, 4);
@@ -51,19 +66,19 @@ export default function AddFoodScreen() {
   useEffect(() => {
     const id = ++requestId.current;
     setFewer([]);
-    if (tab === "recipes") {
-      setResult(null);
-      setLoading(false);
-      setError(null);
-      return;
-    }
     setLoading(true);
     const timer = setTimeout(
       async () => {
         try {
-          const path =
-            tab === "mine" ? `/api/foods/search?mine=1&q=${encodeURIComponent(q)}` : `/api/foods/search?q=${encodeURIComponent(q)}`;
-          const res = await call<SearchResponse>(path);
+          let res: SearchResponse;
+          if (tab === "recipes") {
+            const { recipes } = await call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${encodeURIComponent(q)}`);
+            res = { foods: recipes.map(recipeAsFood) };
+          } else {
+            const path =
+              tab === "mine" ? `/api/foods/search?mine=1&q=${encodeURIComponent(q)}` : `/api/foods/search?q=${encodeURIComponent(q)}`;
+            res = await call<SearchResponse>(path);
+          }
           if (id !== requestId.current) return;
           rememberFoods(res.foods);
           setResult(res);
@@ -93,6 +108,8 @@ export default function AddFoodScreen() {
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
+  const goNewFood = () => router.push({ pathname: "/food/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
+  const goNewRecipe = () => router.push({ pathname: "/recipe/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
 
   const openFood = (food: Food, portion: QuantityValue, fromHistory: boolean) =>
     router.push({
@@ -101,6 +118,7 @@ export default function AddFoodScreen() {
         foodId: food._id,
         date,
         meal,
+        ...(tab === "recipes" ? { type: "recipe" } : {}),
         ...(fromHistory
           ? {
               grams: String(portion.grams),
@@ -151,7 +169,10 @@ export default function AddFoodScreen() {
 
   const emptyText = () => {
     if (tab === "mine") {
-      return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Criar alimento chega na entrega 4.";
+      return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Toque em Criar alimento.";
+    }
+    if (tab === "recipes") {
+      return q ? `Nenhuma receita sua com "${q}".` : "Você ainda não tem receitas. Crie uma em Meus itens.";
     }
     return "Busque pelo nome. Os alimentos que você lançar aparecem aqui.";
   };
@@ -216,13 +237,17 @@ export default function AddFoodScreen() {
       </View>
 
       <View style={{ flex: 1 }}>
-        {tab === "recipes" ? (
-          <View style={s.emptyBox}>
-            <Text style={s.emptyTitle}>Chega na entrega 4</Text>
-            <Text style={s.hint}>Suas receitas vão aparecer aqui para lançar como qualquer alimento.</Text>
-          </View>
-        ) : noResults ? (
-          <NoResults query={q} fewer={fewer} onSearch={setQuery} onQuick={goQuick} onScan={goScan} s={s} />
+        {noResults ? (
+          <NoResults
+            query={q}
+            fewer={fewer}
+            onSearch={setQuery}
+            onQuick={goQuick}
+            onScan={goScan}
+            onNewFood={goNewFood}
+            onNewRecipe={goNewRecipe}
+            s={s}
+          />
         ) : (
           <FlatList
             data={foods}
@@ -250,9 +275,8 @@ export default function AddFoodScreen() {
       </View>
 
       <View style={s.bottom}>
-        <Pressable disabled style={[s.bottomBtn, { opacity: 0.45 }]} accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityHint="Chega na entrega 4">
+        <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
           <Text style={s.bottomText}>Criar alimento</Text>
-          <Text style={s.bottomHint}>Entrega 4</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
           <Text style={s.bottomText}>Adição rápida</Text>
@@ -269,6 +293,8 @@ function NoResults({
   onSearch,
   onQuick,
   onScan,
+  onNewFood,
+  onNewRecipe,
   s,
 }: {
   query: string;
@@ -276,11 +302,13 @@ function NoResults({
   onSearch: (q: string) => void;
   onQuick: () => void;
   onScan: () => void;
+  onNewFood: () => void;
+  onNewRecipe: () => void;
   s: ReturnType<typeof styles>;
 }) {
   const options: { label: string; hint: string; onPress?: () => void }[] = [
-    { label: "Montar como receita", hint: "Chega com as receitas (entrega 4)" },
-    { label: `Criar alimento "${query}"`, hint: "Chega com Meus itens (entrega 4)" },
+    { label: "Montar como receita", hint: "Junte ingredientes e salve como receita", onPress: onNewRecipe },
+    { label: `Criar alimento "${query}"`, hint: "Cadastre com os valores da embalagem", onPress: onNewFood },
     { label: "Adição rápida", hint: "Só os macros, sem cadastrar nada", onPress: onQuick },
     { label: "Escanear código de barras", hint: "Se for um produto embalado", onPress: onScan },
     { label: "Fotografar a tabela nutricional", hint: "Chega na entrega 8" },

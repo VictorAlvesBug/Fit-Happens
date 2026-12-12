@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { router } from "expo-router";
+import { ActivityIndicator, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   goalsForDate,
@@ -22,6 +22,7 @@ import {
   NoteSheet,
   type DestinationMode,
 } from "@/components/DiarySheets";
+import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
@@ -67,15 +68,28 @@ export default function DiaryScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  const [groupOpen, setGroupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Carrega o dia visível e os vizinhos (para o arrastar já mostrar os dados).
+  // O dia visível sempre vem de novo da API, em segundo plano: assim aparece o
+  // que foi lançado por outro aparelho ou por outra tela.
   useEffect(() => {
     for (const offset of [0, -1, 1]) {
       const d = days[index + offset];
-      if (d) void load(d);
+      if (d) void load(d, offset === 0);
     }
   }, [index, days, load]);
+  const visibleRef = useRef(date);
+  visibleRef.current = date;
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      // Ao voltar para a aba (o primeiro foco já é coberto pelo efeito acima).
+      if (focusedOnce.current) void load(visibleRef.current, true);
+      focusedOnce.current = true;
+    }, [load]),
+  );
   useEffect(() => {
     if (copyFrom) void load(copyFrom);
   }, [copyFrom, load]);
@@ -212,6 +226,7 @@ export default function DiaryScreen() {
             onRetry={() => load(d, true)}
             onToggle={toggle}
             onLongPress={(id) => setSelection([id])}
+            onDropTo={(mealSlotId) => onDestination("move", { date: d, mealSlotId })}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
           />
@@ -222,8 +237,7 @@ export default function DiaryScreen() {
         <View style={s.selectionBar}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
-          {/* Agrupar como receita chega com as receitas (entrega 4). */}
-          <BarButton icon="group" label="Agrupar" onPress={() => {}} disabled c={c} s={s} />
+          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
@@ -259,6 +273,23 @@ export default function DiaryScreen() {
             () => {
               setConfirmDelete(false);
               setSelection(null);
+            },
+          )
+        }
+      />
+      <GroupRecipeSheet
+        visible={groupOpen}
+        entries={selected}
+        meals={meals}
+        busy={busy}
+        onClose={() => setGroupOpen(false)}
+        onConfirm={(input) =>
+          void run(
+            () => diary.groupAsRecipe({ ids: selected.map((e) => e._id), ...input }),
+            () => {
+              setGroupOpen(false);
+              setSelection(null);
+              toast({ message: `Receita "${input.name}" criada em Minhas Receitas` });
             },
           )
         }
@@ -341,6 +372,7 @@ const DayPage = memo(function DayPage({
   onRetry,
   onToggle,
   onLongPress,
+  onDropTo,
   onOpenNote,
   onCopyFrom,
 }: {
@@ -357,17 +389,60 @@ const DayPage = memo(function DayPage({
   onRetry: () => void;
   onToggle: (id: string) => void;
   onLongPress: (id: string) => void;
+  /** Soltou os itens selecionados (arrastados pela alça) sobre uma refeição. */
+  onDropTo: (mealSlotId: string) => void;
   onOpenNote: () => void;
   onCopyFrom: (from: string) => void;
 }) {
   const list = entries ?? [];
+
+  // ----- Arrastar os selecionados para outra refeição -----
+  const rootRef = useRef<View>(null);
+  const cardRefs = useRef(new Map<string, View | null>());
+  const rects = useRef<{ id: string; y1: number; y2: number }[]>([]);
+  const rootY = useRef(0);
+  const [drag, setDrag] = useState<{ y: number; over: string | null } | null>(null);
+  const dropRef = useRef(onDropTo);
+  dropRef.current = onDropTo;
+  const overAt = (pageY: number) => rects.current.find((r) => pageY >= r.y1 && pageY <= r.y2)?.id ?? null;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (e) => {
+          const y = e.nativeEvent.pageY;
+          setDrag({ y, over: null });
+          rootRef.current?.measureInWindow((_x, top) => (rootY.current = top));
+          rects.current = [];
+          for (const [id, view] of cardRefs.current) {
+            view?.measureInWindow((_x, top, _w, h) => rects.current.push({ id, y1: top, y2: top + h }));
+          }
+        },
+        onPanResponderMove: (e) => {
+          const y = e.nativeEvent.pageY;
+          setDrag({ y, over: overAt(y) });
+        },
+        onPanResponderRelease: (e) => {
+          const over = overAt(e.nativeEvent.pageY);
+          setDrag(null);
+          if (over) dropRef.current(over);
+        },
+        onPanResponderTerminate: () => setDrag(null),
+      }),
+    [],
+  );
+  const selectedCount = selection?.length ?? 0;
+
   const consumed = sumNutrients(list.map(entryNutrients));
   const goals = goalsForDate(settings.goals, date);
   const today = todayISO();
   const copySource = date === today ? addDays(today, -1) : today;
 
   return (
-    <ScrollView style={{ width }} contentContainerStyle={s.page}>
+    <View ref={rootRef} style={{ width }} collapsable={false}>
+    <ScrollView style={{ width }} contentContainerStyle={s.page} scrollEnabled={!drag}>
       <Summary goals={goals} consumed={consumed} settings={settings} c={c} s={s} />
 
       {error && !entries && (
@@ -403,6 +478,12 @@ const DayPage = memo(function DayPage({
           selection={selection}
           onToggle={onToggle}
           onLongPress={onLongPress}
+          dragHandlers={pan.panHandlers}
+          dropTarget={drag?.over === meal.id}
+          cardRef={(v) => {
+            if (v) cardRefs.current.set(meal.id, v);
+            else cardRefs.current.delete(meal.id);
+          }}
           c={c}
           s={s}
         />
@@ -419,6 +500,16 @@ const DayPage = memo(function DayPage({
         </Pressable>
       )}
     </ScrollView>
+      {drag && (
+        <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - 24 }]}>
+          <Icon name="move" size={18} color={c.onPrimary} />
+          <Text style={s.ghostText}>
+            Mover {selectedCount === 1 ? "1 item" : `${selectedCount} itens`}
+            {drag.over ? ` para ${meals.find((m) => m.id === drag.over)?.name ?? ""}` : ""}
+          </Text>
+        </View>
+      )}
+    </View>
   );
 });
 
@@ -490,6 +581,9 @@ function MealCard({
   selection,
   onToggle,
   onLongPress,
+  dragHandlers,
+  dropTarget,
+  cardRef,
   c,
   s,
 }: {
@@ -500,10 +594,21 @@ function MealCard({
   selection: string[] | null;
   onToggle: (id: string) => void;
   onLongPress: (id: string) => void;
+  dragHandlers: GestureResponderHandlers;
+  dropTarget: boolean;
+  cardRef: (v: View | null) => void;
   c: Palette;
   s: Styles;
 }) {
-  if (selection && items.length === 0) return null;
+  // Na seleção, refeição vazia aparece compacta: é onde dá para soltar os itens arrastados.
+  if (selection && items.length === 0) {
+    return (
+      <View ref={cardRef} collapsable={false} style={[s.card, s.dropEmpty, dropTarget && s.dropTarget]}>
+        <Text style={s.mealName}>{meal.name}</Text>
+        <Text style={{ color: c.textMuted, fontSize: 13 }}>Arraste itens para cá</Text>
+      </View>
+    );
+  }
   const total = sumNutrients(items.map(entryNutrients));
   const left = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
   const macros = [
@@ -512,7 +617,7 @@ function MealCard({
     { letter: "P", value: total.protein, left: left?.protein },
   ];
   return (
-    <View style={s.card}>
+    <View ref={cardRef} collapsable={false} style={[s.card, dropTarget && s.dropTarget]}>
       <View style={s.mealHeader}>
         <Text style={s.mealName}>{meal.name}</Text>
         <Text style={s.mealKcal}>
@@ -555,6 +660,11 @@ function MealCard({
               <Text style={s.itemQty}> · {quantityLabel(e)}</Text>
             </Text>
             <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
+            {on && (
+              <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>
+                <Icon name="move" size={20} color={c.textMuted} />
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -599,6 +709,23 @@ const styles = (c: Palette) =>
     itemName: { color: c.text, fontSize: 14, flex: 1 },
     itemQty: { color: c.textMuted, fontSize: 13 },
     itemKcal: { color: c.text, fontWeight: "600" },
+    dragHandle: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 },
+    dropTarget: { borderColor: c.primary, borderWidth: 2 },
+    dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
+    ghost: {
+      position: "absolute",
+      left: 24,
+      right: 24,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: c.primary,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      elevation: 6,
+    },
+    ghostText: { color: c.onPrimary, fontWeight: "700", fontSize: 14 },
     add: { color: c.primary, marginTop: 10, fontWeight: "600" },
     link: { color: c.primary, fontWeight: "600" },
     emptyCard: { borderRadius: 16, padding: 16, borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong, gap: 6 },

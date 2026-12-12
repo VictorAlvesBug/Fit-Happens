@@ -4,6 +4,7 @@ import { QUICK_ADD_NAME, quickNutrients, type DayNote, type DiaryEntry, type Qui
 import { getVisibleFood } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
+import { customizeSnapshot, recipeSnapshot } from "./recipes.ts";
 import { getUser } from "./users.ts";
 
 /** Garante que a refeição existe nas configurações do usuário. */
@@ -19,13 +20,17 @@ export async function listEntries(db: Db, userId: string, date: string): Promise
   return collections(db).diaryEntries.find({ ownerId: userId, date }).sort({ createdAt: 1 }).toArray();
 }
 
+type PlateIngredient = { type: "food" | "recipe"; refId: string; grams: number };
+
 export interface NewFoodEntry {
   date: string;
   mealSlotId: string;
-  type: "food";
+  type: "food" | "recipe";
   refId: string;
   grams: number;
   serving?: { name: string; quantity: number };
+  /** Só receitas: composição ajustada só neste lançamento (quantidades no prato). */
+  ingredients?: PlateIngredient[];
 }
 
 export interface NewQuickEntry {
@@ -52,7 +57,20 @@ function quickFields(name: string | undefined, macros: QuickMacros) {
   };
 }
 
-/** Lança um alimento ou uma adição rápida. Nome e nutrientes são congelados no snapshot. */
+/** Nome e nutrientes (e, nas receitas, a composição) congelados no lançamento. */
+async function snapshotFor(db: Db, userId: string, input: NewFoodEntry): Promise<DiaryEntry["snapshot"]> {
+  if (input.type === "recipe") {
+    const snap = await recipeSnapshot(db, userId, input.refId);
+    if (!input.ingredients) return snap;
+    return (await customizeSnapshot(db, userId, snap, input.ingredients)).snapshot;
+  }
+  if (input.ingredients) throw new HttpError(400, "Só receitas têm ingredientes");
+  const food = await getVisibleFood(db, userId, input.refId);
+  if (!food) throw new HttpError(404, "Alimento não encontrado");
+  return { name: food.brand ? `${food.name} (${food.brand})` : food.name, per100g: food.per100g };
+}
+
+/** Lança um alimento, uma receita ou uma adição rápida. Nome e nutrientes são congelados no snapshot. */
 export async function createEntry(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry> {
   await assertMealSlot(db, userId, input.mealSlotId);
   if (input.type === "quick") {
@@ -68,18 +86,19 @@ export async function createEntry(db: Db, userId: string, input: NewEntry): Prom
     await collections(db).diaryEntries.insertOne(entry);
     return entry;
   }
-  const food = await getVisibleFood(db, userId, input.refId);
-  if (!food) throw new HttpError(404, "Alimento não encontrado");
+  const snapshot = await snapshotFor(db, userId, input);
+  // Receita com a composição ajustada: o lançamento é o prato (1 porção do peso dele).
+  const plate = snapshot.recipe?.customized ? snapshot.recipe.totalWeightG : null;
   const entry: DiaryEntry = {
     _id: randomUUID(),
     ownerId: userId,
     date: input.date,
     mealSlotId: input.mealSlotId,
-    type: "food",
-    refId: food._id,
-    grams: input.grams,
-    ...(input.serving ? { serving: input.serving } : {}),
-    snapshot: { name: food.brand ? `${food.name} (${food.brand})` : food.name, per100g: food.per100g },
+    type: input.type,
+    refId: input.refId,
+    grams: plate ?? input.grams,
+    ...(plate ? { serving: { name: "porção", quantity: 1 } } : input.serving ? { serving: input.serving } : {}),
+    snapshot,
     createdAt: new Date().toISOString(),
   };
   await collections(db).diaryEntries.insertOne(entry);
@@ -98,6 +117,8 @@ export interface EntryPatch {
   fat?: number;
   protein?: number;
   alcohol?: number;
+  /** Só receitas: ajusta os ingredientes só neste lançamento (quantidades no prato). */
+  ingredients?: PlateIngredient[];
 }
 
 const QUICK_KEYS = ["name", "carbs", "fat", "protein", "alcohol"] as const;
@@ -105,12 +126,12 @@ const QUICK_KEYS = ["name", "carbs", "fat", "protein", "alcohol"] as const;
 /** Edita quantidade (ou os macros da adição rápida) e/ou move para outro dia/refeição. */
 export async function updateEntry(db: Db, userId: string, id: string, patch: EntryPatch): Promise<DiaryEntry> {
   if (patch.mealSlotId) await assertMealSlot(db, userId, patch.mealSlotId);
-  const { serving, name, carbs, fat, protein, alcohol, ...rest } = patch;
+  const { serving, name, carbs, fat, protein, alcohol, ingredients, ...rest } = patch;
   const update: { $set: Partial<DiaryEntry>; $unset?: { serving: "" } } = { $set: rest };
 
   const touchesQuick = QUICK_KEYS.some((k) => patch[k] !== undefined);
   const touchesQuantity = patch.grams !== undefined || serving !== undefined;
-  if (touchesQuick || touchesQuantity) {
+  if (touchesQuick || touchesQuantity || ingredients) {
     const current = await collections(db).diaryEntries.findOne({ _id: id, ownerId: userId });
     if (!current) throw new HttpError(404, "Lançamento não encontrado");
     const isQuick = current.type === "quick";
@@ -131,8 +152,19 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
       update.$set.quick = fields.quick;
       update.$set.snapshot = fields.snapshot;
     }
+    if (ingredients) {
+      if (current.type !== "recipe" || !current.snapshot.recipe) throw new HttpError(400, "Só receitas têm ingredientes");
+      const snap = { name: current.snapshot.name, recipe: current.snapshot.recipe };
+      // O lançamento passa a ser o prato: peso = soma do prato (ajustada pelo peso pronto), 1 porção.
+      const custom = await customizeSnapshot(db, userId, snap, ingredients);
+      update.$set.snapshot = custom.snapshot;
+      update.$set.grams = custom.grams;
+      update.$set.serving = { name: "porção", quantity: 1 };
+    }
   }
-  if (serving === null) update.$unset = { serving: "" };
+  if (ingredients) {
+    // Já definido acima (o prato vira 1 porção).
+  } else if (serving === null) update.$unset = { serving: "" };
   else if (serving) update.$set.serving = serving;
   if (Object.keys(update.$set).length === 0 && !update.$unset) throw new HttpError(400, "Nada para alterar");
 

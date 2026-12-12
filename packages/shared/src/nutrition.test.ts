@@ -6,13 +6,11 @@ import {
   kcalLooksInconsistent,
   quickKcal,
   quickNutrients,
-  recipePer100g,
-  recipeServingWeight,
   remaining,
   scaleNutrients,
   sumNutrients,
 } from "./nutrition.ts";
-import type { Nutrients, Recipe } from "./types.ts";
+import type { Nutrients } from "./types.ts";
 
 const feijao: Nutrients = { kcal: 76, carbsTotal: 13.6, fiber: 8.5, fat: 0.5, protein: 4.8, sodiumMg: 2 };
 const arroz: Nutrients = { kcal: 128, carbsTotal: 28.1, fiber: 1.6, fat: 0.2, protein: 2.5, sodiumMg: 1 };
@@ -46,24 +44,6 @@ test("kcalLooksInconsistent detecta fibra contada duas vezes", () => {
   const feijoadaErrada: Nutrients = { kcal: 117, carbsTotal: 16.7 + 5.1, fiber: 5.1, fat: 6.5, protein: 8.7 };
   assert.equal(kcalLooksInconsistent(feijoadaErrada), true);
   assert.equal(kcalLooksInconsistent(arroz), false);
-});
-
-test("recipePer100g usa o peso pronto quando informado", () => {
-  const recipe: Recipe = {
-    _id: "r1",
-    ownerId: "u1",
-    name: "Arroz com feijão",
-    groups: [
-      { name: "Base", ingredients: [{ foodId: "arroz", grams: 100 }, { foodId: "feijao", grams: 100 }] },
-    ],
-    cookedWeightG: 250,
-    yieldServings: 2,
-    createdAt: "",
-    updatedAt: "",
-  };
-  const per100 = recipePer100g(recipe, { arroz: { per100g: arroz }, feijao: { per100g: feijao } });
-  close(per100.kcal, (128 + 76) * (100 / 250));
-  assert.equal(recipeServingWeight(recipe), 125);
 });
 
 test("goalsForDate usa a meta do dia da semana", () => {

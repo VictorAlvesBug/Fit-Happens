@@ -27,6 +27,8 @@ export default function QuantityScreen() {
     grams?: string;
     servingName?: string;
     servingQty?: string;
+    /** "recipe" quando veio da aba Minhas Receitas. */
+    type?: string;
   }>();
   const { user } = useAuth();
   const { add, entriesByDate, load } = useDiary();
@@ -78,7 +80,7 @@ export default function QuantityScreen() {
     setSaving(true);
     setError(null);
     try {
-      await add({ date, mealSlotId: meal, refId: food._id, ...value });
+      await add({ date, mealSlotId: meal, refId: food._id, type: params.type === "recipe" ? "recipe" : "food", ...value });
       // Lançado em outro dia: o Diário continua no dia de antes, então avisa onde foi parar.
       if (date !== params.date) toast({ message: `Adicionado em ${slot?.name ?? "refeição"} de ${dayName(date)}` });
       router.dismissTo("/");
