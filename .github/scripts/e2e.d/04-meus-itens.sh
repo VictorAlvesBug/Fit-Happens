@@ -187,7 +187,8 @@ shot versao-lancada
 saved="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join('%s:%g' % (r['name'], r['ingredients'][0]['grams']) for r in d['recipes'] if r['_id'] != '$sid')")"
 case "$saved" in "Sopa leve e2e ("*"):200") ;; *) fail "Banco: versão lançada esperada com 200 g, veio '$saved'." ;; esac
 newid="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join(r['_id'] for r in d['recipes'] if r['_id'] != '$sid')")"
-[ "$(status_of)" = "Sopa leve e2e:None:False" ] || fail "Banco: lançamento deveria apontar para a versão salva, veio '$(status_of)'."
+linked="$(api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['snapshot']['name'], e.get('recipeStatus'), e['refId'] == '$newid') for e in d['entries'] if e['_id'] == '$eid')")"
+[ "$linked" = "Sopa leve e2e (${TODAY:8:2}/${TODAY:5:2}):None:True" ] || fail "Banco: lançamento deveria apontar para a versão salva, veio '$linked'."
 adb shell input keyevent KEYCODE_BACK
 wait_for "Hoje ▾"
 # Limpa: lançamento e as duas receitas.
