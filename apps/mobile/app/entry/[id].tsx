@@ -14,7 +14,7 @@ import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
 import { dayName, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Segmented, Sheet, useKeyboardHeight, useToast, type IconName } from "@/ui";
+import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
 
 /**
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
@@ -24,7 +24,6 @@ export default function EntryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardHeight();
   const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
@@ -232,9 +231,9 @@ export default function EntryScreen() {
   return (
     <View style={s.backdrop}>
       <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
-      <View style={[s.panel, { paddingBottom: keyboard > 0 ? keyboard + 12 : 16 + insets.bottom }]}>
+      <View style={[s.panel, { paddingBottom: 16 + insets.bottom, maxHeight: windowHeight - insets.top - 24 }]}>
           <View style={s.grabber} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - keyboard - insets.top - 80) }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
             <View style={s.titleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{entry.snapshot.name}</Text>
@@ -330,6 +329,8 @@ export default function EntryScreen() {
               busy={busy}
             />
           </ScrollView>
+          {/* Teclado aberto: o painel sobe acima dele. */}
+          <KeyboardSpacer minus={4 + insets.bottom} />
       </View>
 
       <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>

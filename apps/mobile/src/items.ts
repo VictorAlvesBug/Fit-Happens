@@ -4,25 +4,37 @@ import { fmt } from "./format";
 
 /** Apoio às telas de Meus itens (alimentos e receitas). */
 
-/** Os 15 nutrientes controlados (os 4 primeiros obrigatórios) + açúcar adicionado, para a lupa da ANVISA. */
-export const NUTRIENT_FIELDS: { key: keyof Nutrients; label: string; short: string; unit: "kcal" | "g" | "mg"; main?: boolean }[] = [
+/**
+ * Os 15 nutrientes controlados (os 4 primeiros obrigatórios, na ordem C, G, P
+ * do app) + açúcar adicionado, para a lupa da ANVISA. Os demais seguem a ordem
+ * das tabelas nutricionais brasileiras (RDC 429/2020): açúcares, gorduras
+ * (saturadas, trans, mono, poli), colesterol, fibra e minerais.
+ */
+export const NUTRIENT_FIELDS: { key: keyof Nutrients; label: string; short: string; unit: "kcal" | "g" | "mg"; main?: boolean; sub?: boolean }[] = [
   { key: "kcal", label: "Calorias", short: "kcal", unit: "kcal", main: true },
   { key: "carbsTotal", label: "Carboidratos", short: "Carbo (g)", unit: "g", main: true },
   { key: "fat", label: "Gorduras", short: "Gord. (g)", unit: "g", main: true },
   { key: "protein", label: "Proteínas", short: "Prot. (g)", unit: "g", main: true },
-  { key: "fiber", label: "Fibra", short: "Fibra (g)", unit: "g" },
-  { key: "sugars", label: "Açúcar", short: "Açúcar (g)", unit: "g" },
-  { key: "addedSugars", label: "Açúcar adicionado", short: "Açúcar adic. (g)", unit: "g" },
-  { key: "saturatedFat", label: "Gorduras saturadas", short: "Saturadas (g)", unit: "g" },
-  { key: "monounsaturatedFat", label: "Gorduras monoinsaturadas", short: "Monoinsat. (g)", unit: "g" },
-  { key: "polyunsaturatedFat", label: "Gorduras poli-insaturadas", short: "Poli-insat. (g)", unit: "g" },
-  { key: "transFat", label: "Gorduras trans", short: "Trans (g)", unit: "g" },
+  { key: "sugars", label: "Açúcares totais", short: "Açúcares (g)", unit: "g" },
+  { key: "addedSugars", label: "Açúcares adicionados", short: "Açúc. adic. (g)", unit: "g", sub: true },
+  { key: "saturatedFat", label: "Gorduras saturadas", short: "Saturadas (g)", unit: "g", sub: true },
+  { key: "transFat", label: "Gorduras trans", short: "Trans (g)", unit: "g", sub: true },
+  { key: "monounsaturatedFat", label: "Gorduras monoinsaturadas", short: "Monoinsat. (g)", unit: "g", sub: true },
+  { key: "polyunsaturatedFat", label: "Gorduras poli-insaturadas", short: "Poli-insat. (g)", unit: "g", sub: true },
   { key: "cholesterolMg", label: "Colesterol", short: "Colesterol (mg)", unit: "mg" },
+  { key: "fiber", label: "Fibra alimentar", short: "Fibra (g)", unit: "g" },
   { key: "sodiumMg", label: "Sódio", short: "Sódio (mg)", unit: "mg" },
   { key: "potassiumMg", label: "Potássio", short: "Potássio (mg)", unit: "mg" },
   { key: "calciumMg", label: "Cálcio", short: "Cálcio (mg)", unit: "mg" },
   { key: "ironMg", label: "Ferro", short: "Ferro (mg)", unit: "mg" },
 ];
+
+/** Ordem das tabelas nutricionais brasileiras, para mostrar e preencher valores ("sub" = recuado sob o total). */
+const TABLE_ORDER: (keyof Nutrients)[] = [
+  "kcal", "carbsTotal", "sugars", "addedSugars", "protein", "fat", "saturatedFat", "transFat",
+  "monounsaturatedFat", "polyunsaturatedFat", "cholesterolMg", "fiber", "sodiumMg", "potassiumMg", "calciumMg", "ironMg",
+];
+export const NUTRIENT_TABLE = TABLE_ORDER.map((k) => NUTRIENT_FIELDS.find((f) => f.key === k)!);
 
 /** "C 3 g · G 8 g · P 4 g". */
 export const macroLine = (n: Pick<Nutrients, "carbsTotal" | "fat" | "protein">, decimals = 0) =>
@@ -87,6 +99,20 @@ export const onIngredientPicked = (handler: PickHandler) => {
 export const deliverPickedIngredient = (ingredient: ResolvedIngredient) => {
   pickHandler?.(ingredient);
   pickHandler = null;
+};
+
+/** Câmera aberta para escolher um ingrediente: devolve o alimento lido em vez de lançar. */
+type ScanHandler = (food: Food) => void;
+let scanHandler: ScanHandler | null = null;
+export const onFoodScanned = (handler: ScanHandler | null) => {
+  scanHandler = handler;
+};
+/** true se alguém esperava o alimento (a câmera então só volta). */
+export const deliverScannedFood = (food: Food) => {
+  const h = scanHandler;
+  scanHandler = null;
+  h?.(food);
+  return !!h;
 };
 
 /** Sem acentos e minúsculo, para filtrar listas. */

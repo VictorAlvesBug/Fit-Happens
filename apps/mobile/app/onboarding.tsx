@@ -18,7 +18,7 @@ import { fmt } from "@/format";
 import { mealSlotsFor } from "@/goals";
 import { useUpdateSettings } from "@/settings";
 import { usePalette } from "@/theme";
-import { Button, Chip, Radio, Sheet, useKeyboardHeight, useToast } from "@/ui";
+import { Button, Chip, Radio, Sheet, KeyboardSpacer, useToast } from "@/ui";
 
 /**
  * Primeiro acesso: objetivo, sexo, idade, altura, peso e nível de atividade →
@@ -59,7 +59,6 @@ function finish(toMetas = false) {
 
 export default function OnboardingScreen() {
   const c = usePalette();
-  const keyboard = useKeyboardHeight();
   const settings = useAuth().user!.settings;
   const update = useUpdateSettings();
   const toast = useToast();
@@ -133,7 +132,7 @@ export default function OnboardingScreen() {
         <Text style={{ fontSize: 14, color: c.textMuted }}>Leva 1 minuto. Você muda tudo depois em Ajustes.</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: keyboard > 0 ? keyboard + 24 : undefined }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 8 }}>
           <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>Objetivo</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -200,6 +199,7 @@ export default function OnboardingScreen() {
             <Text style={{ fontSize: 13, lineHeight: 19, color: c.textMuted }}>Preencha objetivo, sexo, idade, altura e peso para ver a meta sugerida.</Text>
           )}
         </View>
+        <KeyboardSpacer />
       </ScrollView>
 
       <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12, gap: 6 }}>

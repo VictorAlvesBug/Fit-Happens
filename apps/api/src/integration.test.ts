@@ -223,7 +223,17 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const res = await routes.barcode.GET(get(token), params("7891000100103"));
     assert.equal(res.status, 200);
     const body = (await res.json()) as { food: { _id: string }; from: string };
-    assert.deepEqual([body.food._id, body.from], ["u1", "cache"]);
+    assert.deepEqual([body.food._id, body.from], ["u1", "mine"]);
+
+    // O meu alimento vence o do sistema com o mesmo código; sem o meu, vem o do sistema.
+    await foods.insertOne({ ...base, _id: "off:7891000100103", ownerId: null, visibility: "system", name: "Do sistema", barcode: "7891000100103" });
+    const mine = (await (await routes.barcode.GET(get(token), params("7891000100103"))).json()) as { food: { _id: string }; from: string };
+    assert.deepEqual([mine.food._id, mine.from], ["u1", "mine"]);
+    const theirs = (await (await routes.barcode.GET(get(other.token), params("7891000100103"))).json()) as { food: { _id: string }; from: string };
+    assert.deepEqual([theirs.food._id, theirs.from], ["u2", "mine"]);
+    await foods.deleteOne({ _id: "u1" });
+    const system = (await (await routes.barcode.GET(get(token), params("7891000100103"))).json()) as { food: { _id: string }; from: string };
+    assert.deepEqual([system.food._id, system.from], ["off:7891000100103", "cache"]);
 
     // Dois produtos do sistema com o mesmo código são recusados.
     await foods.insertOne({ ...base, _id: "off:1", ownerId: null, visibility: "system", name: "A", barcode: "12345678" });

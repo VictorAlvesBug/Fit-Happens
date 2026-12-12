@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type FoodQuality, type Nutrients, type Serving } from "@fit-happens/shared";
@@ -8,7 +9,7 @@ import { CardTitle, Field, FormCard, QualityCard } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
 import { fmt } from "@/format";
-import { macroLine, NUTRIENT_FIELDS } from "@/items";
+import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, Tag, useToast } from "@/ui";
 import { Checkbox } from "@/components/DiarySheets";
@@ -203,7 +204,7 @@ export default function FoodScreen() {
   }
 
   const sourceLabel = original && !isNew ? (original.ownerId === user?._id ? `@${user?.email.split("@")[0]}` : original.source === "taco" ? "Nativo · TACO" : "Nativo") : null;
-  const extraFields = NUTRIENT_FIELDS.filter((f) => !f.main);
+  const extraFields = NUTRIENT_TABLE.filter((f) => !f.main);
   const portionPreview = (grams: number) => (per100g ? scaleNutrients(per100g, grams) : null);
 
   return (
@@ -245,7 +246,7 @@ export default function FoodScreen() {
             )}
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            {NUTRIENT_FIELDS.filter((f) => f.main).map((f) => (
+            {NUTRIENT_TABLE.filter((f) => f.main).map((f) => (
               <Field
                 key={f.key}
                 label={f.short}
@@ -308,7 +309,7 @@ export default function FoodScreen() {
         </FormCard>
 
         {(per100g || readOnly) && (
-          <QualityCard quality={quality} per100g={per100g ?? original!.per100g} onChange={setQuality} readOnly={readOnly} />
+          <QualityCard quality={quality} per100g={per100g ?? original!.per100g} name={name} onChange={setQuality} readOnly={readOnly} />
         )}
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>

@@ -48,6 +48,7 @@ export type FoodCategory =
   | "cereais"
   | "leguminosas"
   | "carnes"
+  | "frutos_mar"
   | "ovos"
   | "laticinios"
   | "soja"
@@ -70,11 +71,15 @@ export type FatQuality = "good" | "mixed" | "bad";
  * Qualidade escolhida pelo usuário. Campo ausente = estimado pela categoria e
  * pelos nutrientes (sempre uma estimativa).
  */
+/**
+ * Qualidade escolhida pelo usuário. Campo ausente = sem escolha (vale a
+ * sugestão); null = "Não se aplica", escolhido de propósito.
+ */
 export interface FoodQuality {
   category?: FoodCategory;
-  protein?: ProteinQuality;
-  carbSpeed?: CarbSpeed;
-  fat?: FatQuality;
+  protein?: ProteinQuality | null;
+  carbSpeed?: CarbSpeed | null;
+  fat?: FatQuality | null;
 }
 
 export interface Food {
