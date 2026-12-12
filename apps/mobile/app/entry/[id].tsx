@@ -193,16 +193,6 @@ export default function EntryScreen() {
 
   type Action = { icon: IconName; label: string; hint: string; onPress?: () => void; danger?: boolean };
   const actions = [
-    {
-      icon: "list",
-      label: "Selecionar vários",
-      hint: "Marque outros itens e aplique a mesma ação",
-      onPress: () => {
-        setSheet(null);
-        setSelection([entry._id]);
-        router.back();
-      },
-    },
     { icon: "move", label: "Mover para…", hint: "Escolhe refeição e dia; sai daqui", onPress: () => setSheet("move") },
     { icon: "copy", label: "Copiar para…", hint: "Escolhe refeição e dia; fica aqui também", onPress: () => setSheet("copy") },
     {
