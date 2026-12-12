@@ -69,7 +69,7 @@ tap "$D9_BR"
 tap "Ir para o dia"
 wait_for "$D9_BR ▾"
 wait_for "Importado · 2 itens · C 30,2 g · G 4,5 g · P 39,1 g"
-wait_for "Importado · 1 item · C 0,4 g · G 0 g · P 0 g"
+scroll_to "Importado · 1 item · C 0,4 g · G 0 g · P 0 g"
 shot dados-diario-importado
 tap "Escolher dia"
 tap "Hoje"
