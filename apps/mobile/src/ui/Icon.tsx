@@ -18,7 +18,9 @@ export type IconName =
   | "group"
   | "trash"
   | "note"
-  | "more";
+  | "more"
+  | "barcode"
+  | "search";
 
 export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
@@ -89,6 +91,13 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
       )}
       {name === "trash" && <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {...p} />}
       {name === "note" && <Path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h6" {...p} />}
+      {name === "barcode" && <Path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8M18 8v8" {...p} />}
+      {name === "search" && (
+        <>
+          <Circle cx={11} cy={11} r={6.5} {...p} />
+          <Path d="M16 16l4.5 4.5" {...p} />
+        </>
+      )}
       {name === "more" && (
         <>
           <Circle cx={5} cy={12} r={1.6} fill={color} />

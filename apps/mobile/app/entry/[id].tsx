@@ -1,16 +1,18 @@
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { QUICK_ADD_NAME } from "@fit-happens/shared";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
 import { CalendarSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
+import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { dayName, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, useToast, type IconName } from "@/ui";
+import { Button, Chip, Icon, Sheet, useKeyboardHeight, useToast, type IconName } from "@/ui";
 
 /**
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
@@ -20,6 +22,8 @@ export default function EntryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { findEntry, update, copy, setSelection } = useDiary();
@@ -32,6 +36,11 @@ export default function EntryScreen() {
   const [value, setValue] = useState<QuantityValue | null>(
     entry ? { grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) } : null,
   );
+  // Adição rápida: edita os macros (e a descrição) em vez da quantidade.
+  const quickInitial: QuickValue | null = entry?.quick
+    ? { ...entry.quick, name: entry.snapshot.name === QUICK_ADD_NAME ? "" : entry.snapshot.name }
+    : null;
+  const [quick, setQuick] = useState<QuickValue | null>(quickInitial);
   const [date, setDate] = useState(entry?.date ?? "");
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const [sheet, setSheet] = useState<"actions" | "meal" | "day" | DestinationMode | null>(null);
@@ -51,9 +60,15 @@ export default function EntryScreen() {
   const mealName = (mid: string) => meals.find((m) => m.id === mid)?.name ?? "";
   // Porções vêm do alimento, se ele estiver no cache da busca; senão só a porção salva.
   const servings = cachedFood(entry.refId)?.servings ?? [];
-  const source = entry.refId.startsWith("taco:") ? "TACO" : "Meu alimento";
+  const isQuick = entry.type === "quick";
+  const source = isQuick ? "Adição rápida" : entry.refId.startsWith("taco:") ? "TACO" : "Meu alimento";
   const quantityChanged =
-    value != null && (value.grams !== entry.grams || JSON.stringify(value.serving) !== JSON.stringify(entry.serving));
+    !isQuick &&
+    value != null &&
+    (value.grams !== entry.grams || JSON.stringify(value.serving) !== JSON.stringify(entry.serving));
+  const quickChanged =
+    isQuick && quick != null && (["name", "carbs", "fat", "protein", "alcohol"] as const).some((k) => quick[k] !== quickInitial?.[k]);
+  const invalid = isQuick ? !quick : !value;
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
 
   const run = async (action: () => Promise<unknown>, close = true) => {
@@ -73,6 +88,7 @@ export default function EntryScreen() {
     run(() =>
       update(entry._id, {
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
+        ...(quickChanged ? quick! : {}),
         ...(placeChanged ? { date, mealSlotId: meal } : {}),
       }),
     );
@@ -115,10 +131,9 @@ export default function EntryScreen() {
   return (
     <View style={s.backdrop}>
       <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={[s.panel, { paddingBottom: 16 + insets.bottom }]}>
+      <View style={[s.panel, { paddingBottom: keyboard > 0 ? keyboard + 12 : 16 + insets.bottom }]}>
           <View style={s.grabber} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: 560 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - keyboard - insets.top - 80) }}>
             <View style={s.titleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{entry.snapshot.name}</Text>
@@ -135,12 +150,16 @@ export default function EntryScreen() {
               </Pressable>
             </View>
 
-            <QuantityEditor
-              per100g={entry.snapshot.per100g}
-              servings={servings}
-              initial={{ grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
-              onChange={setValue}
-            />
+            {isQuick ? (
+              <QuickEditor initial={quickInitial ?? undefined} onChange={setQuick} />
+            ) : (
+              <QuantityEditor
+                per100g={entry.snapshot.per100g}
+                servings={servings}
+                initial={{ grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
+                onChange={setValue}
+              />
+            )}
 
             <Text style={s.label}>Refeição e dia</Text>
             <View style={s.placeRow}>
@@ -151,10 +170,9 @@ export default function EntryScreen() {
             <Text style={s.hint}>Trocar aqui edita o lançamento. Para copiar, use o ⋯.</Text>
 
             {error && <Text style={s.error}>{error}</Text>}
-            <Button label="Salvar" onPress={save} disabled={!value || (!quantityChanged && !placeChanged)} busy={busy} />
+            <Button label="Salvar" onPress={save} disabled={invalid || (!quantityChanged && !quickChanged && !placeChanged)} busy={busy} />
           </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
+      </View>
 
       <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>
         <Text style={s.hint}>

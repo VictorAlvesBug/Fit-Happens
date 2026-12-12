@@ -97,6 +97,18 @@ export interface Recipe {
 
 export type ItemType = "food" | "recipe";
 
+/** Tipo de lançamento: alimento, receita ou adição rápida (só macros, sem item de origem). */
+export type EntryType = ItemType | "quick";
+
+/** Macros informados numa adição rápida, em gramas. */
+export interface QuickMacros {
+  carbs: number;
+  fat: number;
+  protein: number;
+  /** Álcool (7 kcal/g); 0 quando não informado. */
+  alcohol: number;
+}
+
 /** Refeição salva: um conjunto de itens lançados juntos com frequência. */
 export interface SavedMeal {
   _id: Id;
@@ -167,18 +179,24 @@ export interface DayNote {
  * Lançamento do diário.
  * `snapshot` congela nome e nutrientes no momento do lançamento, para o histórico
  * não mudar se o alimento for editado depois; `refId` permite abrir a origem.
+ *
+ * Adição rápida (`type: "quick"`): não há origem (`refId` = "quick"); `grams` é
+ * sempre 100 e `snapshot.per100g` guarda os totais, assim os cálculos por
+ * gramas valem sem caso especial. `quick` guarda o que foi digitado.
  */
 export interface DiaryEntry {
   _id: Id;
   ownerId: Id;
   date: string;
   mealSlotId: Id;
-  type: ItemType;
+  type: EntryType;
   refId: Id;
   grams: number;
   /** Como o usuário informou a quantidade (para reexibir igual). */
   serving?: { name: string; quantity: number };
   snapshot: { name: string; per100g: Nutrients };
+  /** Só na adição rápida: macros digitados (inclui o álcool, que não está em Nutrients). */
+  quick?: QuickMacros;
   createdAt: string;
 }
 

@@ -1,108 +1,388 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import type { Food } from "@fit-happens/shared";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { scaleNutrients, type Food } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { PlaceSelector } from "@/components/PlaceSelector";
+import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods } from "@/foodCache";
-import { fmt } from "@/format";
+import { fmt, foodOwner, macroLine, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
+import { Icon } from "@/ui";
 
-/** Busca de alimentos (meus, TACO e cache do Open Food Facts). Sem texto, mostra os recentes. */
+type Tab = "recent" | "mine" | "recipes";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "recent", label: "Recentes" },
+  { id: "mine", label: "Meus Alimentos" },
+  { id: "recipes", label: "Minhas Receitas" },
+];
+
+interface SearchResponse {
+  foods: Food[];
+  total?: number;
+  lastUsed?: Record<string, QuantityValue>;
+}
+
+/** Termos de uma busca, sem repetir, para sugerir "Com menos palavras". */
+const termsOf = (q: string) => [...new Set(q.trim().toLowerCase().split(/\s+/).filter((t) => t.length >= 2))].slice(0, 4);
+
+/**
+ * Adicionar alimento: busca (seus alimentos, TACO e produtos já escaneados),
+ * abas Recentes / Meus Alimentos / Minhas Receitas e, no topo, a refeição e o
+ * dia onde lançar. Tocar num item abre a Quantidade.
+ */
 export default function AddFoodScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
-  const { call } = useAuth();
-  const { date, meal } = useLocalSearchParams<{ date: string; meal: string }>();
+  const { call, user } = useAuth();
+  const params = useLocalSearchParams<{ date: string; meal: string }>();
+  const [date, setDate] = useState(params.date);
+  const [meal, setMeal] = useState(params.meal);
+  const [tab, setTab] = useState<Tab>("recent");
   const [query, setQuery] = useState("");
-  const [foods, setFoods] = useState<Food[]>([]);
+  const [result, setResult] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fewer, setFewer] = useState<{ term: string; total: number }[]>([]);
   const requestId = useRef(0);
+  const q = query.trim();
 
   useEffect(() => {
     const id = ++requestId.current;
+    setFewer([]);
+    if (tab === "recipes") {
+      setResult(null);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+    setLoading(true);
     const timer = setTimeout(
       async () => {
-        setLoading(true);
         try {
-          const res = await call<{ foods: Food[] }>(`/api/foods/search?q=${encodeURIComponent(query.trim())}`);
+          const path =
+            tab === "mine" ? `/api/foods/search?mine=1&q=${encodeURIComponent(q)}` : `/api/foods/search?q=${encodeURIComponent(q)}`;
+          const res = await call<SearchResponse>(path);
           if (id !== requestId.current) return;
           rememberFoods(res.foods);
-          setFoods(res.foods);
+          setResult(res);
           setError(null);
+          // Nada encontrado com várias palavras: quantos acharia cada uma sozinha.
+          const terms = termsOf(q);
+          if (tab === "recent" && res.foods.length === 0 && terms.length > 1) {
+            const counts = await Promise.all(
+              terms.map((term) =>
+                call<SearchResponse>(`/api/foods/search?q=${encodeURIComponent(term)}&limit=1`)
+                  .then((r) => ({ term, total: r.total ?? r.foods.length }))
+                  .catch(() => ({ term, total: 0 })),
+              ),
+            );
+            if (id === requestId.current) setFewer(counts.filter((x) => x.total > 0));
+          }
         } catch (e) {
           if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
         } finally {
           if (id === requestId.current) setLoading(false);
         }
       },
-      query.trim() ? 300 : 0,
+      q ? 300 : 0,
     );
     return () => clearTimeout(timer);
-  }, [query, call]);
+  }, [q, tab, call]);
 
-  const empty = !loading && !error && foods.length === 0;
+  const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
+  const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
+
+  const openFood = (food: Food, portion: QuantityValue, fromHistory: boolean) =>
+    router.push({
+      pathname: "/quantity",
+      params: {
+        foodId: food._id,
+        date,
+        meal,
+        ...(fromHistory
+          ? {
+              grams: String(portion.grams),
+              ...(portion.serving ? { servingName: portion.serving.name, servingQty: String(portion.serving.quantity) } : {}),
+            }
+          : {}),
+      },
+    });
+
+  const foods = result?.foods ?? [];
+  const noResults = tab === "recent" && !!q && !loading && !error && foods.length === 0;
+
+  const renderFood = ({ item }: { item: Food }) => {
+    const last = !q && tab === "recent" ? result?.lastUsed?.[item._id] : undefined;
+    const portion = last ?? defaultQuantity(item.servings);
+    const n = scaleNutrients(item.per100g, portion.grams);
+    const owner = foodOwner(item, user);
+    return (
+      <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} onPress={() => openFood(item, portion, !!last)}>
+        <View style={s.rowTop}>
+          <Text style={s.name} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
+        </View>
+        <View style={s.rowTop}>
+          <View style={s.portionLine}>
+            <Text style={s.meta} numberOfLines={1}>
+              {quantityLabel(portion)}
+              {item.brand ? ` · ${item.brand}` : ""} ·
+            </Text>
+            {owner.label === "Nativo" ? (
+              <View style={s.native}>
+                <Text style={s.nativeText}>Nativo</Text>
+              </View>
+            ) : (
+              <Text style={[s.meta, owner.mine && s.mine]} numberOfLines={1}>
+                {owner.label}
+              </Text>
+            )}
+          </View>
+          <Text style={s.kcalUnit}>kcal</Text>
+        </View>
+        <Text style={s.macros}>{macroLine(n)}</Text>
+      </Pressable>
+    );
+  };
+
+  const emptyText = () => {
+    if (tab === "mine") {
+      return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Criar alimento chega na entrega 4.";
+    }
+    return "Busque pelo nome. Os alimentos que você lançar aparecem aqui.";
+  };
 
   return (
-    <View style={s.container}>
-      <TextInput
-        style={s.input}
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Buscar alimento (ex.: arroz cozido)"
-        placeholderTextColor={c.textMuted}
-        autoFocus
-        autoCorrect={false}
-        returnKeyType="search"
-      />
-      {!query.trim() && foods.length > 0 && <Text style={s.section}>Recentes</Text>}
-      {loading && foods.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
-      {error && <Text style={s.error}>{error}</Text>}
-      {empty && (
-        <Text style={s.hint}>
-          {query.trim() ? "Nenhum alimento encontrado." : "Busque pelo nome. Os alimentos que você lançar aparecem aqui."}
-        </Text>
-      )}
-      <FlatList
-        data={foods}
-        keyExtractor={(f) => f._id}
-        keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
-          <Pressable
-            style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
-            onPress={() => router.push({ pathname: "/quantity", params: { foodId: item._id, date, meal } })}
-          >
-            <Text style={s.name}>{item.name}</Text>
-            <Text style={s.meta}>
-              {item.brand ? `${item.brand} · ` : ""}
-              {fmt(item.per100g.kcal, 0)} kcal · C {fmt(item.per100g.carbsTotal)} · G {fmt(item.per100g.fat)} · P{" "}
-              {fmt(item.per100g.protein)} por 100 g
-              {item.ownerId ? " · meu" : ""}
-            </Text>
-          </Pressable>
+    <SafeAreaView edges={["top", "bottom"]} style={s.root}>
+      <View style={s.header}>
+        <Pressable onPress={() => router.back()} style={s.back} accessibilityRole="button" accessibilityLabel="Voltar">
+          <Icon name="chevronLeft" size={24} color={c.text} />
+        </Pressable>
+        <View style={s.headerPlace}>
+          <Text style={s.headerText}>Adicionar ao</Text>
+          <PlaceSelector compact date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
+        </View>
+      </View>
+
+      <View style={s.searchRow}>
+        <View style={[s.search, !!q && { borderColor: c.primary, borderWidth: 2 }]}>
+          <Icon name="search" size={18} color={c.textMuted} />
+          <TextInput
+            style={s.input}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar alimento ou receita"
+            placeholderTextColor={c.textMuted}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Buscar alimento"
+          />
+          {!!query && (
+            <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca">
+              <Icon name="close" size={18} color={c.textSubtle} />
+            </Pressable>
+          )}
+        </View>
+        <Pressable
+          onPress={goScan}
+          style={({ pressed }) => [s.camera, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Escanear código de barras"
+        >
+          <Icon name="barcode" size={24} color={c.text} />
+        </Pressable>
+      </View>
+
+      <View style={s.tabs} accessibilityRole="tablist">
+        {TABS.map((t) => {
+          const on = t.id === tab;
+          return (
+            <Pressable
+              key={t.id}
+              onPress={() => setTab(t.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              style={[s.tab, on && { borderBottomColor: c.text }]}
+            >
+              <Text style={[s.tabText, on && { color: c.text, fontWeight: "700" }]}>{t.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={{ flex: 1 }}>
+        {tab === "recipes" ? (
+          <View style={s.emptyBox}>
+            <Text style={s.emptyTitle}>Chega na entrega 4</Text>
+            <Text style={s.hint}>Suas receitas vão aparecer aqui para lançar como qualquer alimento.</Text>
+          </View>
+        ) : noResults ? (
+          <NoResults query={q} fewer={fewer} onSearch={setQuery} onQuick={goQuick} onScan={goScan} s={s} />
+        ) : (
+          <FlatList
+            data={foods}
+            keyExtractor={(f) => f._id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12 }}
+            renderItem={renderFood}
+            ListHeaderComponent={
+              <>
+                {loading && foods.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+                {error && <Text style={s.error}>{error}</Text>}
+                {!loading && !error && foods.length === 0 && <Text style={[s.hint, { textAlign: "center", marginTop: 24 }]}>{emptyText()}</Text>}
+              </>
+            }
+            ListFooterComponent={
+              tab === "recent" && !q && foods.length > 0 ? (
+                <Text style={[s.hint, { paddingVertical: 12 }]}>
+                  Tocar abre a quantidade já preenchida com a última usada: confirmar é um toque. Ao digitar, a busca junta suas coisas
+                  primeiro e depois a TACO e os produtos já escaneados.
+                </Text>
+              ) : null
+            }
+          />
         )}
-      />
-    </View>
+      </View>
+
+      <View style={s.bottom}>
+        <Pressable disabled style={[s.bottomBtn, { opacity: 0.45 }]} accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityHint="Chega na entrega 4">
+          <Text style={s.bottomText}>Criar alimento</Text>
+          <Text style={s.bottomHint}>Entrega 4</Text>
+        </Pressable>
+        <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Text style={s.bottomText}>Adição rápida</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** Busca sem resultado: menos palavras e outros jeitos de registrar. */
+function NoResults({
+  query,
+  fewer,
+  onSearch,
+  onQuick,
+  onScan,
+  s,
+}: {
+  query: string;
+  fewer: { term: string; total: number }[];
+  onSearch: (q: string) => void;
+  onQuick: () => void;
+  onScan: () => void;
+  s: ReturnType<typeof styles>;
+}) {
+  const options: { label: string; hint: string; onPress?: () => void }[] = [
+    { label: "Montar como receita", hint: "Chega com as receitas (entrega 4)" },
+    { label: `Criar alimento "${query}"`, hint: "Chega com Meus itens (entrega 4)" },
+    { label: "Adição rápida", hint: "Só os macros, sem cadastrar nada", onPress: onQuick },
+    { label: "Escanear código de barras", hint: "Se for um produto embalado", onPress: onScan },
+    { label: "Fotografar a tabela nutricional", hint: "Chega na entrega 8" },
+  ];
+  return (
+    <FlatList
+      data={options}
+      keyExtractor={(o) => o.label}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ padding: 16, gap: 8 }}
+      ListHeaderComponent={
+        <View style={{ gap: 14, marginBottom: 6 }}>
+          <View style={{ alignItems: "center", gap: 4, paddingTop: 8 }}>
+            <Text style={s.emptyTitle}>Nada encontrado para "{query}"</Text>
+            <Text style={[s.hint, { textAlign: "center" }]}>Procuramos nos seus alimentos, na TACO e nos produtos já escaneados.</Text>
+          </View>
+          {fewer.length > 0 && (
+            <View style={{ gap: 6 }}>
+              <Text style={s.section}>Com menos palavras</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {fewer.map((f) => (
+                  <Pressable
+                    key={f.term}
+                    onPress={() => onSearch(f.term)}
+                    style={({ pressed }) => [s.fewer, pressed && { opacity: 0.6 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Buscar só ${f.term}`}
+                  >
+                    <Text style={s.fewerText}>
+                      {f.term} ({f.total >= 1000 ? "1000+" : f.total})
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
+          <Text style={s.section}>Ou registre de outro jeito</Text>
+        </View>
+      }
+      renderItem={({ item }) => (
+        <Pressable
+          onPress={item.onPress}
+          disabled={!item.onPress}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !item.onPress }}
+          style={({ pressed }) => [s.option, !item.onPress && { opacity: 0.45 }, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={s.optionLabel}>{item.label}</Text>
+          <Text style={s.optionHint}>{item.hint}</Text>
+        </Pressable>
+      )}
+    />
   );
 }
 
 const styles = (c: Palette) =>
   StyleSheet.create({
-    container: { flex: 1, padding: 16, gap: 8 },
-    input: {
-      backgroundColor: c.surface,
-      color: c.text,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 16,
+    root: { flex: 1, backgroundColor: c.surface },
+    header: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8 },
+    back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+    headerPlace: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+    headerText: { color: c.text, fontSize: 15, fontWeight: "700" },
+    searchRow: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10 },
+    search: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.borderStrong,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      minHeight: 48,
     },
-    section: { color: c.textMuted, fontWeight: "600", marginTop: 8 },
-    item: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
-    name: { color: c.text, fontSize: 15, fontWeight: "500" },
-    meta: { color: c.textMuted, fontSize: 12, marginTop: 2 },
-    hint: { color: c.textMuted, textAlign: "center", marginTop: 24 },
+    input: { flex: 1, color: c.text, fontSize: 15, paddingVertical: 8 },
+    camera: { width: 48, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    tabs: { flexDirection: "row", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.border },
+    tab: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
+    tabText: { fontSize: 13, color: c.textMuted },
+    row: { paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: c.surfaceAlt, gap: 2 },
+    rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+    name: { flex: 1, color: c.text, fontSize: 15 },
+    kcal: { width: 64, textAlign: "right", color: c.text, fontSize: 15, fontWeight: "600" },
+    portionLine: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, overflow: "hidden" },
+    meta: { color: c.textMuted, fontSize: 12, flexShrink: 1 },
+    mine: { color: c.primary, fontWeight: "600" },
+    native: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 6, paddingHorizontal: 5 },
+    nativeText: { color: c.textMuted, fontSize: 11, fontWeight: "600" },
+    kcalUnit: { width: 64, textAlign: "right", color: c.textMuted, fontSize: 11 },
+    macros: { color: c.textMuted, fontSize: 12 },
+    hint: { color: c.textMuted, fontSize: 12, lineHeight: 18 },
     error: { color: c.negative, textAlign: "center", marginTop: 12 },
+    emptyBox: { margin: 16, padding: 16, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong, gap: 6 },
+    emptyTitle: { color: c.text, fontSize: 16, fontWeight: "700", textAlign: "center" },
+    section: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
+    fewer: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: c.border, justifyContent: "center" },
+    fewerText: { color: c.text, fontSize: 13 },
+    option: { minHeight: 56, borderRadius: 12, borderWidth: 1, borderColor: c.border, paddingHorizontal: 14, paddingVertical: 8, justifyContent: "center" },
+    optionLabel: { color: c.text, fontSize: 14, fontWeight: "600" },
+    optionHint: { color: c.textMuted, fontSize: 12 },
+    bottom: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: c.border },
+    bottomBtn: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    bottomText: { color: c.text, fontSize: 14, fontWeight: "600" },
+    bottomHint: { color: c.textMuted, fontSize: 11 },
   });

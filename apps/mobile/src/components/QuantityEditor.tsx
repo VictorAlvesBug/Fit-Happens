@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { scaleNutrients, type Nutrients, type Serving } from "@fit-happens/shared";
 import { fmt, parseQuantity } from "@/format";
 import { usePalette, type Palette } from "@/theme";
+import { Chip } from "@/ui";
 
 export interface QuantityValue {
   grams: number;
@@ -27,11 +28,14 @@ export function QuantityEditor({
   servings,
   initial,
   onChange,
+  aside,
 }: {
   per100g: Nutrients;
   servings: Serving[];
   initial: QuantityValue;
   onChange: (value: QuantityValue | null) => void;
+  /** Texto ao lado das calorias (ex.: "Almoço fica 642 / 700"), a partir das kcal da prévia. */
+  aside?: (kcal: number | null) => string | null;
 }) {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
@@ -47,6 +51,7 @@ export function QuantityEditor({
   const option = options.find((o) => o.name === unit);
   const grams = quantity == null ? null : option ? quantity * option.grams : quantity;
   const preview = scaleNutrients(per100g, grams ?? 0);
+  const side = aside?.(grams == null ? null : preview.kcal);
 
   const emit = (nextUnit: string, nextText: string) => {
     const q = parseQuantity(nextText);
@@ -63,9 +68,22 @@ export function QuantityEditor({
     emit(next, nextText);
   };
 
+  const value = (n: number) => (grams == null ? "–" : `${fmt(n)} g`);
+
   return (
     <View style={s.container}>
-      <View style={s.row}>
+      <View style={s.chips}>
+        {[{ name: GRAMS, grams: 1 }, ...options].map((o) => (
+          <Chip
+            key={o.name}
+            label={o.name === GRAMS ? "Gramas" : `${o.name} (${fmt(o.grams)} g)`}
+            selected={o.name === unit}
+            onPress={() => selectUnit(o.name)}
+          />
+        ))}
+      </View>
+
+      <View style={s.field}>
         <TextInput
           style={s.input}
           value={text}
@@ -77,67 +95,57 @@ export function QuantityEditor({
           selectTextOnFocus
           accessibilityLabel="Campo de quantidade"
         />
-        <Text style={s.unit}>{option ? option.name : "g"}</Text>
-      </View>
-
-      <View style={s.chips}>
-        {[{ name: GRAMS, grams: 1 }, ...options].map((o) => {
-          const selected = o.name === unit;
-          return (
-            <Pressable key={o.name} onPress={() => selectUnit(o.name)} style={[s.chip, selected && s.chipSelected]}>
-              <Text style={[s.chipText, selected && s.chipTextSelected]}>
-                {o.name === GRAMS ? "gramas" : `${o.name} (${fmt(o.grams)} g)`}
-              </Text>
-            </Pressable>
-          );
-        })}
+        <Text style={s.unit} numberOfLines={1}>
+          {option ? option.name : "g"}
+        </Text>
       </View>
 
       <View style={s.preview}>
-        <Macro label="kcal" value={grams == null ? "–" : fmt(preview.kcal, 0)} color={c.text} s={s} />
-        <Macro label="Carb" value={grams == null ? "–" : `${fmt(preview.carbsTotal)} g`} color={c.carbs} s={s} />
-        <Macro label="Gord" value={grams == null ? "–" : `${fmt(preview.fat)} g`} color={c.fat} s={s} />
-        <Macro label="Prot" value={grams == null ? "–" : `${fmt(preview.protein)} g`} color={c.protein} s={s} />
+        <View style={s.kcalRow}>
+          <Text style={s.kcal}>{grams == null ? "– kcal" : `${fmt(preview.kcal, 0)} kcal`}</Text>
+          {side ? <Text style={s.aside}>{side}</Text> : option && grams != null ? <Text style={s.aside}>{fmt(grams)} g</Text> : null}
+        </View>
+        <View style={s.macros}>
+          <Macro label="Carboidratos" value={value(preview.carbsTotal)} s={s} />
+          <Macro label="Gorduras" value={value(preview.fat)} s={s} />
+          <Macro label="Proteínas" value={value(preview.protein)} s={s} />
+        </View>
       </View>
-      {option && grams != null && <Text style={s.total}>Total: {fmt(grams)} g</Text>}
     </View>
   );
 }
 
-function Macro({ label, value, color, s }: { label: string; value: string; color: string; s: ReturnType<typeof styles> }) {
+function Macro({ label, value, s }: { label: string; value: string; s: ReturnType<typeof styles> }) {
   return (
     <View style={s.macro}>
-      <Text style={[s.macroValue, { color }]}>{value}</Text>
       <Text style={s.macroLabel}>{label}</Text>
+      <Text style={s.macroValue}>{value}</Text>
     </View>
   );
 }
 
 const styles = (c: Palette) =>
   StyleSheet.create({
-    container: { gap: 16 },
-    row: { flexDirection: "row", alignItems: "center", gap: 12 },
-    input: {
-      flex: 1,
-      backgroundColor: c.surface,
-      color: c.text,
+    container: { gap: 12 },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    field: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: c.borderStrong,
       borderRadius: 12,
       paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 22,
-      fontWeight: "600",
-      borderWidth: 1,
-      borderColor: c.border,
+      minHeight: 52,
+      gap: 8,
     },
-    unit: { color: c.textMuted, fontSize: 16, maxWidth: "45%" },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    chip: { borderRadius: 999, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12, paddingVertical: 6 },
-    chipSelected: { backgroundColor: c.primary, borderColor: c.primary },
-    chipText: { color: c.text },
-    chipTextSelected: { color: "#FFFFFF", fontWeight: "600" },
-    preview: { flexDirection: "row", backgroundColor: c.surface, borderRadius: 16, padding: 16 },
-    macro: { flex: 1, alignItems: "center" },
-    macroValue: { fontSize: 18, fontWeight: "700" },
-    macroLabel: { color: c.textMuted, fontSize: 11, marginTop: 2 },
-    total: { color: c.textMuted, textAlign: "center" },
+    input: { flex: 1, color: c.text, fontSize: 22, fontWeight: "700", paddingVertical: 8 },
+    unit: { color: c.textMuted, fontSize: 15, maxWidth: "50%" },
+    preview: { borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, gap: 8 },
+    kcalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 },
+    kcal: { color: c.text, fontSize: 22, fontWeight: "700" },
+    aside: { color: c.textMuted, fontSize: 12, flexShrink: 1, textAlign: "right" },
+    macros: { flexDirection: "row", gap: 8 },
+    macro: { flex: 1 },
+    macroLabel: { color: c.textMuted, fontSize: 12 },
+    macroValue: { color: c.text, fontSize: 15, fontWeight: "700" },
   });

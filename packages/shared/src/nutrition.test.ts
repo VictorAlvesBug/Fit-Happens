@@ -4,6 +4,8 @@ import {
   displayCarbs,
   goalsForDate,
   kcalLooksInconsistent,
+  quickKcal,
+  quickNutrients,
   recipePer100g,
   recipeServingWeight,
   remaining,
@@ -77,4 +79,11 @@ test("remaining mostra saldo positivo e excedente negativo", () => {
   const r = remaining({ kcal: 300, protein: 5 }, consumed, "total");
   assert.equal(r.kcal, -84);
   close(r.protein!, -2.5);
+});
+
+test("adição rápida: 4/9/4 kcal por grama e 7 do álcool", () => {
+  assert.equal(quickKcal({ carbs: 45, fat: 12, protein: 5, alcohol: 0 }), 308);
+  assert.equal(quickKcal({ carbs: 10, fat: 5, protein: 20, alcohol: 2 }), 179);
+  const n = quickNutrients({ carbs: 1.5, fat: 0, protein: 0, alcohol: 10 });
+  assert.deepEqual(n, { kcal: 76, carbsTotal: 1.5, fiber: null, fat: 0, protein: 0 });
 });

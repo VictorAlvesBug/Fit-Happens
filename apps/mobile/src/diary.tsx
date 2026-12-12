@@ -7,19 +7,40 @@ import { useAuth } from "./auth";
  * alterações (lançar, editar, mover, copiar, excluir) atualizam a API e o cache.
  */
 
-export interface NewEntryInput {
+export interface NewFoodEntryInput {
   date: string;
   mealSlotId: string;
+  type?: "food";
   refId: string;
   grams: number;
   serving?: { name: string; quantity: number };
 }
+
+/** Adição rápida: só macros; a API calcula as calorias. */
+export interface NewQuickEntryInput {
+  date: string;
+  mealSlotId: string;
+  type: "quick";
+  name?: string;
+  carbs: number;
+  fat: number;
+  protein: number;
+  alcohol?: number;
+}
+
+export type NewEntryInput = NewFoodEntryInput | NewQuickEntryInput;
 
 export interface EntryPatch {
   grams?: number;
   serving?: { name: string; quantity: number } | null;
   date?: string;
   mealSlotId?: string;
+  /** Só adição rápida. */
+  name?: string;
+  carbs?: number;
+  fat?: number;
+  protein?: number;
+  alcohol?: number;
 }
 
 interface DiaryState {
