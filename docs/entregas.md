@@ -43,3 +43,14 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
 - **Seleção múltipla:** além de Mover/Copiar, dá para arrastar os selecionados pela alça (setas em cruz) e soltar sobre outra refeição. Na seleção, refeições vazias aparecem compactas ("Arraste itens para cá").
 - **Painel do item:** botão **Detalhes** ao lado do ⋯ (abre o alimento ou a receita; lá dá para editar, se é seu, ou criar uma cópia). Saíram do ⋯: Selecionar vários (segurar o item já entra na seleção), Informações nutricionais, Editar e Criar cópia.
 - **Receita:** mostra os nutrientes (por 100 g e por porção), como os alimentos.
+
+## Entrega 9: importar/exportar CSV e excluir conta
+
+Formato dos arquivos (genérico, para quem vem de qualquer app; definido em `packages/shared/src/csv.ts`):
+
+- UTF-8 (com ou sem BOM), separador `;`, vírgula decimal (ponto também é aceito), datas dd/MM/aaaa.
+- `alimentos.csv`: `nome;marca;codigo_barras;kcal;carb;gord;prot;fibra;acucar;gord_sat;sodio_mg;porcoes`, valores por 100 g, porções como `colher de sopa=15|pote=500`. Colunas extras opcionais: `gord_mono;gord_poli;gord_trans;colesterol_mg;potassio_mg;calcio_mg;ferro_mg;acucar_adic`. Viram alimentos próprios do usuário.
+- `receitas.csv`: uma linha por ingrediente, `receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade`. O ingrediente é achado pelo nome exato (sem diferenciar acentos e maiúsculas) entre os alimentos do usuário, as receitas do mesmo arquivo, as receitas do usuário e a TACO, ou pelo código de barras. Unidade `g` (ou `kg`, `ml` = g) ou o nome de uma porção do alimento (`porção` para receitas). Uma linha com erro tira a receita inteira (e as que usam ela).
+- `lancamentos.csv`: `data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot`. Cada refeição de cada dia vira **uma adição rápida** ("Importado · N itens") com C, G e P somados (calorias calculadas como na adição rápida), e a lista dos alimentos (peso, calorias e macros) é acrescentada à nota do dia. Linhas só com calorias entram só na nota. Refeição que não existe: a conferência pergunta se cria ou usa outra.
+
+Importar: a API faz a prévia (`dryRun`) com linhas prontas, com aviso e com erro e as decisões; linhas com erro ficam de fora e podem ser baixadas num CSV com a coluna `erro`. Exportar tudo gera os três arquivos no mesmo formato (no export os lançamentos saem um por linha, com kcal e macros calculados). Excluir conta pede para digitar EXCLUIR e apaga, de toda coleção, os documentos com `ownerId` do usuário, e o próprio usuário.
