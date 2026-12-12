@@ -61,7 +61,8 @@ function quickFields(name: string | undefined, macros: QuickMacros) {
 async function snapshotFor(db: Db, userId: string, input: NewFoodEntry): Promise<DiaryEntry["snapshot"]> {
   if (input.type === "recipe") {
     const snap = await recipeSnapshot(db, userId, input.refId);
-    return input.ingredients ? customizeSnapshot(db, userId, snap, input.grams, input.ingredients) : snap;
+    if (!input.ingredients) return snap;
+    return (await customizeSnapshot(db, userId, snap, input.ingredients)).snapshot;
   }
   if (input.ingredients) throw new HttpError(400, "Só receitas têm ingredientes");
   const food = await getVisibleFood(db, userId, input.refId);
@@ -86,6 +87,8 @@ export async function createEntry(db: Db, userId: string, input: NewEntry): Prom
     return entry;
   }
   const snapshot = await snapshotFor(db, userId, input);
+  // Receita com a composição ajustada: o lançamento é o prato (1 porção do peso dele).
+  const plate = snapshot.recipe?.customized ? snapshot.recipe.totalWeightG : null;
   const entry: DiaryEntry = {
     _id: randomUUID(),
     ownerId: userId,
@@ -93,8 +96,8 @@ export async function createEntry(db: Db, userId: string, input: NewEntry): Prom
     mealSlotId: input.mealSlotId,
     type: input.type,
     refId: input.refId,
-    grams: input.grams,
-    ...(input.serving ? { serving: input.serving } : {}),
+    grams: plate ?? input.grams,
+    ...(plate ? { serving: { name: "porção", quantity: 1 } } : input.serving ? { serving: input.serving } : {}),
     snapshot,
     createdAt: new Date().toISOString(),
   };
@@ -152,10 +155,16 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
     if (ingredients) {
       if (current.type !== "recipe" || !current.snapshot.recipe) throw new HttpError(400, "Só receitas têm ingredientes");
       const snap = { name: current.snapshot.name, recipe: current.snapshot.recipe };
-      update.$set.snapshot = await customizeSnapshot(db, userId, snap, patch.grams ?? current.grams, ingredients);
+      // O lançamento passa a ser o prato: peso = soma do prato (ajustada pelo peso pronto), 1 porção.
+      const custom = await customizeSnapshot(db, userId, snap, ingredients);
+      update.$set.snapshot = custom.snapshot;
+      update.$set.grams = custom.grams;
+      update.$set.serving = { name: "porção", quantity: 1 };
     }
   }
-  if (serving === null) update.$unset = { serving: "" };
+  if (ingredients) {
+    // Já definido acima (o prato vira 1 porção).
+  } else if (serving === null) update.$unset = { serving: "" };
   else if (serving) update.$set.serving = serving;
   if (Object.keys(update.$set).length === 0 && !update.$unset) throw new HttpError(400, "Nada para alterar");
 

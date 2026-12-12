@@ -51,6 +51,8 @@ export default function EntryScreen() {
   const isRecipe = entry?.type === "recipe";
   const isQuick = entry?.type === "quick";
   const [tab, setTab] = useState<"quantity" | "composition">("quantity");
+  // Remonta o editor de quantidade quando a composição muda o peso do prato.
+  const [quantityKey, setQuantityKey] = useState(0);
   const [composition, setComposition] = useState<CompositionState | null>(() => (entry && isRecipe ? initialComposition(entry) : null));
   // Alimento de origem: porções e se é meu (para "Editar alimento" ou "Criar cópia").
   const [food, setFood] = useState<Food | null>(() => (entry?.type === "food" ? (cachedFood(entry.refId) ?? null) : null));
@@ -82,11 +84,17 @@ export default function EntryScreen() {
   const mealName = (mid: string) => meals.find((m) => m.id === mid)?.name ?? "";
   // Porções: as do alimento (ou a porção da receita); senão só a porção salva.
   const recipeSnap = entry.snapshot.recipe;
+  // Composição ajustada: o lançamento é o prato. Peso = soma crua × (peso pronto ÷ peso cru da receita).
+  const rawOfRecipe = recipeSnap ? recipeSnap.ingredients.reduce((t, i) => t + i.grams, 0) : 0;
+  const cookFactor = recipeSnap && rawOfRecipe > 0 && recipeSnap.totalWeightG > 0 ? recipeSnap.totalWeightG / rawOfRecipe : 1;
+  const plateWeight = composition
+    ? Math.round(composition.items.reduce((t, i) => t + (plateGrams(i) ?? 0), 0) * cookFactor * 10) / 10
+    : 0;
   const servings = isQuick
     ? []
     : isRecipe
       ? recipeSnap
-        ? [{ name: "porção", grams: recipeSnap.servingGrams }]
+        ? [{ name: "porção", grams: composition?.dirty && plateWeight > 0 ? plateWeight : recipeSnap.servingGrams }]
         : []
       : (food?.servings ?? []);
   const mine = !isRecipe && !isQuick && food?.ownerId === user._id;
@@ -125,9 +133,32 @@ export default function EntryScreen() {
     }
   };
 
+  /** Troca de aba mantendo as duas em sincronia: a quantidade segue a composição e vice-versa. */
+  const changeTab = (next: "quantity" | "composition") => {
+    if (next === tab || !composition) return setTab(next);
+    if (next === "quantity" && composition.dirty && compositionValid && plateWeight > 0) {
+      setValue({ grams: plateWeight, serving: { name: "porção", quantity: 1 } });
+      setQuantityKey((k) => k + 1);
+    }
+    if (next === "composition" && value && plateWeight > 0 && Math.abs(value.grams - plateWeight) > 0.05) {
+      // Mudou a quantidade: os ingredientes escalam juntos.
+      const ratio = value.grams / plateWeight;
+      setComposition({
+        ...composition,
+        items: composition.items.map((i) => ({ ...i, text: String(Math.round((plateGrams(i) ?? 0) * ratio * 10) / 10).replace(".", ",") })),
+      });
+    }
+    setTab(next);
+  };
+
   const save = () =>
     run(async () => {
-      const plate = compositionChanged ? composition!.items.map((i) => ({ type: i.type, refId: i.refId, grams: plateGrams(i)! })) : undefined;
+      // Se a quantidade mudou depois de ajustar a composição, os ingredientes escalam juntos.
+      // (Na aba Quantidade o valor foi sincronizado com o prato ao entrar; na Composição, o contrário.)
+      const ratio = compositionChanged && tab === "quantity" && value && plateWeight > 0 ? value.grams / plateWeight : 1;
+      const plate = compositionChanged
+        ? composition!.items.map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(plateGrams(i)! * ratio * 10) / 10 }))
+        : undefined;
       await update(entry._id, {
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
         ...(quickChanged ? quick! : {}),
@@ -136,7 +167,8 @@ export default function EntryScreen() {
       });
       // "Salvar também na receita": leva a composição para a escala da receita inteira.
       if (plate && composition!.saveToRecipe && recipeSnap) {
-        const scale = recipeSnap.totalWeightG / (quantityChanged ? value!.grams : entry.grams);
+        // A composição da tela está na escala do lançamento original (entry.grams).
+        const scale = recipeSnap.totalWeightG / entry.grams / ratio;
         await call(`/api/recipes/${encodeURIComponent(entry.refId)}`, {
           method: "PATCH",
           body: { ingredients: plate.map((p) => ({ ...p, grams: Math.round(p.grams * scale * 10) / 10 })) },
@@ -284,7 +316,7 @@ export default function EntryScreen() {
                   { value: "composition", label: "Composição" },
                 ]}
                 value={tab}
-                onChange={setTab}
+                onChange={changeTab}
               />
             )}
             {isQuick ? (
@@ -293,7 +325,7 @@ export default function EntryScreen() {
               <RecipeComposition state={composition} onChange={setComposition} />
             ) : (
               <QuantityEditor
-                key={servings.length}
+                key={`${servings.length}:${quantityKey}`}
                 per100g={entry.snapshot.per100g}
                 servings={servings}
                 initial={value ?? { grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}

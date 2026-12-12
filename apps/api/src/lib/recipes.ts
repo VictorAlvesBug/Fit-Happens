@@ -321,18 +321,17 @@ export async function recipeFromEntry(db: Db, userId: string, input: { entryId: 
 
 /**
  * Ajusta a composição de uma receita só neste lançamento. `plate` traz quanto
- * de cada ingrediente foi para o prato (na quantidade `entryGrams`); o snapshot
- * guarda na escala da receita inteira e recalcula os nutrientes por 100 g.
+ * de cada ingrediente (cru) foi para o prato. O lançamento passa a ser esse
+ * prato: o peso dele é a soma do prato × (peso pronto ÷ peso cru da receita),
+ * e o snapshot vira uma receita de 1 porção com esses ingredientes.
  */
 export async function customizeSnapshot(
   db: Db,
   userId: string,
   snapshot: { name: string; recipe: RecipeSnapshot },
-  entryGrams: number,
   plate: { type: "food" | "recipe"; refId: string; grams: number }[],
-): Promise<{ name: string; per100g: ResolvedRecipe["per100g"]; recipe: RecipeSnapshot }> {
+): Promise<{ snapshot: { name: string; per100g: ResolvedRecipe["per100g"]; recipe: RecipeSnapshot }; grams: number }> {
   const base = snapshot.recipe;
-  const scale = base.totalWeightG / entryGrams;
   const known = new Map(base.ingredients.map((i) => [`${i.type}:${i.refId}`, i]));
   const missing = plate.filter((p) => !known.has(`${p.type}:${p.refId}`));
   if (missing.length) {
@@ -345,10 +344,22 @@ export async function customizeSnapshot(
   }
   const ingredients: ResolvedIngredient[] = plate.map((p) => {
     const { serving: _s, ...ing } = known.get(`${p.type}:${p.refId}`)!;
-    return { ...ing, grams: p.grams * scale };
+    return { ...ing, grams: p.grams };
   });
-  const totals = recipeTotals(ingredients, base.servings, base.totalWeightG);
-  return { name: snapshot.name, per100g: totals.per100g, recipe: { ...base, ingredients, customized: true } };
+  const baseRaw = base.ingredients.reduce((t, i) => t + i.grams, 0);
+  const cookFactor = baseRaw > 0 && base.totalWeightG > 0 ? base.totalWeightG / baseRaw : 1;
+  const plateRaw = ingredients.reduce((t, i) => t + i.grams, 0);
+  if (plateRaw <= 0) throw new HttpError(400, "O prato precisa de pelo menos um ingrediente com quantidade");
+  const grams = Math.round(plateRaw * cookFactor * 10) / 10;
+  const totals = recipeTotals(ingredients, 1, grams);
+  return {
+    snapshot: {
+      name: snapshot.name,
+      per100g: totals.per100g,
+      recipe: { ...base, servings: 1, totalWeightG: grams, servingGrams: grams, ingredients, customized: true },
+    },
+    grams,
+  };
 }
 
 /**
