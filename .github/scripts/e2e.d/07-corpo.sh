@@ -85,10 +85,12 @@ shot registro
 echo "-- Edita girando a roleta dos décimos"
 tap "Editar"
 wait_for "Editar registro"
-wait_for "Décimos"
-pos="$(find_node "Décimos")" || fail "Roleta dos décimos não encontrada."
+# A roleta dos décimos fica logo à direita da vírgula (centro ~30 dp depois dela).
+wait_for ","
+pos="$(find_node ",")" || fail "Roleta do peso não encontrada."
 read -r C7_X C7_Y <<< "$pos"
 C7_DENSITY="$(adb shell wm density | sed -E 's/.* ([0-9]+).*/\1/' | tail -1 | tr -d '\r')"
+C7_X=$((C7_X + 32 * C7_DENSITY / 160))
 C7_ROW=$((44 * C7_DENSITY / 160))
 adb shell input swipe "$C7_X" $((C7_Y + C7_ROW)) "$C7_X" $((C7_Y - C7_ROW)) 1200   # sobe ~2 linhas devagar
 sleep 2
