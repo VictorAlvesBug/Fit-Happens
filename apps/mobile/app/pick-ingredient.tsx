@@ -8,11 +8,19 @@ import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/component
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
 import { fmt } from "@/format";
-import { deliverPickedIngredient, foodIngredient, foodServings, recipeIngredient, recipeServing } from "@/items";
+import { deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, recipeIngredient, recipeServing } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button } from "@/ui";
+import { Button, Chip, Icon } from "@/ui";
 
 type Item = { kind: "food"; food: Food } | { kind: "recipe"; recipe: ResolvedRecipe };
+
+type Filter = "all" | "mine" | "recipes" | "native";
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "Tudo" },
+  { id: "mine", label: "Meus alimentos" },
+  { id: "recipes", label: "Minhas receitas" },
+  { id: "native", label: "Nativos" },
+];
 
 /**
  * Escolhe um ingrediente (alimento ou outra receita) e a quantidade.
@@ -24,6 +32,7 @@ export default function PickIngredientScreen() {
   const { call } = useAuth();
   const { exclude, title } = useLocalSearchParams<{ exclude?: string; title?: string }>();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,15 +47,19 @@ export default function PickIngredientScreen() {
       async () => {
         setLoading(true);
         try {
+          const wantRecipes = filter === "all" || filter === "recipes";
+          const wantFoods = filter !== "recipes";
           const [r, f] = await Promise.all([
-            call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}`),
-            call<{ foods: Food[] }>(`/api/foods/search?q=${q}`),
+            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}`) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
+            wantFoods ? call<{ foods: Food[] }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}`) : Promise.resolve({ foods: [] as Food[] }),
           ]);
           if (rid !== requestId.current) return;
           rememberFoods(f.foods);
+          const foods = filter === "native" ? f.foods.filter((x) => !x.ownerId) : filter === "mine" ? f.foods.filter((x) => !!x.ownerId) : f.foods;
+          const recipes = r.recipes.filter((x) => x._id !== exclude);
           setItems([
-            ...r.recipes.filter((x) => x._id !== exclude).slice(0, query.trim() ? 10 : 5).map((recipe) => ({ kind: "recipe" as const, recipe })),
-            ...f.foods.map((food) => ({ kind: "food" as const, food })),
+            ...recipes.slice(0, filter === "recipes" ? 50 : query.trim() ? 10 : 5).map((recipe) => ({ kind: "recipe" as const, recipe })),
+            ...foods.map((food) => ({ kind: "food" as const, food })),
           ]);
           setError(null);
         } catch (e) {
@@ -58,13 +71,20 @@ export default function PickIngredientScreen() {
       query.trim() ? 300 : 0,
     );
     return () => clearTimeout(timer);
-  }, [query, call, exclude]);
+  }, [query, filter, call, exclude]);
 
   const servingsOf = (it: Item): Serving[] => (it.kind === "food" ? foodServings(it.food) : [recipeServing(it.recipe)]);
 
   const choose = (it: Item) => {
     setPicked(it);
     setValue(defaultQuantity(servingsOf(it)));
+  };
+
+  // Alimento lido pela câmera vira a escolha.
+  useEffect(() => () => onFoodScanned(null), []);
+  const scan = () => {
+    onFoodScanned((food) => choose({ kind: "food", food }));
+    router.push({ pathname: "/scan", params: { pick: "1" } });
   };
 
   const confirm = () => {
@@ -99,8 +119,9 @@ export default function PickIngredientScreen() {
   return (
     <View style={s.container}>
       {header}
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
       <TextInput
-        style={s.input}
+        style={[s.input, { flex: 1 }]}
         value={query}
         onChangeText={setQuery}
         placeholder="Buscar alimento ou receita"
@@ -110,10 +131,19 @@ export default function PickIngredientScreen() {
         autoCorrect={false}
         returnKeyType="search"
       />
+        <Pressable onPress={scan} style={s.scan} accessibilityRole="button" accessibilityLabel="Escanear código de barras">
+          <Icon name="barcode" size={22} color={c.text} />
+        </Pressable>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+        {FILTERS.map((f) => (
+          <Chip key={f.id} compact label={f.label} selected={filter === f.id} onPress={() => setFilter(f.id)} />
+        ))}
+      </ScrollView>
       {loading && items.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
       {error && <Text style={s.error}>{error}</Text>}
       {!loading && !error && items.length === 0 && (
-        <Text style={s.hint}>{query.trim() ? "Nada encontrado." : "Busque pelo nome do alimento ou de uma receita sua."}</Text>
+        <Text style={s.hint}>{query.trim() ? "Nada encontrado." : filter === "recipes" ? "Você ainda não tem receitas." : filter === "mine" ? "Você ainda não cadastrou alimentos." : "Busque pelo nome do alimento ou de uma receita sua."}</Text>
       )}
       <FlatList
         data={items}
@@ -138,6 +168,7 @@ const styles = (c: Palette) =>
   StyleSheet.create({
     container: { flex: 1, padding: 16, gap: 8 },
     input: { backgroundColor: c.surface, color: c.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, borderWidth: 1, borderColor: c.border },
+    scan: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
     item: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
     name: { color: c.text, fontSize: 15, fontWeight: "500" },
     title: { color: c.text, fontSize: 18, fontWeight: "700" },

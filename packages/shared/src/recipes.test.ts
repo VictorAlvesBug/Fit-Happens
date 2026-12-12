@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { recipeTotals, wouldCreateCycle } from "./recipes.ts";
-import { effectiveQuality, labelingAlerts, recipeQuality, tacoCategory, foodProteinScore } from "./quality.ts";
+import { effectiveQuality, labelingAlerts, recipeQuality, tacoCategory, foodProteinScore, suggestCategory } from "./quality.ts";
 import type { Nutrients } from "./types.ts";
 
 const close = (a: number, b: number, eps = 0.01) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
@@ -62,5 +62,20 @@ test("tacoCategory mapeia os grupos da TACO", () => {
   assert.equal(tacoCategory("Cereais e derivados", "Arroz"), "cereais");
   assert.equal(tacoCategory("Leguminosas e derivados", "Soja, farinha"), "soja");
   assert.equal(tacoCategory("Pescados e frutos do mar", "Atum"), "carnes");
+  assert.equal(tacoCategory("Pescados e frutos do mar", "Camarão, Rio Grande, cozido"), "frutos_mar");
   assert.equal(tacoCategory("Alimentos preparados", "Feijoada"), "outros");
+});
+
+test("suggestCategory pelo nome e Não se aplica explícito", () => {
+  assert.equal(suggestCategory("Peito de frango grelhado"), "carnes");
+  assert.equal(suggestCategory("Camarão empanado"), "frutos_mar");
+  assert.equal(suggestCategory("Açaí na tigela"), "frutas");
+  assert.equal(suggestCategory("Café com leite"), "laticinios");
+  assert.equal(suggestCategory("Pão francês"), "cereais");
+  assert.equal(suggestCategory("Xyz"), undefined);
+  const frango = { kcal: 159, carbsTotal: 0, fat: 3.2, protein: 32, fiber: 0 };
+  const q = effectiveQuality({ name: "Frango grelhado", per100g: frango });
+  assert.deepEqual([q.category, q.protein, q.estimated.category, q.estimated.protein], ["carnes", "complete", true, true]);
+  const na = effectiveQuality({ name: "Frango grelhado", per100g: frango, quality: { protein: null } });
+  assert.deepEqual([na.protein, na.estimated.protein], [null, false]);
 });

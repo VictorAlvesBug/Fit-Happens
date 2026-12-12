@@ -21,7 +21,7 @@ import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { dayName, fmt, parseQuantity, todayISO } from "@/format";
-import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, onIngredientPicked } from "@/items";
+import { foodServings, ingredientQty, macroLine, NUTRIENT_TABLE, onIngredientPicked } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, useToast } from "@/ui";
 
@@ -237,14 +237,14 @@ export default function RecipeScreen() {
 
         <FormCard>
           <CardTitle title="Nutrientes" right={<Text style={s.muted}>100 g · 1 porção</Text>} />
-          {NUTRIENT_FIELDS.filter((f) => !f.main).map((f) => {
+          {NUTRIENT_TABLE.filter((f) => f.key !== "kcal").map((f) => {
             const per100 = totals.per100g[f.key] as number | null | undefined;
             const perPortion = portion[f.key] as number | null | undefined;
             const unit = f.unit === "mg" ? "mg" : "g";
             const show = (v: number | null | undefined) => (v == null ? "—" : `${fmt(v, unit === "mg" ? 0 : 1)} ${unit}`);
             return (
               <View key={f.key} style={s.nutrientRow} accessible accessibilityLabel={`${f.label}: ${show(per100)} em 100 g, ${show(perPortion)} por porção`}>
-                <Text style={{ flex: 1, color: c.text, fontSize: 14 }}>{f.label}</Text>
+                <Text style={{ flex: 1, color: f.sub ? c.textMuted : c.text, fontSize: f.sub ? 13 : 14, paddingLeft: f.sub ? 16 : 0 }}>{f.label}</Text>
                 <Text style={s.nutrientValue}>{show(per100)}</Text>
                 <Text style={[s.nutrientValue, { fontWeight: "700" }]}>{show(perPortion)}</Text>
               </View>

@@ -197,16 +197,17 @@ export function Button({
 }
 
 /** Etiqueta selecionável (borda azul de 2 px quando marcada). */
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+export function Chip({ label, selected, onPress, compact }: { label: string; selected?: boolean; onPress?: () => void; compact?: boolean }) {
   const c = usePalette();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      hitSlop={compact ? 6 : undefined}
       style={{
-        minHeight: 36,
-        paddingHorizontal: 12,
+        minHeight: compact ? 30 : 36,
+        paddingHorizontal: compact ? 8 : 12,
         borderRadius: 18,
         justifyContent: "center",
         backgroundColor: c.surface,
@@ -214,7 +215,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
         borderColor: selected ? c.primary : c.border,
       }}
     >
-      <Text style={{ fontSize: 13, color: selected ? c.primary : c.textMuted, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+      <Text style={{ fontSize: compact ? 12 : 13, color: selected ? c.primary : c.textMuted, fontWeight: selected ? "600" : "400" }}>{label}</Text>
     </Pressable>
   );
 }
