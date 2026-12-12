@@ -29,6 +29,9 @@ import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayI
 import { usePalette, type Palette } from "@/theme";
 import { Icon, InfoTip, useToast } from "@/ui";
 
+/** Faltou ou passou menos de 10% da meta: a etiqueta fica num tom mais fraco. */
+const isNearGoal = (left: number, goal: number | undefined) => goal != null && goal > 0 && Math.abs(left) < goal * 0.1;
+
 /**
  * Diário:
  * - arrastar para os lados ou ‹ › troca o dia; tocar na data abre o calendário;
@@ -613,9 +616,9 @@ function MealCard({
   const total = sumNutrients(items.map(entryNutrients));
   const left = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
   const macros = [
-    { letter: "C", value: total.carbsTotal, left: left?.carbs },
-    { letter: "G", value: total.fat, left: left?.fat },
-    { letter: "P", value: total.protein, left: left?.protein },
+    { letter: "C", value: total.carbsTotal, left: left?.carbs, goal: meal.goals?.carbs },
+    { letter: "G", value: total.fat, left: left?.fat, goal: meal.goals?.fat },
+    { letter: "P", value: total.protein, left: left?.protein, goal: meal.goals?.protein },
   ];
   return (
     <View ref={cardRef} collapsable={false} style={[s.card, dropTarget && s.dropTarget]}>
@@ -630,7 +633,10 @@ function MealCard({
         <View style={s.macroChips}>
           {macros.map((m) =>
             m.left != null ? (
-              <View key={m.letter} style={[s.macroChip, { backgroundColor: m.left >= 0 ? c.positiveSoft : c.negativeSoft }]}>
+              <View
+                key={m.letter}
+                style={[s.macroChip, { backgroundColor: m.left >= 0 ? c.positiveSoft : c.negativeSoft }, isNearGoal(m.left, m.goal) && { opacity: 0.55 }]}
+              >
                 <Text style={{ fontSize: 12, color: m.left >= 0 ? c.positive : c.negative }}>
                   <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {m.left >= 0 ? "faltam" : "passou"} {fmt(Math.abs(m.left), 0)} g
                 </Text>
