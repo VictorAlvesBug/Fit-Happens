@@ -8,6 +8,7 @@ T8_CODE="9900000081238"   # código que não existe no Open Food Facts
 
 echo "-- tabela: código não encontrado, fotografa a tabela e confere"
 adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
+scroll_to "Adicionar em Lanche"
 tap "Adicionar em Lanche"
 wait_for "Adicionar ao"
 hide_keyboard
@@ -67,7 +68,7 @@ found="$(api "/api/foods/barcode/$T8_CODE" | python3 -c "import json,sys; print(
 [ "$found" = "$T8_FOOD" ] || fail "O código $T8_CODE não achou o alimento criado (veio '$found')."
 
 echo "-- tabela: o mesmo código agora abre direto a quantidade"
-tap "Adicionar em Lanche"
+tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
 tap "Escanear código de barras"
