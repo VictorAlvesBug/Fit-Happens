@@ -15,7 +15,7 @@ import {
   type BodyPose,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { kg, num, parseNumber, pickPhoto, uploadPhoto, useBodyLogs } from "@/body";
+import { kg, parseNumber, pickPhoto, uploadPhoto, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { WeightWheel } from "@/components/WeightWheel";
@@ -57,7 +57,7 @@ export default function NewBodyLogScreen() {
     if (editing) {
       for (const f of BODY_EXAM_FIELDS[editing.exam]) {
         const n = editing[f.key];
-        if (n != null) v[f.key] = num(n, f.decimals);
+        if (n != null) v[f.key] = String(n).replace(".", ",");
       }
     }
     return v;
@@ -85,7 +85,7 @@ export default function NewBodyLogScreen() {
     const v: Partial<Record<keyof BodyComposition, string>> = {};
     for (const f of BODY_EXAM_FIELDS[editing.exam]) {
       const n = editing[f.key];
-      if (n != null) v[f.key] = num(n, f.decimals);
+      if (n != null) v[f.key] = String(n).replace(".", ",");
     }
     setValues(v);
   }, [editing]);
