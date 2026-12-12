@@ -37,3 +37,9 @@ O lançamento de uma receita guarda a composição do momento em que foi lançad
 - Ajustar a composição de uma receita lançada muda o peso do lançamento: soma dos ingredientes do prato × (peso pronto ÷ peso cru da receita). O lançamento vira "1 porção" desse peso.
 - As abas Quantidade e Composição ficam ligadas: ao trocar de aba, a outra já mostra o valor novo.
 - Mudar a quantidade depois escala os ingredientes do prato juntos.
+
+### Ajustes no Diário e nos detalhes (pedidos durante os testes)
+
+- **Seleção múltipla:** além de Mover/Copiar, dá para arrastar os selecionados pela alça (setas em cruz) e soltar sobre outra refeição. Na seleção, refeições vazias aparecem compactas ("Arraste itens para cá").
+- **Painel do item:** botão **Detalhes** ao lado do ⋯ (abre o alimento ou a receita; lá dá para editar, se é seu, ou criar uma cópia). Saíram do ⋯: Informações nutricionais, Editar e Criar cópia.
+- **Receita:** mostra os nutrientes (por 100 g e por porção), como os alimentos.

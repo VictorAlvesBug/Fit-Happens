@@ -173,7 +173,7 @@ export default function FoodScreen() {
     }
   };
 
-  const copy = () => router.push({ pathname: "/food/[id]", params: { id: "new", copyOf: original?._id ?? id } });
+  const copy = () => router.replace({ pathname: "/food/[id]", params: { id: "new", copyOf: original?._id ?? id } });
 
   const title = isNew ? "Novo alimento" : readOnly ? "Alimento" : "Editar alimento";
   const header = (
