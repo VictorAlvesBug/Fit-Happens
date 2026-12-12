@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { goalsAt } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { BottomPanel } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
@@ -68,7 +69,7 @@ export default function QuantityScreen() {
 
   /** "Almoço fica 642 / 700", quando a refeição tem meta de calorias. */
   const mealAfter = (kcal: number | null) => {
-    const goal = slot?.goals?.kcal;
+    const goal = user ? goalsAt(user.settings, date).mealGoals[meal]?.kcal : undefined;
     const entries = entriesByDate[date];
     if (!slot || goal == null || !entries || kcal == null) return null;
     const consumed = entries.filter((e) => e.mealSlotId === meal).reduce((sum, e) => sum + entryNutrients(e).kcal, 0);

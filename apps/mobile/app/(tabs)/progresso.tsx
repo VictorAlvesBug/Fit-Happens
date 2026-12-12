@@ -600,11 +600,22 @@ function Micros({ data, period, c, s }: { data: ProgressResponse; period: Period
           <Text style={s.legendText}>meta</Text>
         </View>
       </View>
-      <Text style={[s.note, { paddingHorizontal: 4 }]}>
-        Média por dia com lançamento ({daysText(summary)}). Embaixo de cada meta: <Text style={{ fontWeight: "700" }}>máximo</Text> = o ideal é
-        não passar; <Text style={{ fontWeight: "700" }}>mínimo</Text> = o ideal é atingir ou passar. * Parcial: algum item não informa o
-        nutriente, então a média pode ser maior. {MICRO_REFERENCE_NOTE}
-      </Text>
+      <View style={{ paddingHorizontal: 4, gap: 4 }}>
+        {[
+          <>Média por dia com lançamento ({daysText(summary)}).</>,
+          <>
+            Embaixo de cada meta: <Text style={{ fontWeight: "700" }}>máximo</Text> = o ideal é não passar; <Text style={{ fontWeight: "700" }}>mínimo</Text> = o ideal
+            é atingir ou passar.
+          </>,
+          <>* Parcial: algum item não informa o nutriente, então a média pode ser maior.</>,
+          <>{MICRO_REFERENCE_NOTE}</>,
+        ].map((line, i) => (
+          <View key={i} style={{ flexDirection: "row", gap: 6 }}>
+            <Text style={s.note}>•</Text>
+            <Text style={[s.note, { flex: 1 }]}>{line}</Text>
+          </View>
+        ))}
+      </View>
     </>
   );
 }

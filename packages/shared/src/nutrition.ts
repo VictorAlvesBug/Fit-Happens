@@ -4,6 +4,7 @@ import type {
   MacroGoals,
   Nutrients,
   QuickMacros,
+  UserSettings,
   Weekday,
 } from "./types.ts";
 
@@ -123,6 +124,31 @@ export function kcalLooksInconsistent(n: Nutrients, tolerance = 0.15): boolean {
 export function goalsForDate(goals: GoalsConfig, date: string): MacroGoals {
   const weekday = new Date(`${date}T12:00:00`).getDay() as Weekday;
   return goals.byWeekday?.[weekday] ?? goals.daily;
+}
+
+/** Metas (do dia e por refeição) que valiam em uma data. */
+export interface GoalsAt {
+  goals: GoalsConfig;
+  /** id da refeição → meta; ausente quando não havia meta por refeição. */
+  mealGoals: Record<string, Partial<MacroGoals>>;
+}
+
+/**
+ * Metas que valiam em `date`: as atuais, se já valiam; senão o bloco do
+ * histórico que cobre o dia (dias anteriores ao primeiro bloco usam o primeiro).
+ */
+export function goalsAt(
+  settings: Pick<UserSettings, "goals" | "mealSlots" | "goalHistory" | "goalsSince">,
+  date: string,
+): GoalsAt {
+  const current = (): GoalsAt => ({
+    goals: settings.goals,
+    mealGoals: Object.fromEntries(settings.mealSlots.filter((s) => s.goals).map((s) => [s.id, s.goals!])),
+  });
+  const history = settings.goalHistory ?? [];
+  if (!history.length || (settings.goalsSince != null && date >= settings.goalsSince)) return current();
+  const block = history.find((b) => date >= b.from && date <= b.to) ?? (date < history[0]!.from ? history[0] : undefined);
+  return block ? { goals: block.goals, mealGoals: block.mealGoals ?? {} } : current();
 }
 
 /** Quanto resta (positivo) ou excedeu (negativo) de cada meta. */

@@ -233,6 +233,19 @@ export interface BodyProfile {
   activity: ActivityLevel;
 }
 
+/**
+ * Metas que valeram de `from` a `to` (inclusive, AAAA-MM-DD). Guardado quando
+ * as metas ou as metas por refeição mudam, para os dias antigos continuarem
+ * sendo avaliados pela meta que valia na época.
+ */
+export interface GoalBlock {
+  from: string;
+  to: string;
+  goals: GoalsConfig;
+  /** Meta de cada refeição (id da refeição → meta), se havia meta por refeição. */
+  mealGoals?: Record<string, Partial<MacroGoals>>;
+}
+
 export interface UserSettings {
   carbDisplay: CarbDisplay;
   theme: ThemePreference;
@@ -243,6 +256,10 @@ export interface UserSettings {
    */
   mealSlots: MealSlot[];
   goals: GoalsConfig;
+  /** Metas anteriores, cada uma com o período em que valeu (da mais antiga à mais recente). */
+  goalHistory?: GoalBlock[];
+  /** Desde que dia as metas atuais valem. Ausente: desde sempre (ou desde o início do histórico). */
+  goalsSince?: string;
   /** Perfil informado no primeiro acesso (opcional). */
   profile?: BodyProfile;
   /**

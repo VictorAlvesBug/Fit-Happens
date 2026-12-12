@@ -71,3 +71,11 @@ describe("progresso", () => {
     close(vazio.summary.goals.kcal, (2000 * 6 + 2600) / 7);
   });
 });
+
+test("a meta de cada dia vem de uma função (histórico de metas)", () => {
+  const antiga = { daily: { kcal: 1800, carbs: 200, fat: 50, protein: 100 } };
+  const nova = { daily: { kcal: 2400, carbs: 280, fat: 70, protein: 130 } };
+  const res = buildProgress([], (d) => (d < "2026-12-10" ? antiga : nova), { from: "2026-12-08", to: "2026-12-11", group: "day", firstDate: null });
+  const kcal = res.rows.map((r) => r.goals.kcal);
+  assert.deepEqual(kcal, [1800, 1800, 2400, 2400]);
+});

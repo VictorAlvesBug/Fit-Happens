@@ -15,7 +15,7 @@ import {
 import { useAuth } from "@/auth";
 import { GoalEditor, goalsLine, ToggleRow } from "@/components/GoalEditor";
 import { errorMessage } from "@/diaryActions";
-import { fmt } from "@/format";
+import { fmt, todayISO } from "@/format";
 import { leaveScreen, mealSlotsFor } from "@/goals";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Card, Radio, Sheet, KeyboardSpacer, useToast } from "@/ui";
@@ -107,7 +107,7 @@ export default function RefeicoesScreen() {
     try {
       const res = await call<{ user: User; moved: number }>("/api/me/meals", {
         method: "PUT",
-        body: { mealSlots: final, moveEntries: resolveMoves(final) },
+        body: { mealSlots: final, moveEntries: resolveMoves(final), goalsFrom: todayISO() },
       });
       setUser(res.user);
       leaveScreen();
@@ -120,7 +120,7 @@ export default function RefeicoesScreen() {
           : {
               label: "Desfazer",
               onPress: () => {
-                call<{ user: User }>("/api/me/meals", { method: "PUT", body: { mealSlots: before } })
+                call<{ user: User }>("/api/me/meals", { method: "PUT", body: { mealSlots: before, goalsFrom: todayISO() } })
                   .then((r) => setUser(r.user))
                   .catch((e) => toast({ message: errorMessage(e) }));
               },
