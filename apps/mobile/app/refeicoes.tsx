@@ -18,7 +18,7 @@ import { errorMessage } from "@/diaryActions";
 import { fmt } from "@/format";
 import { leaveScreen, mealSlotsFor } from "@/goals";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Card, Radio, Sheet, useKeyboardHeight, useToast } from "@/ui";
+import { Button, Card, Radio, Sheet, KeyboardSpacer, useToast } from "@/ui";
 
 /**
  * Refeições: renomear, reordenar, adicionar e remover; com metas por refeição,
@@ -32,7 +32,6 @@ const ZERO: MacroGoals = { kcal: 0, carbs: 0, fat: 0, protein: 0 };
 
 export default function RefeicoesScreen() {
   const c = usePalette();
-  const keyboard = useKeyboardHeight();
   const { user, setUser, call } = useAuth();
   const settings = user!.settings;
   const toast = useToast();
@@ -146,7 +145,7 @@ export default function RefeicoesScreen() {
 
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: keyboard > 0 ? keyboard + 24 : undefined }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 6 }}>
             <ToggleRow
               value={mealOn}
@@ -252,6 +251,7 @@ export default function RefeicoesScreen() {
           Toque numa refeição para renomear, mudar a ordem ou remover. Se a soma não fechar com a meta do dia, o app avisa e oferece ajustar a última
           refeição.
         </Text>
+        <KeyboardSpacer />
       </ScrollView>
       <View style={{ padding: 12, paddingHorizontal: 16, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border }}>
         <Button label="Salvar" busy={busy} onPress={() => void save()} />
