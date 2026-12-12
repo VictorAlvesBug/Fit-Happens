@@ -195,6 +195,21 @@ api /api/me >/dev/null || fail "O usuário do teste sumiu junto."
 
 echo "-- 9.9 Volta para o Diário"
 adb shell input keyevent KEYCODE_BACK   # Conta → Ajustes
-tap "Diário"
+# A aba Diário fica no pé da tela; Ajustes também tem uma seção "Diário".
+wait_for "Ajustes"
+D9_TAB="$(python3 - "$OUT/tela.xml" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+best = None
+for n in ET.parse(sys.argv[1]).iter("node"):
+    if "diário" in (n.get("text", "").casefold(), n.get("content-desc", "").casefold()):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "")))
+        if y2 - y1 >= 20 and (best is None or y1 > best[0]):
+            best = (y1, f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+print(best[1] if best else "")
+PY
+)"
+[ -n "$D9_TAB" ] || fail "Não achei a aba Diário."
+adb shell input tap $D9_TAB
 wait_for "Hoje ▾"
 wait_for "Café da manhã"
