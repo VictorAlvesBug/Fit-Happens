@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, PanResponder, Pressable, ScrollView, Style
 import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  goalsAt,
   goalsForDate,
   remaining,
   sumNutrients,
@@ -28,6 +29,9 @@ import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, InfoTip, useToast } from "@/ui";
+
+/** Faltou ou passou menos de 10% da meta: a etiqueta fica num tom mais fraco. */
+const isNearGoal = (left: number, goal: number | undefined) => goal != null && goal > 0 && Math.abs(left) < goal * 0.1;
 
 /**
  * Diário:
@@ -436,7 +440,18 @@ const DayPage = memo(function DayPage({
   const selectedCount = selection?.length ?? 0;
 
   const consumed = sumNutrients(list.map(entryNutrients));
-  const goals = goalsForDate(settings.goals, date);
+  // Metas que valiam naquele dia: dias antigos usam a meta da época, não a de hoje.
+  const goalsOnDate = useMemo(() => goalsAt(settings, date), [settings, date]);
+  const mealsOnDate = useMemo(
+    () =>
+      meals.map((m) => {
+        const { goals: _atual, ...rest } = m;
+        const goals = goalsOnDate.mealGoals[m.id];
+        return goals ? { ...rest, goals } : rest;
+      }),
+    [meals, goalsOnDate],
+  );
+  const goals = goalsForDate(goalsOnDate.goals, date);
   const today = todayISO();
   const copySource = date === today ? addDays(today, -1) : today;
 
@@ -468,7 +483,7 @@ const DayPage = memo(function DayPage({
         </View>
       )}
 
-      {meals.map((meal) => (
+      {mealsOnDate.map((meal) => (
         <MealCard
           key={meal.id}
           meal={meal}
@@ -625,9 +640,9 @@ function MealCard({
   const total = sumNutrients(items.map(entryNutrients));
   const left = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
   const macros = [
-    { letter: "C", value: total.carbsTotal, left: left?.carbs },
-    { letter: "G", value: total.fat, left: left?.fat },
-    { letter: "P", value: total.protein, left: left?.protein },
+    { letter: "C", value: total.carbsTotal, left: left?.carbs, goal: meal.goals?.carbs },
+    { letter: "G", value: total.fat, left: left?.fat, goal: meal.goals?.fat },
+    { letter: "P", value: total.protein, left: left?.protein, goal: meal.goals?.protein },
   ];
   return (
     <View ref={cardRef} collapsable={false} style={[s.card, dropTarget && s.dropTarget]}>
@@ -642,7 +657,10 @@ function MealCard({
         <View style={s.macroChips}>
           {macros.map((m) =>
             m.left != null ? (
-              <View key={m.letter} style={[s.macroChip, { backgroundColor: m.left >= 0 ? c.positiveSoft : c.negativeSoft }]}>
+              <View
+                key={m.letter}
+                style={[s.macroChip, { backgroundColor: m.left >= 0 ? c.positiveSoft : c.negativeSoft }, isNearGoal(m.left, m.goal) && { opacity: 0.55 }]}
+              >
                 <Text style={{ fontSize: 12, color: m.left >= 0 ? c.positive : c.negative }}>
                   <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {m.left >= 0 ? "faltam" : "passou"} {fmt(Math.abs(m.left), 0)} g
                 </Text>

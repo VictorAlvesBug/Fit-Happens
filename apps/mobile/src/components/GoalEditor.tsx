@@ -43,13 +43,14 @@ export function GoalEditor({
         <Text style={{ fontSize: compact ? 13 : 15, fontWeight: compact ? "400" : "600", color: compact ? c.textMuted : c.text }}>Calorias</Text>
         <KcalInput value={value} onChange={onChange} label={kcalLabel} />
       </View>
-      {!compact && <Text style={{ fontSize: 13, color: c.textMuted }}>Arraste os 2 separadores para dividir as calorias entre C, G e P</Text>}
-      <SplitBar value={value} onChange={onChange} compact={compact} />
+      {/* Os gramas ficam acima da barra: ao mexer nos separadores, o resultado é visto sem desviar o olhar. */}
       <View style={{ flexDirection: "row", gap: 8 }}>
         {KEYS.map((k) => (
           <MacroCard key={k} k={k} value={value} onChange={onChange} />
         ))}
       </View>
+      {!compact && <Text style={{ fontSize: 13, color: c.textMuted }}>Arraste os 2 separadores para dividir as calorias entre C, G e P</Text>}
+      <SplitBar value={value} onChange={onChange} compact={compact} />
     </View>
   );
 }

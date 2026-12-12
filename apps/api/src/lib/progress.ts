@@ -2,6 +2,7 @@ import type { Db } from "mongodb";
 import {
   REPORT_NUTRIENTS,
   emptyValues,
+  goalsAt,
   goalsForDate,
   totalNutrients,
   type GoalsConfig,
@@ -21,8 +22,7 @@ import { getUser } from "./users.ts";
  * (nutrientes por 100 g × gramas), com a meta de cada dia. A agregação em
  * semanas (seg a dom) ou meses é feita aqui, para períodos longos não
  * mandarem centenas de dias ao app. Dias sem lançamento não entram nas médias.
- * A meta de cada dia vem das metas atuais do usuário (goalsForDate): ainda não
- * há histórico de metas.
+ * A meta de cada dia é a que valia naquele dia (histórico de metas do usuário).
  */
 
 export interface DayData {
@@ -84,7 +84,7 @@ export function aggregate(days: DayData[]): ProgressRow {
 /** Monta os dias do intervalo a partir dos lançamentos e agrupa. */
 export function buildProgress(
   entries: { date: string; grams: number; snapshot: { per100g: object } }[],
-  goals: GoalsConfig,
+  goals: GoalsConfig | ((date: string) => GoalsConfig),
   range: { from: string; to: string; group: ProgressGroup; firstDate: string | null },
 ): ProgressResponse {
   const byDate = new Map<string, typeof entries>();
@@ -98,7 +98,7 @@ export function buildProgress(
     return {
       date,
       totals: list?.length ? totalNutrients(list.map((e) => ({ grams: e.grams, per100g: e.snapshot.per100g }))) : null,
-      goals: goalsForDate(goals, date),
+      goals: goalsForDate(typeof goals === "function" ? goals(date) : goals, date),
     };
   });
   const groups = new Map<string, DayData[]>();
@@ -140,5 +140,5 @@ export async function getProgress(
   const entries = await c
     .find({ ownerId: userId, date: { $gte: from, $lte: query.to } }, { projection: { date: 1, grams: 1, "snapshot.per100g": 1 } })
     .toArray();
-  return buildProgress(entries, user.settings.goals, { from, to: query.to, group: query.group, firstDate });
+  return buildProgress(entries, (date) => goalsAt(user.settings, date).goals, { from, to: query.to, group: query.group, firstDate });
 }
