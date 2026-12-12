@@ -4,12 +4,14 @@
  *
  *   MONGODB_URI=... JWT_SECRET=... node --import tsx scripts/e2e-seed.ts
  *   JWT_SECRET=... node --import tsx scripts/e2e-seed.ts --token-only   (só o token, sem banco)
+ *   MONGODB_URI=... JWT_SECRET=... node --import tsx scripts/e2e-seed.ts --user outro-id   (outro usuário, ex.: para excluir a conta)
  */
 import { defaultUserSettings } from "@fit-happens/shared";
 import { signSession } from "../src/lib/auth.ts";
 import { closeDb, collections, getDb } from "../src/lib/mongodb.ts";
 
-const USER_ID = "e2e-user";
+const userArg = process.argv.indexOf("--user");
+const USER_ID = userArg > 0 && process.argv[userArg + 1] ? process.argv[userArg + 1]! : "e2e-user";
 
 async function main() {
   if (process.argv.includes("--token-only")) {
@@ -23,8 +25,8 @@ async function main() {
       {
         $setOnInsert: {
           _id: USER_ID,
-          googleId: "e2e-google",
-          email: "e2e@example.com",
+          googleId: USER_ID === "e2e-user" ? "e2e-google" : `${USER_ID}-google`,
+          email: USER_ID === "e2e-user" ? "e2e@example.com" : `${USER_ID}@example.com`,
           name: "Teste E2E",
           // Primeiro acesso já concluído: o teste do onboarding desmarca pela API.
           settings: { ...defaultUserSettings(), onboardingDone: true },

@@ -91,6 +91,10 @@ interface Analysis {
 const KIND_LABEL: Record<CsvKind, string> = { foods: "alimentos", recipes: "receitas", entries: "lançamentos" };
 
 function readLines(kind: CsvKind, text: string): { lines: Line[]; header: string[]; rawHeader: string[]; ignored: string[] } {
+  // Caractere de substituição: o arquivo foi salvo em outra codificação (ex.: "CSV" do Excel em ANSI).
+  if (text.includes("\uFFFD")) {
+    throw new HttpError(400, "O arquivo não está em UTF-8 (acentos aparecem estragados). Salve de novo como \"CSV UTF-8\" e importe.");
+  }
   const parsed = parseCsv(text);
   if (!parsed.header.length) throw new HttpError(400, "O arquivo está vazio.");
   const missing = CSV_REQUIRED[kind].filter((c) => !parsed.header.includes(c));
