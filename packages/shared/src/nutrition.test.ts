@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   displayCarbs,
+  goalsAt,
   goalsForDate,
   kcalLooksInconsistent,
   quickKcal,
@@ -66,4 +67,28 @@ test("adição rápida: 4/9/4 kcal por grama e 7 do álcool", () => {
   assert.equal(quickKcal({ carbs: 10, fat: 5, protein: 20, alcohol: 2 }), 179);
   const n = quickNutrients({ carbs: 1.5, fat: 0, protein: 0, alcohol: 10 });
   assert.deepEqual(n, { kcal: 76, carbsTotal: 1.5, fiber: null, fat: 0, protein: 0 });
+});
+
+test("goalsAt usa a meta da época: histórico, meta atual e dias antes do primeiro bloco", () => {
+  const g = (kcal: number) => ({ daily: { kcal, carbs: 0, fat: 0, protein: 0 } });
+  const settings = {
+    goals: g(2400),
+    mealSlots: [
+      { id: "a", name: "Almoço", order: 1, goals: { kcal: 800 } },
+      { id: "b", name: "Jantar", order: 2 },
+    ],
+    goalsSince: "2026-12-10",
+    goalHistory: [
+      { from: "2026-11-01", to: "2026-11-30", goals: g(2000), mealGoals: { a: { kcal: 600 } } },
+      { from: "2026-12-01", to: "2026-12-09", goals: g(2200) },
+    ],
+  };
+  assert.equal(goalsAt(settings, "2026-11-15").goals.daily.kcal, 2000);
+  assert.equal(goalsAt(settings, "2026-11-15").mealGoals.a?.kcal, 600);
+  assert.equal(goalsAt(settings, "2026-12-05").goals.daily.kcal, 2200);
+  assert.deepEqual(goalsAt(settings, "2026-12-05").mealGoals, {}); // sem meta por refeição naquela época
+  assert.equal(goalsAt(settings, "2026-10-01").goals.daily.kcal, 2000); // antes do primeiro bloco: o primeiro
+  assert.equal(goalsAt(settings, "2026-12-10").goals.daily.kcal, 2400); // o dia em que a meta atual passou a valer
+  assert.equal(goalsAt(settings, "2026-12-20").mealGoals.a?.kcal, 800);
+  assert.equal(goalsAt({ ...settings, goalHistory: undefined, goalsSince: undefined }, "2020-01-01").goals.daily.kcal, 2400);
 });

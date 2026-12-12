@@ -51,6 +51,8 @@ export const settingsPatch = z
     }),
     profile: bodyProfile,
     onboardingDone: z.boolean(),
+    /** Dia (do aparelho) em que as novas metas passam a valer. */
+    goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
   .partial()
   .strict();
@@ -63,6 +65,7 @@ export const mealsUpdate = z
   .object({
     mealSlots,
     moveEntries: z.record(z.string().min(1).max(40), z.string().min(1).max(40)).default({}),
+    goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   })
   .strict();
 

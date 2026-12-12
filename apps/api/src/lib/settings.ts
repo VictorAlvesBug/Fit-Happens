@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import type { MealSlot, User, UserSettings } from "@fit-happens/shared";
+import type { GoalBlock, MacroGoals, MealSlot, User, UserSettings } from "@fit-happens/shared";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
 import { getUser } from "./users.ts";
@@ -30,9 +30,45 @@ async function removedWithEntries(db: Db, userId: string, current: MealSlot[], n
   return removed.filter((s) => (counts[s.id] ?? 0) > 0).map((s) => ({ slot: s, count: counts[s.id]! }));
 }
 
-async function setSettings(db: Db, userId: string, patch: Partial<UserSettings>): Promise<User> {
-  const $set = Object.fromEntries(Object.entries(patch).map(([key, value]) => [`settings.${key}`, value]));
-  if (Object.keys($set).length === 0) throw new HttpError(400, "Nada para alterar");
+const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+const mealGoalsOf = (slots: MealSlot[]): Record<string, Partial<MacroGoals>> =>
+  Object.fromEntries(slots.filter((s) => s.goals).map((s) => [s.id, s.goals!]));
+
+/**
+ * Se as metas do dia ou das refeições mudaram, o bloco anterior vai para o
+ * histórico com o período em que valeu (até a véspera de `effectiveFrom`).
+ * Não arquiva quando ainda não houve primeiro acesso (nada valeu de fato) nem
+ * quando a meta antiga não chegou a valer nenhum dia inteiro.
+ */
+function goalHistoryPatch(user: User, patch: Partial<UserSettings>, effectiveFrom: string): Partial<UserSettings> {
+  const s = user.settings;
+  const goalsChanged = patch.goals != null && JSON.stringify(patch.goals) !== JSON.stringify(s.goals);
+  const mealsChanged =
+    patch.mealSlots != null && JSON.stringify(mealGoalsOf(patch.mealSlots)) !== JSON.stringify(mealGoalsOf(s.mealSlots));
+  if (!goalsChanged && !mealsChanged) return {};
+  const out: Partial<UserSettings> = { goalsSince: effectiveFrom };
+  if (s.onboardingDone === false) return out;
+  const from = s.goalsSince ?? user.createdAt.slice(0, 10);
+  const to = dayBefore(effectiveFrom);
+  if (from > to) return out; // a meta antiga não valeu nenhum dia: só substitui
+  const block: GoalBlock = { from, to, goals: s.goals, ...(Object.keys(mealGoalsOf(s.mealSlots)).length ? { mealGoals: mealGoalsOf(s.mealSlots) } : {}) };
+  return { ...out, goalHistory: [...(s.goalHistory ?? []), block] };
+}
+
+async function setSettings(
+  db: Db,
+  userId: string,
+  patch: Partial<UserSettings>,
+  goalsFrom?: string,
+): Promise<User> {
+  if (Object.keys(patch).length === 0) throw new HttpError(400, "Nada para alterar");
+  let full = patch;
+  if (patch.goals || patch.mealSlots) {
+    const user = await requireUserDoc(db, userId);
+    full = { ...patch, ...goalHistoryPatch(user, patch, goalsFrom ?? new Date().toISOString().slice(0, 10)) };
+  }
+  const $set = Object.fromEntries(Object.entries(full).map(([key, value]) => [`settings.${key}`, value]));
   const user = await collections(db).users.findOneAndUpdate({ _id: userId }, { $set }, { returnDocument: "after" });
   if (!user) throw new HttpError(401, "Usuário não encontrado");
   return user;
@@ -43,7 +79,12 @@ async function setSettings(db: Db, userId: string, patch: Partial<UserSettings>)
  * refeição que ainda tem lançamentos: para isso use `updateMeals`, que move
  * os lançamentos antes, para nenhum ficar sem refeição.
  */
-export async function updateSettings(db: Db, userId: string, patch: Partial<UserSettings>): Promise<User> {
+export async function updateSettings(
+  db: Db,
+  userId: string,
+  patch: Partial<UserSettings>,
+  goalsFrom?: string,
+): Promise<User> {
   if (patch.mealSlots) {
     const user = await requireUserDoc(db, userId);
     const blocked = await removedWithEntries(db, userId, user.settings.mealSlots, patch.mealSlots);
@@ -51,7 +92,7 @@ export async function updateSettings(db: Db, userId: string, patch: Partial<User
       throw new HttpError(409, `A refeição ${blocked[0]!.slot.name} tem lançamentos. Escolha para onde eles vão antes de removê-la.`);
     }
   }
-  return setSettings(db, userId, patch);
+  return setSettings(db, userId, patch, goalsFrom);
 }
 
 /**
@@ -62,7 +103,7 @@ export async function updateSettings(db: Db, userId: string, patch: Partial<User
 export async function updateMeals(
   db: Db,
   userId: string,
-  input: { mealSlots: MealSlot[]; moveEntries: Record<string, string> },
+  input: { mealSlots: MealSlot[]; moveEntries: Record<string, string>; goalsFrom?: string },
 ): Promise<{ user: User; moved: number }> {
   const user = await requireUserDoc(db, userId);
   const keep = new Set(input.mealSlots.map((s) => s.id));
@@ -80,5 +121,5 @@ export async function updateMeals(
     await c.deletedEntries.updateMany({ ownerId: userId, mealSlotId: slot.id }, { $set: { mealSlotId: to } });
     moved += r.modifiedCount;
   }
-  return { user: await setSettings(db, userId, { mealSlots: input.mealSlots }), moved };
+  return { user: await setSettings(db, userId, { mealSlots: input.mealSlots }, input.goalsFrom), moved };
 }
