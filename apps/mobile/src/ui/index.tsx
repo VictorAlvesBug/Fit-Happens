@@ -2,12 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -27,9 +29,28 @@ const useStyles = <T,>(make: (c: Palette) => T): [T, Palette] => {
   return [useMemo(() => make(c), [c, make]), c];
 };
 
+/**
+ * Altura do teclado aberto (0 quando fechado). Com a tela de ponta a ponta do
+ * Android a janela não encolhe quando o teclado abre, então quem fica na parte
+ * de baixo da tela precisa subir sozinho.
+ */
+export function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
+
 /** Tela de aba: título grande no topo, conteúdo rolável e área segura. */
 export function Screen({ title, right, children, scroll = true }: { title: string; right?: ReactNode; children: ReactNode; scroll?: boolean }) {
   const [s] = useStyles(screenStyles);
+  const keyboard = useKeyboardHeight();
   return (
     <SafeAreaView edges={["top"]} style={s.root}>
       <View style={s.header}>
@@ -38,7 +59,11 @@ export function Screen({ title, right, children, scroll = true }: { title: strin
         </Text>
         {right}
       </View>
-      {scroll ? <ScrollView contentContainerStyle={s.body}>{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
+      {scroll ? (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.body, keyboard > 0 && { paddingBottom: keyboard + 24 }]}>
+          {children}
+        </ScrollView>
+      ) : <View style={[s.body, { flex: 1 }]}>{children}</View>}
     </SafeAreaView>
   );
 }
@@ -237,13 +262,28 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const { height: windowHeight } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} accessibilityLabel="Fechar" />
-      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 + insets.bottom, gap: 4 }}>
+      <View
+        style={{
+          backgroundColor: c.surface,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          paddingHorizontal: 20,
+          paddingTop: 10,
+          // Teclado aberto: o painel sobe acima dele (ver useKeyboardHeight).
+          paddingBottom: keyboard > 0 ? keyboard + 12 : 20 + insets.bottom,
+          maxHeight: windowHeight - insets.top - 24,
+        }}
+      >
         <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 8 }} />
         {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
-        {children}
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0 }}>
+          {children}
+        </ScrollView>
       </View>
     </Modal>
   );
