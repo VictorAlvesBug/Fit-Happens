@@ -2,7 +2,6 @@ import { forwardRef, useCallback, useRef, useState } from "react";
 import {
   TextInput as RNTextInput,
   type NativeSyntheticEvent,
-  type TextInputFocusEventData,
   type TextInputProps,
   type TextInputSelectionChangeEventData,
 } from "react-native";
@@ -18,28 +17,17 @@ const TYPED_WINDOW_MS = 400;
  * substituía. Aqui:
  * - o cursor vai para o fim do texto a cada caractere digitado;
  * - se, logo depois de digitar, o sistema selecionar o texto inteiro, a seleção é desfeita;
- * - ao tocar num campo que já tem texto, o texto inteiro é selecionado (para digitar por cima),
- *   como `selectTextOnFocus`, só que feito aqui e só quando há texto.
- * Use `selectTextOnFocus` como no TextInput comum para ligar esse último comportamento.
+ * - `selectTextOnFocus` (selecionar tudo ao tocar, para digitar por cima) só vale em campo que já
+ *   tem texto; em campo vazio é desligado, porque era ele que deixava o primeiro caractere selecionado.
  */
 export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput(
-  { selectTextOnFocus, onFocus, onChangeText, onSelectionChange, value, defaultValue, selection: _ignored, ...rest },
+  { selectTextOnFocus, onChangeText, onSelectionChange, value, defaultValue, selection: _ignored, ...rest },
   ref,
 ) {
   const [selection, setSelection] = useState<Selection | undefined>();
   const lastTyped = useRef(0);
   const text = useRef(value ?? defaultValue ?? "");
   if (value != null) text.current = value;
-
-  const handleFocus = useCallback(
-    (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
-      lastTyped.current = 0;
-      const len = text.current.length;
-      if (selectTextOnFocus && len > 0) setSelection({ start: 0, end: len });
-      onFocus?.(e);
-    },
-    [selectTextOnFocus, onFocus],
-  );
 
   const handleChange = useCallback(
     (t: string) => {
@@ -73,7 +61,7 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
       value={value}
       defaultValue={defaultValue}
       selection={selection}
-      onFocus={handleFocus}
+      selectTextOnFocus={!!selectTextOnFocus && (value ?? defaultValue ?? "").length > 0}
       onChangeText={handleChange}
       onSelectionChange={handleSelection}
     />
