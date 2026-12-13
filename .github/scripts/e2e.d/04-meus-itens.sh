@@ -246,8 +246,12 @@ echo "-- 4.11 Meus Alimentos: seleciona vários, agrupa em receita e exclui"
 fa="$(api_post "/api/foods" '{"name":"Lote A e2e","per100g":{"kcal":100,"carbsTotal":10,"fiber":null,"fat":2,"protein":5}}' | jq_py "d['food']['_id']")"
 fb="$(api_post "/api/foods" '{"name":"Lote B e2e","per100g":{"kcal":200,"carbsTotal":20,"fiber":null,"fat":4,"protein":10}}' | jq_py "d['food']['_id']")"
 [ -n "$fa" ] && [ -n "$fb" ] || fail "Não consegui criar os alimentos de teste."
+# Sai e volta para a aba recarregar a lista (ela continua na aba Minhas Receitas do passo 4.3).
+tap "Diário"
+wait_for "Hoje ▾"
 tap "Meus itens"
-wait_for "Meus Alimentos"
+nfoods="$(api "/api/foods" | jq_py "len(d['foods'])")"
+tap "Meus Alimentos ($nfoods)"
 type_into "Buscar nos meus itens" "Lote%se2e"
 hide_keyboard
 long_press "Lote A e2e"
@@ -269,7 +273,11 @@ rid="$(api "/api/recipes" | jq_py "' '.join(r['_id'] for r in d['recipes'] if r[
 api_delete "/api/recipes/$rid" || fail "Não consegui apagar a receita de teste."
 adb shell input keyevent KEYCODE_BACK   # sai da receita aberta
 sleep 1
-wait_for "Meus Alimentos"
+tap "Diário"
+wait_for "Hoje ▾"
+tap "Meus itens"
+nfoods="$(api "/api/foods" | jq_py "len(d['foods'])")"
+tap "Meus Alimentos ($nfoods)"
 long_press "Lote A e2e"
 tap "Selecionar vários"
 tap "Lote B e2e"
@@ -293,7 +301,13 @@ check_alive "seleção em Meus Alimentos"
 echo "-- 4.12 Data de criação nos cards e filtros da busca (origem e período)"
 TODAY_BR="$(date +%d/%m/%Y)"
 tap "Meus itens"
-wait_for "Meus Alimentos"
+nfoods="$(api "/api/foods" | jq_py "len(d['foods'])")"
+tap "Meus Alimentos ($nfoods)"
+# Limpa a busca "Lote e2e" que ficou do passo anterior.
+tap "Buscar nos meus itens"
+adb shell input keyevent KEYCODE_MOVE_END
+for _ in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL; done
+hide_keyboard
 wait_for "Criado em $TODAY_BR"   # o alimento próprio criado nos passos anteriores
 tap "Diário"
 wait_for "Hoje ▾"
