@@ -1430,6 +1430,25 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.ok(note.includes("- Ovo frito · 1 unidade · 120 kcal · C 0,6 · G 9,3 · P 8,2\n  Fritei com pouco óleo\n- Arroz · 150 g"), note);
   });
 
+  test("importar peso: arquivo com Data,Peso, dia repetido e dia que já existe", async () => {
+    const { token } = await login("google-csv-peso", "peso@example.com");
+    await routes.body.POST(json({ date: "2025-05-17", weightKg: 69 }, token));
+    const csv = ["Data,Peso", "2025-05-12,70.0", "2025-05-17,68.7", "2025-06-06,68.9", "2025-06-06,69.1", "2025-07-31,5"].join("\n");
+    const dry = await runImport(token, { kind: "body", csv, dryRun: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    assert.deepEqual(dry.body.preview.counts, { ok: 2, warning: 0, error: 3 });
+    assert.match(rowAt(dry.body.preview, 3).messages.join(" "), /Já existe um registro/); // 17/05 já tinha
+    assert.match(rowAt(dry.body.preview, 5).messages.join(" "), /Data repetida/);
+    assert.match(rowAt(dry.body.preview, 6).messages.join(" "), /fora do intervalo/);
+    const done = await runImport(token, { kind: "body", csv, dryRun: false });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    const { logs } = (await (await routes.body.GET(get(token, "http://test/api/body"))).json()) as { logs: { date: string; weightKg: number; exam: string }[] };
+    assert.deepEqual(
+      logs.map((l) => `${l.date}:${l.weightKg}:${l.exam}`).sort(),
+      ["2025-05-12:70:weight", "2025-05-17:69:weight", "2025-06-06:68.9:weight"],
+    );
+  });
+
   test("importar lançamentos: uma adição rápida por refeição, lista na nota do dia e refeição que não existe", async () => {
     const { token } = await login("google-csv-lanc", "lanc@example.com");
     // Um lançamento que já existia no almoço do dia 03/11.

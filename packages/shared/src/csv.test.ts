@@ -114,5 +114,7 @@ test("templates: cabeçalho certo e exemplos que o parser entende", () => {
   const entries = parseCsv(csvTemplate("entries", "2026-12-10"));
   assert.equal(entries.header.join(";"), "data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot;anotacao");
   assert.equal(entries.rows[0]!.cells[0], "10/12/2026");
+  assert.equal(parseCsv("Data,Peso\n2025-05-12,70.0\n").header.join(";"), "data;peso"); // arquivo de outro app
+  assert.equal(parseCsv(csvTemplate("body")).header.join(";"), "data;peso;anotacao");
   assert.equal(parseCsv(csvTemplate("recipes")).header.join(";"), "receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade;descricao");
 });

@@ -19,6 +19,7 @@ const KINDS: { kind: CsvKind; title: string; desc: string }[] = [
     title: "Lançamentos",
     desc: "Cada refeição vira uma adição rápida com os macros. A lista de alimentos vai como texto para a nota do dia.",
   },
+  { kind: "body", title: "Peso", desc: "Um registro por dia: data (dd/MM/aaaa ou aaaa-mm-dd) e peso em kg. Dias que já têm registro não mudam." },
 ];
 
 const errorMessage = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
@@ -110,9 +111,9 @@ interface ExportFile {
   csv: string;
 }
 
-const EXPORT_LABEL: Record<CsvKind, string> = { foods: "Alimentos", recipes: "Receitas", entries: "Lançamentos" };
+const EXPORT_LABEL: Record<CsvKind, string> = { foods: "Alimentos", recipes: "Receitas", entries: "Lançamentos", body: "Peso" };
 
-/** Exportar tudo: gera os três CSV e oferece compartilhar cada um ou salvar os três numa pasta. */
+/** Exportar tudo: gera os CSV e oferece compartilhar cada um ou salvar todos numa pasta. */
 export function ExportSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const c = usePalette();
   const { call } = useAuth();
@@ -136,7 +137,7 @@ export function ExportSheet({ visible, onClose }: { visible: boolean; onClose: (
     setSaving(true);
     try {
       if (await saveCsvsToFolder(files)) {
-        toast({ message: "Os 3 arquivos foram salvos na pasta escolhida." });
+        toast({ message: "Os arquivos foram salvos na pasta escolhida." });
         onClose();
       }
     } catch (e) {

@@ -123,6 +123,12 @@ async function exportEntries(db: Db, userId: string): Promise<ExportFile> {
   return { kind: "entries", filename: CSV_FILENAMES.entries, rows: rows.length, csv: toCsv([CSV_COLUMNS.entries, ...rows]) };
 }
 
+async function exportBody(db: Db, userId: string): Promise<ExportFile> {
+  const logs = await collections(db).bodyLogs.find({ ownerId: userId }).sort({ date: 1 }).toArray();
+  const rows = logs.map((l) => [formatBrDate(l.date), l.weightKg, l.note ?? ""]);
+  return { kind: "body", filename: CSV_FILENAMES.body, rows: rows.length, csv: toCsv([CSV_COLUMNS.body, ...rows]) };
+}
+
 export async function exportAll(db: Db, userId: string): Promise<ExportFile[]> {
-  return Promise.all([exportFoods(db, userId), exportRecipes(db, userId), exportEntries(db, userId)]);
+  return Promise.all([exportFoods(db, userId), exportRecipes(db, userId), exportEntries(db, userId), exportBody(db, userId)]);
 }

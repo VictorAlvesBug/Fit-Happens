@@ -28,6 +28,8 @@ import {
   type RecipeIngredient,
   type ResolvedRecipe,
   type Serving,
+  WEIGHT_MAX,
+  WEIGHT_MIN,
 } from "@fit-happens/shared";
 import { noteId, quickFields } from "./diary.ts";
 import { normalize, searchFoods, visibleTo } from "./foods.ts";
@@ -88,7 +90,7 @@ interface Analysis {
   commit: () => Promise<Omit<ImportResult, "kind" | "imported">>;
 }
 
-const KIND_LABEL: Record<CsvKind, string> = { foods: "alimentos", recipes: "receitas", entries: "lançamentos" };
+const KIND_LABEL: Record<CsvKind, string> = { foods: "alimentos", recipes: "receitas", entries: "lançamentos", body: "peso" };
 
 function readLines(kind: CsvKind, text: string): { lines: Line[]; header: string[]; rawHeader: string[]; ignored: string[] } {
   // Caractere de substituição: o arquivo foi salvo em outra codificação (ex.: "CSV" do Excel em ANSI).
@@ -722,6 +724,60 @@ async function analyzeEntries(db: Db, userId: string, lines: Line[], choices: Re
   };
 }
 
+// ----- Peso -----
+
+/** Um registro de peso por dia. Dias que já têm registro no app não são sobrescritos. */
+async function analyzeBody(db: Db, userId: string, lines: Line[]): Promise<Analysis> {
+  const c = collections(db);
+  const existing = new Set((await c.bodyLogs.find({ ownerId: userId }, { projection: { date: 1 } }).toArray()).map((l) => l.date));
+  const seen = new Set<string>();
+  const parsed: { date: string; weightKg: number; note: string }[] = [];
+  const checked = lines.map((src) => {
+    const row = new Checked(src, src.get("data") || "Sem data");
+    const date = parseBrDate(src.get("data"));
+    if (!src.get("data")) row.errors.push("Sem data");
+    else if (!date) row.errors.push(`Data inválida: ${src.get("data")}`);
+    const weight = num(row, "peso", { label: "Peso" });
+    if (src.get("peso") === "") row.errors.push("Sem peso");
+    else if (weight != null && (weight < WEIGHT_MIN || weight > WEIGHT_MAX)) row.errors.push(`Peso fora do intervalo (${WEIGHT_MIN} a ${WEIGHT_MAX} kg)`);
+    const note = src.get("anotacao");
+    if (note.length > 2000) row.errors.push("Anotação com mais de 2.000 letras");
+    if (date) {
+      row.label = `${formatBrDate(date)}${weight != null ? ` · ${formatDecimal(weight, 1)} kg` : ""}`;
+      if (existing.has(date)) row.errors.push("Já existe um registro de peso neste dia");
+      else if (seen.has(date)) row.errors.push("Data repetida no arquivo");
+    }
+    if (!row.ok) return row;
+    seen.add(date!);
+    parsed.push({ date: date!, weightKg: weight!, note });
+    return row;
+  });
+  return {
+    checked,
+    decisions: [],
+    summary: parsed.length ? `Vai criar ${plural(parsed.length, "registro de peso", "registros de peso")}.` : "Nenhum registro de peso para criar.",
+    commit: async () => {
+      const now = new Date().toISOString();
+      if (parsed.length) {
+        await c.bodyLogs.insertMany(
+          parsed.map((p) => ({
+            _id: randomUUID(),
+            ownerId: userId,
+            date: p.date,
+            weightKg: p.weightKg,
+            exam: "weight" as const,
+            photos: [],
+            ...(p.note ? { note: p.note } : {}),
+            createdAt: now,
+            updatedAt: now,
+          })),
+        );
+      }
+      return { summary: `${plural(parsed.length, "registro de peso importado", "registros de peso importados")}.`, created: { body: parsed.length } };
+    },
+  };
+}
+
 // ----- Prévia e gravação -----
 
 export async function importCsv(db: Db, userId: string, input: ImportInput): Promise<{ preview: ImportPreview; result?: ImportResult }> {
@@ -731,7 +787,9 @@ export async function importCsv(db: Db, userId: string, input: ImportInput): Pro
       ? await analyzeFoods(db, userId, lines, header)
       : input.kind === "recipes"
         ? await analyzeRecipes(db, userId, lines)
-        : await analyzeEntries(db, userId, lines, input.choices ?? {});
+        : input.kind === "body"
+          ? await analyzeBody(db, userId, lines)
+          : await analyzeEntries(db, userId, lines, input.choices ?? {});
 
   const rows = analysis.checked.map((c) => c.toRow()).sort((a, b) => a.line - b.line);
   const counts = { ok: 0, warning: 0, error: 0 };

@@ -9,12 +9,13 @@ import type { Nutrients } from "./types.ts";
  * - datas dd/MM/aaaa.
  */
 
-export type CsvKind = "foods" | "recipes" | "entries";
+export type CsvKind = "foods" | "recipes" | "entries" | "body";
 
 export const CSV_FILENAMES: Record<CsvKind, string> = {
   foods: "alimentos.csv",
   recipes: "receitas.csv",
   entries: "lancamentos.csv",
+  body: "peso.csv",
 };
 
 /** Nutrientes das colunas de alimentos (valores por 100 g). */
@@ -45,12 +46,16 @@ export const FOOD_COLUMNS = ["nome", "marca", "codigo_barras", ...FOOD_NUTRIENT_
 export const RECIPE_COLUMNS = ["receita", "porcoes", "peso_pronto_g", "ingrediente", "quantidade", "unidade", "descricao"];
 export const ENTRY_COLUMNS = ["data", "refeicao", "alimento", "quantidade", "unidade", "kcal", "carb", "gord", "prot", "anotacao"];
 
-export const CSV_COLUMNS: Record<CsvKind, string[]> = { foods: FOOD_COLUMNS, recipes: RECIPE_COLUMNS, entries: ENTRY_COLUMNS };
+/** Medidas corporais: só o peso (as fotos e os exames ficam no app). */
+export const BODY_COLUMNS = ["data", "peso", "anotacao"];
+
+export const CSV_COLUMNS: Record<CsvKind, string[]> = { foods: FOOD_COLUMNS, recipes: RECIPE_COLUMNS, entries: ENTRY_COLUMNS, body: BODY_COLUMNS };
 /** Colunas sem as quais o arquivo não é aceito. */
 export const CSV_REQUIRED: Record<CsvKind, string[]> = {
   foods: ["nome", "kcal", "carb", "gord", "prot"],
   recipes: ["receita", "ingrediente", "quantidade"],
   entries: ["data", "refeicao", "alimento"],
+  body: ["data", "peso"],
 };
 
 /** "Peso Pronto (g)" → "peso_pronto_g": minúsculas, sem acentos, _ no lugar de espaços e símbolos. */
@@ -245,6 +250,10 @@ export function csvTemplate(kind: CsvKind, today = new Date().toISOString().slic
       [date, "Almoço", "Arroz, tipo 1, cozido", 150, "g", 192, 42.2, 0.3, 3.8, ""],
       [date, "Almoço", "Ovo frito", 1, "unidade", 120, 0.6, 9.3, 8.2, "Fritei com pouco óleo"],
     ],
+    body: [
+      [date, 70.5, "Em jejum"],
+      ["01/12/2026", 71.2, ""],
+    ],
   };
   return toCsv([CSV_COLUMNS[kind], ...examples[kind]]);
 }
@@ -297,5 +306,5 @@ export interface ImportResult {
   imported: number;
   /** Ex.: "12 alimentos importados." */
   summary: string;
-  created: { foods?: number; recipes?: number; entries?: number; notes?: number; meals?: number };
+  created: { foods?: number; recipes?: number; entries?: number; notes?: number; meals?: number; body?: number };
 }
