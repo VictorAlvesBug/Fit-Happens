@@ -105,7 +105,7 @@ export default function ItensScreen() {
       message: failed.length
         ? `${done.length} excluído${done.length === 1 ? "" : "s"}. Não foi possível excluir ${failed[0]}${failed.length > 1 ? ` (e mais ${failed.length - 1})` : ""}`
         : `${done.length} ${done.length === 1 ? "alimento excluído" : "alimentos excluídos"}`,
-      duration: failed.length ? 10000 : undefined,
+      duration: failed.length ? 10000 : 15000,
       ...(done.length
         ? {
             action: {
