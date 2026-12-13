@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PanResponder, Pressable, Text, TextInput, View, type LayoutChangeEvent } from "react-native";
+import { PanResponder, Pressable, Text, View, type LayoutChangeEvent } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { KCAL_PER_G, macroKcal, macroPercents, scaleGoals, type MacroGoals, type MacroKey } from "@fit-happens/shared";
 import { fmt } from "@/format";
 import { useIsDark, usePalette } from "@/theme";
