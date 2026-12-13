@@ -19,7 +19,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "O Fit Happens usa a câmera para ler códigos de barras dos alimentos."
+          "cameraPermission": "O Fit Happens usa a câmera para ler códigos de barras e tabelas nutricionais dos alimentos."
         }
       ],
       [
