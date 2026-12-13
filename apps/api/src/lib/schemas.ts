@@ -333,7 +333,7 @@ export const bodyRestore = z.object({ id }).strict();
 /** POST /api/data/import: o CSV vai como texto (até ~4 MB, abaixo do limite da Vercel). */
 export const dataImport = z
   .object({
-    kind: z.enum(["foods", "recipes", "entries"]),
+    kind: z.enum(["foods", "recipes", "entries", "body"]),
     csv: z.string().min(1, "O arquivo está vazio.").max(4_000_000, "Arquivo grande demais (máximo de 4 MB). Divida em arquivos menores."),
     dryRun: z.boolean().default(true),
     choices: z.record(z.string().max(200), z.string().max(100)).default({}),

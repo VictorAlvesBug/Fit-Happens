@@ -1522,14 +1522,14 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await day("2026-11-05")).entries[0]!.mealSlotId, slot.id);
   });
 
-  test("exportar tudo: três CSV no formato da importação, lançamentos um por linha", async () => {
+  test("exportar tudo: CSV no formato da importação, lançamentos um por linha", async () => {
     const { token } = await login("google-csv", "csv@example.com");
     await routes.diary.POST(json({ date: "2026-11-10", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 150 }, token));
     assert.equal((await routes.dataExport.GET(get())).status, 401);
     const res = await routes.dataExport.GET(get(token));
     assert.equal(res.status, 200);
     const { files } = (await res.json()) as { files: { kind: string; filename: string; rows: number; csv: string }[] };
-    assert.deepEqual(files.map((f) => f.filename), ["alimentos.csv", "receitas.csv", "lancamentos.csv"]);
+    assert.deepEqual(files.map((f) => f.filename), ["alimentos.csv", "receitas.csv", "lancamentos.csv", "peso.csv"]);
     const [foodsFile, recipesFile, entriesFile] = files as [(typeof files)[0], (typeof files)[0], (typeof files)[0]];
     assert.equal(foodsFile.rows, 3);
     assert.ok(foodsFile.csv.startsWith("﻿nome;marca;codigo_barras;kcal;carb;gord;prot;fibra;acucar;gord_sat;sodio_mg;porcoes;gord_mono"));
@@ -1542,6 +1542,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const other = await login("google-csv-volta", "volta@example.com");
     for (const f of files) {
       const kind = f.kind;
+      if (f.rows === 0) continue; // arquivo só com o cabeçalho (este usuário não tem peso)
       const back = await runImport(other.token, { kind, csv: f.csv, dryRun: true });
       assert.equal(back.status, 200, `${kind}: ${JSON.stringify(back.body)}`);
       if (kind === "foods") {
