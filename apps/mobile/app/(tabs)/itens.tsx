@@ -7,7 +7,7 @@ import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "
 import { useAuth } from "@/auth";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
-import { fmt } from "@/format";
+import { createdDate, fmt } from "@/format";
 import { cardPortion, normalizeText } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { GroupFoodsSheet } from "@/components/GroupFoodsSheet";
@@ -226,7 +226,7 @@ export default function ItensScreen() {
             return (
               <ItemCard
                 name={item.name}
-                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label]}
+                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
                 onPress={() => (selected ? toggle(item._id) : open("foods", item._id))}
@@ -253,6 +253,7 @@ export default function ItensScreen() {
               lines={[
                 `Rende ${fmt(item.servings, 1)} · 1 porção = ${fmt(item.servingGrams, 0)} g`,
                 `${item.ingredients.length} ${item.ingredients.length === 1 ? "ingrediente" : "ingredientes"}${item.fromDiary ? " · do Diário" : ""}`,
+                `Criada em ${createdDate(item.createdAt)}`,
               ]}
               n={scaleNutrients(item.per100g, item.servingGrams)}
               unit="kcal/porção"

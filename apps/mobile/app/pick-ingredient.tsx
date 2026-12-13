@@ -8,7 +8,8 @@ import { useAuth } from "@/auth";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
-import { fmt } from "@/format";
+import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
+import { dayEndISO, dayStartISO, fmt } from "@/format";
 import { deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, recipeIngredient, recipeServing } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon } from "@/ui";
@@ -40,6 +41,12 @@ export default function PickIngredientScreen() {
   const [picked, setPicked] = useState<Item | null>(null);
   const [value, setValue] = useState<QuantityValue | null>(null);
   const requestId = useRef(0);
+  // Filtros de origem e data de criação (o dono já é escolhido nas abas Tudo / Meus / Nativos).
+  const [filters, setFilters] = useState<FoodFilters>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const nFilters = filterCount(filters);
+  const foodQ = filterQuery(filters, dayStartISO, dayEndISO);
+  const recipeQ = filterQuery({ from: filters.from, to: filters.to }, dayStartISO, dayEndISO);
 
   useEffect(() => {
     const rid = ++requestId.current;
@@ -48,11 +55,11 @@ export default function PickIngredientScreen() {
       async () => {
         setLoading(true);
         try {
-          const wantRecipes = filter === "all" || filter === "recipes";
+          const wantRecipes = (filter === "all" || filter === "recipes") && !filters.source; // receitas não têm origem
           const wantFoods = filter !== "recipes";
           const [r, f] = await Promise.all([
-            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}`) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
-            wantFoods ? call<{ foods: Food[] }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}`) : Promise.resolve({ foods: [] as Food[] }),
+            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
+            wantFoods ? call<{ foods: Food[] }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`) : Promise.resolve({ foods: [] as Food[] }),
           ]);
           if (rid !== requestId.current) return;
           rememberFoods(f.foods);
@@ -72,7 +79,7 @@ export default function PickIngredientScreen() {
       query.trim() ? 300 : 0,
     );
     return () => clearTimeout(timer);
-  }, [query, filter, call, exclude]);
+  }, [query, filter, call, exclude, foodQ, recipeQ, filters.source]);
 
   const servingsOf = (it: Item): Serving[] => (it.kind === "food" ? foodServings(it.food) : [recipeServing(it.recipe)]);
 
@@ -132,6 +139,14 @@ export default function PickIngredientScreen() {
         autoCorrect={false}
         returnKeyType="search"
       />
+        <Pressable
+          onPress={() => setFiltersOpen(true)}
+          style={s.scan}
+          accessibilityRole="button"
+          accessibilityLabel={nFilters ? `Filtros, ${nFilters} ligados` : "Filtros"}
+        >
+          <Icon name="filter" size={22} color={nFilters ? c.primary : c.text} />
+        </Pressable>
         <Pressable onPress={scan} style={s.scan} accessibilityRole="button" accessibilityLabel="Escanear código de barras">
           <Icon name="barcode" size={22} color={c.text} />
         </Pressable>
@@ -141,6 +156,17 @@ export default function PickIngredientScreen() {
           <Chip key={f.id} compact label={f.label} selected={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}
       </ScrollView>
+      <FoodFiltersSheet
+        visible={filtersOpen}
+        value={filters}
+        hideOwner
+        recipes={filter === "recipes"}
+        onClose={() => setFiltersOpen(false)}
+        onApply={(f) => {
+          setFilters(f);
+          setFiltersOpen(false);
+        }}
+      />
       {loading && items.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
       {error && <Text style={s.error}>{error}</Text>}
       {!loading && !error && items.length === 0 && (
