@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { quickKcal, type QuickMacros } from "@fit-happens/shared";
 import { fmt } from "@/format";
 import { usePalette, type Palette } from "@/theme";
