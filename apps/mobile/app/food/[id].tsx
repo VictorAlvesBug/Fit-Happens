@@ -8,7 +8,7 @@ import { useAuth } from "@/auth";
 import { CardTitle, Field, FormCard, QualityCard } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
-import { fmt } from "@/format";
+import { createdDate, fmt } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, Tag, useToast } from "@/ui";
@@ -216,6 +216,9 @@ export default function FoodScreen() {
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               {original?.ownerId === user?._id ? <Text style={{ color: c.primary, fontWeight: "600", fontSize: 12 }}>{sourceLabel}</Text> : <Tag label={sourceLabel} />}
               {readOnly && <Text style={{ color: c.textMuted, fontSize: 12 }}>Valores por 100 g</Text>}
+              {original && (original.ownerId != null || original.source === "off") && (
+                <Text style={{ color: c.textMuted, fontSize: 12 }}>· Criado em {createdDate(original.createdAt)}</Text>
+              )}
             </View>
           )}
           <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Pasta de amendoim" />

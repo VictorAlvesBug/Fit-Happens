@@ -8,7 +8,8 @@ import { useAuth } from "@/auth";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods } from "@/foodCache";
-import { fmt, foodOwner, macroLine, quantityLabel } from "@/format";
+import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
+import { createdDate, dayEndISO, dayStartISO, fmt, foodOwner, macroLine, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Icon } from "@/ui";
 
@@ -63,6 +64,10 @@ export default function AddFoodScreen() {
   const [fewer, setFewer] = useState<{ term: string; total: number }[]>([]);
   const requestId = useRef(0);
   const q = query.trim();
+  const [filters, setFilters] = useState<FoodFilters>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const nFilters = filterCount(filters);
+  const fq = filterQuery(filters, dayStartISO, dayEndISO);
 
   useEffect(() => {
     const id = ++requestId.current;
@@ -73,11 +78,12 @@ export default function AddFoodScreen() {
         try {
           let res: SearchResponse;
           if (tab === "recipes") {
-            const { recipes } = await call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${encodeURIComponent(q)}`);
+            const { recipes } = await call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${encodeURIComponent(q)}${fq ? `&${fq}` : ""}`);
             res = { foods: recipes.map(recipeAsFood) };
           } else {
             const path =
-              tab === "mine" ? `/api/foods/search?mine=1&q=${encodeURIComponent(q)}` : `/api/foods/search?q=${encodeURIComponent(q)}`;
+              (tab === "mine" ? `/api/foods/search?mine=1&q=${encodeURIComponent(q)}` : `/api/foods/search?q=${encodeURIComponent(q)}`) +
+              (fq ? `&${fq}` : "");
             res = await call<SearchResponse>(path);
           }
           if (id !== requestId.current) return;
@@ -86,7 +92,7 @@ export default function AddFoodScreen() {
           setError(null);
           // Nada encontrado com várias palavras: quantos acharia cada uma sozinha.
           const terms = termsOf(q);
-          if (tab === "recent" && res.foods.length === 0 && terms.length > 1) {
+          if (tab === "recent" && res.foods.length === 0 && terms.length > 1 && !fq) {
             const counts = await Promise.all(
               terms.map((term) =>
                 call<SearchResponse>(`/api/foods/search?q=${encodeURIComponent(term)}&limit=1`)
@@ -105,7 +111,7 @@ export default function AddFoodScreen() {
       q ? 300 : 0,
     );
     return () => clearTimeout(timer);
-  }, [q, tab, call]);
+  }, [q, tab, call, fq]);
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
@@ -130,7 +136,7 @@ export default function AddFoodScreen() {
     });
 
   const foods = result?.foods ?? [];
-  const noResults = tab === "recent" && !!q && !loading && !error && foods.length === 0;
+  const noResults = tab === "recent" && !!q && !fq && !loading && !error && foods.length === 0;
 
   const renderFood = ({ item }: { item: Food }) => {
     const last = !q && tab === "recent" ? result?.lastUsed?.[item._id] : undefined;
@@ -164,11 +170,17 @@ export default function AddFoodScreen() {
           <Text style={s.kcalUnit}>kcal</Text>
         </View>
         <Text style={s.macros}>{macroLine(n)}</Text>
+        {(item.ownerId != null || item.source === "off") && (
+          <Text style={s.created} accessibilityLabel={`Criado em ${createdDate(item.createdAt)}`}>
+            Criado em {createdDate(item.createdAt)}
+          </Text>
+        )}
       </Pressable>
     );
   };
 
   const emptyText = () => {
+    if (nFilters) return "Nenhum item com estes filtros. Toque em Filtros para mudar ou limpar.";
     if (tab === "mine") {
       return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Toque em Criar alimento.";
     }
@@ -210,6 +222,19 @@ export default function AddFoodScreen() {
             </Pressable>
           )}
         </View>
+        <Pressable
+          onPress={() => setFiltersOpen(true)}
+          style={({ pressed }) => [s.camera, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityLabel={nFilters ? `Filtros, ${nFilters} ligados` : "Filtros"}
+        >
+          <Icon name="filter" size={22} color={nFilters ? c.primary : c.text} />
+          {nFilters > 0 && (
+            <View style={s.badge}>
+              <Text style={s.badgeText}>{nFilters}</Text>
+            </View>
+          )}
+        </Pressable>
         <Pressable
           onPress={goScan}
           style={({ pressed }) => [s.camera, pressed && { opacity: 0.6 }]}
@@ -274,6 +299,18 @@ export default function AddFoodScreen() {
           />
         )}
       </View>
+
+      <FoodFiltersSheet
+        visible={filtersOpen}
+        value={filters}
+        recipes={tab === "recipes"}
+        hideOwner={tab === "mine"}
+        onClose={() => setFiltersOpen(false)}
+        onApply={(f) => {
+          setFilters(f);
+          setFiltersOpen(false);
+        }}
+      />
 
       <View style={s.bottom}>
         <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
@@ -400,6 +437,9 @@ const styles = (c: Palette) =>
     nativeText: { color: c.textMuted, fontSize: 11, fontWeight: "600" },
     kcalUnit: { width: 64, textAlign: "right", color: c.textMuted, fontSize: 11 },
     macros: { color: c.textMuted, fontSize: 12 },
+    created: { color: c.textSubtle, fontSize: 11 },
+    badge: { position: "absolute", top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+    badgeText: { color: c.onPrimary, fontSize: 10, fontWeight: "700" },
     hint: { color: c.textMuted, fontSize: 12, lineHeight: 18 },
     error: { color: c.negative, textAlign: "center", marginTop: 12 },
     emptyBox: { margin: 16, padding: 16, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong, gap: 6 },
