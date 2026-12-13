@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { deliverScannedFood } from "@/items";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";

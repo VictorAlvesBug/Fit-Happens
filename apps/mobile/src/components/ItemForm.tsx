@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, Text, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import {
   CARB_LABELS,
   categoryLabel,
