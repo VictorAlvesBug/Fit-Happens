@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { TextInput as RNTextInput } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -70,7 +71,7 @@ export default function NewBodyLogScreen() {
   const [photoMenu, setPhotoMenu] = useState<BodyPose | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const weightInput = useRef<TextInput>(null);
+  const weightInput = useRef<RNTextInput>(null);
 
   // Abriu a edição antes da lista carregar: preenche quando chegar.
   const filled = useRef(!!editing || !id);
