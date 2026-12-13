@@ -1,4 +1,5 @@
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { router } from "expo-router";
 import { scaleNutrients, sumNutrients, type DiaryEntry, type Nutrients } from "@fit-happens/shared";
 import { fmt, parseQuantity } from "@/format";

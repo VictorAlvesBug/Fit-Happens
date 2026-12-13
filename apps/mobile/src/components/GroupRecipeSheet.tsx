@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
 import { dayName, entryNutrients, fmt, quantityLabel } from "@/format";
 import { usePalette } from "@/theme";
