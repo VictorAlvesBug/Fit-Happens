@@ -262,7 +262,7 @@ tap "Lote B e2e"
 wait_for "2 selecionados"
 shot meus-alimentos-selecao
 tap "Agrupar como receita"
-wait_for "2 alimentos viram os ingredientes"
+wait_for "Nome da receita"
 type_into "Nome da receita agrupada" "Lote%sjunto%se2e"
 hide_keyboard
 tap "Criar receita"
