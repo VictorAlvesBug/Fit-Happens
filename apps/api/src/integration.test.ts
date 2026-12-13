@@ -517,6 +517,61 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual([copy!.type, copy!.snapshot.per100g.kcal, copy!.quick?.carbs], ["quick", 308, 45]);
   });
 
+  test("busca com filtros: dono, origem e período de criação (sozinhos ou com o nome)", async () => {
+    const { token, user } = await login("google-filtros", "filtros@example.com");
+    const other = await login("google-filtros-2", "filtros2@example.com");
+    const foods = db.collections(await db.getDb()).foods;
+    const mk = (id: string, ownerId: string | null, source: "user" | "taco" | "off", createdAt: string, visibility: "private" | "public" = "private") => ({
+      _id: id,
+      ownerId,
+      visibility,
+      verified: visibility === "public",
+      source,
+      name: `Filtro ${id}`,
+      servings: [],
+      per100g: { kcal: 100, carbsTotal: 10, fiber: 0, fat: 1, protein: 5 },
+      createdAt,
+      updatedAt: createdAt,
+    });
+    await foods.insertMany([
+      mk("fx-meu-velho", user._id, "user", "2026-01-10T12:00:00.000Z"),
+      mk("fx-meu-novo", user._id, "user", "2026-12-10T12:00:00.000Z"),
+      mk("fx-off", null, "off", "2026-06-01T12:00:00.000Z"),
+      mk("fx-taco", null, "taco", "2026-03-01T12:00:00.000Z"),
+      mk("fx-alheio", other.user._id, "user", "2026-05-01T12:00:00.000Z", "public"),
+      mk("fx-alheio-privado", other.user._id, "user", "2026-05-02T12:00:00.000Z"),
+    ]);
+    const ids = async (qs: string) => {
+      const res = await routes.search.GET(get(token, `http://test/api/foods/search?${qs}`));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { foods: { _id: string }[] }).foods.map((f) => f._id).sort();
+    };
+    assert.deepEqual(await ids("owner=mine&q=filtro"), ["fx-meu-novo", "fx-meu-velho"]);
+    assert.deepEqual(await ids("owner=system&q=filtro"), ["fx-off", "fx-taco"]);
+    assert.deepEqual(await ids("owner=community&q=filtro"), ["fx-alheio"]); // o privado de outro usuário nunca aparece
+    assert.deepEqual(await ids("source=off&q=filtro"), ["fx-off"]);
+    assert.deepEqual(await ids("source=user&q=filtro"), ["fx-alheio", "fx-meu-novo", "fx-meu-velho"]);
+    // Período: de 01/05 a 30/06 (inclusive), com e sem o nome.
+    const range = "createdFrom=2026-05-01T00:00:00.000Z&createdTo=2026-06-30T23:59:59.999Z";
+    assert.deepEqual(await ids(`${range}&q=filtro`), ["fx-alheio", "fx-off"]);
+    assert.deepEqual(await ids(`${range}&owner=system`), ["fx-off"]);
+    assert.deepEqual(await ids("createdFrom=2026-12-01T00:00:00.000Z&q=filtro"), ["fx-meu-novo"]);
+    // Só filtros, sem nome: lista (os mais novos primeiro); nome que não bate esvazia.
+    assert.deepEqual(await ids("owner=mine&source=user&createdTo=2026-02-01T00:00:00.000Z"), ["fx-meu-velho"]);
+    assert.deepEqual(await ids("owner=mine&q=naoexiste"), []);
+    // Filtros também valem em Meus Alimentos.
+    assert.deepEqual(await ids("mine=1&createdFrom=2026-12-01T00:00:00.000Z"), ["fx-meu-novo"]);
+    // Valores inválidos.
+    for (const bad of ["owner=todos", "source=xyz", "createdFrom=ontem", "createdTo=2026-12-01"]) {
+      assert.equal((await routes.search.GET(get(token, `http://test/api/foods/search?q=a&${bad}`))).status, 400, bad);
+    }
+    // Receitas: o mesmo período.
+    const rec = await routes.recipes.GET(get(token, "http://test/api/recipes?createdFrom=2999-01-01T00:00:00.000Z"));
+    assert.equal(rec.status, 200);
+    assert.deepEqual(((await rec.json()) as { recipes: unknown[] }).recipes, []);
+    assert.equal((await routes.recipes.GET(get(token, "http://test/api/recipes?createdTo=hoje"))).status, 400);
+  });
+
   test("busca: Meus Alimentos, total de resultados e última quantidade nos recentes", async () => {
     const { token, user } = await login("google-meus", "meus@example.com");
     const other = await login("google-meus-2", "meus2@example.com");
