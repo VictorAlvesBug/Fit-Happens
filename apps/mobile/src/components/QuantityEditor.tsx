@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { scaleNutrients, type Nutrients, type Serving } from "@fit-happens/shared";
 import { fmt, parseQuantity } from "@/format";
 import { usePalette, type Palette } from "@/theme";
