@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
