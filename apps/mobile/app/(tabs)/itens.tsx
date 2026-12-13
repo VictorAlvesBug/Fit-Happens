@@ -10,7 +10,9 @@ import { rememberFoods } from "@/foodCache";
 import { fmt } from "@/format";
 import { cardPortion, normalizeText } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, Sheet, useToast } from "@/ui";
+import { GroupFoodsSheet } from "@/components/GroupFoodsSheet";
+import { Checkbox } from "@/components/DiarySheets";
+import { Button, Icon, Sheet, useToast } from "@/ui";
 
 type Tab = "foods" | "recipes";
 
@@ -29,6 +31,11 @@ export default function ItensScreen() {
   const [recipes, setRecipes] = useState<ResolvedRecipe[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ kind: Tab; id: string; name: string } | null>(null);
+  // Seleção de vários alimentos (para agrupar em receita ou excluir).
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +83,67 @@ export default function ItensScreen() {
     }
   };
 
+  const selectedFoods = (foods ?? []).filter((f) => selected?.includes(f._id));
+  const toggle = (id: string) =>
+    setSelected((cur) => {
+      if (!cur) return cur;
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      return next.length ? next : null; // desmarcou o último: sai da seleção
+    });
+
+  const removeSelected = async () => {
+    setConfirmDelete(false);
+    const items = selectedFoods;
+    setBusy(true);
+    const results = await Promise.allSettled(items.map((f) => call(`/api/foods/${encodeURIComponent(f._id)}`, { method: "DELETE" })));
+    setBusy(false);
+    const done = items.filter((_, i) => results[i]!.status === "fulfilled");
+    const failed = results.flatMap((r, i) => (r.status === "rejected" ? [`${items[i]!.name}: ${errorMessage(r.reason)}`] : []));
+    setSelected(null);
+    await load();
+    toast({
+      message: failed.length
+        ? `${done.length} excluído${done.length === 1 ? "" : "s"}. Não foi possível excluir ${failed[0]}${failed.length > 1 ? ` (e mais ${failed.length - 1})` : ""}`
+        : `${done.length} ${done.length === 1 ? "alimento excluído" : "alimentos excluídos"}`,
+      duration: failed.length ? 10000 : undefined,
+      ...(done.length
+        ? {
+            action: {
+              label: "Desfazer",
+              onPress: () => {
+                Promise.allSettled(done.map((f) => call(`/api/foods/${encodeURIComponent(f._id)}/restore`, { method: "POST", body: {} })))
+                  .then(load)
+                  .catch((e: unknown) => toast({ message: errorMessage(e) }));
+              },
+            },
+          }
+        : {}),
+    });
+  };
+
+  const group = async (input: { name: string; servings: number; grams: Record<string, number> }) => {
+    setBusy(true);
+    try {
+      const { recipe } = await call<{ recipe: ResolvedRecipe }>("/api/recipes", {
+        method: "POST",
+        body: {
+          name: input.name,
+          servings: input.servings,
+          ingredients: selectedFoods.map((f) => ({ type: "food", refId: f._id, grams: input.grams[f._id]! })),
+        },
+      });
+      setGroupOpen(false);
+      setSelected(null);
+      await load();
+      toast({ message: `Receita "${recipe.name}" criada` });
+      router.push({ pathname: "/recipe/[id]", params: { id: recipe._id } });
+    } catch (e) {
+      toast({ message: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const open = (kind: Tab, id: string) =>
     router.push(kind === "foods" ? { pathname: "/food/[id]", params: { id } } : { pathname: "/recipe/[id]", params: { id } });
 
@@ -83,7 +151,20 @@ export default function ItensScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
-      <View style={s.header}>
+      {selected && (
+        <View style={s.selectionHeader}>
+          <Text style={s.selectionCount} accessibilityRole="header">
+            {selected.length} {selected.length === 1 ? "selecionado" : "selecionados"}
+          </Text>
+          <Pressable onPress={() => setSelected(shownFoods.map((f) => f._id))} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ color: c.primary, fontWeight: "600" }}>Todos</Text>
+          </Pressable>
+          <Pressable onPress={() => setSelected(null)} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ color: c.primary, fontWeight: "600" }}>Cancelar</Text>
+          </Pressable>
+        </View>
+      )}
+      <View style={[s.header, selected && { display: "none" }]}>
         <Text style={s.title} accessibilityRole="header">
           Meus itens
         </Text>
@@ -148,8 +229,10 @@ export default function ItensScreen() {
                 lines={[item.brand ? `${item.brand} · ${p.label}` : p.label]}
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
-                onPress={() => open("foods", item._id)}
-                onLongPress={() => setMenu({ kind: "foods", id: item._id, name: item.name })}
+                onPress={() => (selected ? toggle(item._id) : open("foods", item._id))}
+                onLongPress={() => (selected ? toggle(item._id) : setMenu({ kind: "foods", id: item._id, name: item.name }))}
+                selecting={selected != null}
+                selected={selected?.includes(item._id) ?? false}
                 s={s}
               />
             );
@@ -181,6 +264,12 @@ export default function ItensScreen() {
         />
       )}
 
+      {selected ? (
+        <View style={s.selectionBar}>
+          <Button label="Agrupar como receita" kind="secondary" onPress={() => setGroupOpen(true)} style={{ flex: 1 }} />
+          <Button label="Excluir" kind="danger" onPress={() => setConfirmDelete(true)} style={{ flex: 1 }} />
+        </View>
+      ) : (
       <Pressable
         onPress={() => router.push(tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } })}
         accessibilityRole="button"
@@ -188,11 +277,37 @@ export default function ItensScreen() {
       >
         <Text style={s.fabText}>{tab === "foods" ? "+ Novo" : "+ Nova receita"}</Text>
       </Pressable>
+      )}
+
+      <GroupFoodsSheet visible={groupOpen} foods={selectedFoods} busy={busy} onClose={() => setGroupOpen(false)} onConfirm={(input) => void group(input)} />
+      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selectedFoods.length} ${selectedFoods.length === 1 ? "alimento" : "alimentos"}?`}>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: c.textMuted, fontSize: 14 }}>
+            {selectedFoods.length <= 3 ? selectedFoods.map((f) => f.name).join(", ") : `${selectedFoods.slice(0, 3).map((f) => f.name).join(", ")} e mais ${selectedFoods.length - 3}`}. Os lançamentos
+            já feitos no Diário não mudam. Alimento que é ingrediente de uma receita não é excluído. Dá para desfazer logo depois.
+          </Text>
+          <Button label="Excluir" kind="danger" onPress={() => void removeSelected()} busy={busy} />
+          <Button label="Cancelar" kind="link" onPress={() => setConfirmDelete(false)} />
+        </View>
+      </Sheet>
 
       <Sheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.name}>
         {menu && (
           <View>
             {[
+              ...(menu.kind === "foods"
+                ? [
+                    {
+                      icon: "list" as const,
+                      label: "Selecionar vários",
+                      hint: "Para agrupar em receita ou excluir de uma vez",
+                      onPress: () => {
+                        setMenu(null);
+                        setSelected([menu.id]);
+                      },
+                    },
+                  ]
+                : []),
               {
                 icon: "copy" as const,
                 label: "Criar cópia",
@@ -231,6 +346,8 @@ function ItemCard({
   unit,
   onPress,
   onLongPress,
+  selecting,
+  selected,
   s,
 }: {
   name: string;
@@ -239,11 +356,21 @@ function ItemCard({
   unit: string;
   onPress: () => void;
   onLongPress: () => void;
+  selecting?: boolean;
+  selected?: boolean;
   s: ReturnType<typeof styles>;
 }) {
+  const c = usePalette();
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}>
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityState={selecting ? { checked: !!selected } : undefined}
+      style={({ pressed }) => [s.card, selected && { borderColor: c.primary }, pressed && { opacity: 0.7 }]}
+    >
       <View style={s.cardTop}>
+        {selecting && <Checkbox on={!!selected} c={c} />}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={s.cardName} numberOfLines={1}>
             {name}
@@ -292,6 +419,9 @@ const styles = (c: Palette) =>
     cardKcal: { fontSize: 17, fontWeight: "700", color: c.text },
     macros: { flexDirection: "row", gap: 8 },
     macro: { flex: 1, backgroundColor: c.surfaceAlt, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, color: c.text },
+    selectionHeader: { flexDirection: "row", alignItems: "center", gap: 20, backgroundColor: c.surface, paddingHorizontal: 16, minHeight: 56, borderBottomWidth: 1, borderBottomColor: c.border },
+    selectionCount: { flex: 1, fontSize: 17, fontWeight: "700", color: c.text },
+    selectionBar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, padding: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border },
     fab: { position: "absolute", right: 16, bottom: 16, minHeight: 52, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.primary, justifyContent: "center" },
     fabText: { color: c.onPrimary, fontSize: 15, fontWeight: "600" },
     action: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingVertical: 6 },
