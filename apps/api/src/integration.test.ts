@@ -1353,12 +1353,12 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const csv = [
       "receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade;descricao",
       'Arroz de forno;2;;Arroz, tipo 1, cozido;300;g;"Misturar tudo.\nAssar por 20 min."', // 2: descrição com quebra de linha
-      "Arroz de forno;;;feijao, carioca, cozido;100;g;", // 3: sem descrição: vale a da primeira linha
-      "Arroz de forno;;;Arroz, tipo 1, cozido;50;g;Outra descrição", // 4: diferente: avisa
+      "Arroz de forno;;;feijao, carioca, cozido;100;g;", // 4: sem descrição: vale a da primeira linha
+      "Arroz de forno;;;Arroz, tipo 1, cozido;50;g;Outra descrição", // 5: diferente: avisa
     ].join("\n");
     const dry = await runImport(token, { kind: "recipes", csv, dryRun: true });
     assert.equal(dry.status, 200, JSON.stringify(dry.body));
-    assert.match(rowAt(dry.body.preview, 4).messages.join(" "), /Descrição diferente na mesma receita/);
+    assert.match(rowAt(dry.body.preview, 5).messages.join(" "), /Descrição diferente na mesma receita/); // a descrição ocupa as linhas 2 e 3
     const done = await runImport(token, { kind: "recipes", csv, dryRun: false });
     assert.equal(done.status, 200, JSON.stringify(done.body));
     const { recipes } = (await (await routes.recipes.GET(get(token, "http://test/api/recipes"))).json()) as { recipes: { name: string; description?: string }[] };
