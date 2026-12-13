@@ -152,7 +152,7 @@ wait_for "Compartilhar receitas.csv"
 wait_for "Compartilhar lancamentos.csv"
 shot dados-exportar
 api /api/data/export > "$D9_DIR/export.json" || fail "Exportar pela API falhou."
-d9_py "[f['filename'] for f in d['files']]" < "$D9_DIR/export.json" | grep -q "'alimentos.csv', 'receitas.csv', 'lancamentos.csv'" || fail "Exportação sem os três arquivos."
+d9_py "[f['filename'] for f in d['files']]" < "$D9_DIR/export.json" | grep -q "'alimentos.csv', 'receitas.csv', 'lancamentos.csv', 'peso.csv'" || fail "Exportação sem os quatro arquivos."
 d9_py "d['files'][0]['csv']" < "$D9_DIR/export.json" | grep -q "^Granola da casa E2E;;;420;62;12;10,5;7;18;2;15;xícara=40|colher de sopa=10" || fail "alimentos.csv exportado sem a granola."
 d9_py "d['files'][1]['csv']" < "$D9_DIR/export.json" | grep -q "^Vitamina E2E;2;;Banana, prata, crua;200;g" || fail "receitas.csv exportado sem a vitamina."
 d9_py "d['files'][2]['csv']" < "$D9_DIR/export.json" | grep -q "^$D9_BR;Almoço;Importado · 2 itens;;;" || fail "lancamentos.csv exportado sem a adição rápida importada."
