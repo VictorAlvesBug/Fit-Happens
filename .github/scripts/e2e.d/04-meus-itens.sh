@@ -252,7 +252,7 @@ wait_for "Hoje ▾"
 tap "Meus itens"
 nfoods="$(api "/api/foods" | jq_py "len(d['foods'])")"
 tap "Meus Alimentos ($nfoods)"
-type_into "Buscar nos meus itens" "Lote%se2e"
+type_into "Buscar nos meus itens" "Lote"
 hide_keyboard
 long_press "Lote A e2e"
 wait_for "Selecionar vários"
