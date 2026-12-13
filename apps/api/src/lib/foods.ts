@@ -1,5 +1,5 @@
 import type { Db, Filter } from "mongodb";
-import type { Food } from "@fit-happens/shared";
+import type { Food, FoodSource } from "@fit-happens/shared";
 import { collections } from "./mongodb.ts";
 
 /** Alimentos que o usuário pode ver: os do sistema, os dele e os públicos verificados. */
@@ -45,6 +45,31 @@ export function rankFoods<T extends Pick<Food, "name" | "ownerId">>(foods: T[], 
   return [...foods].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name, "pt-BR"));
 }
 
+/** Filtros opcionais da busca (além do nome). */
+export interface FoodFilters {
+  /** mine = do usuário; system = TACO, TBCA e produtos em cache (sem dono); community = de outros usuários. */
+  owner?: "mine" | "system" | "community";
+  source?: FoodSource;
+  /** Criado entre estes instantes (ISO), inclusive. */
+  createdFrom?: string;
+  createdTo?: string;
+}
+
+export const hasFilters = (f: FoodFilters) => !!(f.owner || f.source || f.createdFrom || f.createdTo);
+
+/** Junta `base` com os filtros do usuário. */
+function withFilters(base: Filter<Food>, userId: string, f: FoodFilters): Filter<Food> {
+  const parts: Filter<Food>[] = [base];
+  if (f.owner === "mine") parts.push({ ownerId: userId });
+  else if (f.owner === "system") parts.push({ ownerId: null });
+  else if (f.owner === "community") parts.push({ ownerId: { $nin: [null, userId] } });
+  if (f.source) parts.push({ source: f.source });
+  if (f.createdFrom || f.createdTo) {
+    parts.push({ createdAt: { ...(f.createdFrom ? { $gte: f.createdFrom } : {}), ...(f.createdTo ? { $lte: f.createdTo } : {}) } });
+  }
+  return parts.length === 1 ? base : { $and: parts };
+}
+
 /** Filtro de busca: todos os termos precisam aparecer (no começo de alguma palavra do nome ou da marca). */
 function searchFilter(base: Filter<Food>, query: string): Filter<Food> | null {
   const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 6);
@@ -61,23 +86,27 @@ function searchFilter(base: Filter<Food>, query: string): Filter<Food> | null {
 }
 
 /** Busca por nome/marca nos alimentos visíveis ao usuário. */
-export async function searchFoods(db: Db, userId: string, query: string, limit = 30): Promise<Food[]> {
-  const filter = searchFilter(visibleTo(userId), query);
+export async function searchFoods(db: Db, userId: string, query: string, limit = 30, filters: FoodFilters = {}): Promise<Food[]> {
+  const base = withFilters(visibleTo(userId), userId, filters);
+  const filter = searchFilter(base, query) ?? (hasFilters(filters) ? base : null);
   if (!filter) return [];
   const found = await collections(db).foods.find(filter).limit(300).toArray();
+  // Sem nome, só filtros: os mais novos primeiro.
+  if (!query.trim()) return found.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   return rankFoods(found, query, userId).slice(0, limit);
 }
 
 /** Quantos alimentos a busca acharia (até `cap`), para sugerir buscas com menos palavras. */
-export async function countFoods(db: Db, userId: string, query: string, cap = 1000): Promise<number> {
-  const filter = searchFilter(visibleTo(userId), query);
+export async function countFoods(db: Db, userId: string, query: string, cap = 1000, filters: FoodFilters = {}): Promise<number> {
+  const base = withFilters(visibleTo(userId), userId, filters);
+  const filter = searchFilter(base, query) ?? (hasFilters(filters) ? base : null);
   if (!filter) return 0;
   return collections(db).foods.countDocuments(filter, { limit: cap });
 }
 
 /** Alimentos do próprio usuário (aba "Meus Alimentos"), filtrados por `query` se houver. */
-export async function myFoods(db: Db, userId: string, query: string, limit = 50): Promise<Food[]> {
-  const mine: Filter<Food> = { ownerId: userId };
+export async function myFoods(db: Db, userId: string, query: string, limit = 50, filters: FoodFilters = {}): Promise<Food[]> {
+  const mine: Filter<Food> = withFilters({ ownerId: userId }, userId, { ...filters, owner: undefined });
   const filter = searchFilter(mine, query) ?? mine;
   const found = await collections(db).foods.find(filter).limit(500).toArray();
   return query.trim()

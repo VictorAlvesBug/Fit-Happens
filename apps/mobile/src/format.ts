@@ -15,6 +15,15 @@ export function addDays(iso: string, days: number): string {
 
 export const todayISO = () => toISODate(new Date());
 
+/** Dia (no fuso do aparelho) de um instante ISO, como "10/12/2026": para "Criado em". */
+export function createdDate(iso: string): string {
+  return brDate(toISODate(new Date(iso)));
+}
+
+/** Instantes (ISO) do começo do dia `from` e do fim do dia `to` no fuso do aparelho, para filtrar por data de criação. */
+export const dayStartISO = (iso: string) => new Date(`${iso}T00:00:00`).toISOString();
+export const dayEndISO = (iso: string) => new Date(`${iso}T23:59:59.999`).toISOString();
+
 /** "Hoje", "Ontem", "Amanhã" ou "qua., 10 de dez.". */
 export function dayLabel(iso: string): string {
   const today = todayISO();

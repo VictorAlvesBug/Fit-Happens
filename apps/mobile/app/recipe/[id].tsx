@@ -20,7 +20,7 @@ import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor"
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { dayName, fmt, parseQuantity, todayISO } from "@/format";
+import { createdDate, dayName, fmt, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_TABLE, onIngredientPicked } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, useToast } from "@/ui";
@@ -138,6 +138,11 @@ export default function RecipeScreen() {
       {header}
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         <FormCard>
+          {original && !isNew && (
+            <Text style={{ color: c.textMuted, fontSize: 12 }} accessibilityLabel={`Criada em ${createdDate(original.createdAt)}`}>
+              Criada em {createdDate(original.createdAt)}
+            </Text>
+          )}
           <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Marmita frango, arroz e feijão" />
           <Field
             label="Descrição (opcional)"
