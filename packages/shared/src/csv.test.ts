@@ -112,7 +112,7 @@ test("templates: cabeçalho certo e exemplos que o parser entende", () => {
   assert.equal(foods.header.join(";"), "nome;marca;codigo_barras;kcal;carb;gord;prot;fibra;acucar;gord_sat;sodio_mg;porcoes");
   assert.equal(foods.rows.length, 2);
   const entries = parseCsv(csvTemplate("entries", "2026-12-10"));
-  assert.equal(entries.header.join(";"), "data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot");
+  assert.equal(entries.header.join(";"), "data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot;anotacao");
   assert.equal(entries.rows[0]!.cells[0], "10/12/2026");
-  assert.equal(parseCsv(csvTemplate("recipes")).header.join(";"), "receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade");
+  assert.equal(parseCsv(csvTemplate("recipes")).header.join(";"), "receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade;descricao");
 });

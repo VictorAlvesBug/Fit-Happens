@@ -42,8 +42,8 @@ export const FOOD_EXTRA_COLUMNS: { column: string; key: keyof Nutrients }[] = [
 ];
 
 export const FOOD_COLUMNS = ["nome", "marca", "codigo_barras", ...FOOD_NUTRIENT_COLUMNS.map((c) => c.column), "porcoes"];
-export const RECIPE_COLUMNS = ["receita", "porcoes", "peso_pronto_g", "ingrediente", "quantidade", "unidade"];
-export const ENTRY_COLUMNS = ["data", "refeicao", "alimento", "quantidade", "unidade", "kcal", "carb", "gord", "prot"];
+export const RECIPE_COLUMNS = ["receita", "porcoes", "peso_pronto_g", "ingrediente", "quantidade", "unidade", "descricao"];
+export const ENTRY_COLUMNS = ["data", "refeicao", "alimento", "quantidade", "unidade", "kcal", "carb", "gord", "prot", "anotacao"];
 
 export const CSV_COLUMNS: Record<CsvKind, string[]> = { foods: FOOD_COLUMNS, recipes: RECIPE_COLUMNS, entries: ENTRY_COLUMNS };
 /** Colunas sem as quais o arquivo não é aceito. */
@@ -238,12 +238,12 @@ export function csvTemplate(kind: CsvKind, today = new Date().toISOString().slic
       ["Iogurte natural integral", "Marca do mercado", "", 61, 4.7, 3.2, 3.5, 0, 4.7, 2, 50, "pote=170|colher de sopa=15"],
     ],
     recipes: [
-      ["Arroz com feijão", 4, 800, "Arroz, tipo 1, cozido", 300, "g"],
-      ["Arroz com feijão", 4, 800, "Feijão, carioca, cozido", 200, "g"],
+      ["Arroz com feijão", 4, 800, "Arroz, tipo 1, cozido", 300, "g", "Cozinhar o feijão com louro. Rende 4 pratos."],
+      ["Arroz com feijão", 4, 800, "Feijão, carioca, cozido", 200, "g", ""],
     ],
     entries: [
-      [date, "Almoço", "Arroz, tipo 1, cozido", 150, "g", 192, 42.2, 0.3, 3.8],
-      [date, "Almoço", "Ovo frito", 1, "unidade", 120, 0.6, 9.3, 8.2],
+      [date, "Almoço", "Arroz, tipo 1, cozido", 150, "g", 192, 42.2, 0.3, 3.8, ""],
+      [date, "Almoço", "Ovo frito", 1, "unidade", 120, 0.6, 9.3, 8.2, "Fritei com pouco óleo"],
     ],
   };
   return toCsv([CSV_COLUMNS[kind], ...examples[kind]]);

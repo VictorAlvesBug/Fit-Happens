@@ -252,6 +252,8 @@ interface FileRecipe {
   rows: Checked[];
   servings: number;
   cookedWeightG: number | null;
+  /** Descritivo da receita (modo de preparo, observações). */
+  description: string;
   /** Ingrediente de cada linha (na ordem das linhas). */
   items: { row: Checked; ref: Ref; grams: number; serving?: { name: string; quantity: number } }[];
   failed: boolean;
@@ -292,13 +294,13 @@ async function analyzeRecipes(db: Db, userId: string, lines: Line[]): Promise<An
     const row = new Checked(src, `${name || "Sem receita"}: ${src.get("ingrediente") || "sem ingrediente"}`);
     if (!name) {
       row.errors.push("Sem o nome da receita");
-      recipes.set(`#${src.line}`, { key: `#${src.line}`, name: "", rows: [row], servings: 1, cookedWeightG: null, items: [], failed: true });
+      recipes.set(`#${src.line}`, { key: `#${src.line}`, name: "", rows: [row], servings: 1, cookedWeightG: null, description: "", items: [], failed: true });
       continue;
     }
     const key = normalize(name);
     let r = recipes.get(key);
     if (!r) {
-      r = { key, name, rows: [], servings: 1, cookedWeightG: null, items: [], failed: false };
+      r = { key, name, rows: [], servings: 1, cookedWeightG: null, description: "", items: [], failed: false };
       recipes.set(key, r);
     }
     r.rows.push(row);
@@ -322,6 +324,14 @@ async function analyzeRecipes(db: Db, userId: string, lines: Line[]): Promise<An
         weight ??= w;
       }
     }
+    // Descritivo: o primeiro preenchido vale para a receita (no template, vai na primeira linha dela).
+    for (const row of r.rows) {
+      const d = row.src.get("descricao");
+      if (!d) continue;
+      if (!r.description) r.description = d;
+      else if (d !== r.description) row.warnings.push("Descrição diferente na mesma receita: vale a primeira.");
+    }
+    if (r.description.length > 4000) r.rows[0]!.errors.push("Descrição com mais de 4.000 letras");
     if (servings == null) r.rows[0]!.warnings.push("Sem porções: considera que a receita rende 1 porção.");
     r.servings = servings ?? 1;
     r.cookedWeightG = weight;
@@ -486,7 +496,13 @@ async function analyzeRecipes(db: Db, userId: string, lines: Line[]): Promise<An
           grams: i.grams,
           ...(i.serving ? { serving: i.serving } : {}),
         }));
-        const recipe = await createRecipe(db, userId, { name: r.name, servings: r.servings, cookedWeightG: r.cookedWeightG, ingredients });
+        const recipe = await createRecipe(db, userId, {
+          name: r.name,
+          servings: r.servings,
+          cookedWeightG: r.cookedWeightG,
+          ...(r.description ? { description: r.description } : {}),
+          ingredients,
+        });
         created.set(r.key, recipe._id);
       }
       return { summary: `${plural(order.length, "receita importada", "receitas importadas")}.`, created: { recipes: order.length } };
@@ -508,6 +524,8 @@ interface EntryLine {
   carbs: number | null;
   fat: number | null;
   protein: number | null;
+  /** Anotação do lançamento (vai na nota do dia, embaixo do alimento). */
+  annotation: string;
 }
 
 /** Texto de um alimento na nota do dia: "Arroz · 150 g · 192 kcal · C 42,2 · G 0,3 · P 3,8". */
@@ -520,7 +538,8 @@ function noteLine(e: EntryLine): string {
   if (e.carbs != null) parts.push(`C ${formatDecimal(e.carbs, 1)}`);
   if (e.fat != null) parts.push(`G ${formatDecimal(e.fat, 1)}`);
   if (e.protein != null) parts.push(`P ${formatDecimal(e.protein, 1)}`);
-  return `- ${parts.join(" · ")}`;
+  const note = e.annotation ? e.annotation.split(/\r?\n/).map((l) => `  ${l.trim()}`).filter((l) => l.trim()).join("\n") : "";
+  return `- ${parts.join(" · ")}${note ? `\n${note}` : ""}`;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -542,6 +561,7 @@ async function analyzeEntries(db: Db, userId: string, lines: Line[], choices: Re
     if (!mealName) row.errors.push("Sem refeição");
     else if (mealName.length > 60) row.errors.push("Nome da refeição com mais de 60 letras");
     if (!food) row.errors.push("Sem alimento");
+    if (src.get("anotacao").length > 1000) row.errors.push("Anotação com mais de 1.000 letras");
     const kcal = num(row, "kcal", { max: 20000 });
     const carbs = num(row, "carb", { max: 2000 });
     const fat = num(row, "gord", { max: 2000 });
@@ -567,6 +587,7 @@ async function analyzeEntries(db: Db, userId: string, lines: Line[], choices: Re
       carbs,
       fat,
       protein,
+      annotation: src.get("anotacao"),
     });
     return row;
   });

@@ -1348,6 +1348,33 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(recipes.some((r) => r.name === "Ruim" || r.name === "Depende"), false);
   });
 
+  test("importar: descrição da receita e anotação do lançamento", async () => {
+    const { token } = await login("google-csv-notas", "notas@example.com");
+    const csv = [
+      "receita;porcoes;peso_pronto_g;ingrediente;quantidade;unidade;descricao",
+      'Arroz de forno;2;;Arroz, tipo 1, cozido;300;g;"Misturar tudo.\nAssar por 20 min."', // 2: descrição com quebra de linha
+      "Arroz de forno;;;feijao, carioca, cozido;100;g;", // 3: sem descrição: vale a da primeira linha
+      "Arroz de forno;;;Arroz, tipo 1, cozido;50;g;Outra descrição", // 4: diferente: avisa
+    ].join("\n");
+    const dry = await runImport(token, { kind: "recipes", csv, dryRun: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    assert.match(rowAt(dry.body.preview, 4).messages.join(" "), /Descrição diferente na mesma receita/);
+    const done = await runImport(token, { kind: "recipes", csv, dryRun: false });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    const { recipes } = (await (await routes.recipes.GET(get(token, "http://test/api/recipes"))).json()) as { recipes: { name: string; description?: string }[] };
+    assert.equal(recipes.find((r) => r.name === "Arroz de forno")!.description, "Misturar tudo.\nAssar por 20 min.");
+
+    const entries = [
+      "data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot;anotacao",
+      "07/11/2026;Almoço;Ovo frito;1;unidade;120;0,6;9,3;8,2;Fritei com pouco óleo",
+      "07/11/2026;Almoço;Arroz;150;g;192;42,2;0,3;3,8;",
+    ].join("\n");
+    const res = await runImport(token, { kind: "entries", csv: entries, dryRun: false });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const { note } = (await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-11-07"))).json()) as { note: string };
+    assert.ok(note.includes("- Ovo frito · 1 unidade · 120 kcal · C 0,6 · G 9,3 · P 8,2\n  Fritei com pouco óleo\n- Arroz · 150 g"), note);
+  });
+
   test("importar lançamentos: uma adição rápida por refeição, lista na nota do dia e refeição que não existe", async () => {
     const { token } = await login("google-csv-lanc", "lanc@example.com");
     // Um lançamento que já existia no almoço do dia 03/11.

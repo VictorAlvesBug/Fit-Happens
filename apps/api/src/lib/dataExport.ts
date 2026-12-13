@@ -63,6 +63,7 @@ async function exportRecipes(db: Db, userId: string): Promise<ExportFile> {
   const rows: (string | number | null)[][] = [];
   for (const r of recipes) {
     const cooked = r.cookedWeightG ?? null;
+    let firstRow = true; // a descrição vai só na primeira linha de cada receita
     for (const i of r.ingredients) {
       if (i.missing) continue;
       let name: string;
@@ -87,7 +88,9 @@ async function exportRecipes(db: Db, userId: string): Promise<ExportFile> {
         name,
         useServing ? i.serving!.quantity : i.grams,
         useServing ? (i.type === "recipe" ? "porção" : i.serving!.name) : "g",
+        firstRow ? (r.description ?? "") : "",
       ]);
+      firstRow = false;
     }
   }
   return { kind: "recipes", filename: CSV_FILENAMES.recipes, rows: rows.length, csv: toCsv([CSV_COLUMNS.recipes, ...rows]) };
@@ -114,6 +117,7 @@ async function exportEntries(db: Db, userId: string): Promise<ExportFile> {
       Math.round(n.carbsTotal * 10) / 10,
       Math.round(n.fat * 10) / 10,
       Math.round(n.protein * 10) / 10,
+      "", // anotacao: o diário guarda uma nota por dia, não por lançamento
     ];
   });
   return { kind: "entries", filename: CSV_FILENAMES.entries, rows: rows.length, csv: toCsv([CSV_COLUMNS.entries, ...rows]) };
