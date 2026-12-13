@@ -144,6 +144,8 @@ jobs:
       MONGODB_DB: fit_happens_e2e
       JWT_SECRET: e2e-only-secret-not-used-anywhere-else-1234
       GOOGLE_WEB_CLIENT_ID: e2e.apps.googleusercontent.com
+      # Leitura da tabela nutricional com o leitor falso (valores fixos, sem chamar o Claude).
+      LABEL_READER: fake
     steps:
       - uses: actions/checkout@v5
 
