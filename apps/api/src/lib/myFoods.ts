@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db, Filter } from "mongodb";
 import type { Food, FoodQuality, Nutrients, Serving } from "@fit-happens/shared";
+import { nutrientsHash } from "./foodStatus.ts";
 import { getVisibleFood, termRegex } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
@@ -157,4 +158,51 @@ export async function restoreFood(db: Db, userId: string, id: string): Promise<F
   await c.foods.updateOne({ _id }, { $setOnInsert: fields }, { upsert: true });
   await c.deletedItems.deleteOne({ _id: item._id });
   return item.doc as Food;
+}
+
+/** Lançamento de alimento do usuário (para religar, rascunhar ou aplicar valores). */
+async function foodEntry(db: Db, userId: string, entryId: string) {
+  const entry = await collections(db).diaryEntries.findOne({ _id: entryId, ownerId: userId });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  if (entry.type !== "food") throw new HttpError(400, "Só lançamentos de alimento");
+  return entry;
+}
+
+/** Liga o lançamento a outro alimento do usuário, trazendo nome e valores dele. */
+export async function relinkEntryToFood(db: Db, userId: string, entryId: string, foodId: string) {
+  const entry = await foodEntry(db, userId, entryId);
+  const food = await ownFood(db, userId, foodId);
+  const snapshot = { name: food.brand ? `${food.name} (${food.brand})` : food.name, per100g: food.per100g };
+  return (await collections(db).diaryEntries.findOneAndUpdate({ _id: entry._id, ownerId: userId }, { $set: { refId: foodId, snapshot } }, { returnDocument: "after" }))!;
+}
+
+/**
+ * Rascunho de "Criar novo alimento a partir deste lançamento" (nada é gravado): nome com o prefixo
+ * "[dd/MM/aaaa] ", os valores do lançamento e as porções/qualidade do alimento atual (se ainda existir).
+ * `existing` é um alimento seu com os mesmos valores, se houver ("usar o existente").
+ */
+export async function draftFoodFromEntry(db: Db, userId: string, entryId: string) {
+  const entry = await foodEntry(db, userId, entryId);
+  const current = await getVisibleFood(db, userId, entry.refId);
+  const [y, m, d] = entry.date.split("-");
+  const base = (current?.name ?? entry.snapshot.name).replace(/^\[\d{2}\/\d{2}\/\d{4}\]\s*/, "");
+  const draft = {
+    name: `[${d}/${m}/${y}] ${base}`.slice(0, 120),
+    ...(current?.brand ? { brand: current.brand } : {}),
+    per100g: entry.snapshot.per100g,
+    servings: current?.servings ?? [],
+    ...(current?.defaultServing ? { defaultServing: current.defaultServing } : {}),
+    ...(current?.referenceGrams ? { referenceGrams: current.referenceGrams } : {}),
+    ...(current?.quality ? { quality: current.quality } : {}),
+  };
+  const target = nutrientsHash(draft.per100g);
+  const same = (await listMyFoods(db, userId)).find((f) => nutrientsHash(f.per100g) === target && f._id !== entry.refId);
+  return { draft, existing: same ? { _id: same._id, name: same.name } : null };
+}
+
+/** "Atualizar o alimento com este lançamento": leva os valores do lançamento para o alimento. */
+export async function applyEntryToFood(db: Db, userId: string, foodId: string, entryId: string): Promise<Food> {
+  const entry = await foodEntry(db, userId, entryId);
+  if (entry.refId !== foodId) throw new HttpError(400, "Este lançamento não é deste alimento");
+  return updateFood(db, userId, foodId, { per100g: entry.snapshot.per100g });
 }

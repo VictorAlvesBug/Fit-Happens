@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
-import { createFood, listMyFoods } from "@/lib/myFoods";
+import { createFood, listMyFoods, relinkEntryToFood } from "@/lib/myFoods";
 import { newFood } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,10 @@ export const GET = handle(async (req: Request) => {
  */
 export const POST = handle(async (req: Request) => {
   const userId = await requireUser(req);
-  const input = await readJson(req, newFood);
-  return Response.json({ food: await createFood(await getDb(), userId, input) }, { status: 201 });
+  const { linkEntryId, ...input } = await readJson(req, newFood);
+  const db = await getDb();
+  const food = await createFood(db, userId, input);
+  // "Criar novo alimento a partir deste lançamento": o lançamento passa a apontar para o novo.
+  const entry = linkEntryId ? await relinkEntryToFood(db, userId, linkEntryId, food._id) : undefined;
+  return Response.json({ food, ...(entry ? { entry } : {}) }, { status: 201 });
 });

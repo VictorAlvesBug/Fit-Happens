@@ -22,7 +22,7 @@ interface Row {
  * antiga (todos marcados) e pergunta quais atualizar. Se não houver nenhum, fecha sozinho.
  * Os não marcados continuam como estão, sinalizados como desatualizados.
  */
-export function OutdatedEntriesSheet({ recipeId, visible, onClose, skipId }: { recipeId: string; visible: boolean; onClose: () => void; skipId?: string }) {
+export function OutdatedEntriesSheet({ recipeId, type = "recipe", visible, onClose, skipId }: { recipeId: string; type?: "recipe" | "food"; visible: boolean; onClose: () => void; skipId?: string }) {
   const c = usePalette();
   const { call, user } = useAuth();
   const toast = useToast();
@@ -37,7 +37,7 @@ export function OutdatedEntriesSheet({ recipeId, visible, onClose, skipId }: { r
     let alive = true;
     setRows(null);
     setError(null);
-    call<{ rows: Row[] }>(`/api/usage?type=recipe&id=${encodeURIComponent(recipeId)}&dir=past&from=${new Date().toISOString().slice(0, 10)}&onlyOutdated=1`)
+    call<{ rows: Row[] }>(`/api/usage?type=${type}&id=${encodeURIComponent(recipeId)}&dir=past&from=${new Date().toISOString().slice(0, 10)}&onlyOutdated=1`)
       .then(({ rows: all }) => {
         if (!alive) return;
         const list = all.filter((r) => r._id !== skipId && !r.viaRecipe);
@@ -53,7 +53,7 @@ export function OutdatedEntriesSheet({ recipeId, visible, onClose, skipId }: { r
     return () => {
       alive = false;
     };
-  }, [visible, recipeId, skipId, call, onClose]);
+  }, [visible, recipeId, type, skipId, call, onClose]);
 
   const update = async () => {
     setBusy(true);

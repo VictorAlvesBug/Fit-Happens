@@ -76,6 +76,7 @@ interface DiaryState {
   groupAsRecipe: (input: { ids: string[]; name: string; servings: number; replace: boolean }) => Promise<ResolvedRecipe>;
   /** Receita lançada desatualizada: troca a composição pela da receita atual (mesmos gramas). */
   refreshRecipe: (id: string) => Promise<DiaryEntry>;
+  refreshFood: (id: string) => Promise<DiaryEntry>;
   /** "Salvar versão lançada": receita nova com a composição do lançamento, que passa a apontar para ela. */
   saveLaunchedRecipe: (id: string, name: string) => Promise<ResolvedRecipe>;
   /** Itens marcados no modo "Selecionar vários" (null = fora do modo). */
@@ -322,6 +323,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     [call, upsertLocal],
   );
 
+  const refreshFood = useCallback(
+    async (id: string) => {
+      const { entry } = await call<{ entry: DiaryEntry }>(`/api/diary/${id}/refresh-food`, { method: "POST", body: {} });
+      upsertLocal([entry]);
+      return entry;
+    },
+    [call, upsertLocal],
+  );
+
   const saveLaunchedRecipe = useCallback(
     async (id: string, name: string) => {
       const { recipe, entry } = await call<{ recipe: ResolvedRecipe; entry: DiaryEntry }>("/api/recipes/from-entry", {
@@ -351,11 +361,12 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       copyMeals,
       groupAsRecipe,
       refreshRecipe,
+      refreshFood,
       saveLaunchedRecipe,
       selection,
       setSelection,
     }),
-    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, saveLaunchedRecipe, selection],
+    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, saveLaunchedRecipe, selection],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

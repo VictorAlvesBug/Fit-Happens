@@ -13,6 +13,7 @@ import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, Tag, useToast } from "@/ui";
 import { Checkbox } from "@/components/DiarySheets";
+import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 
 /**
@@ -47,8 +48,8 @@ export default function FoodScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; barcode?: string }>();
-  const { id, copyOf, view } = params;
+  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; barcode?: string; fromEntry?: string }>();
+  const { id, copyOf, view, fromEntry } = params;
   const { call, user } = useAuth();
   const toast = useToast();
   const isNew = id === "new";
@@ -56,7 +57,10 @@ export default function FoodScreen() {
   const [original, setOriginal] = useState<Food | null>(null);
   const [mine, setMine] = useState(isNew);
   const [usageOpen, setUsageOpen] = useState(false);
-  const [loading, setLoading] = useState(!isNew || !!copyOf);
+  const [loading, setLoading] = useState(!isNew || !!copyOf || !!fromEntry);
+  const [askOthers, setAskOthers] = useState(false);
+  // Rascunho a partir de um lançamento: alimento seu com os mesmos valores, se já existir.
+  const [existing, setExisting] = useState<{ _id: string; name: string } | null>(null);
   const [readOnly, setReadOnly] = useState(!isNew);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -86,6 +90,24 @@ export default function FoodScreen() {
     setQuality(food.quality ?? {});
     setShowMore(NUTRIENT_FIELDS.some((f) => !f.main && f.key !== "fiber" && food.per100g[f.key] != null));
   };
+
+  useEffect(() => {
+    if (!isNew || !fromEntry) return;
+    let alive = true;
+    call<{ draft: Food; existing: { _id: string; name: string } | null }>(`/api/foods/draft?entryId=${encodeURIComponent(fromEntry)}`)
+      .then(({ draft, existing: same }) => {
+        if (!alive) return;
+        fill(draft, true);
+        setBarcode("");
+        setExisting(same);
+      })
+      .catch((e: unknown) => alive && setError(errorMessage(e)))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromEntry, isNew, call]);
 
   useEffect(() => {
     const source = isNew ? copyOf : id;
@@ -159,6 +181,7 @@ export default function FoodScreen() {
       defaultServing: defaultServing ?? null,
       quality: Object.keys(quality).length ? quality : null,
       ...(isNew && copyOf ? { copiedFrom: copyOf } : {}),
+      ...(isNew && fromEntry ? { linkEntryId: fromEntry } : {}),
     };
     setBusy(true);
     setError(null);
@@ -168,7 +191,10 @@ export default function FoodScreen() {
         : await call<{ food: Food }>(`/api/foods/${encodeURIComponent(id)}`, { method: "PATCH", body });
       rememberFoods([food]);
       toast({ message: `${food.name} salvo` });
-      router.back();
+      // Mudou valores de um alimento já lançado: pergunta pelos lançamentos que usam os valores antigos.
+      const key = (n: Nutrients) => JSON.stringify(Object.entries(n).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(Number(v) * 1000) / 1000]).sort());
+      if (!isNew && original && key(original.per100g) !== key(food.per100g)) setAskOthers(true);
+      else router.back();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -316,6 +342,26 @@ export default function FoodScreen() {
         {(per100g || readOnly) && (
           <QualityCard quality={quality} per100g={per100g ?? original!.per100g} name={name} onChange={setQuality} readOnly={readOnly} />
         )}
+        {isNew && fromEntry && existing && (
+          <View style={{ backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 8 }}>
+            <Text style={{ color: c.text, fontSize: 13, lineHeight: 19 }}>Você já tem o alimento “{existing.name}” com estes valores.</Text>
+            <Button
+              label="Usar o existente"
+              kind="secondary"
+              onPress={() =>
+                void (async () => {
+                  try {
+                    await call(`/api/diary/${encodeURIComponent(fromEntry)}/relink`, { method: "POST", body: { foodId: existing._id } });
+                    toast({ message: "Lançamento ligado ao alimento existente" });
+                    router.back();
+                  } catch (e) {
+                    setError(errorMessage(e));
+                  }
+                })()
+              }
+            />
+          </View>
+        )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
@@ -328,6 +374,17 @@ export default function FoodScreen() {
         )}
       </View>
 
+      {original && (
+        <OutdatedEntriesSheet
+          type="food"
+          recipeId={original._id}
+          visible={askOthers}
+          onClose={() => {
+            setAskOthers(false);
+            router.back();
+          }}
+        />
+      )}
       {original && <UsageSheet visible={usageOpen} onClose={() => setUsageOpen(false)} type="food" id={original._id} title={original.name} />}
 
       <PortionSheet

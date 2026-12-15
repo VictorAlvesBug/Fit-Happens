@@ -15,6 +15,7 @@ import {
   type ResolvedRecipe,
 } from "@fit-happens/shared";
 import { createEntry, deleteEntries } from "./diary.ts";
+import { refreshEntryFood, withFoodStatus } from "./foodStatus.ts";
 import { termRegex, visibleTo } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { recipesUsing, syncLaunchedNames } from "./myFoods.ts";
@@ -256,7 +257,7 @@ export function recipeHash(r: { servings: number; totalWeightG: number; ingredie
  */
 export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEntry[]): Promise<DiaryEntry[]> {
   const recipeEntries = entries.filter((e) => e.type === "recipe" && e.snapshot.recipe);
-  if (!recipeEntries.length) return entries;
+  if (!recipeEntries.length) return withFoodStatus(db, userId, entries);
   const graph = await loadGraph(db, userId);
   const memo = new Map<string, ResolvedRecipe>();
   const hashes = new Map<string, string | null>();
@@ -267,7 +268,7 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
     }
     return hashes.get(id)!;
   };
-  return entries.map((e) => {
+  const mapped: DiaryEntry[] = entries.map((e) => {
     if (e.type !== "recipe" || !e.snapshot.recipe) return e;
     const current = hashOf(e.refId);
     if (current === null) return { ...e, recipeStatus: "deleted" };
@@ -275,6 +276,7 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
     const launched = e.snapshot.recipe.sourceHash ?? recipeHash({ ...e.snapshot.recipe, per100g: e.snapshot.per100g });
     return launched === current ? e : { ...e, recipeStatus: "outdated" };
   });
+  return withFoodStatus(db, userId, mapped);
 }
 
 /** "Atualizar lançamento": troca a composição pela da receita atual, mantendo os gramas. */
@@ -489,7 +491,9 @@ export async function refreshEntries(db: Db, userId: string, ids: string[]): Pro
   let done = 0;
   for (const id of ids) {
     try {
-      await refreshEntryRecipe(db, userId, id);
+      const entry = await collections(db).diaryEntries.findOne({ _id: id, ownerId: userId });
+      if (entry?.type === "food") await refreshEntryFood(db, userId, id);
+      else await refreshEntryRecipe(db, userId, id);
       done += 1;
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
@@ -544,7 +548,7 @@ export async function itemUsage(
     grams: e.grams,
     name: e.snapshot.name,
     ...(e.type === "recipe" && e.refId !== q.id ? { viaRecipe: e.snapshot.name } : {}),
-    ...(e.recipeStatus ? { status: e.recipeStatus } : {}),
+    ...(e.recipeStatus || e.foodStatus ? { status: (e.recipeStatus ?? e.foodStatus)! } : {}),
     ...(e.snapshot.recipe?.customized ? { customized: true } : {}),
   }));
   if (q.onlyOutdated) rows = rows.filter((r) => r.status === "outdated");

@@ -235,6 +235,7 @@ export const newFood = z
     defaultServing: foodFields.defaultServing.optional(),
     quality: foodFields.quality.optional(),
     copiedFrom: id.optional(),
+    linkEntryId: id.optional(),
   })
   .strict();
 
@@ -346,7 +347,7 @@ export const dataImport = z
 export const accountDelete = z.object({ confirm: z.string() }).strict();
 
 /** Ligar um lançamento a outra receita do usuário (ex.: "usar a existente"). */
-export const relinkEntry = z.object({ recipeId: id }).strict();
+export const relinkEntry = z.union([z.object({ recipeId: id }).strict(), z.object({ foodId: id }).strict()]);
 
 /** "Atualizar a receita com este lançamento". */
 export const applyEntry = z.object({ entryId: id }).strict();

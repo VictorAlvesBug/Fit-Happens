@@ -42,6 +42,9 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     draft: typeof import("./app/api/recipes/draft/route.ts");
     applyEntry: typeof import("./app/api/recipes/[id]/apply-entry/route.ts");
     usage: typeof import("./app/api/usage/route.ts");
+    foodDraft: typeof import("./app/api/foods/draft/route.ts");
+    foodApply: typeof import("./app/api/foods/[id]/apply-entry/route.ts");
+    refreshFood: typeof import("./app/api/diary/[id]/refresh-food/route.ts");
     body: typeof import("./app/api/body/route.ts");
     bodyLog: typeof import("./app/api/body/[id]/route.ts");
     bodyRestore: typeof import("./app/api/body/restore/route.ts");
@@ -86,6 +89,9 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       draft: await import("./app/api/recipes/draft/route.ts"),
       applyEntry: await import("./app/api/recipes/[id]/apply-entry/route.ts"),
       usage: await import("./app/api/usage/route.ts"),
+      foodDraft: await import("./app/api/foods/draft/route.ts"),
+      foodApply: await import("./app/api/foods/[id]/apply-entry/route.ts"),
+      refreshFood: await import("./app/api/diary/[id]/refresh-food/route.ts"),
       body: await import("./app/api/body/route.ts"),
       bodyLog: await import("./app/api/body/[id]/route.ts"),
       bodyRestore: await import("./app/api/body/restore/route.ts"),
@@ -1224,6 +1230,98 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.ok(out.rows.every((x) => x.viaRecipe));
     assert.equal((await routes.usage.GET(get(token, "http://test/api/usage?type=food&id=x&from=ontem"))).status, 400);
     assert.equal((await routes.usage.GET(get(undefined, "http://test/api/usage?type=food&id=x&from=2026-12-01"))).status, 401);
+  });
+
+  test("lançamento × alimento próprio: desatualiza, atualizar, aplicar valores, criar novo e onde foi usado", async () => {
+    const { token } = await login("google-food-diverge", "fooddiverge@example.com");
+    type FEntry = Entry & { type: string; refId: string; foodStatus?: string; snapshot: { name: string; per100g: { kcal: number } } };
+    const base = { name: "Iogurte e2e", per100g: { kcal: 60, carbsTotal: 5, fat: 2, protein: 5 }, servings: [{ name: "Pote", grams: 170 }], defaultServing: "Pote" };
+    let r = await routes.foods.POST(json(base, token));
+    const food = ((await r.json()) as { food: FoodDoc }).food;
+    const launch = async (date: string) => {
+      const res = await routes.diary.POST(json({ date, mealSlotId: "cafe", type: "food", refId: food._id, grams: 170 }, token));
+      return ((await res.json()) as { entry: FEntry }).entry;
+    };
+    const e1 = await launch("2026-12-21");
+    const e2 = await launch("2026-12-22");
+    const entryOf = async (id: string, date: string) =>
+      ((await (await routes.diary.GET(get(token, `http://test/api/diary?date=${date}`))).json()) as { entries: FEntry[] }).entries.find((x) => x._id === id)!;
+
+    // Só o texto muda: o lançamento acompanha o nome e não fica desatualizado.
+    r = await routes.food.PATCH(json({ name: "Iogurte grego e2e" }, token, "PATCH"), idParams(food._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    let cur = await entryOf(e1._id, "2026-12-21");
+    assert.equal(cur.snapshot.name, "Iogurte grego e2e");
+    assert.equal(cur.foodStatus, undefined);
+
+    // Valores mudam: os dois lançamentos ficam desatualizados, sem mudar sozinhos.
+    r = await routes.food.PATCH(json({ per100g: { kcal: 90, carbsTotal: 6, fat: 4, protein: 6 } }, token, "PATCH"), idParams(food._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    cur = await entryOf(e1._id, "2026-12-21");
+    assert.equal(cur.foodStatus, "outdated");
+    assert.equal(cur.snapshot.per100g.kcal, 60);
+
+    // Atualizar o lançamento com o alimento atual.
+    r = await routes.refreshFood.POST(json({}, token), idParams(e1._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    cur = await entryOf(e1._id, "2026-12-21");
+    assert.equal(cur.foodStatus, undefined);
+    assert.equal(cur.snapshot.per100g.kcal, 90);
+
+    // Rascunho de alimento novo a partir do lançamento 2 (valores antigos): prefixo com a data; nada é gravado.
+    r = await routes.foodDraft.GET(get(token, `http://test/api/foods/draft?entryId=${e2._id}`));
+    assert.equal(r.status, 200, await r.clone().text());
+    const draft = (await r.json()) as { draft: { name: string; per100g: { kcal: number }; servings: { name: string }[] }; existing: unknown };
+    assert.equal(draft.draft.name, "[22/12/2026] Iogurte grego e2e");
+    assert.equal(draft.draft.per100g.kcal, 60);
+    assert.deepEqual(draft.draft.servings.map((x) => x.name), ["Pote"]);
+    assert.equal(draft.existing, null);
+    assert.equal(((await (await routes.foods.GET(get(token, "http://test/api/foods"))).json()) as { foods: unknown[] }).foods.length, 1);
+
+    // Criar o alimento novo (com linkEntryId): o lançamento 2 passa a apontar para ele.
+    r = await routes.foods.POST(json({ ...base, name: draft.draft.name, per100g: { kcal: 60, carbsTotal: 5, fat: 2, protein: 5 }, linkEntryId: e2._id }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const created = (await r.json()) as { food: FoodDoc; entry: FEntry };
+    assert.equal(created.entry.refId, created.food._id);
+    cur = await entryOf(e2._id, "2026-12-22");
+    assert.equal(cur.refId, created.food._id);
+    assert.equal(cur.foodStatus, undefined);
+    assert.equal(cur.snapshot.name, "[22/12/2026] Iogurte grego e2e");
+    // O alimento novo é o próprio alvo do lançamento: não há outro idêntico para oferecer.
+    r = await routes.foodDraft.GET(get(token, `http://test/api/foods/draft?entryId=${e2._id}`));
+    assert.equal(((await r.json()) as { existing: { _id: string } | null }).existing?._id, undefined);
+    // Religar o lançamento 2 ao alimento original.
+    r = await routes.relink.POST(json({ foodId: food._id }, token), idParams(e2._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal(((await r.json()) as { entry: FEntry }).entry.refId, food._id);
+    assert.equal((await routes.relink.POST(json({ foodId: "nao-existe" }, token), idParams(e2._id))).status, 404);
+
+    // Atualizar o alimento com os valores do lançamento: aplica os valores antigos do lançamento 2? (já religado e atual)
+    r = await routes.refreshFood.POST(json({}, token), idParams(e2._id));
+    assert.equal(r.status, 200);
+    // Lançamento com valores diferentes: edita o alimento de novo e aplica o lançamento 1 (90 kcal) de volta.
+    r = await routes.food.PATCH(json({ per100g: { kcal: 120, carbsTotal: 7, fat: 5, protein: 7 } }, token, "PATCH"), idParams(food._id));
+    assert.equal(r.status, 200);
+    r = await routes.foodApply.POST(json({ entryId: e1._id }, token), idParams(food._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal(((await r.json()) as { food: FoodDoc }).food.per100g.kcal, 90);
+    cur = await entryOf(e1._id, "2026-12-21");
+    assert.equal(cur.foodStatus, undefined);
+    assert.equal((await routes.foodApply.POST(json({ entryId: e1._id }, token), idParams(created.food._id))).status, 400);
+
+    // Onde foi usado (alimento direto) sinaliza desatualizados; atualizar vários de uma vez.
+    r = await routes.food.PATCH(json({ per100g: { kcal: 100, carbsTotal: 7, fat: 5, protein: 7 } }, token, "PATCH"), idParams(food._id));
+    assert.equal(r.status, 200);
+    const usage = async (qs: string) =>
+      (await (await routes.usage.GET(get(token, `http://test/api/usage?${qs}`))).json()) as { rows: { _id: string; status?: string }[] };
+    let out = await usage(`type=food&id=${food._id}&from=2026-12-31&dir=past&onlyOutdated=1`);
+    assert.deepEqual(out.rows.map((x) => x._id).sort(), [e1._id, e2._id].sort());
+    r = await routes.refreshMany.POST(json({ ids: [e1._id, e2._id] }, token));
+    assert.equal(((await r.json()) as { updated: number }).updated, 2);
+    out = await usage(`type=food&id=${food._id}&from=2026-12-31&dir=past&onlyOutdated=1`);
+    assert.equal(out.rows.length, 0);
+    out = await usage(`type=food&id=${food._id}&from=2026-12-31&dir=past`);
+    assert.equal(out.rows.length, 2);
   });
 
   // ----- Entrega 7: registros corporais e fotos -----

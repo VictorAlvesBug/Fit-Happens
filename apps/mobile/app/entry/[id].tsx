@@ -28,7 +28,7 @@ export default function EntryScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
-  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe } = useDiary();
+  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, refreshFood } = useDiary();
   const toast = useToast();
   const deleteWithUndo = useDeleteWithUndo();
   // Guarda o item da abertura: depois de excluir, a tela ainda mostra o nome enquanto fecha.
@@ -118,6 +118,8 @@ export default function EntryScreen() {
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
   const compositionChanged = !!composition?.dirty;
   const recipeOutdated = isRecipe && entry.recipeStatus === "outdated";
+  const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
+  const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
   const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
   const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
@@ -212,6 +214,14 @@ export default function EntryScreen() {
     },
   ] as Action[];
 
+  /** Leva os valores deste lançamento para o alimento e pergunta pelos outros lançamentos dele. */
+  const applyToFood = () =>
+    run(async () => {
+      await call(`/api/foods/${encodeURIComponent(entry.refId)}/apply-entry`, { method: "POST", body: { entryId: entry._id } });
+      toast({ message: "Alimento atualizado com este lançamento" });
+      setAskOthers(true);
+    }, false);
+
   /** Leva os valores deste lançamento para a receita salva e pergunta pelos outros lançamentos dela. */
   const applyToRecipe = () =>
     run(async () => {
@@ -292,6 +302,39 @@ export default function EntryScreen() {
               </View>
             )}
 
+            {(foodOutdated || foodDeleted) && (
+              <View style={s.outdated}>
+                <Text style={s.outdatedTitle}>{foodDeleted ? "Alimento original excluído" : "Este lançamento difere do alimento salvo"}</Text>
+                <Text style={s.outdatedText}>
+                  {foodDeleted
+                    ? "Este lançamento guarda os valores da época. Você pode criar um alimento novo a partir dele."
+                    : "Os valores do alimento mudaram depois deste lançamento. Os valores aqui são os da época."}
+                </Text>
+                <View style={s.outdatedActions}>
+                  {foodOutdated && (
+                    <Chip
+                      label="Atualizar lançamento com o alimento"
+                      selected
+                      onPress={() =>
+                        void run(async () => {
+                          await refreshFood(entry._id);
+                          toast({ message: "Lançamento atualizado com o alimento" });
+                        })
+                      }
+                    />
+                  )}
+                  {foodOutdated && <Chip label="Atualizar o alimento com este lançamento" onPress={() => void applyToFood()} />}
+                  <Chip
+                    label="Criar novo alimento a partir deste lançamento"
+                    onPress={() => {
+                      setSheet(null);
+                      router.replace({ pathname: "/food/[id]", params: { id: "new", fromEntry: entry._id } } as never);
+                    }}
+                  />
+                </View>
+              </View>
+            )}
+
             {isRecipe && composition && (
               <Segmented
                 options={[
@@ -336,8 +379,9 @@ export default function EntryScreen() {
           <KeyboardSpacer minus={4 + insets.bottom} />
       </View>
 
-      {isRecipe && (
+      {(isRecipe || entry.type === "food") && (
         <OutdatedEntriesSheet
+          type={isRecipe ? "recipe" : "food"}
           recipeId={entry.refId}
           visible={askOthers}
           skipId={entry._id}

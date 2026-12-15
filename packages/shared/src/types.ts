@@ -314,6 +314,8 @@ export interface DiaryEntry {
    * mudou de valores depois do lançamento; "deleted" quando foi excluída.
    */
   recipeStatus?: "outdated" | "deleted";
+  /** Idem para alimentos do próprio usuário: valores mudaram depois do lançamento, ou o alimento foi excluído. */
+  foodStatus?: "outdated" | "deleted";
   createdAt: string;
 }
 
