@@ -103,3 +103,17 @@ describe("leitura da tabela: leitor", () => {
     assert.equal(received, TINY_JPEG);
   });
 });
+
+import { extractJson } from "./labelReader";
+
+describe("extractJson", () => {
+  test("aceita JSON puro, com cerca de código e com texto em volta", () => {
+    assert.deepEqual(extractJson('{"a":1}'), { a: 1 });
+    assert.deepEqual(extractJson('```json\n{"a":1}\n```'), { a: 1 });
+    assert.deepEqual(extractJson('Aqui está: {"a":{"b":2}} pronto'), { a: { b: 2 } });
+  });
+  test("recusa texto sem JSON", () => {
+    assert.throws(() => extractJson("não consegui"), /formato inesperado/);
+    assert.throws(() => extractJson("{quebrado"), /formato inesperado/);
+  });
+});

@@ -143,30 +143,6 @@ export const FAKE_LABEL = {
 
 const fakeReader: LabelReader = async () => structuredClone(FAKE_LABEL);
 
-const nullableNumber = { anyOf: [{ type: "number" }, { type: "null" }] };
-const nullableString = { anyOf: [{ type: "string" }, { type: "null" }] };
-
-/** Esquema JSON da saída estruturada (espelha `rawLabel`). */
-const OUTPUT_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["readable", "name", "servingAmount", "servingUnit", "servingName", "values", "uncertain"],
-  properties: {
-    readable: { type: "boolean" },
-    name: nullableString,
-    servingAmount: nullableNumber,
-    servingUnit: { anyOf: [{ type: "string", enum: ["g", "ml"] }, { type: "null" }] },
-    servingName: nullableString,
-    values: {
-      type: "object",
-      additionalProperties: false,
-      required: [...LABEL_NUTRIENTS],
-      properties: Object.fromEntries(LABEL_NUTRIENTS.map((k) => [k, nullableNumber])),
-    },
-    uncertain: { type: "array", items: { type: "string", enum: [...LABEL_NUTRIENTS] } },
-  },
-};
-
 const PROMPT = `Esta foto deveria mostrar a tabela de informação nutricional de uma embalagem de alimento (rótulo brasileiro, ANVISA, ou de outro país).
 
 Transcreva a tabela:
@@ -178,50 +154,61 @@ Transcreva a tabela:
 - name: o nome do produto, se aparecer na foto; senão null.
 - uncertain: as chaves de values cujo número ficou difícil de ler (borrado, cortado, reflexo).`;
 
-const MODEL = process.env.LABEL_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.LABEL_MODEL ?? "claude-sonnet-5-5";
 
 let client: Anthropic | null = null;
 
-/** Leitor real: modelo de visão do Claude, com saída estruturada no formato de `rawLabel`. */
+/** Pede só o JSON, sem texto em volta (a validação com zod faz o resto). */
+const JSON_INSTRUCTIONS = `
+
+Responda SOMENTE com um objeto JSON, sem texto antes ou depois e sem cercas de código, neste formato:
+{"readable": boolean, "name": string|null, "servingAmount": number|null, "servingUnit": "g"|"ml"|null, "servingName": string|null, "values": {${LABEL_NUTRIENTS.map((k) => `"${k}": number|null`).join(", ")}}, "uncertain": [chaves de values]}`;
+
+/** Acha o objeto JSON na resposta do modelo (aceita cerca de código ou texto em volta). */
+export function extractJson(text: string): unknown {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new HttpError(502, "A leitura da tabela voltou num formato inesperado. Tente de novo.");
+  try {
+    return JSON.parse(text.slice(start, end + 1)) as unknown;
+  } catch {
+    throw new HttpError(502, "A leitura da tabela voltou num formato inesperado. Tente de novo.");
+  }
+}
+
+/** Leitor real: modelo de visão do Claude, que devolve o JSON de `rawLabel`. */
 const claudeReader: LabelReader = async (imageBase64) => {
   client ??= new Anthropic();
   let response;
   try {
-    response = await client.beta.messages.create({
+    response = await client.messages.create({
       model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
+      max_tokens: 4000,
       messages: [
         {
           role: "user",
           content: [
             { type: "image", source: { type: "base64", media_type: "image/jpeg", data: imageBase64 } },
-            { type: "text", text: PROMPT },
+            { type: "text", text: PROMPT + JSON_INSTRUCTIONS },
           ],
         },
       ],
     });
   } catch (error) {
-    if (error instanceof Anthropic.BadRequestError) throw new LabelUnreadableError("Não consegui abrir esta foto. Tente fotografar de novo.");
-    if (error instanceof Anthropic.RateLimitError) throw new HttpError(503, "Muitas leituras agora. Tente de novo em alguns segundos.");
     if (error instanceof Anthropic.APIError) {
+      // O motivo real vai no log da Vercel e no fim da mensagem, para dar para diagnosticar.
       console.error("leitura da tabela:", error.status, error.message);
-      throw new HttpError(503, "A leitura da tabela está indisponível no momento. Tente de novo ou preencha à mão.");
+      const detail = `${error.status ?? "rede"}: ${String(error.message).slice(0, 160)}`;
+      if (error instanceof Anthropic.RateLimitError) throw new HttpError(503, `Muitas leituras agora. Tente de novo em alguns segundos. (${detail})`);
+      throw new HttpError(503, `A leitura da tabela está indisponível no momento. Tente de novo ou preencha à mão. (${detail})`);
     }
-    throw error;
+    console.error("leitura da tabela:", error);
+    throw new HttpError(503, `A leitura da tabela falhou: ${error instanceof Error ? error.message.slice(0, 160) : "erro desconhecido"}`);
   }
   if (response.stop_reason === "refusal") throw new LabelUnreadableError();
   const text = response.content.find((b) => b.type === "text");
-  if (response.stop_reason === "max_tokens" || !text || text.type !== "text") {
-    throw new HttpError(502, "A leitura da tabela não terminou. Tente de novo.");
-  }
-  try {
-    return JSON.parse(text.text) as unknown;
-  } catch {
-    throw new HttpError(502, "A leitura da tabela voltou num formato inesperado. Tente de novo.");
-  }
+  if (!text || text.type !== "text") throw new HttpError(502, "A leitura da tabela não terminou. Tente de novo.");
+  return extractJson(text.text);
 };
 
 let override: LabelReader | undefined;
