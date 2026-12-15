@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
 import { CalendarSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
+import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
 import { initialComposition, plateGrams, RecipeComposition, type CompositionState } from "@/components/RecipeComposition";
 import type { Food } from "@fit-happens/shared";
@@ -27,7 +28,7 @@ export default function EntryScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
-  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, saveLaunchedRecipe } = useDiary();
+  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe } = useDiary();
   const toast = useToast();
   const deleteWithUndo = useDeleteWithUndo();
   // Guarda o item da abertura: depois de excluir, a tela ainda mostra o nome enquanto fecha.
@@ -45,6 +46,7 @@ export default function EntryScreen() {
   const [date, setDate] = useState(entry?.date ?? "");
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const [sheet, setSheet] = useState<"actions" | "meal" | "day" | DestinationMode | null>(null);
+  const [askOthers, setAskOthers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isRecipe = entry?.type === "recipe";
@@ -116,6 +118,7 @@ export default function EntryScreen() {
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
   const compositionChanged = !!composition?.dirty;
   const recipeOutdated = isRecipe && entry.recipeStatus === "outdated";
+  const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
   const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
 
@@ -164,16 +167,6 @@ export default function EntryScreen() {
         ...(placeChanged ? { date, mealSlotId: meal } : {}),
         ...(plate ? { ingredients: plate } : {}),
       });
-      // "Salvar também na receita": leva a composição para a escala da receita inteira.
-      if (plate && composition!.saveToRecipe && recipeSnap) {
-        // A composição da tela está na escala do lançamento original (entry.grams).
-        const scale = recipeSnap.totalWeightG / entry.grams / ratio;
-        await call(`/api/recipes/${encodeURIComponent(entry.refId)}`, {
-          method: "PATCH",
-          body: { ingredients: plate.map((p) => ({ ...p, grams: Math.round(p.grams * scale * 10) / 10 })) },
-        });
-        toast({ message: "Receita atualizada" });
-      }
     });
 
   /** Troca este painel por outra tela (alimento/receita). */
@@ -219,13 +212,12 @@ export default function EntryScreen() {
     },
   ] as Action[];
 
-  /** "Salvar versão lançada": vira uma receita nova (ex.: "Feijoada (21/12)") e abre para renomear. */
-  const saveLaunched = () =>
+  /** Leva os valores deste lançamento para a receita salva e pergunta pelos outros lançamentos dela. */
+  const applyToRecipe = () =>
     run(async () => {
-      const [, m, d] = entry.date.split("-");
-      const recipe = await saveLaunchedRecipe(entry._id, `${entry.snapshot.name} (${d}/${m})`);
-      toast({ message: "Versão lançada salva em Minhas Receitas" });
-      openItem("/recipe/[id]", { id: recipe._id });
+      await call(`/api/recipes/${encodeURIComponent(entry.refId)}/apply-entry`, { method: "POST", body: { entryId: entry._id } });
+      toast({ message: "Receita atualizada com este lançamento" });
+      setAskOthers(true);
     }, false);
 
   return (
@@ -262,29 +254,40 @@ export default function EntryScreen() {
               </Pressable>
             </View>
 
-            {(recipeOutdated || recipeDeleted) && (
+            {(recipeOutdated || recipeDeleted || recipeAdjusted) && (
               <View style={s.outdated}>
-                <Text style={s.outdatedTitle}>{recipeDeleted ? "Receita original excluída" : "Receita alterada depois deste lançamento"}</Text>
+                <Text style={s.outdatedTitle}>
+                  {recipeDeleted ? "Receita original excluída" : recipeOutdated ? "Este lançamento difere da receita salva" : "Composição ajustada neste lançamento"}
+                </Text>
                 <Text style={s.outdatedText}>
                   {recipeDeleted
-                    ? "Este lançamento guarda a composição da época. Você pode salvá-la como uma receita nova."
-                    : "Os valores aqui são os da época do lançamento, não os da receita atual."}
+                    ? "Este lançamento guarda a composição da época. Você pode criar uma receita nova a partir dele."
+                    : recipeOutdated
+                      ? "A receita foi alterada depois deste lançamento (ou ele foi ajustado). Os valores aqui são os da época."
+                      : "Os ingredientes aqui foram ajustados só para este dia. A receita salva continua como estava."}
                 </Text>
                 <View style={s.outdatedActions}>
-                  {recipeOutdated && (
+                  {!recipeDeleted && (
                     <Chip
-                      label="Atualizar lançamento"
+                      label="Atualizar lançamento com a receita"
                       selected
                       onPress={() =>
                         void run(async () => {
                           await refreshRecipe(entry._id);
-                          toast({ message: "Lançamento atualizado com a receita atual" });
+                          toast({ message: "Lançamento atualizado com a receita" });
                         })
                       }
                     />
                   )}
-                  {recipeOutdated && <Chip label="Ver receita original" onPress={() => openItem("/recipe/[id]", { id: entry.refId })} />}
-                  <Chip label="Salvar versão lançada" onPress={() => void saveLaunched()} />
+                  {!recipeDeleted && <Chip label="Atualizar a receita com este lançamento" onPress={() => void applyToRecipe()} />}
+                  <Chip
+                    label="Criar nova receita a partir deste lançamento"
+                    onPress={() => {
+                      setSheet(null);
+                      router.replace({ pathname: "/recipe/[id]", params: { id: "new", fromEntry: entry._id } } as never);
+                    }}
+                  />
+                  {!recipeDeleted && <Chip label="Ver receita original" onPress={() => openItem("/recipe/[id]", { id: entry.refId })} />}
                 </View>
               </View>
             )}
@@ -333,6 +336,17 @@ export default function EntryScreen() {
           <KeyboardSpacer minus={4 + insets.bottom} />
       </View>
 
+      {isRecipe && (
+        <OutdatedEntriesSheet
+          recipeId={entry.refId}
+          visible={askOthers}
+          skipId={entry._id}
+          onClose={() => {
+            setAskOthers(false);
+            router.back();
+          }}
+        />
+      )}
       <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>
         <Text style={s.hint}>
           {entry.snapshot.name} · {quantityLabel(entry)} · {mealName(entry.mealSlotId)} de {dayName(entry.date)}

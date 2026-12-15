@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
+import { UsageSheet } from "@/components/UsageSheet";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -34,14 +36,14 @@ export default function RecipeScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string }>();
-  const { id, copyOf, view } = params;
+  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; fromEntry?: string }>();
+  const { id, copyOf, view, fromEntry } = params;
   const { call } = useAuth();
   const toast = useToast();
   const isNew = id === "new";
 
   const [original, setOriginal] = useState<ResolvedRecipe | null>(null);
-  const [loading, setLoading] = useState(!isNew || !!copyOf);
+  const [loading, setLoading] = useState(!isNew || !!copyOf || !!fromEntry);
   const [readOnly, setReadOnly] = useState(!isNew && view === "1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +54,31 @@ export default function RecipeScreen() {
   const [cookedText, setCookedText] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [askOthers, setAskOthers] = useState(false);
+  // Rascunho a partir de um lançamento: receita idêntica que o usuário já tem (se houver).
+  const [existing, setExisting] = useState<{ _id: string; name: string } | null>(null);
+
+  useEffect(() => {
+    if (!isNew || !fromEntry) return;
+    let alive = true;
+    type Draft = { name: string; description?: string | null; ingredients: ResolvedIngredient[]; servings: number; cookedWeightG?: number | null };
+    call<{ draft: Draft; existing: { _id: string; name: string } | null }>(`/api/recipes/draft?entryId=${encodeURIComponent(fromEntry)}`)
+      .then(({ draft, existing: same }) => {
+        if (!alive) return;
+        setName(draft.name);
+        setDescription(draft.description ?? "");
+        setIngredients(draft.ingredients.filter((i) => !i.missing));
+        setServingsText(String(draft.servings).replace(".", ","));
+        setCookedText(draft.cookedWeightG ? String(draft.cookedWeightG).replace(".", ",") : "");
+        setExisting(same);
+      })
+      .catch((e: unknown) => alive && setError(errorMessage(e)))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [fromEntry, isNew, call]);
 
   useEffect(() => {
     const source = isNew ? copyOf : id;
@@ -107,6 +134,7 @@ export default function RecipeScreen() {
       servings,
       cookedWeightG: cooked ?? null,
       ...(isNew && copyOf ? { copiedFrom: copyOf } : {}),
+      ...(isNew && fromEntry ? { linkEntryId: fromEntry } : {}),
     };
     setBusy(true);
     setError(null);
@@ -115,7 +143,16 @@ export default function RecipeScreen() {
         ? await call<{ recipe: ResolvedRecipe }>("/api/recipes", { body })
         : await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body });
       toast({ message: `${recipe.name} salva` });
-      router.back();
+      // Mudou ingredientes ou rendimento de uma receita já lançada: pergunta pelos outros lançamentos dela.
+      const valuesChanged =
+        !isNew &&
+        !!original &&
+        (servings !== original.servings ||
+          (cooked ?? null) !== (original.cookedWeightG ?? null) ||
+          JSON.stringify(ingredients.map((i) => [i.type, i.refId, i.grams])) !==
+            JSON.stringify(original.ingredients.filter((i) => !i.missing).map((i) => [i.type, i.refId, i.grams])));
+      if (valuesChanged) setAskOthers(true);
+      else router.back();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -269,6 +306,27 @@ export default function RecipeScreen() {
           <Text style={[s.small, { color: c.textSubtle }]}>Soma dos ingredientes que informam cada nutriente; "—" quando nenhum informa.</Text>
         </FormCard>
 
+        {isNew && fromEntry && existing && (
+          <View style={{ backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 8 }}>
+            <Text style={{ color: c.text, fontSize: 13, lineHeight: 19 }}>Você já tem a receita “{existing.name}” igual a esta.</Text>
+            <Button
+              label="Usar a existente"
+              kind="secondary"
+              onPress={() =>
+                void (async () => {
+                  try {
+                    await call(`/api/diary/${encodeURIComponent(fromEntry)}/relink`, { method: "POST", body: { recipeId: existing._id } });
+                    toast({ message: "Lançamento ligado à receita existente" });
+                    router.back();
+                  } catch (e) {
+                    setError(errorMessage(e));
+                  }
+                })()
+              }
+            />
+          </View>
+        )}
+        {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
         {!isNew && original && !readOnly && !dirty && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
         {!isNew && original && !readOnly && dirty && <Text style={[s.small, { color: c.textSubtle }]}>Salve as mudanças para lançar esta receita no Diário.</Text>}
         {error && <Text style={s.error}>{error}</Text>}
@@ -303,6 +361,17 @@ export default function RecipeScreen() {
         )}
       </Sheet>
 
+      {original && <UsageSheet visible={usageOpen} onClose={() => setUsageOpen(false)} type="recipe" id={original._id} title={original.name} />}
+      {original && (
+        <OutdatedEntriesSheet
+          recipeId={original._id}
+          visible={askOthers}
+          onClose={() => {
+            setAskOthers(false);
+            router.back();
+          }}
+        />
+      )}
       {original && <LogRecipeSheet visible={logOpen} recipe={original} onClose={() => setLogOpen(false)} />}
     </KeyboardAvoidingView>
   );

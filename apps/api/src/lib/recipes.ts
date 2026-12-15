@@ -456,11 +456,15 @@ export async function draftFromEntry(db: Db, userId: string, entryId: string) {
   const key = (list: { type: string; refId: string; grams: number }[]) =>
     JSON.stringify([...list].map((i) => [i.type, i.refId, Math.round(i.grams * 10) / 10]).sort());
   const target = key(draft.ingredients);
+  // Ingredientes com nome e valores (a tela de receita trabalha com eles resolvidos).
+  const graph = await loadGraph(db, userId, draft.ingredients.filter((i) => i.type === "food").map((i) => i.refId));
+  const memo = new Map<string, ResolvedRecipe>();
+  const resolved = draft.ingredients.map((i) => resolveIngredient(graph, i, memo, new Set()));
   const mine = await listRecipes(db, userId);
   const same = mine.find(
     (r) => key(r.ingredients.filter((i) => !i.missing)) === target && Math.abs(r.servings - draft.servings) < 0.001,
   );
-  return { draft: { name, ...draft }, existing: same ? { _id: same._id, name: same.name } : null };
+  return { draft: { name, ...draft, ingredients: resolved }, existing: same ? { _id: same._id, name: same.name } : null };
 }
 
 /** "Atualizar a receita com este lançamento": a receita passa a ter a composição do lançamento. */

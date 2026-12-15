@@ -25,6 +25,7 @@ import {
 } from "@/components/DiarySheets";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { useDiary } from "@/diary";
+import { takePendingDiaryDate } from "@/diaryNav";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -45,10 +46,13 @@ const isNearGoal = (left: number, goal: number | undefined) => goal != null && g
 const DAYS_BEFORE = 365;
 const DAYS_AFTER = 30;
 
-function buildDays(): string[] {
+function buildDays(before = DAYS_BEFORE): string[] {
   const today = todayISO();
-  return Array.from({ length: DAYS_BEFORE + DAYS_AFTER + 1 }, (_, i) => addDays(today, i - DAYS_BEFORE));
+  return Array.from({ length: before + DAYS_AFTER + 1 }, (_, i) => addDays(today, i - before));
 }
+
+/** Dias entre duas datas ISO (b - a). */
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 type Styles = ReturnType<typeof styles>;
 
@@ -56,8 +60,11 @@ export default function DiaryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const { width } = useWindowDimensions();
-  const days = useMemo(buildDays, []);
+  // Janela de dias: 1 ano para trás; cresce quando se abre um dia mais antigo (ex.: "Onde foi usado").
+  const [before, setBefore] = useState(DAYS_BEFORE);
+  const days = useMemo(() => buildDays(before), [before]);
   const [index, setIndex] = useState(DAYS_BEFORE);
+  const [jump, setJump] = useState<string | null>(null);
   const listRef = useRef<FlatList<string>>(null);
   const settings = useAuth().user!.settings;
   const diary = useDiary();
@@ -89,11 +96,32 @@ export default function DiaryScreen() {
   const focusedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
+      // Pedido para abrir um dia específico (ex.: tocar num dia em "Onde foi usado").
+      const wanted = takePendingDiaryDate();
+      if (wanted) {
+        const need = -daysBetween(todayISO(), wanted) + 7; // dias para trás, com folga
+        if (need > before) {
+          const next = Math.min(need, 3650);
+          setIndex((i) => i + (next - before)); // os índices andam junto com o começo da janela
+          setBefore(next);
+        }
+        setJump(wanted);
+      }
       // Ao voltar para a aba (o primeiro foco já é coberto pelo efeito acima).
       if (focusedOnce.current) void load(visibleRef.current, true);
       focusedOnce.current = true;
-    }, [load]),
+    }, [load, before]),
   );
+  // Abre o dia pedido assim que ele existe na janela.
+  useEffect(() => {
+    if (!jump) return;
+    const i = days.indexOf(jump);
+    if (i < 0) return;
+    setJump(null);
+    setSelection(null);
+    setIndex(i);
+    requestAnimationFrame(() => listRef.current?.scrollToIndex({ index: i, animated: false }));
+  }, [jump, days, setSelection]);
   useEffect(() => {
     if (copyFrom) void load(copyFrom);
   }, [copyFrom, load]);

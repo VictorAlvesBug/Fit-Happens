@@ -20,7 +20,6 @@ export interface PlateItem {
 
 export interface CompositionState {
   items: PlateItem[];
-  saveToRecipe: boolean;
   dirty: boolean;
 }
 
@@ -36,7 +35,6 @@ export function initialComposition(entry: DiaryEntry): CompositionState {
       per100g: i.per100g,
       text: fmt(i.grams * scale, 0).replace(/\./g, ""),
     })),
-    saveToRecipe: false,
     dirty: false,
   };
 }
@@ -97,19 +95,6 @@ export function RecipeComposition({ state, onChange }: { state: CompositionState
         <Text style={{ color: c.text, fontWeight: "700", fontSize: 16 }}>{fmt(total.kcal, 0)} kcal</Text>
         <Text style={{ color: c.textMuted }}>{macroLine(total)}</Text>
       </View>
-      <Pressable
-        onPress={() => set({ saveToRecipe: !state.saveToRecipe, dirty: state.dirty })}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: state.saveToRecipe }}
-        accessibilityLabel="Salvar também na receita"
-        style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}
-      >
-        <Checkbox on={state.saveToRecipe} c={c} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: c.text, fontSize: 15 }}>Salvar também na receita</Text>
-          <Text style={{ color: c.textMuted, fontSize: 12 }}>A receita salva também será alterada com estes ingredientes.</Text>
-        </View>
-      </Pressable>
     </View>
   );
 }

@@ -13,6 +13,7 @@ import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, Tag, useToast } from "@/ui";
 import { Checkbox } from "@/components/DiarySheets";
+import { UsageSheet } from "@/components/UsageSheet";
 
 /**
  * Alimento (cadastro, edição e "Informações nutricionais").
@@ -54,6 +55,7 @@ export default function FoodScreen() {
 
   const [original, setOriginal] = useState<Food | null>(null);
   const [mine, setMine] = useState(isNew);
+  const [usageOpen, setUsageOpen] = useState(false);
   const [loading, setLoading] = useState(!isNew || !!copyOf);
   const [readOnly, setReadOnly] = useState(!isNew);
   const [error, setError] = useState<string | null>(null);
@@ -314,6 +316,7 @@ export default function FoodScreen() {
         {(per100g || readOnly) && (
           <QualityCard quality={quality} per100g={per100g ?? original!.per100g} name={name} onChange={setQuality} readOnly={readOnly} />
         )}
+        {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
 
@@ -324,6 +327,8 @@ export default function FoodScreen() {
           <Button label={isNew ? "Salvar alimento" : "Salvar alterações"} onPress={save} busy={busy} />
         )}
       </View>
+
+      {original && <UsageSheet visible={usageOpen} onClose={() => setUsageOpen(false)} type="food" id={original._id} title={original.name} />}
 
       <PortionSheet
         visible={portion != null}
