@@ -15,6 +15,9 @@ Wireframes: canvas "Fit Happens – wireframes" (claude.ai). Cada entrega gera u
 | 9 | Importar/exportar CSV e excluir conta | 20, 20a, 19a | — |
 | 10 | Sem conexão (fila local e sincronização) | 1c | Banco local no celular (SQLite) |
 | 11 | Publicação na Play Store | — | Conta de desenvolvedor Google Play |
+| 12a | Refinamentos do Diário e da busca | 1, 3, 4, 5 | Chamada ao Claude para criar alimento por IA |
+| 12b | Refinamentos de visão e compartilhamento: resumo, Progresso, markdown, itens públicos | 1, 13, 14 | — |
+| 12c | Corpo com métricas personalizadas e "onde usei este item" | 15, 16 | — |
 
 ## Entrega 4: receita lançada desatualizada
 
@@ -62,3 +65,27 @@ Formato dos arquivos (genérico, para quem vem de qualquer app; definido em `pac
 - `lancamentos.csv`: `data;refeicao;alimento;quantidade;unidade;kcal;carb;gord;prot;anotacao`. A `anotacao` (opcional, até 1.000 letras) de cada lançamento entra na nota do dia, recuada embaixo do alimento. Cada refeição de cada dia vira **uma adição rápida** ("Importado · N itens") com C, G e P somados (calorias calculadas como na adição rápida), e a lista dos alimentos (peso, calorias e macros) é acrescentada à nota do dia. Linhas só com calorias entram só na nota. Refeição que não existe: a conferência pergunta se cria ou usa outra.
 
 Importar: a API faz a prévia (`dryRun`) com linhas prontas, com aviso e com erro e as decisões; linhas com erro ficam de fora e podem ser baixadas num CSV com a coluna `erro`. Exportar tudo gera os arquivos (alimentos, receitas, lançamentos e peso) no mesmo formato (no export os lançamentos saem um por linha, com kcal e macros calculados). Excluir conta pede para digitar EXCLUIR e apaga, de toda coleção, os documentos com `ownerId` do usuário, e o próprio usuário.
+
+
+## Entrega 12: refinamentos pedidos durante os testes
+
+Dividida em três partes, uma por vez, cada uma sobre a anterior.
+
+**12a, Diário e busca**
+- Diário: nome do item numa linha e porção/quantidade em outra; espaço abaixo da barra de navegação para a barra de gestos do Android não sobrepor; receita expansível mostrando ingredientes e quantidades; "Explodir" a receita lançando os ingredientes separados.
+- Seleção no Diário: menu sanduíche no lugar do ícone de mover, ícone de caixa marcada para "Todos", ações na posição da barra de navegação, voltar pede confirmação e desfaz a seleção.
+- Busca: aba "Tudo" (recentes, depois meus itens, depois nativos); busca por qualquer parte do nome; botão "+" lança a última porção; a busca fica na tela e o texto é limpo depois de lançar; vale também ao adicionar ingredientes a uma receita; etiquetas de filtro do seletor de ingredientes não ficam cortadas.
+- Painel de adição: link "Detalhes" (com micronutrientes) para alimentos e receitas, aba "Composição" nas receitas (personalizar antes de lançar) e "Mais nutrientes" expansível.
+- Busca sem resultado: sugerir criar o alimento por IA (rascunho para conferir, marcado "estimado por IA").
+- Meus itens: pressão longa seleciona vários (adicionar ao diário, agrupar em receita, excluir); busca de receitas por nome ou ingrediente; "Receitas que usam este ingrediente" a partir do painel do alimento/receita.
+- Campos de texto: deslizar dentro de um campo de texto rola/troca de dia como fora dele.
+
+**12b, visão e compartilhamento**
+- Resumo do Diário e telas parecidas: "Carboidratos", "Gorduras" e "Proteínas" por extenso, com a quantidade junto do restante/excedido; alternar entre "restantes/excedidos" e "porção pelo todo" (40 g / 48 g) no resumo do Diário, nos valores da refeição e na média do Progresso.
+- Progresso: setas duplas movem a janela 7 dias, setas simples 1 dia; botão para abrir o dia no Diário.
+- Itens públicos ou privados (globo e cadeado) nas listas, publicar vários de uma vez; itens públicos podem ser lidos e copiados para um alimento próprio por qualquer usuário.
+- Markdown (links, títulos e tópicos) na descrição das receitas, na nota do dia e na nota do registro de corpo.
+
+**12c, Corpo e uso dos itens**
+- Métricas personalizadas no registro de corpo (nome, valor decimal, unidade informada no primeiro registro), preenchíveis em qualquer registro e escolhíveis como gráfico, como peso e BF.
+- "Onde usei este item": no painel do alimento ou receita, os dias em que foi lançado, direto ou dentro de uma receita lançada, sinalizando receita desatualizada; abre o Diário no dia; carrega os dias mais próximos primeiro, com botões para buscar mais antigos e mais novos.
