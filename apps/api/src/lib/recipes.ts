@@ -400,3 +400,150 @@ export async function recipeFromDiary(
   });
   return { recipe, entry, removed: input.ids };
 }
+
+
+// ----- Lançamento × receita original -----
+
+/** Liga o lançamento a uma receita do usuário e traz a composição dela (sem mexer nos gramas). */
+export async function relinkEntryToRecipe(db: Db, userId: string, entryId: string, recipeId: string): Promise<DiaryEntry> {
+  const c = collections(db).diaryEntries;
+  const entry = await c.findOne({ _id: entryId, ownerId: userId });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  if (entry.type !== "recipe") throw new HttpError(400, "Só lançamentos de receita podem ser religados");
+  const snapshot = await recipeSnapshot(db, userId, recipeId);
+  return (await c.findOneAndUpdate({ _id: entryId, ownerId: userId }, { $set: { refId: recipeId, snapshot } }, { returnDocument: "after" }))!;
+}
+
+/** Ingredientes do lançamento, na escala da receita inteira (para virar receita ou atualizar a original). */
+function entryAsRecipe(entry: DiaryEntry, current?: ResolvedRecipe) {
+  const snap = entry.snapshot.recipe;
+  if (entry.type !== "recipe" || !snap) throw new HttpError(400, "Só lançamentos de receita viram receita");
+  const kept = snap.ingredients.filter((i) => !i.missing);
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+  // Prato ajustado: os gramas estão na escala do que foi comido; leva para a receita inteira.
+  const scale = snap.customized && current && entry.grams > 0 ? current.totalWeightG / entry.grams : 1;
+  const ingredients: RecipeIngredient[] = kept.map((i) => ({
+    type: i.type,
+    refId: i.refId,
+    grams: round1(i.grams * scale),
+    ...(i.serving ? { serving: i.serving } : {}),
+  }));
+  const rawG = ingredients.reduce((t, i) => t + i.grams, 0);
+  if (snap.customized && current) {
+    return { ingredients, servings: current.servings, cookedWeightG: current.totalWeightG !== rawG ? current.totalWeightG : null, description: snap.description ?? null };
+  }
+  return {
+    ingredients,
+    servings: snap.servings,
+    cookedWeightG: Math.abs(snap.totalWeightG - rawG) > 0.5 ? snap.totalWeightG : null,
+    description: snap.description ?? null,
+  };
+}
+
+/**
+ * Rascunho de "Criar nova receita a partir deste lançamento": nada é gravado. Devolve a
+ * composição e, se já existir uma receita sua idêntica, ela em `existing`.
+ */
+export async function draftFromEntry(db: Db, userId: string, entryId: string) {
+  const entry = await collections(db).diaryEntries.findOne({ _id: entryId, ownerId: userId });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  const current = await getRecipe(db, userId, entry.refId).catch(() => undefined);
+  const draft = entryAsRecipe(entry, current);
+  const [, m, d] = entry.date.split("-");
+  const y = entry.date.slice(0, 4);
+  const name = `[${d}/${m}/${y}] ${entry.snapshot.name.replace(/^\[\d{2}\/\d{2}\/\d{4}\]\s*/, "")}`.slice(0, 120);
+  // Receita idêntica já existente: mesmos ingredientes, quantidades e rendimento.
+  const key = (list: { type: string; refId: string; grams: number }[]) =>
+    JSON.stringify([...list].map((i) => [i.type, i.refId, Math.round(i.grams * 10) / 10]).sort());
+  const target = key(draft.ingredients);
+  const mine = await listRecipes(db, userId);
+  const same = mine.find(
+    (r) => key(r.ingredients.filter((i) => !i.missing)) === target && Math.abs(r.servings - draft.servings) < 0.001,
+  );
+  return { draft: { name, ...draft }, existing: same ? { _id: same._id, name: same.name } : null };
+}
+
+/** "Atualizar a receita com este lançamento": a receita passa a ter a composição do lançamento. */
+export async function applyEntryToRecipe(db: Db, userId: string, recipeId: string, entryId: string): Promise<{ recipe: ResolvedRecipe; entry: DiaryEntry }> {
+  const entry = await collections(db).diaryEntries.findOne({ _id: entryId, ownerId: userId });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  if (entry.type !== "recipe" || entry.refId !== recipeId) throw new HttpError(400, "Este lançamento não é desta receita");
+  const current = await getRecipe(db, userId, recipeId);
+  const next = entryAsRecipe(entry, current);
+  const recipe = await updateRecipe(db, userId, recipeId, {
+    ingredients: next.ingredients,
+    servings: next.servings,
+    cookedWeightG: next.cookedWeightG,
+  });
+  // O lançamento passa a refletir a receita (que agora tem a composição dele).
+  const updated = await refreshEntryRecipe(db, userId, entryId);
+  return { recipe, entry: updated };
+}
+
+/** "Atualizar" vários lançamentos de receita com a versão atual (os que não existirem são ignorados). */
+export async function refreshEntries(db: Db, userId: string, ids: string[]): Promise<number> {
+  let done = 0;
+  for (const id of ids) {
+    try {
+      await refreshEntryRecipe(db, userId, id);
+      done += 1;
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+    }
+  }
+  return done;
+}
+
+export interface UsageRow {
+  _id: string;
+  date: string;
+  mealSlotId: string;
+  grams: number;
+  /** Nome do lançamento (a receita lançada, ou o alimento). */
+  name: string;
+  /** Quando o item entrou por dentro de uma receita lançada: o nome dela. */
+  viaRecipe?: string;
+  status?: "outdated" | "deleted";
+  customized?: boolean;
+}
+
+/**
+ * "Onde foi usado": lançamentos do item (direto ou como ingrediente de uma receita lançada),
+ * em janelas por data. `dir` "past": de `from` para trás (inclusive); "future": depois de `from`.
+ * Com `onlyOutdated`, só as receitas lançadas que estão desatualizadas (todas as datas).
+ */
+export async function itemUsage(
+  db: Db,
+  userId: string,
+  q: { type: "food" | "recipe"; id: string; dir: "past" | "future"; from: string; limit: number; onlyOutdated?: boolean },
+): Promise<{ rows: UsageRow[]; more: boolean }> {
+  const c = collections(db).diaryEntries;
+  const match = {
+    ownerId: userId,
+    $or: [
+      { refId: q.id, ...(q.type === "recipe" ? { type: "recipe" as const } : { type: { $ne: "recipe" as const } }) },
+      { "snapshot.recipe.ingredients": { $elemMatch: { type: q.type, refId: q.id } } },
+    ],
+  };
+  const dateFilter = q.onlyOutdated ? {} : q.dir === "past" ? { date: { $lte: q.from } } : { date: { $gt: q.from } };
+  const sort = q.dir === "past" || q.onlyOutdated ? -1 : 1;
+  const found = await c
+    .find({ ...match, ...dateFilter })
+    .sort({ date: sort, createdAt: sort })
+    .limit(q.onlyOutdated ? 500 : q.limit + 1)
+    .toArray();
+  const withStatus = await withRecipeStatus(db, userId, found);
+  let rows = withStatus.map<UsageRow>((e) => ({
+    _id: e._id,
+    date: e.date,
+    mealSlotId: e.mealSlotId,
+    grams: e.grams,
+    name: e.snapshot.name,
+    ...(e.type === "recipe" && e.refId !== q.id ? { viaRecipe: e.snapshot.name } : {}),
+    ...(e.recipeStatus ? { status: e.recipeStatus } : {}),
+    ...(e.snapshot.recipe?.customized ? { customized: true } : {}),
+  }));
+  if (q.onlyOutdated) rows = rows.filter((r) => r.status === "outdated");
+  const more = !q.onlyOutdated && rows.length > q.limit;
+  return { rows: more ? rows.slice(0, q.limit) : rows, more };
+}

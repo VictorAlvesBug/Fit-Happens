@@ -265,6 +265,8 @@ export const newRecipe = z
     description: recipeFields.description.optional(),
     cookedWeightG: recipeFields.cookedWeightG.optional(),
     copiedFrom: id.optional(),
+    /** Receita criada a partir de um lançamento: ao salvar, o lançamento passa a apontar para ela. */
+    linkEntryId: id.optional(),
   })
   .strict();
 
@@ -342,3 +344,12 @@ export const dataImport = z
 
 /** DELETE /api/me: exige digitar EXCLUIR. */
 export const accountDelete = z.object({ confirm: z.string() }).strict();
+
+/** Ligar um lançamento a outra receita do usuário (ex.: "usar a existente"). */
+export const relinkEntry = z.object({ recipeId: id }).strict();
+
+/** "Atualizar a receita com este lançamento". */
+export const applyEntry = z.object({ entryId: id }).strict();
+
+/** "Atualizar" vários lançamentos de uma vez com a receita atual. */
+export const refreshMany = z.object({ ids: z.array(id).min(1).max(200) }).strict();

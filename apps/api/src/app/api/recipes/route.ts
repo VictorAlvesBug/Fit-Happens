@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { handle, HttpError, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
-import { createRecipe, listRecipes } from "@/lib/recipes";
+import { createRecipe, listRecipes, relinkEntryToRecipe } from "@/lib/recipes";
 import { newRecipe } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +28,13 @@ export const GET = handle(async (req: Request) => {
   return Response.json({ recipes: recipes.filter((r) => (!from || r.createdAt >= from) && (!to || r.createdAt <= to)) });
 });
 
-/** POST /api/recipes { name, description?, ingredients[{ type, refId, grams, serving? }], servings, cookedWeightG?, copiedFrom? } */
+/** POST /api/recipes { name, description?, ingredients[{ type, refId, grams, serving? }], servings, cookedWeightG?, copiedFrom?, linkEntryId? } */
 export const POST = handle(async (req: Request) => {
   const userId = await requireUser(req);
-  const input = await readJson(req, newRecipe);
-  return Response.json({ recipe: await createRecipe(await getDb(), userId, input) }, { status: 201 });
+  const { linkEntryId, ...input } = await readJson(req, newRecipe);
+  const db = await getDb();
+  const recipe = await createRecipe(db, userId, input);
+  // Receita criada a partir de um lançamento: o lançamento passa a apontar para ela.
+  const entry = linkEntryId ? await relinkEntryToRecipe(db, userId, linkEntryId, recipe._id) : undefined;
+  return Response.json({ recipe, ...(entry ? { entry } : {}) }, { status: 201 });
 });
