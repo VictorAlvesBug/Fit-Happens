@@ -9,7 +9,8 @@ import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/component
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { dayName, entryNutrients, fmt, foodOwner } from "@/format";
+import { deliverFoodAdded } from "@/items";
+import { dayName, entryNutrients, fmt, foodOwner, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, useToast } from "@/ui";
 
@@ -82,9 +83,11 @@ export default function QuantityScreen() {
     setError(null);
     try {
       await add({ date, mealSlotId: meal, refId: food._id, type: params.type === "recipe" ? "recipe" : "food", ...value });
-      // Lançado em outro dia: o Diário continua no dia de antes, então avisa onde foi parar.
-      if (date !== params.date) toast({ message: `Adicionado em ${slot?.name ?? "refeição"} de ${dayName(date)}` });
-      router.dismissTo("/");
+      toast({ message: `${food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
+      // Volta para a busca (que limpa o texto) para lançar o próximo; sem busca atrás, vai para o Diário.
+      deliverFoodAdded();
+      if (router.canGoBack()) router.back();
+      else router.dismissTo("/");
     } catch (e) {
       setError(errorMessage(e));
       setSaving(false);

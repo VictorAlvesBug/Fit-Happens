@@ -24,12 +24,13 @@ export function normalize(text: string): string {
     .toLowerCase();
 }
 
-/** Regex de um termo que ignora acentos e casa no começo de uma palavra ("arro" acha "Arroz"). */
+function termBody(term: string): string {
+  return [...normalize(term)].map((ch) => (ACCENTS[ch] ? `[${ACCENTS[ch]}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("");
+}
+
+/** Regex de um termo que ignora acentos e casa em qualquer parte do nome ("rroz" acha "Arroz"). */
 export function termRegex(term: string): RegExp {
-  const body = [...normalize(term)]
-    .map((ch) => (ACCENTS[ch] ? `[${ACCENTS[ch]}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-    .join("");
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${body}`, "iu");
+  return new RegExp(termBody(term), "iu");
 }
 
 /**
@@ -38,9 +39,11 @@ export function termRegex(term: string): RegExp {
  */
 export function rankFoods<T extends Pick<Food, "name" | "ownerId">>(foods: T[], query: string, userId: string): T[] {
   const q = normalize(query.trim());
+  // Casar no começo de uma palavra vale mais do que casar no meio dela.
+  const wordStart = new RegExp(`(^|[^\\p{L}\\p{N}])${termBody(q)}`, "u");
   const score = (f: T) => {
     const name = normalize(f.name);
-    return (f.ownerId === userId ? 0 : 1000) + (name.startsWith(q) ? 0 : 100) + Math.min(name.length, 99);
+    return (f.ownerId === userId ? 0 : 1000) + (name.startsWith(q) ? 0 : wordStart.test(name) ? 50 : 100) + Math.min(name.length, 49);
   };
   return [...foods].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name, "pt-BR"));
 }
