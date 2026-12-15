@@ -1236,7 +1236,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
   test("lançamento × alimento próprio: desatualiza, atualizar, aplicar valores, criar novo e onde foi usado", async () => {
     const { token } = await login("google-food-diverge", "fooddiverge@example.com");
     type FEntry = Entry & { type: string; refId: string; foodStatus?: string; snapshot: { name: string; per100g: { kcal: number } } };
-    const base = { name: "Iogurte e2e", per100g: { kcal: 60, carbsTotal: 5, fat: 2, protein: 5 }, servings: [{ name: "Pote", grams: 170 }], defaultServing: "Pote" };
+    const base = { name: "Iogurte e2e", per100g: { kcal: 60, carbsTotal: 5, fiber: null, fat: 2, protein: 5 }, servings: [{ name: "Pote", grams: 170 }], defaultServing: "Pote" };
     let r = await routes.foods.POST(json(base, token));
     const food = ((await r.json()) as { food: FoodDoc }).food;
     const launch = async (date: string) => {
@@ -1256,7 +1256,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(cur.foodStatus, undefined);
 
     // Valores mudam: os dois lançamentos ficam desatualizados, sem mudar sozinhos.
-    r = await routes.food.PATCH(json({ per100g: { kcal: 90, carbsTotal: 6, fat: 4, protein: 6 } }, token, "PATCH"), idParams(food._id));
+    r = await routes.food.PATCH(json({ per100g: { kcal: 90, carbsTotal: 6, fiber: null, fat: 4, protein: 6 } }, token, "PATCH"), idParams(food._id));
     assert.equal(r.status, 200, await r.clone().text());
     cur = await entryOf(e1._id, "2026-12-21");
     assert.equal(cur.foodStatus, "outdated");
@@ -1280,7 +1280,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(((await (await routes.foods.GET(get(token, "http://test/api/foods"))).json()) as { foods: unknown[] }).foods.length, 1);
 
     // Criar o alimento novo (com linkEntryId): o lançamento 2 passa a apontar para ele.
-    r = await routes.foods.POST(json({ ...base, name: draft.draft.name, per100g: { kcal: 60, carbsTotal: 5, fat: 2, protein: 5 }, linkEntryId: e2._id }, token));
+    r = await routes.foods.POST(json({ ...base, name: draft.draft.name, per100g: { kcal: 60, carbsTotal: 5, fiber: null, fat: 2, protein: 5 }, linkEntryId: e2._id }, token));
     assert.equal(r.status, 201, await r.clone().text());
     const created = (await r.json()) as { food: FoodDoc; entry: FEntry };
     assert.equal(created.entry.refId, created.food._id);
@@ -1301,7 +1301,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     r = await routes.refreshFood.POST(json({}, token), idParams(e2._id));
     assert.equal(r.status, 200);
     // Lançamento com valores diferentes: edita o alimento de novo e aplica o lançamento 1 (90 kcal) de volta.
-    r = await routes.food.PATCH(json({ per100g: { kcal: 120, carbsTotal: 7, fat: 5, protein: 7 } }, token, "PATCH"), idParams(food._id));
+    r = await routes.food.PATCH(json({ per100g: { kcal: 120, carbsTotal: 7, fiber: null, fat: 5, protein: 7 } }, token, "PATCH"), idParams(food._id));
     assert.equal(r.status, 200);
     r = await routes.foodApply.POST(json({ entryId: e1._id }, token), idParams(food._id));
     assert.equal(r.status, 200, await r.clone().text());
@@ -1311,7 +1311,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.foodApply.POST(json({ entryId: e1._id }, token), idParams(created.food._id))).status, 400);
 
     // Onde foi usado (alimento direto) sinaliza desatualizados; atualizar vários de uma vez.
-    r = await routes.food.PATCH(json({ per100g: { kcal: 100, carbsTotal: 7, fat: 5, protein: 7 } }, token, "PATCH"), idParams(food._id));
+    r = await routes.food.PATCH(json({ per100g: { kcal: 100, carbsTotal: 7, fiber: null, fat: 5, protein: 7 } }, token, "PATCH"), idParams(food._id));
     assert.equal(r.status, 200);
     const usage = async (qs: string) =>
       (await (await routes.usage.GET(get(token, `http://test/api/usage?${qs}`))).json()) as { rows: { _id: string; status?: string }[] };

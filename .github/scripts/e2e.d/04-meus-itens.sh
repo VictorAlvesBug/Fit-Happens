@@ -201,9 +201,9 @@ tap "Diário"
 wait_for "Hoje ▾"
 
 echo "-- 4.8b Alimento meu lançado fica desatualizado: atualizar o lançamento"
-fid="$(api_post /api/foods '{"name":"Iogurte e2e","per100g":{"kcal":60,"carbsTotal":5,"fat":2,"protein":5},"servings":[]}' | jq_py "d['food']['_id']")" || fail "Não consegui criar o alimento pela API."
+fid="$(api_post /api/foods '{"name":"Iogurte e2e","per100g":{"kcal":60,"carbsTotal":5,"fiber":null,"fat":2,"protein":5},"servings":[]}' | jq_py "d['food']['_id']")" || fail "Não consegui criar o alimento pela API."
 feid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"food\",\"refId\":\"$fid\",\"grams\":100}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar o alimento pela API."
-api_patch "/api/foods/$fid" '{"per100g":{"kcal":90,"carbsTotal":6,"fat":4,"protein":6}}' >/dev/null || fail "Não consegui alterar o alimento."
+api_patch "/api/foods/$fid" '{"per100g":{"kcal":90,"carbsTotal":6,"fiber":null,"fat":4,"protein":6}}' >/dev/null || fail "Não consegui alterar o alimento."
 fstatus() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%g' % (e['snapshot']['name'], e.get('foodStatus'), e['snapshot']['per100g']['kcal']) for e in d['entries'] if e['_id'] == '$feid')"; }
 [ "$(fstatus)" = "Iogurte e2e:outdated:60" ] || fail "Banco: esperado lançamento do alimento desatualizado, veio '$(fstatus)'."
 tap "Meus itens"
