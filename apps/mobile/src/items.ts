@@ -96,10 +96,23 @@ let pickHandler: PickHandler | null = null;
 export const onIngredientPicked = (handler: PickHandler) => {
   pickHandler = handler;
 };
+/** Entrega o ingrediente a quem abriu a busca. O destino fica registrado: dá para escolher vários seguidos. */
 export const deliverPickedIngredient = (ingredient: ResolvedIngredient) => {
   pickHandler?.(ingredient);
+};
+/** A busca de ingredientes fechou: ninguém mais recebe. */
+export const clearIngredientPicker = () => {
   pickHandler = null;
 };
+
+// ----- Lançamento feito a partir da busca (a Quantidade avisa a busca, que continua aberta) -----
+
+type AddedHandler = () => void;
+let addedHandler: AddedHandler | null = null;
+export const onFoodAdded = (handler: AddedHandler | null) => {
+  addedHandler = handler;
+};
+export const deliverFoodAdded = () => addedHandler?.();
 
 /** Câmera aberta para escolher um ingrediente: devolve o alimento lido em vez de lançar. */
 type ScanHandler = (food: Food) => void;

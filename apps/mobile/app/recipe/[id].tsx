@@ -25,7 +25,7 @@ import { cachedFood } from "@/foodCache";
 import { createdDate, dayName, fmt, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_TABLE, onIngredientPicked } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Sheet, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
 
 /**
  * Receita: ingredientes (alimentos ou outras receitas), rendimento, peso da
@@ -181,6 +181,25 @@ export default function RecipeScreen() {
 
   const editingIng = editing != null ? ingredients[editing] : null;
 
+  /** Tira o ingrediente da lista, com "Desfazer" para pôr de volta no mesmo lugar. */
+  const removeIngredient = (index: number) => {
+    const removed = ingredients[index];
+    if (!removed) return;
+    setIngredients((list) => list.filter((_, j) => j !== index));
+    toast({
+      message: `${removed.name} removido`,
+      action: {
+        label: "Desfazer",
+        onPress: () =>
+          setIngredients((list) => {
+            const next = [...list];
+            next.splice(Math.min(index, next.length), 0, removed);
+            return next;
+          }),
+      },
+    });
+  };
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       {header}
@@ -227,6 +246,17 @@ export default function RecipeScreen() {
                   <Text style={s.small}>{macroLine(n)}</Text>
                 </View>
                 <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
+                {!readOnly && (
+                  <Pressable
+                    onPress={() => removeIngredient(i)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remover ${ing.name}`}
+                    style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
+                  >
+                    <Icon name="trash" size={18} color={c.textSubtle} />
+                  </Pressable>
+                )}
               </Pressable>
             );
           })}

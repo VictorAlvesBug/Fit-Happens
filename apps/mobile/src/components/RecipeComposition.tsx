@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
+import { useRef } from "react";
 import { router } from "expo-router";
 import { scaleNutrients, sumNutrients, type DiaryEntry, type Nutrients } from "@fit-happens/shared";
 import { fmt, parseQuantity } from "@/format";
@@ -47,14 +48,17 @@ export const plateGrams = (item: PlateItem) => parseQuantity(item.text);
  */
 export function RecipeComposition({ state, onChange }: { state: CompositionState; onChange: (s: CompositionState) => void }) {
   const c = usePalette();
+  // O seletor de ingredientes pode incluir vários seguidos: cada um parte do estado mais recente.
+  const latest = useRef(state);
+  latest.current = state;
   const set = (patch: Partial<CompositionState>) => onChange({ ...state, ...patch, dirty: patch.dirty ?? true });
   const total = sumNutrients(state.items.map((i) => scaleNutrients(i.per100g, plateGrams(i) ?? 0)));
   const addExtra = () => {
     onIngredientPicked((ing) =>
       onChange({
-        ...state,
+        ...latest.current,
         dirty: true,
-        items: [...state.items, { type: ing.type, refId: ing.refId, name: ing.name, per100g: ing.per100g, text: String(Math.round(ing.grams)) }],
+        items: [...latest.current.items, { type: ing.type, refId: ing.refId, name: ing.name, per100g: ing.per100g, text: String(Math.round(ing.grams)) }],
       }),
     );
     router.push({ pathname: "/pick-ingredient", params: { title: "Ingrediente extra" } });

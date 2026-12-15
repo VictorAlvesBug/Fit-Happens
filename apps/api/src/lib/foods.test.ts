@@ -3,13 +3,14 @@ import { describe, test } from "node:test";
 import { normalize, rankFoods, termRegex } from "./foods.ts";
 
 describe("busca de alimentos", () => {
-  test("ignora acentos e maiúsculas, casando no começo de palavra", () => {
+  test("ignora acentos e maiúsculas, casando em qualquer parte do nome", () => {
     assert.ok(termRegex("acucar").test("Açúcar, refinado"));
     assert.ok(termRegex("ARRO").test("Arroz, tipo 1, cozido"));
     assert.ok(termRegex("pao").test("Pão, trigo, francês"));
     assert.ok(termRegex("frances").test("Pão, trigo, francês"));
     assert.ok(termRegex("coz").test("Arroz, tipo 1, cozido"));
-    assert.ok(!termRegex("rroz").test("Arroz, tipo 1, cozido"), "não casa no meio da palavra");
+    assert.ok(termRegex("rroz").test("Arroz, tipo 1, cozido"), "casa no meio da palavra");
+    assert.ok(!termRegex("xyz").test("Arroz, tipo 1, cozido"));
   });
 
   test("escapa caracteres especiais", () => {

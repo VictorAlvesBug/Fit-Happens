@@ -1,21 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { useDiary } from "@/diary";
+import { errorMessage } from "@/diaryActions";
+import { onFoodAdded } from "@/items";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods } from "@/foodCache";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
-import { createdDate, dayEndISO, dayStartISO, fmt, foodOwner, macroLine, quantityLabel } from "@/format";
+import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon } from "@/ui";
+import { Icon, useToast } from "@/ui";
 
-type Tab = "recent" | "mine" | "recipes";
+type Tab = "all" | "mine" | "recipes";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "recent", label: "Recentes" },
+  { id: "all", label: "Tudo" },
   { id: "mine", label: "Meus Alimentos" },
   { id: "recipes", label: "Minhas Receitas" },
 ];
@@ -24,6 +27,14 @@ interface SearchResponse {
   foods: Food[];
   total?: number;
   lastUsed?: Record<string, QuantityValue>;
+}
+
+/** Uma linha da lista: alimento ou receita (a receita aparece no formato de alimento). */
+interface Row {
+  food: Food;
+  kind: "food" | "recipe";
+  /** Última quantidade lançada (só alimentos recentes). */
+  last?: QuantityValue;
 }
 
 /** Receita no formato de alimento (porção = 1 porção da receita), para a lista e a Quantidade. */
@@ -56,9 +67,13 @@ export default function AddFoodScreen() {
   const params = useLocalSearchParams<{ date: string; meal: string }>();
   const [date, setDate] = useState(params.date);
   const [meal, setMeal] = useState(params.meal);
-  const [tab, setTab] = useState<Tab>("recent");
+  const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<SearchResponse | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [reload, setReload] = useState(0);
+  const { add } = useDiary();
+  const toast = useToast();
+  const [adding, setAdding] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fewer, setFewer] = useState<{ term: string; total: number }[]>([]);
@@ -69,6 +84,15 @@ export default function AddFoodScreen() {
   const nFilters = filterCount(filters);
   const fq = filterQuery(filters, dayStartISO, dayEndISO);
 
+  // A Quantidade avisa quando lança: a busca continua aqui, com o texto limpo, para lançar o próximo.
+  useEffect(() => {
+    onFoodAdded(() => {
+      setQuery("");
+      setReload((n) => n + 1);
+    });
+    return () => onFoodAdded(null);
+  }, []);
+
   useEffect(() => {
     const id = ++requestId.current;
     setFewer([]);
@@ -76,23 +100,54 @@ export default function AddFoodScreen() {
     const timer = setTimeout(
       async () => {
         try {
-          let res: SearchResponse;
+          const enc = encodeURIComponent(q);
+          const foodFilters = fq ? `&${fq}` : "";
+          const recipeFilters = filterQuery({ from: filters.from, to: filters.to }, dayStartISO, dayEndISO);
+          const wantRecipes = tab !== "mine" && !filters.source; // receitas não têm origem
+          const recipesReq = wantRecipes
+            ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${enc}${recipeFilters ? `&${recipeFilters}` : ""}`).then((r) => r.recipes)
+            : Promise.resolve([] as ResolvedRecipe[]);
+          const asRecipe = (r: ResolvedRecipe): Row => ({ food: recipeAsFood(r), kind: "recipe" });
+          let next: Row[];
           if (tab === "recipes") {
-            const { recipes } = await call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${encodeURIComponent(q)}${fq ? `&${fq}` : ""}`);
-            res = { foods: recipes.map(recipeAsFood) };
+            next = (await recipesReq).map(asRecipe);
+          } else if (tab === "mine") {
+            const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`);
+            rememberFoods(res.foods);
+            next = res.foods.map((food) => ({ food, kind: "food" as const }));
           } else {
-            const path =
-              (tab === "mine" ? `/api/foods/search?mine=1&q=${encodeURIComponent(q)}` : `/api/foods/search?q=${encodeURIComponent(q)}`) +
-              (fq ? `&${fq}` : "");
-            res = await call<SearchResponse>(path);
+            // Tudo: recentes, depois meus alimentos e receitas, depois os nativos.
+            const bare = !q && !fq;
+            const [recent, found, native, recipes] = await Promise.all([
+              call<SearchResponse>("/api/foods/search"),
+              call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`),
+              bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] }),
+              recipesReq,
+            ]);
+            rememberFoods([...recent.foods, ...found.foods, ...native.foods]);
+            const recentIds = new Set(recent.foods.map((f) => f._id));
+            const pool = new Map<string, Food>();
+            for (const f of [...found.foods, ...native.foods]) pool.set(f._id, f);
+            const recentRows: Row[] = [];
+            for (const f of recent.foods) {
+              // Com busca, só os recentes que casam com ela.
+              const food = bare ? f : pool.get(f._id);
+              if (food) recentRows.push({ food, kind: "food", ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
+            }
+            const rest = [...pool.values()].filter((f) => !recentIds.has(f._id));
+            next = [
+              ...recentRows,
+              ...rest.filter((f) => f.ownerId === user?._id).map((food) => ({ food, kind: "food" as const })),
+              ...recipes.map(asRecipe),
+              ...rest.filter((f) => f.ownerId !== user?._id).map((food) => ({ food, kind: "food" as const })),
+            ];
           }
           if (id !== requestId.current) return;
-          rememberFoods(res.foods);
-          setResult(res);
+          setRows(next);
           setError(null);
           // Nada encontrado com várias palavras: quantos acharia cada uma sozinha.
           const terms = termsOf(q);
-          if (tab === "recent" && res.foods.length === 0 && terms.length > 1 && !fq) {
+          if (tab === "all" && next.length === 0 && terms.length > 1 && !fq) {
             const counts = await Promise.all(
               terms.map((term) =>
                 call<SearchResponse>(`/api/foods/search?q=${encodeURIComponent(term)}&limit=1`)
@@ -111,7 +166,7 @@ export default function AddFoodScreen() {
       q ? 300 : 0,
     );
     return () => clearTimeout(timer);
-  }, [q, tab, call, fq]);
+  }, [q, tab, call, fq, reload, filters.from, filters.to, filters.source, user?._id]);
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
@@ -119,15 +174,15 @@ export default function AddFoodScreen() {
   const goNewFood = () => router.push({ pathname: "/food/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
   const goNewRecipe = () => router.push({ pathname: "/recipe/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
 
-  const openFood = (food: Food, portion: QuantityValue, fromHistory: boolean) =>
+  const openRow = (row: Row, portion: QuantityValue) =>
     router.push({
       pathname: "/quantity",
       params: {
-        foodId: food._id,
+        foodId: row.food._id,
         date,
         meal,
-        ...(tab === "recipes" ? { type: "recipe" } : {}),
-        ...(fromHistory
+        ...(row.kind === "recipe" ? { type: "recipe" } : {}),
+        ...(row.last
           ? {
               grams: String(portion.grams),
               ...(portion.serving ? { servingName: portion.serving.name, servingQty: String(portion.serving.quantity) } : {}),
@@ -136,47 +191,83 @@ export default function AddFoodScreen() {
       },
     });
 
-  const foods = result?.foods ?? [];
-  const noResults = tab === "recent" && !!q && !fq && !loading && !error && foods.length === 0;
+  /** "+": lança já com a última quantidade usada (ou a porção padrão) e continua na busca. */
+  const quickAdd = useCallback(
+    async (row: Row, portion: QuantityValue) => {
+      if (adding) return;
+      setAdding(row.food._id);
+      try {
+        await add({ date, mealSlotId: meal, refId: row.food._id, type: row.kind, ...portion });
+        const slot = user?.settings.mealSlots.find((m) => m.id === meal);
+        toast({ message: `${row.food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
+        setQuery("");
+        setReload((n) => n + 1);
+      } catch (e) {
+        toast({ message: errorMessage(e) });
+      } finally {
+        setAdding(null);
+      }
+    },
+    [adding, add, date, meal, user, toast],
+  );
 
-  const renderFood = ({ item }: { item: Food }) => {
-    const last = !q && tab === "recent" ? result?.lastUsed?.[item._id] : undefined;
-    const portion = last ?? defaultQuantity(item.servings);
+  const foods = rows;
+  const noResults = tab === "all" && !!q && !fq && !loading && !error && foods.length === 0;
+
+  const renderFood = ({ item: row }: { item: Row }) => {
+    const item = row.food;
+    const portion = row.last ?? defaultQuantity(item.servings);
     const n = scaleNutrients(item.per100g, portion.grams);
     const owner = foodOwner(item, user);
     return (
-      <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} onPress={() => openFood(item, portion, !!last)}>
-        <View style={s.rowTop}>
-          <Text style={s.name} numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
-        </View>
-        <View style={s.rowTop}>
-          <View style={s.portionLine}>
-            <Text style={s.meta} numberOfLines={1}>
-              {quantityLabel(portion)}
-              {item.brand ? ` · ${item.brand}` : ""} ·
+      <View style={s.rowWrap}>
+        <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => openRow(row, portion)}>
+          <View style={s.rowTop}>
+            <Text style={s.name} numberOfLines={1}>
+              {item.name}
             </Text>
-            {owner.label === "Nativo" ? (
-              <View style={s.native}>
-                <Text style={s.nativeText}>Nativo</Text>
-              </View>
-            ) : (
-              <Text style={[s.meta, owner.mine && s.mine]} numberOfLines={1}>
-                {owner.label}
-              </Text>
-            )}
+            <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
           </View>
-          <Text style={s.kcalUnit}>kcal</Text>
-        </View>
-        <Text style={s.macros}>{macroLine(n)}</Text>
-        {(item.ownerId != null || item.source === "off") && (
-          <Text style={s.created} accessibilityLabel={`Criado em ${createdDate(item.createdAt)}`}>
-            Criado em {createdDate(item.createdAt)}
-          </Text>
-        )}
-      </Pressable>
+          <View style={s.rowTop}>
+            <View style={s.portionLine}>
+              <Text style={s.meta} numberOfLines={1}>
+                {quantityLabel(portion)}
+                {item.brand ? ` · ${item.brand}` : ""} ·
+              </Text>
+              {row.kind === "recipe" ? (
+                <Text style={[s.meta, s.mine]} numberOfLines={1}>
+                  Receita
+                </Text>
+              ) : owner.label === "Nativo" ? (
+                <View style={s.native}>
+                  <Text style={s.nativeText}>Nativo</Text>
+                </View>
+              ) : (
+                <Text style={[s.meta, owner.mine && s.mine]} numberOfLines={1}>
+                  {owner.label}
+                </Text>
+              )}
+            </View>
+            <Text style={s.kcalUnit}>kcal</Text>
+          </View>
+          <Text style={s.macros}>{macroLine(n)}</Text>
+          {(item.ownerId != null || item.source === "off") && (
+            <Text style={s.created} accessibilityLabel={`Criado em ${createdDate(item.createdAt)}`}>
+              Criado em {createdDate(item.createdAt)}
+            </Text>
+          )}
+        </Pressable>
+        <Pressable
+          onPress={() => void quickAdd(row, portion)}
+          disabled={adding != null}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={`Adicionar ${item.name}, ${quantityLabel(portion)}`}
+          style={({ pressed }) => [s.plus, (pressed || adding === item._id) && { opacity: 0.5 }]}
+        >
+          <Icon name="plus" size={22} color={c.primary} />
+        </Pressable>
+      </View>
     );
   };
 
@@ -188,7 +279,7 @@ export default function AddFoodScreen() {
     if (tab === "recipes") {
       return q ? `Nenhuma receita sua com "${q}".` : "Você ainda não tem receitas. Crie uma em Meus itens.";
     }
-    return "Busque pelo nome. Os alimentos que você lançar aparecem aqui.";
+    return "Busque pelo nome. Seus alimentos e receitas aparecem primeiro, depois os nativos.";
   };
 
   return (
@@ -279,7 +370,7 @@ export default function AddFoodScreen() {
         ) : (
           <FlatList
             data={foods}
-            keyExtractor={(f) => f._id}
+            keyExtractor={(r) => `${r.kind}:${r.food._id}`}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12 }}
             renderItem={renderFood}
@@ -291,10 +382,10 @@ export default function AddFoodScreen() {
               </>
             }
             ListFooterComponent={
-              tab === "recent" && !q && foods.length > 0 ? (
+              tab === "all" && !q && foods.length > 0 ? (
                 <Text style={[s.hint, { paddingVertical: 12 }]}>
-                  Tocar abre a quantidade já preenchida com a última usada: confirmar é um toque. Ao digitar, a busca junta suas coisas
-                  primeiro e depois a TACO e os produtos já escaneados.
+                  Os recentes vêm primeiro, depois os seus itens e os nativos. O + lança a última quantidade usada e continua na busca; tocar no
+                  item abre a quantidade.
                 </Text>
               ) : null
             }
@@ -430,7 +521,9 @@ const styles = (c: Palette) =>
     tabs: { flexDirection: "row", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.border },
     tab: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
     tabText: { fontSize: 13, color: c.textMuted },
-    row: { paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: c.surfaceAlt, gap: 2 },
+    rowWrap: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: c.surfaceAlt },
+    row: { paddingVertical: 11, gap: 2 },
+    plus: { width: 44, height: 44, marginLeft: 4, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
     name: { flex: 1, color: c.text, fontSize: 15 },
     kcal: { width: 64, textAlign: "right", color: c.text, fontSize: 15, fontWeight: "600" },

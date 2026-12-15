@@ -10,9 +10,9 @@ import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { dayEndISO, dayStartISO, fmt } from "@/format";
-import { deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, recipeIngredient, recipeServing } from "@/items";
+import { clearIngredientPicker, deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, recipeIngredient, recipeServing } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon } from "@/ui";
+import { Button, Chip, Icon, useToast } from "@/ui";
 
 type Item = { kind: "food"; food: Food } | { kind: "recipe"; recipe: ResolvedRecipe };
 
@@ -32,6 +32,7 @@ export default function PickIngredientScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const { call } = useAuth();
+  const toast = useToast();
   const { exclude, title } = useLocalSearchParams<{ exclude?: string; title?: string }>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -95,12 +96,20 @@ export default function PickIngredientScreen() {
     router.push({ pathname: "/scan", params: { pick: "1" } });
   };
 
+  // Ao sair da busca, ninguém mais recebe os ingredientes.
+  useEffect(() => () => clearIngredientPicker(), []);
+
+  /** Inclui o ingrediente e continua na busca (com o texto limpo), para escolher o próximo. */
+  const include = (it: Item, v: QuantityValue) => {
+    deliverPickedIngredient(it.kind === "food" ? foodIngredient(it.food, v.grams, v.serving) : recipeIngredient(it.recipe, v.grams, v.serving));
+    toast({ message: `${it.kind === "food" ? it.food.name : it.recipe.name} ${title === "Ingrediente extra" ? "incluído no prato" : "incluído na receita"}` });
+    setQuery("");
+    setPicked(null);
+  };
+
   const confirm = () => {
     if (!picked || !value) return;
-    deliverPickedIngredient(
-      picked.kind === "food" ? foodIngredient(picked.food, value.grams, value.serving) : recipeIngredient(picked.recipe, value.grams, value.serving),
-    );
-    router.back();
+    include(picked, value);
   };
 
   const header = <Stack.Screen options={{ title: title ?? "Adicionar ingrediente" }} />;
@@ -177,7 +186,8 @@ export default function PickIngredientScreen() {
         keyExtractor={(it) => (it.kind === "food" ? `f:${it.food._id}` : `r:${it.recipe._id}`)}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
-          <Pressable style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]} onPress={() => choose(item)} accessibilityRole="button">
+          <View style={s.itemRow}>
+          <Pressable style={({ pressed }) => [s.item, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => choose(item)} accessibilityRole="button">
             <Text style={s.name}>{item.kind === "food" ? item.food.name : item.recipe.name}</Text>
             <Text style={s.meta}>
               {item.kind === "recipe"
@@ -185,6 +195,16 @@ export default function PickIngredientScreen() {
                 : `${item.food.brand ? `${item.food.brand} · ` : ""}${fmt(item.food.per100g.kcal, 0)} kcal · C ${fmt(item.food.per100g.carbsTotal)} · G ${fmt(item.food.per100g.fat)} · P ${fmt(item.food.per100g.protein)} por 100 g${item.food.ownerId ? " · meu" : ""}`}
             </Text>
           </Pressable>
+          <Pressable
+            onPress={() => include(item, defaultQuantity(servingsOf(item)))}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel={`Incluir ${item.kind === "food" ? item.food.name : item.recipe.name}`}
+            style={({ pressed }) => [s.plus, pressed && { opacity: 0.5 }]}
+          >
+            <Icon name="plus" size={22} color={c.primary} />
+          </Pressable>
+          </View>
         )}
       />
     </View>
@@ -196,7 +216,9 @@ const styles = (c: Palette) =>
     container: { flex: 1, padding: 16, gap: 8 },
     input: { backgroundColor: c.surface, color: c.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, borderWidth: 1, borderColor: c.border },
     scan: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
-    item: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    itemRow: { flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    item: { paddingVertical: 12 },
+    plus: { width: 44, height: 44, marginLeft: 4, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     name: { color: c.text, fontSize: 15, fontWeight: "500" },
     title: { color: c.text, fontSize: 18, fontWeight: "700" },
     meta: { color: c.textMuted, fontSize: 12, marginTop: 2 },
