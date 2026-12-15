@@ -187,16 +187,18 @@ export function Chip({ label, selected, onPress, compact }: { label: string; sel
       accessibilityState={{ selected: !!selected }}
       hitSlop={compact ? 6 : undefined}
       style={{
-        minHeight: compact ? 30 : 36,
+        // Altura fixa e borda sempre de 2 px (só a cor muda): a etiqueta selecionada não
+        // cresce nem fica cortada por baixo dentro de listas e rolagens.
+        height: compact ? 32 : 38,
         paddingHorizontal: compact ? 8 : 12,
-        borderRadius: 18,
+        borderRadius: 19,
         justifyContent: "center",
         backgroundColor: c.surface,
-        borderWidth: selected ? 2 : 1,
+        borderWidth: 2,
         borderColor: selected ? c.primary : c.border,
       }}
     >
-      <Text style={{ fontSize: compact ? 12 : 13, color: selected ? c.primary : c.textMuted, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontSize: compact ? 12 : 13, lineHeight: compact ? 16 : 18, includeFontPadding: false, color: selected ? c.primary : c.textMuted, fontWeight: selected ? "600" : "400" }}>{label}</Text>
     </Pressable>
   );
 }

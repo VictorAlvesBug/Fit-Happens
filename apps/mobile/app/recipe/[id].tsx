@@ -80,6 +80,17 @@ export default function RecipeScreen() {
   const quality = recipeQuality(ingredients, totals.per100g);
   const portion = scaleNutrients(totals.per100g, totals.servingGrams);
 
+  // Mudanças ainda não salvas: o botão de lançar só existe na receita salva, para o lançamento
+  // nunca sair com uma versão diferente da que está na tela.
+  const dirty =
+    !!original &&
+    (name.trim() !== original.name ||
+      description.trim() !== (original.description ?? "") ||
+      servings !== original.servings ||
+      (cooked ?? null) !== (original.cookedWeightG ?? null) ||
+      JSON.stringify(ingredients.map((i) => [i.type, i.refId, i.grams])) !==
+        JSON.stringify(original.ingredients.filter((i) => !i.missing).map((i) => [i.type, i.refId, i.grams])));
+
   const addIngredient = () => {
     onIngredientPicked((ing) => setIngredients((list) => [...list, ing]));
     router.push({ pathname: "/pick-ingredient", params: isNew ? {} : { exclude: id } });
@@ -258,7 +269,8 @@ export default function RecipeScreen() {
           <Text style={[s.small, { color: c.textSubtle }]}>Soma dos ingredientes que informam cada nutriente; "—" quando nenhum informa.</Text>
         </FormCard>
 
-        {!isNew && original && !readOnly && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
+        {!isNew && original && !readOnly && !dirty && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
+        {!isNew && original && !readOnly && dirty && <Text style={[s.small, { color: c.textSubtle }]}>Salve as mudanças para lançar esta receita no Diário.</Text>}
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
 

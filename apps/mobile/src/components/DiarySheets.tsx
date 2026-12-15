@@ -34,6 +34,9 @@ export function CalendarPicker({ value, onChange }: { value: string; onChange: (
     ...Array<null>(first).fill(null),
     ...Array.from({ length: daysInMonth }, (_, i) => `${month}-${pad(i + 1)}`),
   ];
+  // Sempre 6 semanas (42 células): a altura não muda entre meses de 5 e 6 semanas e os
+  // botões de mês não sobem nem descem.
+  while (cells.length < 42) cells.push(null);
   const shift = (delta: number) => {
     const d = new Date(y, m - 1 + delta, 1);
     setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);

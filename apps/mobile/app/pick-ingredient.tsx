@@ -151,7 +151,7 @@ export default function PickIngredientScreen() {
           <Icon name="barcode" size={22} color={c.text} />
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, paddingVertical: 6, alignItems: "center" }} keyboardShouldPersistTaps="handled">
         {FILTERS.map((f) => (
           <Chip key={f.id} compact label={f.label} selected={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}

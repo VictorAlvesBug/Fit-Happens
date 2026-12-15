@@ -15,8 +15,10 @@ const TYPED_WINDOW_MS = 400;
  * Campo de texto do app. Corrige o primeiro caractere digitado em cada campo:
  * no Android o campo ficava com esse caractere selecionado, e o seguinte o
  * substituía. Aqui:
- * - o cursor vai para o fim do texto a cada caractere digitado;
- * - se, logo depois de digitar, o sistema selecionar o texto inteiro, a seleção é desfeita;
+ * - o campo nunca controla a seleção enquanto você digita (em campos de várias linhas, forçar o
+ *   cursor para o fim selecionava o texto todo ao digitar ou apertar Enter);
+ * - se, logo depois de digitar, o sistema selecionar o texto inteiro, a seleção é desfeita
+ *   uma única vez, com o cursor no fim, e o controle é devolvido ao sistema;
  * - `selectTextOnFocus` (selecionar tudo ao tocar, para digitar por cima) só vale em campo que já
  *   tem texto; em campo vazio é desligado, porque era ele que deixava o primeiro caractere selecionado.
  */
@@ -33,7 +35,7 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
     (t: string) => {
       lastTyped.current = Date.now();
       text.current = t;
-      setSelection({ start: t.length, end: t.length }); // cursor no fim, nada selecionado
+      setSelection(undefined);
       onChangeText?.(t);
     },
     [onChangeText],
@@ -46,8 +48,7 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
       const typedNow = Date.now() - lastTyped.current < TYPED_WINDOW_MS;
       if (typedNow && len > 0 && sel.start === 0 && sel.end === len && sel.start !== sel.end) {
         setSelection({ start: len, end: len }); // seleção indevida logo após digitar: desfaz
-      } else {
-        setSelection(sel);
+        setTimeout(() => setSelection(undefined), 60); // e devolve o controle ao sistema
       }
       onSelectionChange?.(e);
     },
@@ -61,6 +62,9 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
       value={value}
       defaultValue={defaultValue}
       selection={selection}
+      // Campo de várias linhas cresce com o texto; sem rolagem própria, o arrastar sobre ele
+      // rola a tela (ou troca de dia) como fora do campo.
+      scrollEnabled={rest.scrollEnabled ?? (rest.multiline ? false : undefined)}
       selectTextOnFocus={!!selectTextOnFocus && (value ?? defaultValue ?? "").length > 0}
       onChangeText={handleChange}
       onSelectionChange={handleSelection}
