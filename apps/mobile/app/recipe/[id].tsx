@@ -246,6 +246,15 @@ export default function RecipeScreen() {
                   <Text style={s.small}>{macroLine(n)}</Text>
                 </View>
                 <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
+                <Pressable
+                  onPress={() => router.push({ pathname: ing.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: ing.refId, view: "1" } } as never)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Detalhes de ${ing.name}`}
+                  style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
+                >
+                  <Icon name="details" size={19} color={c.textSubtle} />
+                </Pressable>
                 {!readOnly && (
                   <Pressable
                     onPress={() => removeIngredient(i)}

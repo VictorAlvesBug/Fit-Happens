@@ -22,7 +22,8 @@ export type IconName =
   | "barcode"
   | "filter"
   | "plus"
-  | "search";
+  | "search"
+  | "details";
 
 export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
@@ -75,6 +76,15 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
       {name === "chevronRight" && <Path d="M9 6l6 6-6 6" {...p} />}
       {name === "chevronLeft" && <Path d="M15 6l-6 6 6 6" {...p} />}
       {name === "close" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
+      {name === "details" && (
+        <>
+          <Path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" {...p} />
+          <Path d="M13 3l4 4v2.5" {...p} />
+          <Path d="M8.5 9h3M8.5 13h2" {...p} />
+          <Circle cx={16} cy={16} r={3.2} {...p} />
+          <Path d="M18.4 18.4L21 21" {...p} />
+        </>
+      )}
       {name === "plus" && <Path d="M12 5v14M5 12h14" {...p} />}
       {name === "check" && <Path d="M5 12l5 5 9-10" {...p} />}
       {name === "filter" && (

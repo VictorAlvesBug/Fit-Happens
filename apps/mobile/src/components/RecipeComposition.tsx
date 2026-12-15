@@ -82,6 +82,15 @@ export function RecipeComposition({ state, onChange }: { state: CompositionState
           />
           <Text style={{ color: c.textMuted }}>g</Text>
           <Pressable
+            onPress={() => router.push({ pathname: item.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: item.refId, view: "1" } } as never)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Detalhes de ${item.name}`}
+            style={{ width: 36, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="details" size={19} color={c.textMuted} />
+          </Pressable>
+          <Pressable
             onPress={() => set({ items: state.items.filter((_, j) => j !== i) })}
             hitSlop={6}
             accessibilityRole="button"

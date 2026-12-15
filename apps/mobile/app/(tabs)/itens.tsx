@@ -178,6 +178,11 @@ export default function ItensScreen() {
             autoCorrect={false}
             style={{ flex: 1, color: c.text, fontSize: 15, minHeight: 44 }}
           />
+          {!!query && (
+            <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca" style={{ width: 32, height: 44, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="close" size={16} color={c.textMuted} />
+            </Pressable>
+          )}
         </View>
         <View style={s.tabs}>
           {(

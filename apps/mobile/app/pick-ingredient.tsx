@@ -137,17 +137,24 @@ export default function PickIngredientScreen() {
     <View style={s.container}>
       {header}
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-      <TextInput
-        style={[s.input, { flex: 1 }]}
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Buscar alimento ou receita"
-        placeholderTextColor={c.textMuted}
-        accessibilityLabel="Buscar ingrediente"
-        autoFocus
-        autoCorrect={false}
-        returnKeyType="search"
-      />
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <TextInput
+          style={[s.input, { paddingRight: 40 }]}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Buscar alimento ou receita"
+          placeholderTextColor={c.textMuted}
+          accessibilityLabel="Buscar ingrediente"
+          autoFocus
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {!!query && (
+          <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca" style={{ position: "absolute", right: 8, width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="close" size={16} color={c.textMuted} />
+          </Pressable>
+        )}
+      </View>
         <Pressable
           onPress={() => setFiltersOpen(true)}
           style={s.scan}
