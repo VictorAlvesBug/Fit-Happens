@@ -208,8 +208,8 @@ fstatus() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%g' % (e['snap
 [ "$(fstatus)" = "Iogurte e2e:outdated:60" ] || fail "Banco: esperado lançamento do alimento desatualizado, veio '$(fstatus)'."
 tap "Meus itens"
 tap "Diário"
-scroll_to "Iogurte e2e"
-tap "Iogurte e2e"
+scroll_to "Iogurte e2e · 100 g"
+tap "Iogurte e2e · 100 g"
 wait_for "Este lançamento difere do alimento salvo"
 shot alimento-desatualizado
 tap "Atualizar lançamento com o alimento"
