@@ -49,7 +49,7 @@ wait_for 'Nada encontrado para "arroz xyzw"' 30
 hide_keyboard
 scroll_to "Fotografar a tabela nutricional"
 
-echo "-- adição rápida (kcal calculada, com álcool)"
+echo "-- adição rápida (kcal calculada pelos macros)"
 tap "Só os macros, sem cadastrar nada"
 wait_for "Calorias"
 type_into "Descrição" "Bolo%sda%sfesta"
@@ -57,35 +57,32 @@ type_into "Carboidratos em gramas" "10"
 type_into "Gorduras em gramas" "5"
 type_into "Proteínas em gramas" "20"
 hide_keyboard
-tap "+ Álcool (g)"
-type_into "Álcool em gramas" "2"
-hide_keyboard
-wait_for "179 kcal"   # 4×10 + 9×5 + 4×20 + 7×2
+wait_for "165 kcal"   # 4×10 + 9×5 + 4×20
 shot adicao-rapida
 scroll_to "Adicionar"
 tap "Adicionar"
-wait_for "Bolo da festa · C 10 g · G 5 g · P 20 g · Álcool 2 g"
+wait_for "Bolo da festa · C 10 g · G 5 g · P 20 g"
 q="$(quick_entries "$TODAY")"
-[ "$q" = "cafe:179:Bolo_da_festa" ] || fail "Banco: adição rápida esperada cafe:179:Bolo_da_festa, veio '$q'."
+[ "$q" = "cafe:165:Bolo_da_festa" ] || fail "Banco: adição rápida esperada cafe:165:Bolo_da_festa, veio '$q'."
 
 echo "-- edita os macros da adição rápida no painel do item"
-tap "Bolo da festa · C 10 g · G 5 g · P 20 g · Álcool 2 g"
+tap "Bolo da festa · C 10 g · G 5 g · P 20 g"
 wait_for "Proteínas em gramas"
 type_into "Proteínas em gramas" "25"
 hide_keyboard
-wait_for "199 kcal"
+wait_for "185 kcal"
 shot editar-rapida
 scroll_to "Salvar"
 tap "Salvar"
-wait_for "Bolo da festa · C 10 g · G 5 g · P 25 g · Álcool 2 g"
+wait_for "Bolo da festa · C 10 g · G 5 g · P 25 g"
 q="$(quick_entries "$TODAY")"
-[ "$q" = "cafe:199:Bolo_da_festa" ] || fail "Banco: esperado cafe:199:Bolo_da_festa, veio '$q'."
+[ "$q" = "cafe:185:Bolo_da_festa" ] || fail "Banco: esperado cafe:185:Bolo_da_festa, veio '$q'."
 
 echo "-- exclui a adição rápida"
-tap "Bolo da festa · C 10 g · G 5 g · P 25 g · Álcool 2 g"
+tap "Bolo da festa · C 10 g · G 5 g · P 25 g"
 tap "Mais ações"
 tap "Excluir"
-wait_gone "Bolo da festa · C 10 g · G 5 g · P 25 g · Álcool 2 g"
+wait_gone "Bolo da festa · C 10 g · G 5 g · P 25 g"
 q="$(quick_entries "$TODAY")"
 [ -z "$q" ] || fail "Banco: adição rápida deveria ter sido excluída, veio '$q'."
 

@@ -21,8 +21,9 @@ function parseGrams(text: string): number | null {
 const show = (n: number) => (n ? fmt(n, 1) : "");
 
 /**
- * Campos da adição rápida: descrição, Carboidratos, Gorduras, Proteínas e, se
- * quiser, Álcool. As calorias são sempre calculadas (4/9/4 e 7 do álcool).
+ * Campos da adição rápida: descrição, Carboidratos, Gorduras e Proteínas. As calorias
+ * são sempre calculadas (4/9/4). Lançamentos antigos com álcool guardam esse valor,
+ * que não aparece como campo.
  * Emite null enquanto algum campo é inválido ou todos estão zerados.
  */
 export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValue>; onChange: (value: QuickValue | null) => void }) {
@@ -33,26 +34,25 @@ export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValu
     carbs: show(initial?.carbs ?? 0),
     fat: show(initial?.fat ?? 0),
     protein: show(initial?.protein ?? 0),
-    alcohol: show(initial?.alcohol ?? 0),
   });
-  const [withAlcohol, setWithAlcohol] = useState(!!initial?.alcohol);
+  const alcohol = initial?.alcohol ?? 0;
 
   const parsed = {
     carbs: parseGrams(texts.carbs),
     fat: parseGrams(texts.fat),
     protein: parseGrams(texts.protein),
-    alcohol: withAlcohol ? parseGrams(texts.alcohol) : 0,
+    alcohol,
   };
   const valid = Object.values(parsed).every((v) => v != null);
   const macros = valid ? (parsed as QuickMacros) : null;
   const kcal = macros ? quickKcal(macros) : null;
 
-  const emit = (nextName: string, next: typeof texts, alcoholOn: boolean) => {
+  const emit = (nextName: string, next: typeof texts) => {
     const p = {
       carbs: parseGrams(next.carbs),
       fat: parseGrams(next.fat),
       protein: parseGrams(next.protein),
-      alcohol: alcoholOn ? parseGrams(next.alcohol) : 0,
+      alcohol,
     };
     if (Object.values(p).some((v) => v == null)) return onChange(null);
     const m = p as QuickMacros;
@@ -63,7 +63,7 @@ export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValu
   const setField = (key: keyof typeof texts, value: string) => {
     const next = { ...texts, [key]: value };
     setTexts(next);
-    emit(name, next, withAlcohol);
+    emit(name, next);
   };
 
   const field = (key: keyof typeof texts, label: string, a11y: string) => (
@@ -91,7 +91,7 @@ export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValu
           value={name}
           onChangeText={(t) => {
             setName(t);
-            emit(t, texts, withAlcohol);
+            emit(t, texts);
           }}
           placeholder="Ex.: Pedaço de bolo na festa"
           placeholderTextColor={c.textSubtle}
@@ -106,35 +106,6 @@ export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValu
         {field("protein", "Proteínas (g)", "Proteínas em gramas")}
       </View>
 
-      {withAlcohol ? (
-        <View style={[s.row, { alignItems: "flex-end" }]}>
-          {field("alcohol", "Álcool (g)", "Álcool em gramas")}
-          <Pressable
-            onPress={() => {
-              setWithAlcohol(false);
-              emit(name, texts, false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Remover álcool"
-            style={s.link}
-          >
-            <Text style={{ color: c.primary, fontWeight: "600" }}>Remover</Text>
-          </Pressable>
-          <View style={{ flex: 1 }} />
-        </View>
-      ) : (
-        <Pressable
-          onPress={() => {
-            setWithAlcohol(true);
-            emit(name, texts, true);
-          }}
-          accessibilityRole="button"
-          style={[s.link, { alignSelf: "flex-start" }]}
-        >
-          <Text style={{ color: c.primary, fontWeight: "600" }}>+ Álcool (g)</Text>
-        </Pressable>
-      )}
-
       <View style={{ gap: 4 }}>
         <Text style={s.label}>Calorias</Text>
         <View style={s.kcalBox}>
@@ -142,7 +113,7 @@ export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValu
           <Text style={s.kcalHint}>calculado pelos macros</Text>
         </View>
         <Text style={s.hint}>
-          4 kcal/g de carboidratos e proteínas · 9 kcal/g de gorduras{withAlcohol ? " · 7 kcal/g de álcool" : ""}.
+          4 kcal/g de carboidratos e proteínas · 9 kcal/g de gorduras{alcohol ? " · 7 kcal/g de álcool (lançamento antigo)" : ""}.
         </Text>
       </View>
     </View>
