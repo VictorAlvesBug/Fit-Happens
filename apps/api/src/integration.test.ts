@@ -1220,8 +1220,9 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(out.rows.length, 0);
 
     // Onde foi usado: do mais próximo para trás, depois para a frente; alimento aparece dentro da receita lançada.
-    out = await usage(`type=recipe&id=${recipe._id}&from=2026-12-22&dir=past&limit=1`);
-    assert.deepEqual(out.rows.map((x) => x.date), ["2026-12-22"]);
+    // (O lançamento do dia 21 foi religado à receita nova, então a original tem só os dias 22 e 23.)
+    out = await usage(`type=recipe&id=${recipe._id}&from=2026-12-23&dir=past&limit=1`);
+    assert.deepEqual(out.rows.map((x) => x.date), ["2026-12-23"]);
     assert.equal(out.more, true);
     out = await usage(`type=recipe&id=${recipe._id}&from=2026-12-22&dir=future`);
     assert.deepEqual(out.rows.map((x) => x.date), ["2026-12-23"]);
