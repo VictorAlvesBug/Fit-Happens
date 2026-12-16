@@ -107,6 +107,7 @@ type_into "Campo de quantidade" "50"
 hide_keyboard
 wait_for "64 kcal"
 tap "Adicionar"
+tap "Voltar"   # a busca continua aberta depois de lançar
 wait_for "Hoje ▾"
 got="$(api "/api/diary?date=$TOMORROW" | python3 -c "import json,sys; print(' '.join(e['mealSlotId']+':'+str(e['grams']) for e in json.load(sys.stdin)['entries']))")"
 [ "$got" = "jantar:50" ] || fail "Banco: amanhã esperado jantar:50, veio '$got'."

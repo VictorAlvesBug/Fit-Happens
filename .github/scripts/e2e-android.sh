@@ -178,6 +178,8 @@ wait_for "192 kcal"     # 128 kcal/100 g × 1,5
 shot quantidade
 hide_keyboard
 tap "Adicionar"
+# Depois de lançar, a busca continua aberta (para lançar vários itens seguidos): volta ao Diário.
+tap "Voltar"
 wait_for "Arroz, tipo 1, cozido · 150 g"
 wait_for "192 kcal"
 wait_for "192 / 2.000 kcal"

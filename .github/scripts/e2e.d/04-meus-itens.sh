@@ -166,6 +166,7 @@ wait_for "Adicionar"
 shot receita-na-busca
 hide_keyboard
 tap "Adicionar"
+tap "Voltar"   # a busca continua aberta depois de lançar
 wait_for "Hoje ▾"
 rid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entries'] if e['type'] == 'recipe' and e['snapshot']['name'] == 'Arroz com feijao e2e')")"
 [ -n "$rid" ] || fail "Banco: a receita lançada pela busca não apareceu hoje."
