@@ -111,6 +111,7 @@ export default function AddFoodScreen() {
           let next: Row[];
           if (tab === "recipes") {
             next = (await recipesReq).map(asRecipe);
+            rememberFoods(next.map((r) => r.food)); // a tela de quantidade busca o item no cache
           } else if (tab === "mine") {
             const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`);
             rememberFoods(res.foods);
@@ -124,7 +125,7 @@ export default function AddFoodScreen() {
               bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] }),
               recipesReq,
             ]);
-            rememberFoods([...recent.foods, ...found.foods, ...native.foods]);
+            rememberFoods([...recent.foods, ...found.foods, ...native.foods, ...recipes.map((r) => recipeAsFood(r))]);
             const recentIds = new Set(recent.foods.map((f) => f._id));
             const pool = new Map<string, Food>();
             for (const f of [...found.foods, ...native.foods]) pool.set(f._id, f);
