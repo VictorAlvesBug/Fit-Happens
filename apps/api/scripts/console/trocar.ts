@@ -33,9 +33,15 @@ export function score(f: FoodLike): number {
   return Object.values(f.per100g ?? {}).filter((v) => v != null).length * 10 + (f.servings?.length ?? 0) + (f.brand ? 1 : 0);
 }
 
+/** Mesma marca, tolerando complementos ("Piracanjuba (+ cálcio)" × "Piracanjuba"). */
+export function sameBrand(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
+}
+
 const best = (list: FoodLike[], brand: string): FoodLike | undefined => {
-  const sameBrand = brand ? list.filter((f) => norm(f.brand) === brand) : [];
-  const pool = sameBrand.length ? sameBrand : list;
+  const sameBrand_ = brand ? list.filter((f) => sameBrand(norm(f.brand), brand)) : [];
+  const pool = sameBrand_.length ? sameBrand_ : list;
   return [...pool].sort((a, b) => score(b) - score(a))[0];
 };
 
@@ -52,9 +58,9 @@ export function pickReplacement(old: FoodLike, valid: FoodLike[], groups: Group[
   const brand = norm(old.brand);
   const same = valid.filter((f) => norm(f.name) === key);
   if (same.length) {
-    const sameBrand = same.filter((f) => norm(f.brand) === brand);
+    const withBrand = same.filter((f) => sameBrand(norm(f.brand), brand));
     const to = best(same, brand);
-    if (to) return { to, why: sameBrand.length ? "mesmo nome e marca" : "mesmo nome" };
+    if (to) return { to, why: withBrand.length ? "mesmo nome e marca" : "mesmo nome" };
   }
   for (const g of groups) {
     if (!inGroup(old, g)) continue;
@@ -86,4 +92,19 @@ export function swapIngredients(
     return next;
   });
   return { ingredients: out, changed };
+}
+
+/** Alimentos que compartilham a primeira palavra do nome: ajuda a escolher à mão quando não há correspondente. */
+export function candidates(old: FoodLike, valid: FoodLike[], max = 3): FoodLike[] {
+  const first = norm(old.name).split(" ")[0];
+  if (!first) return [];
+  return valid.filter((f) => norm(f.name).split(" ")[0] === first).sort((a, b) => score(b) - score(a)).slice(0, max);
+}
+
+/** Procura "Nome" ou "Nome (Marca)" entre os alimentos (nome sem acento/caixa; marca opcional). */
+export function findByText(text: string, foods: FoodLike[]): FoodLike[] {
+  const m = text.trim().match(/^(.*?)(?:\s*\(([^()]*)\))?$/);
+  const name = norm(m?.[1] ?? text);
+  const brand = norm(m?.[2]);
+  return foods.filter((f) => norm(f.name) === name && (!brand || sameBrand(norm(f.brand), brand)));
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type FoodLike, type Group, isOld, norm, pickReplacement, swapIngredients } from "./trocar.ts";
+import { type FoodLike, type Group, candidates, findByText, isOld, norm, pickReplacement, swapIngredients } from "./trocar.ts";
 
 const f = (id: string, name: string, brand?: string, pts = 0): FoodLike => ({
   _id: id, name, brand, per100g: Object.fromEntries(Array.from({ length: pts }, (_, i) => [`n${i}`, 1])), servings: [],
@@ -43,4 +43,18 @@ test("swapIngredients troca só alimentos do mapa e descarta porção que não e
   assert.deepEqual(r.ingredients[1]!.serving, { name: "colher de sopa", quantity: 1 });
   assert.equal(r.ingredients[2]!.refId, "old1");
   assert.equal(r.ingredients[3]!.refId, "other");
+});
+
+test("marca com complemento ainda é a mesma marca", () => {
+  const valid = [f("it", "Leite Uht Desnatado Italac", "Leite Desnatado", 6), f("pi", "leite desnatado rico em calcio", "piracanjuba", 6)];
+  const groups: Group[] = [{ name: /^leite.*desnatado/i }];
+  const p = pickReplacement(f("o", "Leite Desnatado (old)", "Piracanjuba (+ cálcio)"), valid, groups);
+  assert.equal(p?.to._id, "pi");
+});
+
+test("candidates e findByText", () => {
+  const foods = [f("1", "Ovo Cozido", undefined, 4), f("2", "Ovo", "Granja", 6), f("3", "Whey", "Growth", 5)];
+  assert.deepEqual(candidates(f("x", "Ovo inteiro (old)", "Taco"), foods).map((x) => x._id), ["2", "1"]);
+  assert.deepEqual(findByText("ovo (granja)", foods).map((x) => x._id), ["2"]);
+  assert.deepEqual(findByText("Whey", foods).map((x) => x._id), ["3"]);
 });
