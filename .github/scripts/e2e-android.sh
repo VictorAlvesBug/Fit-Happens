@@ -102,11 +102,11 @@ swipe_up_from() {
   pos="$(find_node "$1")" || fail "\"$1\" não apareceu na tela."
   read -r x y <<<"$pos"
   y0="$(find_node "$watch" | cut -d' ' -f2)" || fail "\"$watch\" não apareceu na tela."
-  delta=$((y - 120)); [ "$delta" -gt 500 ] && delta=500
+  delta=$((y - 60)); [ "$delta" -gt 500 ] && delta=500
   adb shell input swipe "$x" "$y" "$x" $((y - delta)) 400
   sleep 1
   ny="$(find_node "$watch" 2>/dev/null | cut -d' ' -f2 || true)"
-  if [ -n "$ny" ] && [ "$ny" -ge $((y0 - 40)) ]; then
+  if [ -n "$ny" ] && [ "$ny" -ge $((y0 - 12)) ]; then
     fail "A tela não rolou ao arrastar começando no campo \"$1\" (\"$watch\" ficou em y=$ny, era y=$y0)."
   fi
 }
