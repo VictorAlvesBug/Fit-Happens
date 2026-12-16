@@ -102,7 +102,7 @@ porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^stevia","$options
 porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^azeite","$options":"i"}} {"servings":[{"name":"xícara","grams":208},{"name":"colher de sopa","grams":13},{"name":"colher de chá","grams":4.3},{"name":"colher de café","grams":2.2}]}
 
 # Vinagre
-porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^vinagre","$options":"i"}} {"servings":[{"name":"xícara","grams":240},{"name":"colher de sopa","grams":15},{"name":"colher de chá","grams":5},{"name":"colher de café","grams":2.5}]}
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^vinagre(\\s|,|$)","$options":"i"}} {"servings":[{"name":"xícara","grams":240},{"name":"colher de sopa","grams":15},{"name":"colher de chá","grams":5},{"name":"colher de café","grams":2.5}]}
 
 # Azeite (cadastro com nome e marca trocados)
 porcoes foods {"ownerId":{"$type":"string"},"name":"Taco","brand":{"$regex":"^azeite","$options":"i"}} {"servings":[{"name":"xícara","grams":208},{"name":"colher de sopa","grams":13},{"name":"colher de chá","grams":4.3},{"name":"colher de café","grams":2.2}]}
