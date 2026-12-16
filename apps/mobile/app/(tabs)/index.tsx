@@ -710,9 +710,9 @@ function MealCard({
       )}
       {items.map((e) => {
         const on = !!selection?.includes(e._id);
-        return (
-          <FlashView key={e._id} active={flashId === e._id}>
+        const row = (
           <Pressable
+            key={e._id}
             style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
             onPress={() => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }))}
             onLongPress={() => (selection ? onToggle(e._id) : onLongPress(e._id))}
@@ -732,7 +732,14 @@ function MealCard({
               </View>
             )}
           </Pressable>
+        );
+        // Só o item que pisca ganha a animação; os demais continuam leves (a seleção refaz todos os itens).
+        return flashId === e._id ? (
+          <FlashView key={e._id} active>
+            {row}
           </FlashView>
+        ) : (
+          row
         );
       })}
       {!selection && (
