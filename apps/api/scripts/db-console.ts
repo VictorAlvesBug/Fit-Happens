@@ -13,6 +13,7 @@ import { EJSON } from "bson";
 import type { Db } from "mongodb";
 import { closeDb, getDb } from "../src/lib/mongodb.ts";
 import { parseJson, splitArgs, tokenize, toFilter } from "./console/parse.ts";
+import { type FoodLike, type Group, type Ingredient, isOld, pickReplacement, swapIngredients } from "./console/trocar.ts";
 
 const AJUDA = `Comandos:
   colecoes                                  lista as coleções e quantos registros têm
@@ -25,6 +26,7 @@ const AJUDA = `Comandos:
                                             junta porções aos registros: mesmo nome é substituído, o resto fica
   duplicados <col> <filtro>                 entre os SEUS que casam, mantém o mais completo válido e põe " (old)"
                                             nos outros; se todos já são (old), reativa o mais completo
+  trocar-old [--grupos arquivo]             troca, nas suas receitas, alimentos "(old)" pelo válido equivalente
   alimento <json>                           cria um alimento seu: {"name","per100g":{kcal,carbsTotal,fiber,fat,protein,…},"servings":[…]}
   executar <arquivo>                        roda os comandos de um arquivo (um por linha; # comenta)
   ajuda | sair
@@ -55,6 +57,22 @@ async function resolveMe<T>(value: T, db: Db): Promise<T> {
     return out as T;
   }
   return value;
+}
+
+/** Lê os grupos de "mesmo alimento" (padrões de nome) das linhas `porcoes foods …` de um arquivo. */
+async function loadGroups(file: string): Promise<Group[]> {
+  const toRe = (v: unknown): RegExp | undefined =>
+    v && typeof v === "object" && "pattern" in v ? new RegExp(String((v as { pattern: string }).pattern), String((v as { options?: string }).options ?? "")) : undefined;
+  const groups: Group[] = [];
+  for (const line of (await readFile(file, "utf8")).split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t.startsWith("porcoes foods ")) continue;
+    const f = toFilter(tokenize(t)[2]) as { name?: unknown; brand?: unknown };
+    const name = toRe(f.name);
+    if (name) groups.push({ name, ...(toRe(f.brand) ? { brand: toRe(f.brand)! } : {}) });
+    else if (typeof f.name === "string") groups.push({ name: /^/, exactName: f.name, ...(toRe(f.brand) ? { brand: toRe(f.brand)! } : {}) });
+  }
+  return groups;
 }
 
 let ask: (q: string) => Promise<string> = async () => "n";
@@ -204,6 +222,43 @@ async function run(line: string): Promise<boolean> {
       if (!(await confirm(`Marcar ${extra.length} como (old)?`, flags))) return console.log("Cancelado."), true;
       for (const d of extra) await col().updateOne({ _id: d._id } as never, { $set: { name: `${String(d.name).trim()} (old)`, updatedAt: now } });
       console.log(`${extra.length} marcado(s).`);
+      return true;
+    }
+    case "trocar-old": {
+      const owner = await ownerId(db);
+      const foods = (await db.collection("foods").find({ ownerId: owner }).toArray()) as unknown as FoodLike[];
+      const recipes = await db.collection("recipes").find({ ownerId: owner }).toArray();
+      const used = new Set(recipes.flatMap((r) => ((r.ingredients ?? []) as Ingredient[]).filter((i) => i.type === "food").map((i) => i.refId)));
+      const valid = foods.filter((f) => !isOld(f));
+      const oldUsed = foods.filter((f) => isOld(f) && used.has(f._id));
+      if (oldUsed.length === 0) return console.log("Nenhuma receita usa alimento (old)."), true;
+      const groups = await loadGroups(typeof flags.grupos === "string" ? flags.grupos : "./scripts/porcoes-caseiras.txt").catch(() => [] as Group[]);
+      const map = new Map<string, FoodLike>();
+      const lost: FoodLike[] = [];
+      const kcal = (f: FoodLike) => Number((f.per100g as { kcal?: number } | null)?.kcal ?? NaN);
+      const nm = (f: FoodLike) => `${f.name}${f.brand ? ` (${f.brand})` : ""}`;
+      const usedBy = (id: string) => recipes.filter((r) => ((r.ingredients ?? []) as Ingredient[]).some((i) => i.type === "food" && i.refId === id)).length;
+      for (const o of oldUsed) {
+        const pick = pickReplacement(o, valid, groups);
+        if (!pick) {
+          lost.push(o);
+          continue;
+        }
+        map.set(o._id, pick.to);
+        const a = kcal(o), b = kcal(pick.to);
+        const far = Number.isFinite(a) && Number.isFinite(b) && a > 0 && Math.abs(a - b) / a > 0.15;
+        console.log(`${nm(o)}  →  ${nm(pick.to)}  [${pick.why}; ${a} → ${b} kcal/100 g${far ? "  ⚠ muito diferente" : ""}; ${usedBy(o._id)} receita(s)]`);
+      }
+      for (const o of lost) console.log(`SEM CORRESPONDENTE: ${nm(o)} (${usedBy(o._id)} receita(s)): fica como está`);
+      const changes = recipes
+        .map((r) => ({ r, ...swapIngredients((r.ingredients ?? []) as Ingredient[], map) }))
+        .filter((x) => x.changed > 0);
+      console.log(`${changes.length} receita(s) seriam alteradas: ${changes.map((x) => String(x.r.name)).slice(0, 20).join("; ")}${changes.length > 20 ? "; …" : ""}`);
+      if (flags.simular || changes.length === 0) return true;
+      if (!(await confirm(`Trocar ingredientes em ${changes.length} receita(s)?`, flags))) return console.log("Cancelado."), true;
+      const now = new Date().toISOString();
+      for (const x of changes) await db.collection("recipes").updateOne({ _id: x.r._id } as never, { $set: { ingredients: x.ingredients, updatedAt: now } });
+      console.log(`${changes.length} receita(s) alterada(s).`);
       return true;
     }
     case "alimento": {
