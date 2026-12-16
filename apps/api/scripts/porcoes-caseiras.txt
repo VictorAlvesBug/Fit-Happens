@@ -1,0 +1,108 @@
+# Porções caseiras (xícara 240 ml, colher de sopa 15 ml, de chá 5 ml, de café 2,5 ml; medidas rasas).
+# Só alimentos seus (ownerId texto). Porção com o mesmo nome é substituída; as demais ficam.
+# Primeiro confira com: executar scripts/porcoes-caseiras.txt --simular
+
+# Cacau em pó 50%
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"p[oó] ?.*50 ?%","$options":"i"}} {"servings":[{"name":"xícara","grams":128},{"name":"colher de sopa","grams":8},{"name":"colher de chá","grams":2.7},{"name":"colher de café","grams":1.3}]}
+
+# Cacau em pó 70%
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"p[oó] ?.*70 ?%","$options":"i"}} {"servings":[{"name":"xícara","grams":112},{"name":"colher de sopa","grams":7},{"name":"colher de chá","grams":2.3},{"name":"colher de café","grams":1.2}]}
+
+# Cacau em pó 100%
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"p[oó] ?.*100 ?%","$options":"i"}} {"servings":[{"name":"xícara","grams":96},{"name":"colher de sopa","grams":6},{"name":"colher de chá","grams":2},{"name":"colher de café","grams":1}]}
+
+# Farinha de aveia
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^(farinha de aveia|aveia, farinha)","$options":"i"}} {"servings":[{"name":"xícara","grams":112},{"name":"colher de sopa","grams":7},{"name":"colher de chá","grams":2.3},{"name":"colher de café","grams":1.2}]}
+
+# Aveia em flocos
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^aveia( em flocos)?\\s*$","$options":"i"}} {"servings":[{"name":"xícara","grams":96},{"name":"colher de sopa","grams":6},{"name":"colher de chá","grams":2},{"name":"colher de café","grams":1}]}
+
+# Whey
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^whey","$options":"i"}} {"servings":[{"name":"xícara","grams":160},{"name":"colher de sopa","grams":10},{"name":"colher de chá","grams":3.3},{"name":"colher de café","grams":1.7}]}
+
+# Leite em pó desnatado
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^leite (em p[oó]|desnatado \\(em p[oó]\\))","$options":"i"}} {"servings":[{"name":"xícara","grams":128},{"name":"colher de sopa","grams":8},{"name":"colher de chá","grams":2.7},{"name":"colher de café","grams":1.3}]}
+
+# Toddy em pó
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^(achocolatado|toddy)","$options":"i"}} {"servings":[{"name":"xícara","grams":144},{"name":"colher de sopa","grams":9},{"name":"colher de chá","grams":3},{"name":"colher de café","grams":1.5}]}
+
+# Canela
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^canela","$options":"i"}} {"servings":[{"name":"xícara","grams":80},{"name":"colher de sopa","grams":5},{"name":"colher de chá","grams":1.7},{"name":"colher de café","grams":0.8}]}
+
+# Fermento químico
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^fe[rn]mento","$options":"i"}} {"servings":[{"name":"xícara","grams":192},{"name":"colher de sopa","grams":12},{"name":"colher de chá","grams":4},{"name":"colher de café","grams":2}]}
+
+# Psyllium
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"psyllium|psil[ií]o","$options":"i"}} {"servings":[{"name":"xícara","grams":80},{"name":"colher de sopa","grams":5},{"name":"colher de chá","grams":1.7},{"name":"colher de café","grams":0.8}]}
+
+# Chia
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^chia","$options":"i"}} {"servings":[{"name":"xícara","grams":160},{"name":"colher de sopa","grams":10},{"name":"colher de chá","grams":3.3},{"name":"colher de café","grams":1.7}]}
+
+# Farinha de trigo
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^farinha.{0,10}trigo","$options":"i"}} {"servings":[{"name":"xícara","grams":128},{"name":"colher de sopa","grams":8},{"name":"colher de chá","grams":2.7},{"name":"colher de café","grams":1.3}]}
+
+# Maisena
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^(maisena|maizena|amido)","$options":"i"}} {"servings":[{"name":"xícara","grams":128},{"name":"colher de sopa","grams":8},{"name":"colher de chá","grams":2.7},{"name":"colher de café","grams":1.3}]}
+
+# Café solúvel
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^caf[eé] sol[uú]vel","$options":"i"}} {"servings":[{"name":"xícara","grams":80},{"name":"colher de sopa","grams":5},{"name":"colher de chá","grams":1.7},{"name":"colher de café","grams":0.8}]}
+
+# Açúcar
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^a[cç][uú]car","$options":"i"}} {"servings":[{"name":"xícara","grams":192},{"name":"colher de sopa","grams":12},{"name":"colher de chá","grams":4},{"name":"colher de café","grams":2}]}
+
+# Água
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^[aá]gua","$options":"i"}} {"servings":[{"name":"xícara","grams":240},{"name":"colher de sopa","grams":15},{"name":"colher de chá","grams":5},{"name":"colher de café","grams":2.5}]}
+
+# Bicarbonato de sódio
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^bicarbonato","$options":"i"}} {"servings":[{"name":"xícara","grams":224},{"name":"colher de sopa","grams":14},{"name":"colher de chá","grams":4.7},{"name":"colher de café","grams":2.3}]}
+
+# Flocão de milho
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^floc[aã]o","$options":"i"}} {"servings":[{"name":"xícara","grams":128},{"name":"colher de sopa","grams":8},{"name":"colher de chá","grams":2.7},{"name":"colher de café","grams":1.3}]}
+
+# Iogurte desnatado
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^(iogurte.*desnatado|frutap)","$options":"i"}} {"servings":[{"name":"xícara","grams":240},{"name":"colher de sopa","grams":15},{"name":"colher de chá","grams":5},{"name":"colher de café","grams":2.5}]}
+
+# Leite desnatado
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^leite(?!.* em p[oó]|.*\\(em p[oó]\\)).*desnatado","$options":"i"}} {"servings":[{"name":"xícara","grams":245},{"name":"colher de sopa","grams":15.3},{"name":"colher de chá","grams":5.1},{"name":"colher de café","grams":2.6}]}
+
+# Leite integral
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^leite integral","$options":"i"}} {"servings":[{"name":"xícara","grams":245},{"name":"colher de sopa","grams":15.3},{"name":"colher de chá","grams":5.1},{"name":"colher de café","grams":2.6}]}
+
+# Ketchup
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^ketchup","$options":"i"}} {"servings":[{"name":"xícara","grams":272},{"name":"colher de sopa","grams":17},{"name":"colher de chá","grams":5.7},{"name":"colher de café","grams":2.8}]}
+
+# Mostarda
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^mostarda","$options":"i"}} {"servings":[{"name":"xícara","grams":240},{"name":"colher de sopa","grams":15},{"name":"colher de chá","grams":5},{"name":"colher de café","grams":2.5}]}
+
+# Maionese
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^maionese","$options":"i"}} {"servings":[{"name":"xícara","grams":224},{"name":"colher de sopa","grams":14},{"name":"colher de chá","grams":4.7},{"name":"colher de café","grams":2.3}]}
+
+# Barbecue
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^(molho )?(barbecue|barbeque)","$options":"i"}} {"servings":[{"name":"xícara","grams":272},{"name":"colher de sopa","grams":17},{"name":"colher de chá","grams":5.7},{"name":"colher de café","grams":2.8}]}
+
+# Manteiga
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^manteiga","$options":"i"}} {"servings":[{"name":"xícara","grams":224},{"name":"colher de sopa","grams":14},{"name":"colher de chá","grams":4.7},{"name":"colher de café","grams":2.3}]}
+
+# Mel
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^mel(\\s*$|\\s*[,(])","$options":"i"}} {"servings":[{"name":"xícara","grams":336},{"name":"colher de sopa","grams":21},{"name":"colher de chá","grams":7},{"name":"colher de café","grams":3.5}]}
+
+# Farinha de tapioca
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^(farinha de )?tapioca","$options":"i"}} {"servings":[{"name":"xícara","grams":112},{"name":"colher de sopa","grams":7},{"name":"colher de chá","grams":2.3},{"name":"colher de café","grams":1.2}]}
+
+# Orégano
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^or[eé]gano","$options":"i"}} {"servings":[{"name":"xícara","grams":24},{"name":"colher de sopa","grams":1.5},{"name":"colher de chá","grams":0.5},{"name":"colher de café","grams":0.3}]}
+
+# Sal
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^sal(\\s*$|,| refinado| com[uú]n)","$options":"i"}} {"servings":[{"name":"xícara","grams":288},{"name":"colher de sopa","grams":18},{"name":"colher de chá","grams":6},{"name":"colher de café","grams":3}]}
+
+# Stevia em pó
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^stevia","$options":"i"}} {"servings":[{"name":"xícara","grams":48},{"name":"colher de sopa","grams":3},{"name":"colher de chá","grams":1},{"name":"colher de café","grams":0.5}]}
+
+# Azeite
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^azeite","$options":"i"}} {"servings":[{"name":"xícara","grams":208},{"name":"colher de sopa","grams":13},{"name":"colher de chá","grams":4.3},{"name":"colher de café","grams":2.2}]}
+
+# Vinagre
+porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"^vinagre","$options":"i"}} {"servings":[{"name":"xícara","grams":240},{"name":"colher de sopa","grams":15},{"name":"colher de chá","grams":5},{"name":"colher de café","grams":2.5}]}
+
+# Azeite (cadastro com nome e marca trocados)
+porcoes foods {"ownerId":{"$type":"string"},"name":"Taco","brand":{"$regex":"^azeite","$options":"i"}} {"servings":[{"name":"xícara","grams":208},{"name":"colher de sopa","grams":13},{"name":"colher de chá","grams":4.3},{"name":"colher de café","grams":2.2}]}

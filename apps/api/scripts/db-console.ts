@@ -7,6 +7,7 @@
  * Usa MONGODB_URI (e MONGODB_DB) do ambiente ou de apps/api/.env.local. A URI nunca é exibida.
  * Gravações mostram o que vai mudar e pedem confirmação (use --yes para pular). Não há comando de exclusão.
  */
+import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { EJSON } from "bson";
 import { closeDb, getDb } from "../src/lib/mongodb.ts";
@@ -19,9 +20,12 @@ const AJUDA = `Comandos:
   ver <col> <id|filtro>                     mostra um registro completo
   inserir <col> <json>                      grava um registro novo (sem _id, gera um UUID)
   alterar <col> <id|filtro> <json>          altera campos ($set) dos registros que casam com o filtro
+  porcoes <col> <filtro> {"servings":[{"name":"xícara","grams":128}]}
+                                            junta porções aos registros: mesmo nome é substituído, o resto fica
+  executar <arquivo>                        roda os comandos de um arquivo (um por linha; # comenta)
   ajuda | sair
 O filtro é um JSON ({"ownerId":"u1","name":{"$regex":"arroz","$options":"i"}}) ou só o _id.
-Datas: {"$date":"2026-12-16T00:00:00Z"}. Opções: --yes (não pede confirmação).`;
+Datas: {"$date":"2026-12-16T00:00:00Z"}. Opções: --yes (não pede confirmação), --simular (só mostra o que casaria).`;
 
 let ask: (q: string) => Promise<string> = async () => "n";
 
@@ -98,6 +102,54 @@ async function run(line: string): Promise<boolean> {
       if (!(await confirm(`Alterar ${matched} registro(s) em ${p[0]}?`, flags))) return console.log("Cancelado."), true;
       const r = await col().updateMany(filter, { $set: set });
       console.log(`${r.modifiedCount} alterado(s) de ${r.matchedCount}.`);
+      return true;
+    }
+    case "porcoes": {
+      if (!p[1] || !p[2]) throw new Error('Uso: porcoes <col> <filtro> {"servings":[{"name":"xícara","grams":128}]}');
+      const filter = toFilter(p[1]);
+      if (Object.keys(filter).length === 0) throw new Error("Filtro vazio não é permitido.");
+      const raw = parseJson(p[2], "Porções").servings;
+      if (!Array.isArray(raw) || raw.length === 0) throw new Error('Informe {"servings":[{"name":"...","grams":N}, ...]}.');
+      const servings = raw.map((x) => {
+        const o = x as { name?: unknown; grams?: unknown };
+        if (typeof o.name !== "string" || !o.name.trim() || typeof o.grams !== "number" || !(o.grams > 0) || o.grams > 10000)
+          throw new Error(`Porção inválida: ${JSON.stringify(x)} (precisa de name e grams > 0).`);
+        return { name: o.name.trim(), grams: o.grams };
+      });
+      const names = servings.map((x) => x.name);
+      const hits = await col().find(filter, { projection: { name: 1, brand: 1 } }).limit(15).toArray();
+      const total = await col().countDocuments(filter);
+      const label = (d: Record<string, unknown>) => `${String(d.name)}${d.brand ? ` (${String(d.brand)})` : ""}`;
+      console.log(`${total} registro(s)${total ? ": " + hits.map(label).join("; ") + (total > hits.length ? "; …" : "") : ""}`);
+      if (total === 0 || flags.simular) return true;
+      if (!(await confirm(`Juntar ${names.join(", ")} em ${total} registro(s)?`, flags))) return console.log("Cancelado."), true;
+      const r = await col().updateMany(filter, [
+        {
+          $set: {
+            servings: {
+              $concatArrays: [
+                { $filter: { input: { $ifNull: ["$servings", []] }, cond: { $not: [{ $in: ["$$this.name", names] }] } } },
+                servings,
+              ],
+            },
+          },
+        },
+      ]);
+      console.log(`${r.modifiedCount} alterado(s).`);
+      return true;
+    }
+    case "executar": {
+      if (!p[0]) throw new Error("Uso: executar <arquivo>");
+      const lines = (await readFile(p[0], "utf8")).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+      const extra = [flags.yes ? "--yes" : "", flags.simular ? "--simular" : ""].filter(Boolean).join(" ");
+      for (const [i, l] of lines.entries()) {
+        console.log(`\n[${i + 1}/${lines.length}] ${l.slice(0, 90)}${l.length > 90 ? "…" : ""}`);
+        try {
+          if (!(await run(extra ? `${l} ${extra}` : l))) break;
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+        }
+      }
       return true;
     }
     default:
