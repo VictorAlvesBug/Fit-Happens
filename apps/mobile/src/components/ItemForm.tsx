@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Modal, Pressable, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from "react-native";
+import { useRef, useState } from "react";
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import {
   CARB_LABELS,
@@ -153,11 +153,55 @@ export function Field({
   center?: boolean;
 }) {
   const c = usePalette();
+  const inputRef = useRef<RNTextInput>(null);
+  const numeric = keyboardType === "decimal-pad" || keyboardType === "number-pad" || keyboardType === "numeric";
   if (multiline) {
     return (
       <View style={[{ gap: 4 }, style]}>
         {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
         <LongText a11y={a11y} title={label || a11y} value={value} onChangeText={onChangeText ?? (() => {})} placeholder={placeholder} editable={editable} />
+      </View>
+    );
+  }
+  const inputStyle = {
+    borderWidth: 1,
+    borderColor: editable ? c.borderStrong : c.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 0,
+    minHeight: 44,
+    fontSize: 15,
+    color: c.text,
+    backgroundColor: editable ? c.surface : c.surfaceAlt,
+    textAlign: center ? ("center" as const) : ("left" as const),
+    textAlignVertical: "center" as const,
+  };
+  // Campos numéricos (nutrientes, gramas): o dedo nunca cai direto no campo nativo do Android, que
+  // segurava o gesto e impedia a tela de rolar. Tocar abre o teclado; arrastar rola a tela.
+  if (numeric && editable) {
+    return (
+      <View style={[{ gap: 4 }, style]}>
+        {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
+        <View>
+          <View pointerEvents="none">
+            <TextInput
+              ref={inputRef}
+              value={value}
+              onChangeText={onChangeText}
+              placeholder={placeholder}
+              placeholderTextColor={c.textSubtle}
+              keyboardType={keyboardType}
+              selectTextOnFocus
+              style={inputStyle}
+            />
+          </View>
+          <Pressable
+            onPress={() => inputRef.current?.focus()}
+            accessibilityRole="button"
+            accessibilityLabel={a11y}
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
       </View>
     );
   }
@@ -171,22 +215,9 @@ export function Field({
         placeholderTextColor={c.textSubtle}
         keyboardType={keyboardType}
         editable={editable}
-        multiline={multiline}
         selectTextOnFocus
         accessibilityLabel={a11y}
-        style={{
-          borderWidth: 1,
-          borderColor: editable ? c.borderStrong : c.border,
-          borderRadius: 10,
-          paddingHorizontal: 12,
-          paddingVertical: multiline ? 10 : 0,
-          minHeight: multiline ? 88 : 44,
-          fontSize: 15,
-          color: c.text,
-          backgroundColor: editable ? c.surface : c.surfaceAlt,
-          textAlign: center ? "center" : "left",
-          textAlignVertical: multiline ? "top" : "center",
-        }}
+        style={inputStyle}
       />
     </View>
   );

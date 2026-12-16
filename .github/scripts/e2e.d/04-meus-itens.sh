@@ -28,6 +28,9 @@ type_into "Carboidratos da porção" "6"
 type_into "Gorduras da porção" "16"
 type_into "Proteínas da porção" "8"
 hide_keyboard
+# Arrastar a tela começando num campo numérico (nutrientes) tem que rolar a tela.
+swipe_up_from "Proteínas da porção" "Nome do alimento"
+scroll_to "Normalizar para 100 g"
 tap "Normalizar para 100 g"
 wait_for "626,7"   # 188 kcal em 30 g = 626,7 kcal em 100 g
 wait_for "26,7"
