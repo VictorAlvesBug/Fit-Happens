@@ -1,0 +1,137 @@
+/**
+ * Console para consultar e alterar o MongoDB do Fit Happens.
+ *
+ *   npm run db:console -w @fit-happens/api              # modo interativo
+ *   npm run db:console -w @fit-happens/api -- listar foods '{"ownerId":"abc"}' --limite 5
+ *
+ * Usa MONGODB_URI (e MONGODB_DB) do ambiente ou de apps/api/.env.local. A URI nunca é exibida.
+ * Gravações mostram o que vai mudar e pedem confirmação (use --yes para pular). Não há comando de exclusão.
+ */
+import { createInterface } from "node:readline/promises";
+import { EJSON } from "bson";
+import { closeDb, getDb } from "../src/lib/mongodb.ts";
+import { parseJson, splitArgs, tokenize, toFilter } from "./console/parse.ts";
+
+const AJUDA = `Comandos:
+  colecoes                                  lista as coleções e quantos registros têm
+  contar <col> [filtro]                     conta registros
+  listar <col> [filtro] [--limite 20] [--campos a,b] [--ordem campo[:-1]] [--pular N]
+  ver <col> <id|filtro>                     mostra um registro completo
+  inserir <col> <json>                      grava um registro novo (sem _id, gera um UUID)
+  alterar <col> <id|filtro> <json>          altera campos ($set) dos registros que casam com o filtro
+  ajuda | sair
+O filtro é um JSON ({"ownerId":"u1","name":{"$regex":"arroz","$options":"i"}}) ou só o _id.
+Datas: {"$date":"2026-12-16T00:00:00Z"}. Opções: --yes (não pede confirmação).`;
+
+let ask: (q: string) => Promise<string> = async () => "n";
+
+const show = (v: unknown) => console.log(EJSON.stringify(v as never, undefined, 2, { relaxed: true }));
+
+async function confirm(msg: string, flags: Record<string, string | true>): Promise<boolean> {
+  if (flags.yes) return true;
+  return /^(s|sim|y|yes)$/i.test((await ask(`${msg} [s/N] `)).trim());
+}
+
+async function run(line: string): Promise<boolean> {
+  const tokens = tokenize(line);
+  const cmd = tokens.shift()?.toLowerCase();
+  if (!cmd) return true;
+  const { positional: p, flags } = splitArgs(tokens);
+  if (cmd === "ajuda" || cmd === "help") return console.log(AJUDA), true;
+  if (cmd === "sair" || cmd === "exit") return false;
+  const db = await getDb();
+  const col = () => {
+    if (!p[0]) throw new Error("Informe a coleção. Use 'colecoes' para ver as existentes.");
+    return db.collection(p[0]);
+  };
+
+  switch (cmd) {
+    case "colecoes": {
+      for (const c of (await db.listCollections().toArray()).sort((a, b) => a.name.localeCompare(b.name)))
+        console.log(`${c.name.padEnd(18)} ${await db.collection(c.name).estimatedDocumentCount()}`);
+      return true;
+    }
+    case "contar":
+      console.log(await col().countDocuments(toFilter(p[1])));
+      return true;
+    case "listar": {
+      const limit = Math.min(Number(flags.limite ?? 20) || 20, 200);
+      const projection = typeof flags.campos === "string" ? Object.fromEntries(flags.campos.split(",").map((f) => [f.trim(), 1])) : undefined;
+      let cursor = col().find(toFilter(p[1]), { projection }).limit(limit).skip(Number(flags.pular ?? 0) || 0);
+      if (typeof flags.ordem === "string") {
+        const [f, d] = flags.ordem.split(":");
+        cursor = cursor.sort({ [f!]: d === "-1" ? -1 : 1 });
+      }
+      const docs = await cursor.toArray();
+      show(docs);
+      console.log(`(${docs.length} registro(s), limite ${limit})`);
+      return true;
+    }
+    case "ver": {
+      const doc = await col().findOne(toFilter(p[1]));
+      if (doc) show(doc);
+      else console.log("Nada encontrado.");
+      return true;
+    }
+    case "inserir": {
+      if (!p[1]) throw new Error("Uso: inserir <col> <json>");
+      const doc = parseJson(p[1], "Registro");
+      doc._id ??= crypto.randomUUID();
+      show(doc);
+      if (!(await confirm(`Gravar em ${p[0]}?`, flags))) return console.log("Cancelado."), true;
+      await col().insertOne(doc as never);
+      console.log(`Gravado: ${String(doc._id)}`);
+      return true;
+    }
+    case "alterar": {
+      if (!p[1] || !p[2]) throw new Error("Uso: alterar <col> <id|filtro> <json com os campos novos>");
+      const filter = toFilter(p[1]);
+      if (Object.keys(filter).length === 0) throw new Error("Filtro vazio: alterar tudo não é permitido.");
+      const set = parseJson(p[2], "Alteração");
+      if ("_id" in set) throw new Error("Não é possível alterar o _id.");
+      const matched = await col().countDocuments(filter);
+      if (matched === 0) return console.log("Nenhum registro casa com o filtro."), true;
+      const sample = await col().find(filter).limit(3).toArray();
+      console.log(`Antes (${Math.min(3, matched)} de ${matched}):`);
+      show(sample);
+      console.log("Vai aplicar:"), show(set);
+      if (!(await confirm(`Alterar ${matched} registro(s) em ${p[0]}?`, flags))) return console.log("Cancelado."), true;
+      const r = await col().updateMany(filter, { $set: set });
+      console.log(`${r.modifiedCount} alterado(s) de ${r.matchedCount}.`);
+      return true;
+    }
+    default:
+      console.log(`Comando desconhecido: ${cmd}. Digite 'ajuda'.`);
+      return true;
+  }
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  try {
+    if (argv.length) {
+      // Uma consulta só, sem interação (em gravações, sem --yes a confirmação é negada).
+      await run(argv.map((a) => (/\s/.test(a) && !a.startsWith("{") ? JSON.stringify(a) : a)).join(" "));
+    } else {
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      ask = (q) => rl.question(q);
+      console.log(`Fit Happens – console do banco (${process.env.MONGODB_DB ?? "fit_happens"}). Digite 'ajuda'.`);
+      for (;;) {
+        const line = (await rl.question("db> ").catch(() => "sair")).trim();
+        try {
+          if (!(await run(line))) break;
+        } catch (e) {
+          console.error(e instanceof Error ? e.message : e);
+        }
+      }
+      rl.close();
+    }
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e);
+    process.exitCode = 1;
+  } finally {
+    await closeDb();
+  }
+}
+
+void main();
