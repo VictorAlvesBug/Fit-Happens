@@ -180,6 +180,17 @@ export default function FoodScreen() {
   const save = async () => {
     if (!name.trim()) return setError("Dê um nome ao alimento.");
     if (!per100g) return setError("Preencha a porção, as calorias, os carboidratos, as gorduras e as proteínas.");
+    // Valores que, levados para 100 g, não cabem: normalmente a porção ("Valores para") não combina com os números.
+    for (const f of NUTRIENT_FIELDS) {
+      const v = per100g[f.key];
+      const max = f.unit === "kcal" ? 1000 : f.unit === "g" ? 101 : 100000;
+      if (typeof v === "number" && v > max) {
+        return setError(
+          `${f.label}: ${values[f.key]} ${f.unit === "kcal" ? "kcal" : f.unit} em ${refText} g dá ${fmt(v, 0)} por 100 g, mais do que cabe em 100 g. ` +
+            "Confira o campo “Valores para” (a porção da tabela) e os números.",
+        );
+      }
+    }
     const body = {
       name: name.trim(),
       brand: brand.trim() || null,

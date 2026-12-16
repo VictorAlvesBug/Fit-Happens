@@ -121,6 +121,7 @@ export default function EntryScreen() {
   const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
   const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
   const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
+  const divergedRecipe = recipeOutdated || recipeAdjusted;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
   const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
 
@@ -246,11 +247,15 @@ export default function EntryScreen() {
               </View>
               {/* Detalhes: valores, porções e qualidade; lá dá para editar (se é meu) ou criar uma cópia. */}
               {!isQuick && !recipeDeleted && (
+                // Receita lançada que difere da salva: "Detalhes" ficaria mostrando a receita atual, não o que foi
+                // lançado. O acesso à receita original é só pelo botão "Ver receita original".
                 <Pressable
-                  onPress={() => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
+                  onPress={divergedRecipe ? undefined : () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
+                  disabled={divergedRecipe}
                   hitSlop={8}
-                  style={s.details}
+                  style={[s.details, divergedRecipe && { opacity: 0.35 }]}
                   accessibilityRole="button"
+                  accessibilityState={{ disabled: divergedRecipe }}
                   accessibilityLabel="Detalhes"
                 >
                   <Text style={s.detailsText}>Detalhes</Text>

@@ -94,9 +94,9 @@ export function UsageSheet({ visible, onClose, type, id, title }: { visible: boo
     }
   };
 
-  const open = (date: string) => {
+  const open = (date: string, entryId: string) => {
     onClose();
-    openDiaryAt(date);
+    openDiaryAt(date, entryId);
     router.navigate("/");
   };
 
@@ -104,7 +104,7 @@ export function UsageSheet({ visible, onClose, type, id, title }: { visible: boo
   const row = (r: Row) => (
     <Pressable
       key={r._id}
-      onPress={() => open(r.date)}
+      onPress={() => open(r.date, r._id)}
       accessibilityRole="button"
       accessibilityLabel={`Abrir ${brDate(r.date)}`}
       style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.border, gap: 2 }}

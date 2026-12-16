@@ -25,7 +25,8 @@ import {
 } from "@/components/DiarySheets";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { useDiary } from "@/diary";
-import { takePendingDiaryDate } from "@/diaryNav";
+import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
+import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -106,6 +107,11 @@ export default function DiaryScreen() {
           setBefore(next);
         }
         setJump(wanted);
+        const flash = takePendingFlash();
+        if (flash) {
+          setFlash(flash);
+          setTimeout(() => setFlash(null), 4000);
+        }
       }
       // Ao voltar para a aba (o primeiro foco já é coberto pelo efeito acima).
       if (focusedOnce.current) void load(visibleRef.current, true);
@@ -656,6 +662,7 @@ function MealCard({
   c: Palette;
   s: Styles;
 }) {
+  const flashId = useFlashId();
   // Na seleção, refeição vazia aparece compacta: é onde dá para soltar os itens arrastados.
   if (selection && items.length === 0) {
     return (
@@ -704,8 +711,8 @@ function MealCard({
       {items.map((e) => {
         const on = !!selection?.includes(e._id);
         return (
+          <FlashView key={e._id} active={flashId === e._id}>
           <Pressable
-            key={e._id}
             style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
             onPress={() => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }))}
             onLongPress={() => (selection ? onToggle(e._id) : onLongPress(e._id))}
@@ -725,6 +732,7 @@ function MealCard({
               </View>
             )}
           </Pressable>
+          </FlashView>
         );
       })}
       {!selection && (
