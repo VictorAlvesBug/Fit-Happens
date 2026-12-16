@@ -12,7 +12,7 @@ duplicados foods {"ownerId":"@eu","name":{"$regex":"^mostarda","$options":"i"}}
 duplicados foods {"ownerId":"@eu","name":{"$regex":"^leite.*desnatado","$options":"i"},"brand":{"$regex":"piracanjuba","$options":"i"}}
 
 # Sal
-duplicados foods {"ownerId":"@eu","name":{"$regex":"^sal(\\s*$|,| refinado| com[uú]n)","$options":"i"}}
+duplicados foods {"ownerId":"@eu","name":{"$regex":"^sal(\\s*$|,|\\s+refinado|\\s+com[uú]n)","$options":"i"}}
 
 # Stevia
 duplicados foods {"ownerId":"@eu","name":{"$regex":"^stevia","$options":"i"}}

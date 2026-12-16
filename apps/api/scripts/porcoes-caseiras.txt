@@ -93,7 +93,7 @@ porcoes foods {"ownerId":"@eu","name":{"$regex":"^(farinha de )?tapioca","$optio
 porcoes foods {"ownerId":"@eu","name":{"$regex":"^or[eé]gano","$options":"i"}} {"servings":[{"name":"xícara","grams":24},{"name":"colher de sopa","grams":1.5},{"name":"colher de chá","grams":0.5},{"name":"colher de café","grams":0.3}]}
 
 # Sal
-porcoes foods {"ownerId":"@eu","name":{"$regex":"^sal(\\s*$|,| refinado| com[uú]n)","$options":"i"}} {"servings":[{"name":"xícara","grams":288},{"name":"colher de sopa","grams":18},{"name":"colher de chá","grams":6},{"name":"colher de café","grams":3}]}
+porcoes foods {"ownerId":"@eu","name":{"$regex":"^sal(\\s*$|,|\\s+refinado|\\s+com[uú]n)","$options":"i"}} {"servings":[{"name":"xícara","grams":288},{"name":"colher de sopa","grams":18},{"name":"colher de chá","grams":6},{"name":"colher de café","grams":3}]}
 
 # Stevia em pó
 porcoes foods {"ownerId":"@eu","name":{"$regex":"^stevia","$options":"i"}} {"servings":[{"name":"xícara","grams":48},{"name":"colher de sopa","grams":3},{"name":"colher de chá","grams":1},{"name":"colher de café","grams":0.5}]}
