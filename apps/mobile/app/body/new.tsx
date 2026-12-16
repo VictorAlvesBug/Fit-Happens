@@ -20,6 +20,7 @@ import { useAuth } from "@/auth";
 import { kg, parseNumber, pickPhoto, uploadPhoto, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { CalendarSheet } from "@/components/DiarySheets";
+import { LongText } from "@/components/ItemForm";
 import { WeightWheel } from "@/components/WeightWheel";
 import { brDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -286,15 +287,13 @@ export default function NewBodyLogScreen() {
 
         <View style={s.card}>
           <Text style={s.label}>Observação (opcional)</Text>
-          <TextInput
+          <LongText
+            a11y="Campo de observação"
+            title="Observação"
             value={note}
             onChangeText={setNote}
-            multiline
             maxLength={2000}
             placeholder="Ex.: medido em jejum, de manhã."
-            placeholderTextColor={c.textSubtle}
-            accessibilityLabel="Campo de observação"
-            style={s.note}
           />
         </View>
         {error && <Text style={{ color: c.negative, fontSize: 14 }}>{error}</Text>}

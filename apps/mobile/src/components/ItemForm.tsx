@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, Text, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from "react-native";
+import { Modal, Pressable, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import {
   CARB_LABELS,
@@ -17,7 +17,7 @@ import {
   type ProteinQuality,
 } from "@fit-happens/shared";
 import { usePalette } from "@/theme";
-import { Chip, Sheet } from "@/ui";
+import { Button, Chip, Sheet } from "@/ui";
 
 /** Peças dos formulários de alimento e receita (campos, qualidade, alertas). */
 
@@ -37,6 +37,94 @@ export function CardTitle({ title, right }: { title: string; right?: React.React
       <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>{title}</Text>
       {right}
     </View>
+  );
+}
+
+/**
+ * Texto longo (descrição, observação). Em vez de um campo que cresce com o texto (o Android
+ * selecionava tudo ao crescer e o próximo caractere apagava o texto), mostra uma prévia e abre a
+ * edição num painel com caixa de altura fixa, que rola por dentro.
+ */
+export function LongText({
+  a11y,
+  title,
+  value,
+  onChangeText,
+  placeholder,
+  editable = true,
+  maxLength,
+}: {
+  a11y: string;
+  title: string;
+  value: string;
+  onChangeText: (t: string) => void;
+  placeholder?: string;
+  editable?: boolean;
+  maxLength?: number;
+}) {
+  const c = usePalette();
+  const { height } = useWindowDimensions();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const show = () => {
+    setDraft(value);
+    setOpen(true);
+  };
+  const done = () => {
+    if (draft !== value) onChangeText(draft);
+    setOpen(false);
+  };
+  return (
+    <>
+      <Pressable
+        onPress={editable ? show : undefined}
+        accessibilityRole="button"
+        accessibilityLabel={a11y}
+        style={{
+          borderWidth: 1,
+          borderColor: editable ? c.borderStrong : c.border,
+          borderRadius: 10,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          minHeight: 88,
+          backgroundColor: editable ? c.surface : c.surfaceAlt,
+        }}
+      >
+        <Text numberOfLines={6} style={{ fontSize: 15, color: value ? c.text : c.textSubtle }}>
+          {value || placeholder || ""}
+        </Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={done} statusBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-start", paddingTop: 48, paddingHorizontal: 12 }}>
+          <View style={{ backgroundColor: c.surface, borderRadius: 16, padding: 14, gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 16, fontWeight: "600", color: c.text }}>{title}</Text>
+              <Button label="Concluir" onPress={done} />
+            </View>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              autoFocus
+              maxLength={maxLength}
+              placeholder={placeholder}
+              placeholderTextColor={c.textSubtle}
+              accessibilityLabel={`${a11y} (edição)`}
+              style={{
+                height: Math.max(160, Math.min(320, height * 0.38)),
+                borderWidth: 1,
+                borderColor: c.borderStrong,
+                borderRadius: 10,
+                padding: 10,
+                fontSize: 15,
+                color: c.text,
+                textAlignVertical: "top",
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -65,6 +153,14 @@ export function Field({
   center?: boolean;
 }) {
   const c = usePalette();
+  if (multiline) {
+    return (
+      <View style={[{ gap: 4 }, style]}>
+        {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
+        <LongText a11y={a11y} title={label || a11y} value={value} onChangeText={onChangeText ?? (() => {})} placeholder={placeholder} editable={editable} />
+      </View>
+    );
+  }
   return (
     <View style={[{ gap: 4 }, style]}>
       {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}

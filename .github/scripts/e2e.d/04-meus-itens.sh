@@ -67,14 +67,19 @@ adb shell input keyevent KEYCODE_BACK
 wait_for "Descartar alterações?"
 tap "Continuar editando"
 wait_for "Nova receita"
-# Descrição de várias linhas: o campo cresce a cada linha e nada do que foi digitado pode se perder.
-type_into "Descrição da receita" "Preparo%s1:%scozinhar%so%sarroz%se%so%sfeijao%sseparados"
+# Descrição de várias linhas: abre o editor em tela própria, digita 3 linhas e conclui; nada pode se perder.
+tap "Descrição da receita"
+wait_for "Concluir"
+sleep 1
+adb shell input text "Preparo%s1:%scozinhar%so%sarroz%se%so%sfeijao%sseparados"
 adb shell input keyevent 66
 adb shell input text "Preparo%s2:%smisturar%se%sservir%squente%scom%ssalada"
 adb shell input keyevent 66
 adb shell input text "Obs:%sguardar%sna%sgeladeira%spor%sate%s3%sdias"
 sleep 1
 hide_keyboard
+tap "Concluir"
+wait_gone "Concluir"
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "arroz%stipo%s1"
