@@ -23,8 +23,8 @@ const AJUDA = `Comandos:
   alterar <col> <id|filtro> <json>          altera campos ($set) dos registros que casam com o filtro
   porcoes <col> <filtro> {"servings":[{"name":"xícara","grams":128}]}
                                             junta porções aos registros: mesmo nome é substituído, o resto fica
-  duplicados <col> <filtro>                 entre os que casam (e ainda sem "(old)"), mantém o mais completo
-                                            e põe " (old)" no nome dos outros
+  duplicados <col> <filtro>                 entre os SEUS que casam, mantém o mais completo válido e põe " (old)"
+                                            nos outros; se todos já são (old), reativa o mais completo
   alimento <json>                           cria um alimento seu: {"name","per100g":{kcal,carbsTotal,fiber,fat,protein,…},"servings":[…]}
   executar <arquivo>                        roda os comandos de um arquivo (um por linha; # comenta)
   ajuda | sair
@@ -172,22 +172,38 @@ async function run(line: string): Promise<boolean> {
       if (!p[1]) throw new Error("Uso: duplicados <col> <filtro>");
       const filter = await resolveMe(toFilter(p[1]), db);
       if (Object.keys(filter).length === 0) throw new Error("Filtro vazio não é permitido.");
-      const OLD = /\(old\)\s*$/i;
-      const docs = (await col().find(filter).toArray()).filter((d) => !OLD.test(String(d.name ?? "")));
-      if (docs.length < 2) return console.log(`${docs.length} registro(s) válido(s): nada a marcar.`), true;
+      if (p[0] === "foods" && !("ownerId" in filter)) throw new Error('Inclua "ownerId":"@eu" no filtro: só alimentos seus podem ser marcados.');
+      const OLD = /\s*\(old\)\s*$/i;
+      const all = await col().find(filter).toArray();
+      const valid = all.filter((d) => !OLD.test(String(d.name ?? "")));
+      const old = all.filter((d) => OLD.test(String(d.name ?? "")));
       const score = (d: Record<string, unknown>) =>
         Object.values((d.per100g ?? {}) as Record<string, unknown>).filter((v) => v != null).length * 10 +
         (Array.isArray(d.servings) ? d.servings.length : 0) +
         (d.brand ? 1 : 0);
-      const ranked = [...docs].sort((a, b) => score(b) - score(a) || String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
-      const [keep, ...old] = ranked;
-      const name = (d: Record<string, unknown>) => `${String(d.name)}${d.brand ? ` (${String(d.brand)})` : ""} [${score(d)} pts]`;
-      console.log(`Fica válido: ${name(keep!)}`);
-      for (const d of old) console.log(`Marca (old):  ${name(d)}`);
+      const best = (list: typeof all) =>
+        [...list].sort((a, b) => score(b) - score(a) || String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+      const label = (d: Record<string, unknown>) => `${String(d.name)}${d.brand ? ` (${String(d.brand)})` : ""} [${score(d)} pts]`;
+      const now = new Date().toISOString();
+      if (all.length === 0) return console.log("Nenhum alimento seu casa com o filtro."), true;
+      if (valid.length === 0) {
+        // Só sobraram (old): precisa ficar pelo menos um válido, então reativa o mais completo.
+        const [back] = best(old);
+        console.log(`Todos estão como (old). Reativa: ${label(back!)}`);
+        if (flags.simular) return true;
+        if (!(await confirm("Tirar o (old) deste?", flags))) return console.log("Cancelado."), true;
+        await col().updateOne({ _id: back!._id } as never, { $set: { name: String(back!.name).replace(OLD, "").trim(), updatedAt: now } });
+        console.log("Reativado.");
+        return true;
+      }
+      if (valid.length === 1) return console.log(`Já está certo: só ${label(valid[0]!)} válido.`), true;
+      const [keep, ...extra] = best(valid);
+      console.log(`Fica válido: ${label(keep!)}`);
+      for (const d of extra) console.log(`Marca (old):  ${label(d)}`);
       if (flags.simular) return true;
-      if (!(await confirm(`Marcar ${old.length} como (old)?`, flags))) return console.log("Cancelado."), true;
-      for (const d of old) await col().updateOne({ _id: d._id } as never, { $set: { name: `${String(d.name).trim()} (old)`, updatedAt: new Date().toISOString() } });
-      console.log(`${old.length} marcado(s).`);
+      if (!(await confirm(`Marcar ${extra.length} como (old)?`, flags))) return console.log("Cancelado."), true;
+      for (const d of extra) await col().updateOne({ _id: d._id } as never, { $set: { name: `${String(d.name).trim()} (old)`, updatedAt: now } });
+      console.log(`${extra.length} marcado(s).`);
       return true;
     }
     case "alimento": {
