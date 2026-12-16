@@ -74,6 +74,10 @@ export default function AddFoodScreen() {
   const { add } = useDiary();
   const toast = useToast();
   const [adding, setAdding] = useState<string | null>(null);
+  /** Item que acabou de ser lançado pelo "+": mostra um check por um instante. */
+  const [justAdded, setJustAdded] = useState<string | null>(null);
+  const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fewer, setFewer] = useState<{ term: string; total: number }[]>([]);
@@ -203,6 +207,9 @@ export default function AddFoodScreen() {
         toast({ message: `${row.food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
         setQuery("");
         setReload((n) => n + 1);
+        setJustAdded(row.food._id);
+        if (addedTimer.current) clearTimeout(addedTimer.current);
+        addedTimer.current = setTimeout(() => setJustAdded(null), 1800);
       } catch (e) {
         toast({ message: errorMessage(e) });
       } finally {
@@ -264,9 +271,13 @@ export default function AddFoodScreen() {
           hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={`Adicionar ${item.name}, ${quantityLabel(portion)}`}
-          style={({ pressed }) => [s.plus, (pressed || adding === item._id) && { opacity: 0.5 }]}
+          style={({ pressed }) => [
+            s.plus,
+            justAdded === item._id && { backgroundColor: c.primary, borderColor: c.primary },
+            (pressed || adding === item._id) && { opacity: 0.5 },
+          ]}
         >
-          <Icon name="plus" size={22} color={c.primary} />
+          {justAdded === item._id ? <Icon name="check" size={22} color={c.onPrimary} /> : <Icon name="plus" size={22} color={c.primary} />}
         </Pressable>
       </View>
     );
