@@ -1,0 +1,21 @@
+# Duplicados de verdade (mesmo alimento, mesma marca ou sem marca): mantém o mais completo e põe (old) nos outros.
+# Marcas diferentes (café solúvel, iogurte, manteiga, leite integral, maionese) ficam como estão.
+# Confira antes: executar ./scripts/duplicados.txt --simular
+
+# Farinha de trigo
+duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^farinha.{0,10}trigo","$options":"i"}}
+
+# Mostarda
+duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^mostarda","$options":"i"}}
+
+# Leite desnatado Piracanjuba
+duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^leite.*desnatado","$options":"i"},"brand":{"$regex":"piracanjuba","$options":"i"}}
+
+# Sal
+duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^sal(\\s*$|,| refinado| com[uú]n)","$options":"i"}}
+
+# Stevia
+duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^stevia","$options":"i"}}
+
+# Flocão de milho
+duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^floc[aã]o","$options":"i"}}

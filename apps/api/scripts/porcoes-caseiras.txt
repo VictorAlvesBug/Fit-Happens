@@ -1,6 +1,6 @@
 # Porções caseiras (xícara 240 ml, colher de sopa 15 ml, de chá 5 ml, de café 2,5 ml; medidas rasas).
 # Só alimentos seus (ownerId texto). Porção com o mesmo nome é substituída; as demais ficam.
-# Primeiro confira com: executar scripts/porcoes-caseiras.txt --simular
+# Primeiro confira com: executar ./scripts/porcoes-caseiras.txt --simular
 
 # Cacau em pó 50%
 porcoes foods {"ownerId":{"$type":"string"},"name":{"$regex":"p[oó] ?.*50 ?%","$options":"i"}} {"servings":[{"name":"xícara","grams":128},{"name":"colher de sopa","grams":8},{"name":"colher de chá","grams":2.7},{"name":"colher de café","grams":1.3}]}

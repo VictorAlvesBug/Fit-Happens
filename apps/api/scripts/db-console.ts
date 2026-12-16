@@ -22,6 +22,9 @@ const AJUDA = `Comandos:
   alterar <col> <id|filtro> <json>          altera campos ($set) dos registros que casam com o filtro
   porcoes <col> <filtro> {"servings":[{"name":"xícara","grams":128}]}
                                             junta porções aos registros: mesmo nome é substituído, o resto fica
+  duplicados <col> <filtro>                 entre os que casam (e ainda sem "(old)"), mantém o mais completo
+                                            e põe " (old)" no nome dos outros
+  alimento <json>                           cria um alimento seu: {"name","per100g":{kcal,carbsTotal,fiber,fat,protein,…},"servings":[…]}
   executar <arquivo>                        roda os comandos de um arquivo (um por linha; # comenta)
   ajuda | sair
 O filtro é um JSON ({"ownerId":"u1","name":{"$regex":"arroz","$options":"i"}}) ou só o _id.
@@ -136,6 +139,56 @@ async function run(line: string): Promise<boolean> {
         },
       ]);
       console.log(`${r.modifiedCount} alterado(s).`);
+      return true;
+    }
+    case "duplicados": {
+      if (!p[1]) throw new Error("Uso: duplicados <col> <filtro>");
+      const filter = toFilter(p[1]);
+      if (Object.keys(filter).length === 0) throw new Error("Filtro vazio não é permitido.");
+      const OLD = /\(old\)\s*$/i;
+      const docs = (await col().find(filter).toArray()).filter((d) => !OLD.test(String(d.name ?? "")));
+      if (docs.length < 2) return console.log(`${docs.length} registro(s) válido(s): nada a marcar.`), true;
+      const score = (d: Record<string, unknown>) =>
+        Object.values((d.per100g ?? {}) as Record<string, unknown>).filter((v) => v != null).length * 10 +
+        (Array.isArray(d.servings) ? d.servings.length : 0) +
+        (d.brand ? 1 : 0);
+      const ranked = [...docs].sort((a, b) => score(b) - score(a) || String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+      const [keep, ...old] = ranked;
+      const name = (d: Record<string, unknown>) => `${String(d.name)}${d.brand ? ` (${String(d.brand)})` : ""} [${score(d)} pts]`;
+      console.log(`Fica válido: ${name(keep!)}`);
+      for (const d of old) console.log(`Marca (old):  ${name(d)}`);
+      if (flags.simular) return true;
+      if (!(await confirm(`Marcar ${old.length} como (old)?`, flags))) return console.log("Cancelado."), true;
+      for (const d of old) await col().updateOne({ _id: d._id } as never, { $set: { name: `${String(d.name).trim()} (old)`, updatedAt: new Date().toISOString() } });
+      console.log(`${old.length} marcado(s).`);
+      return true;
+    }
+    case "alimento": {
+      if (!p[0]) throw new Error('Uso: alimento {"name":"…","per100g":{…},"servings":[{"name":"xícara","grams":240}]}');
+      const raw = parseJson(p[0], "Alimento") as { name?: unknown; per100g?: Record<string, unknown>; servings?: unknown; brand?: unknown };
+      const name = typeof raw.name === "string" ? raw.name.trim() : "";
+      if (!name) throw new Error("Informe o name.");
+      const n = raw.per100g;
+      if (!n || ["kcal", "carbsTotal", "fat", "protein"].some((k) => typeof n[k] !== "number" || (n[k] as number) < 0))
+        throw new Error("per100g precisa de kcal, carbsTotal, fat e protein (números ≥ 0) e fiber (número ou null).");
+      if (n.kcal as number > 1000 || ["carbsTotal", "fat", "protein"].some((k) => (n[k] as number) > 101)) throw new Error("Valores acima do possível por 100 g.");
+      const servings = Array.isArray(raw.servings) ? raw.servings : [];
+      const db2 = db.collection("foods");
+      if (await db2.findOne({ ownerId: { $type: "string" }, name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }))
+        return console.log(`Já existe um alimento seu chamado "${name}": nada criado.`), true;
+      const owners = await db2.distinct("ownerId", { ownerId: { $type: "string" } });
+      if (owners.length !== 1) throw new Error(`Esperava um único dono de alimentos, achei ${owners.length}.`);
+      const now = new Date().toISOString();
+      const food = {
+        _id: crypto.randomUUID(), ownerId: owners[0], visibility: "private", source: "user", name,
+        ...(typeof raw.brand === "string" ? { brand: raw.brand } : {}),
+        servings, per100g: { fiber: null, ...n }, referenceGrams: 100, verified: false, createdAt: now, updatedAt: now,
+      };
+      show(food);
+      if (flags.simular) return true;
+      if (!(await confirm(`Criar "${name}"?`, flags))) return console.log("Cancelado."), true;
+      await db2.insertOne(food as never);
+      console.log(`Criado: ${food._id}`);
       return true;
     }
     case "executar": {
