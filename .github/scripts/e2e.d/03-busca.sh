@@ -30,7 +30,7 @@ wait_for "Você ainda não tem alimentos próprios. Toque em Criar alimento."
 tap "Minhas Receitas"
 wait_for "Você ainda não tem receitas. Crie uma em Meus itens."
 shot busca-receitas
-tap "Recentes"
+tap "Tudo"
 wait_for "Arroz, tipo 1, cozido"
 
 echo "-- busca sem resultado e sugestão com menos palavras"

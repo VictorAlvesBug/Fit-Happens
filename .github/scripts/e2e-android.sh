@@ -262,10 +262,10 @@ note="$(entries_json | python3 -c "import json,sys; print(json.load(sys.stdin)['
 [ "$note" = "Churrasco" ] || fail "Banco: nota esperada 'Churrasco', veio '$note'."
 shot nota
 
-echo "== 10. Recentes na busca"
+echo "== 10. Aba Tudo na busca (recentes primeiro)"
 adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
 tap "Adicionar em Café da manhã"
-wait_for "Recentes"
+wait_for "Tudo"
 wait_for "Arroz, tipo 1, cozido"
 shot recentes
 hide_keyboard
