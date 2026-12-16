@@ -120,6 +120,12 @@ scroll_to() {
     adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 300
     sleep 1
   done
+  # Passou do alvo (a tela já estava rolada para baixo): volta rolando para cima.
+  for i in 1 2 3 4 5 6; do
+    find_node "$1" >/dev/null && return 0
+    adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 7 / 10)) 300
+    sleep 1
+  done
   find_node "$1" >/dev/null || fail "\"$1\" não apareceu nem rolando a tela."
 }
 
