@@ -1,0 +1,5 @@
+# Alimentos que faltavam. Valores típicos por 100 g (tabela USDA): confira com o rótulo da sua marca.
+# Se já existir um alimento seu com o mesmo nome, nada é criado.
+
+alimento {"name":"Molho Barbecue","per100g":{"kcal":172,"carbsTotal":40.8,"fiber":0.9,"fat":0.6,"protein":0.8,"sugars":32.7,"sodiumMg":1027},"servings":[{"name":"xícara","grams":272},{"name":"colher de sopa","grams":17},{"name":"colher de chá","grams":5.7},{"name":"colher de café","grams":2.8}]}
+alimento {"name":"Vinagre","per100g":{"kcal":18,"carbsTotal":0.04,"fiber":0,"fat":0,"protein":0,"sodiumMg":2},"servings":[{"name":"xícara","grams":240},{"name":"colher de sopa","grams":15},{"name":"colher de chá","grams":5},{"name":"colher de café","grams":2.5}]}

@@ -7,14 +7,16 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "db:setup": "node --env-file-if-exists=.env.local --import tsx scripts/setup-db.ts",
+    "db:console": "node --env-file-if-exists=.env.local --import tsx scripts/db-console.ts",
     "db:import-personal": "node --env-file-if-exists=.env.local --import tsx scripts/import-personal-foods.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
     "@fit-happens/shared": "*",
     "@vercel/blob": "^2.9.0",
+    "bson": "^6.10.4",
     "jose": "^6.3.0",
     "mongodb": "^6.16.0",
     "next": "^15.3.0",
