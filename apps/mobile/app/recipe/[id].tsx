@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -118,6 +119,10 @@ export default function RecipeScreen() {
       JSON.stringify(ingredients.map((i) => [i.type, i.refId, i.grams])) !==
         JSON.stringify(original.ingredients.filter((i) => !i.missing).map((i) => [i.type, i.refId, i.grams])));
 
+  // Alterações ainda não salvas (receita nova com algum conteúdo, ou receita salva editada).
+  const unsaved = !readOnly && (original && !isNew ? dirty : !!name.trim() || !!description.trim() || ingredients.length > 0);
+  const allowLeaving = useDiscardGuard(unsaved);
+
   const addIngredient = () => {
     onIngredientPicked((ing) => setIngredients((list) => [...list, ing]));
     router.push({ pathname: "/pick-ingredient", params: isNew ? {} : { exclude: id } });
@@ -142,6 +147,7 @@ export default function RecipeScreen() {
       const { recipe } = isNew
         ? await call<{ recipe: ResolvedRecipe }>("/api/recipes", { body })
         : await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body });
+      allowLeaving();
       toast({ message: `${recipe.name} salva` });
       // Mudou ingredientes ou rendimento de uma receita já lançada: pergunta pelos outros lançamentos dela.
       const valuesChanged =
@@ -356,6 +362,7 @@ export default function RecipeScreen() {
                   try {
                     await call(`/api/diary/${encodeURIComponent(fromEntry)}/relink`, { method: "POST", body: { recipeId: existing._id } });
                     toast({ message: "Lançamento ligado à receita existente" });
+                    allowLeaving();
                     router.back();
                   } catch (e) {
                     setError(errorMessage(e));

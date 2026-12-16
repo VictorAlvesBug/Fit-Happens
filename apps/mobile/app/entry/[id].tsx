@@ -189,6 +189,8 @@ export default function EntryScreen() {
   const actions = [
     { icon: "move", label: "Mover para…", hint: "Escolhe refeição e dia; sai daqui", onPress: () => setSheet("move") },
     { icon: "copy", label: "Copiar para…", hint: "Escolhe refeição e dia; fica aqui também", onPress: () => setSheet("copy") },
+    // Adição rápida não tem alimento por trás: não dá para virar ingrediente de receita.
+    ...(isQuick ? [] : [
     {
       icon: "group",
       label: "Agrupar como receita",
@@ -201,7 +203,8 @@ export default function EntryScreen() {
         router.back();
         toast({ message: "Marque os itens e toque em Agrupar" });
       },
-    },
+    }
+    ]),
     {
       icon: "trash",
       label: "Excluir",

@@ -62,6 +62,19 @@ tap "+ Nova receita"
 wait_for "Nova receita"
 type_into "Nome da receita" "Arroz%scom%sfeijao%se2e"
 hide_keyboard
+# Voltar com a receita preenchida pede confirmação; "Continuar editando" fica na tela.
+adb shell input keyevent KEYCODE_BACK
+wait_for "Descartar alterações?"
+tap "Continuar editando"
+wait_for "Nova receita"
+# Descrição de várias linhas: o campo cresce a cada linha e nada do que foi digitado pode se perder.
+type_into "Descrição da receita" "Preparo%s1:%scozinhar%so%sarroz%se%so%sfeijao%sseparados"
+adb shell input keyevent 66
+adb shell input text "Preparo%s2:%smisturar%se%sservir%squente%scom%ssalada"
+adb shell input keyevent 66
+adb shell input text "Obs:%sguardar%sna%sgeladeira%spor%sate%s3%sdias"
+sleep 1
+hide_keyboard
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "arroz%stipo%s1"
@@ -78,6 +91,11 @@ type_into "Campo de quantidade" "100"
 hide_keyboard
 tap "Incluir na receita"
 wait_for "Feijão, carioca, cozido · 100 g"
+# Arrastar a tela começando em cima de um campo de texto (nome e descrição) tem que rolar a tela.
+swipe_up_from "Nome da receita"
+read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
+adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 8 / 10)) 300; sleep 1 # volta ao topo
+swipe_up_from "Descrição da receita" "Nome da receita"
 scroll_to "Peso da receita inteira pronta"
 type_into "Porções que a receita rende" "2"
 type_into "Peso da receita inteira pronta" "400"
@@ -90,6 +108,8 @@ wait_for "Rende 2 · 1 porção = 200 g"
 shot minhas-receitas
 got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%s:%g:%g:%d:%.0f' % (r['name'], r['totalWeightG'], r['servingGrams'], len(r['ingredients']), r['per100g']['kcal']) for r in d['recipes'])")"
 [ "$got" = "Arroz com feijao e2e:400:200:2:83" ] || fail "Banco: receita esperada (400 g, porção 200 g, 83 kcal/100 g), veio '$got'."
+got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' || '.join(' | '.join(r.get('description', '').split(chr(10))) for r in d['recipes'])")"
+[ "$got" = "Preparo 1: cozinhar o arroz e o feijao separados | Preparo 2: misturar e servir quente com salada | Obs: guardar na geladeira por ate 3 dias" ] || fail "Banco: descrição de 3 linhas esperada inteira, veio '$got'."
 
 echo "-- 4.4 Lança a receita no Diário de depois de amanhã"
 tap "Arroz com feijao e2e"

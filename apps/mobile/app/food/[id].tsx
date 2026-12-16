@@ -13,6 +13,7 @@ import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, Tag, useToast } from "@/ui";
 import { Checkbox } from "@/components/DiarySheets";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 
@@ -163,6 +164,14 @@ export default function FoodScreen() {
     setRefText("100");
   };
 
+  // Alterações não salvas: o formulário é comparado com o que ele tinha ao abrir (ou ao começar a editar).
+  const formKey = JSON.stringify([name, brand, barcode, refText, values, servings, defaultServing ?? null, quality]);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  useEffect(() => {
+    if (!loading && !readOnly && baseline === null) setBaseline(formKey);
+  }, [loading, readOnly, baseline, formKey]);
+  const allowLeaving = useDiscardGuard(!readOnly && baseline !== null && formKey !== baseline);
+
   const startEditing = () => {
     if (original) fill(original, true);
     setReadOnly(false);
@@ -190,6 +199,7 @@ export default function FoodScreen() {
         ? await call<{ food: Food }>("/api/foods", { body })
         : await call<{ food: Food }>(`/api/foods/${encodeURIComponent(id)}`, { method: "PATCH", body });
       rememberFoods([food]);
+      allowLeaving();
       toast({ message: `${food.name} salvo` });
       // Mudou valores de um alimento já lançado: pergunta pelos lançamentos que usam os valores antigos.
       const key = (n: Nutrients) => JSON.stringify(Object.entries(n).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(Number(v) * 1000) / 1000]).sort());
@@ -353,6 +363,7 @@ export default function FoodScreen() {
                   try {
                     await call(`/api/diary/${encodeURIComponent(fromEntry)}/relink`, { method: "POST", body: { foodId: existing._id } });
                     toast({ message: "Lançamento ligado ao alimento existente" });
+                    allowLeaving();
                     router.back();
                   } catch (e) {
                     setError(errorMessage(e));
