@@ -10,6 +10,7 @@
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { EJSON } from "bson";
+import type { Db } from "mongodb";
 import { closeDb, getDb } from "../src/lib/mongodb.ts";
 import { parseJson, splitArgs, tokenize, toFilter } from "./console/parse.ts";
 
@@ -28,7 +29,33 @@ const AJUDA = `Comandos:
   executar <arquivo>                        roda os comandos de um arquivo (um por linha; # comenta)
   ajuda | sair
 O filtro é um JSON ({"ownerId":"u1","name":{"$regex":"arroz","$options":"i"}}) ou só o _id.
-Datas: {"$date":"2026-12-16T00:00:00Z"}. Opções: --yes (não pede confirmação), --simular (só mostra o que casaria).`;
+Em filtros, "@eu" vira o id do dono dos seus alimentos. Datas: {"$date":"2026-12-16T00:00:00Z"}. Opções: --yes (não pede confirmação), --simular (só mostra o que casaria).`;
+
+let mainOwner: string | undefined;
+/** O dono dos seus alimentos: o usuário com mais alimentos cadastrados (os outros costumam ser contas de teste). */
+async function ownerId(db: Db): Promise<string> {
+  if (mainOwner) return mainOwner;
+  const owners = await db
+    .collection("foods")
+    .aggregate<{ _id: string; n: number }>([{ $match: { ownerId: { $type: "string" } } }, { $group: { _id: "$ownerId", n: { $sum: 1 } } }, { $sort: { n: -1 } }])
+    .toArray();
+  if (owners.length === 0) throw new Error("Nenhum alimento de usuário encontrado.");
+  mainOwner = owners[0]!._id;
+  console.log(`Dono dos alimentos: ${mainOwner} (${owners[0]!.n} alimentos)${owners.length > 1 ? `; ignorando ${owners.slice(1).map((o) => `${o._id} (${o.n})`).join(", ")}` : ""}`);
+  return mainOwner;
+}
+
+/** Troca "@eu" pelo id do dono principal em qualquer parte do filtro. */
+async function resolveMe<T>(value: T, db: Db): Promise<T> {
+  if (value === "@eu") return (await ownerId(db)) as T;
+  if (Array.isArray(value)) return (await Promise.all(value.map((v) => resolveMe(v, db)))) as T;
+  if (value && typeof value === "object" && value.constructor === Object) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = await resolveMe(v, db);
+    return out as T;
+  }
+  return value;
+}
 
 let ask: (q: string) => Promise<string> = async () => "n";
 
@@ -59,12 +86,12 @@ async function run(line: string): Promise<boolean> {
       return true;
     }
     case "contar":
-      console.log(await col().countDocuments(toFilter(p[1])));
+      console.log(await col().countDocuments(await resolveMe(toFilter(p[1]), db)));
       return true;
     case "listar": {
       const limit = Math.min(Number(flags.limite ?? 20) || 20, 200);
       const projection = typeof flags.campos === "string" ? Object.fromEntries(flags.campos.split(",").map((f) => [f.trim(), 1])) : undefined;
-      let cursor = col().find(toFilter(p[1]), { projection }).limit(limit).skip(Number(flags.pular ?? 0) || 0);
+      let cursor = col().find(await resolveMe(toFilter(p[1]), db), { projection }).limit(limit).skip(Number(flags.pular ?? 0) || 0);
       if (typeof flags.ordem === "string") {
         const [f, d] = flags.ordem.split(":");
         cursor = cursor.sort({ [f!]: d === "-1" ? -1 : 1 });
@@ -75,7 +102,7 @@ async function run(line: string): Promise<boolean> {
       return true;
     }
     case "ver": {
-      const doc = await col().findOne(toFilter(p[1]));
+      const doc = await col().findOne(await resolveMe(toFilter(p[1]), db));
       if (doc) show(doc);
       else console.log("Nada encontrado.");
       return true;
@@ -92,7 +119,7 @@ async function run(line: string): Promise<boolean> {
     }
     case "alterar": {
       if (!p[1] || !p[2]) throw new Error("Uso: alterar <col> <id|filtro> <json com os campos novos>");
-      const filter = toFilter(p[1]);
+      const filter = await resolveMe(toFilter(p[1]), db);
       if (Object.keys(filter).length === 0) throw new Error("Filtro vazio: alterar tudo não é permitido.");
       const set = parseJson(p[2], "Alteração");
       if ("_id" in set) throw new Error("Não é possível alterar o _id.");
@@ -109,7 +136,7 @@ async function run(line: string): Promise<boolean> {
     }
     case "porcoes": {
       if (!p[1] || !p[2]) throw new Error('Uso: porcoes <col> <filtro> {"servings":[{"name":"xícara","grams":128}]}');
-      const filter = toFilter(p[1]);
+      const filter = await resolveMe(toFilter(p[1]), db);
       if (Object.keys(filter).length === 0) throw new Error("Filtro vazio não é permitido.");
       const raw = parseJson(p[2], "Porções").servings;
       if (!Array.isArray(raw) || raw.length === 0) throw new Error('Informe {"servings":[{"name":"...","grams":N}, ...]}.');
@@ -143,7 +170,7 @@ async function run(line: string): Promise<boolean> {
     }
     case "duplicados": {
       if (!p[1]) throw new Error("Uso: duplicados <col> <filtro>");
-      const filter = toFilter(p[1]);
+      const filter = await resolveMe(toFilter(p[1]), db);
       if (Object.keys(filter).length === 0) throw new Error("Filtro vazio não é permitido.");
       const OLD = /\(old\)\s*$/i;
       const docs = (await col().find(filter).toArray()).filter((d) => !OLD.test(String(d.name ?? "")));
@@ -174,13 +201,12 @@ async function run(line: string): Promise<boolean> {
       if (n.kcal as number > 1000 || ["carbsTotal", "fat", "protein"].some((k) => (n[k] as number) > 101)) throw new Error("Valores acima do possível por 100 g.");
       const servings = Array.isArray(raw.servings) ? raw.servings : [];
       const db2 = db.collection("foods");
-      if (await db2.findOne({ ownerId: { $type: "string" }, name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }))
+      if (await db2.findOne({ ownerId: await ownerId(db), name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }))
         return console.log(`Já existe um alimento seu chamado "${name}": nada criado.`), true;
-      const owners = await db2.distinct("ownerId", { ownerId: { $type: "string" } });
-      if (owners.length !== 1) throw new Error(`Esperava um único dono de alimentos, achei ${owners.length}.`);
+      const owner = await ownerId(db);
       const now = new Date().toISOString();
       const food = {
-        _id: crypto.randomUUID(), ownerId: owners[0], visibility: "private", source: "user", name,
+        _id: crypto.randomUUID(), ownerId: owner, visibility: "private", source: "user", name,
         ...(typeof raw.brand === "string" ? { brand: raw.brand } : {}),
         servings, per100g: { fiber: null, ...n }, referenceGrams: 100, verified: false, createdAt: now, updatedAt: now,
       };

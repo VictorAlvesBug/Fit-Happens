@@ -3,19 +3,19 @@
 # Confira antes: executar ./scripts/duplicados.txt --simular
 
 # Farinha de trigo
-duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^farinha.{0,10}trigo","$options":"i"}}
+duplicados foods {"ownerId":"@eu","name":{"$regex":"^farinha.{0,10}trigo","$options":"i"}}
 
 # Mostarda
-duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^mostarda","$options":"i"}}
+duplicados foods {"ownerId":"@eu","name":{"$regex":"^mostarda","$options":"i"}}
 
 # Leite desnatado Piracanjuba
-duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^leite.*desnatado","$options":"i"},"brand":{"$regex":"piracanjuba","$options":"i"}}
+duplicados foods {"ownerId":"@eu","name":{"$regex":"^leite.*desnatado","$options":"i"},"brand":{"$regex":"piracanjuba","$options":"i"}}
 
 # Sal
-duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^sal(\\s*$|,| refinado| com[uú]n)","$options":"i"}}
+duplicados foods {"ownerId":"@eu","name":{"$regex":"^sal(\\s*$|,| refinado| com[uú]n)","$options":"i"}}
 
 # Stevia
-duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^stevia","$options":"i"}}
+duplicados foods {"ownerId":"@eu","name":{"$regex":"^stevia","$options":"i"}}
 
 # Flocão de milho
-duplicados foods {"ownerId":{"$type":"string"},"name":{"$regex":"^floc[aã]o","$options":"i"}}
+duplicados foods {"ownerId":"@eu","name":{"$regex":"^floc[aã]o","$options":"i"}}
