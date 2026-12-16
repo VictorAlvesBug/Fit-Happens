@@ -2,15 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   displayCarbs,
+  goalsAt,
   goalsForDate,
   kcalLooksInconsistent,
-  recipePer100g,
-  recipeServingWeight,
+  quickKcal,
+  quickNutrients,
   remaining,
   scaleNutrients,
   sumNutrients,
 } from "./nutrition.ts";
-import type { Nutrients, Recipe } from "./types.ts";
+import type { Nutrients } from "./types.ts";
 
 const feijao: Nutrients = { kcal: 76, carbsTotal: 13.6, fiber: 8.5, fat: 0.5, protein: 4.8, sodiumMg: 2 };
 const arroz: Nutrients = { kcal: 128, carbsTotal: 28.1, fiber: 1.6, fat: 0.2, protein: 2.5, sodiumMg: 1 };
@@ -46,24 +47,6 @@ test("kcalLooksInconsistent detecta fibra contada duas vezes", () => {
   assert.equal(kcalLooksInconsistent(arroz), false);
 });
 
-test("recipePer100g usa o peso pronto quando informado", () => {
-  const recipe: Recipe = {
-    _id: "r1",
-    ownerId: "u1",
-    name: "Arroz com feijão",
-    groups: [
-      { name: "Base", ingredients: [{ foodId: "arroz", grams: 100 }, { foodId: "feijao", grams: 100 }] },
-    ],
-    cookedWeightG: 250,
-    yieldServings: 2,
-    createdAt: "",
-    updatedAt: "",
-  };
-  const per100 = recipePer100g(recipe, { arroz: { per100g: arroz }, feijao: { per100g: feijao } });
-  close(per100.kcal, (128 + 76) * (100 / 250));
-  assert.equal(recipeServingWeight(recipe), 125);
-});
-
 test("goalsForDate usa a meta do dia da semana", () => {
   const daily = { kcal: 2104, carbs: 280, fat: 56, protein: 120 };
   const treino = { kcal: 2400, carbs: 330, fat: 60, protein: 130 };
@@ -77,4 +60,35 @@ test("remaining mostra saldo positivo e excedente negativo", () => {
   const r = remaining({ kcal: 300, protein: 5 }, consumed, "total");
   assert.equal(r.kcal, -84);
   close(r.protein!, -2.5);
+});
+
+test("adição rápida: 4/9/4 kcal por grama e 7 do álcool", () => {
+  assert.equal(quickKcal({ carbs: 45, fat: 12, protein: 5, alcohol: 0 }), 308);
+  assert.equal(quickKcal({ carbs: 10, fat: 5, protein: 20, alcohol: 2 }), 179);
+  const n = quickNutrients({ carbs: 1.5, fat: 0, protein: 0, alcohol: 10 });
+  assert.deepEqual(n, { kcal: 76, carbsTotal: 1.5, fiber: null, fat: 0, protein: 0 });
+});
+
+test("goalsAt usa a meta da época: histórico, meta atual e dias antes do primeiro bloco", () => {
+  const g = (kcal: number) => ({ daily: { kcal, carbs: 0, fat: 0, protein: 0 } });
+  const settings = {
+    goals: g(2400),
+    mealSlots: [
+      { id: "a", name: "Almoço", order: 1, goals: { kcal: 800 } },
+      { id: "b", name: "Jantar", order: 2 },
+    ],
+    goalsSince: "2026-12-10",
+    goalHistory: [
+      { from: "2026-11-01", to: "2026-11-30", goals: g(2000), mealGoals: { a: { kcal: 600 } } },
+      { from: "2026-12-01", to: "2026-12-09", goals: g(2200) },
+    ],
+  };
+  assert.equal(goalsAt(settings, "2026-11-15").goals.daily.kcal, 2000);
+  assert.equal(goalsAt(settings, "2026-11-15").mealGoals.a?.kcal, 600);
+  assert.equal(goalsAt(settings, "2026-12-05").goals.daily.kcal, 2200);
+  assert.deepEqual(goalsAt(settings, "2026-12-05").mealGoals, {}); // sem meta por refeição naquela época
+  assert.equal(goalsAt(settings, "2026-10-01").goals.daily.kcal, 2000); // antes do primeiro bloco: o primeiro
+  assert.equal(goalsAt(settings, "2026-12-10").goals.daily.kcal, 2400); // o dia em que a meta atual passou a valer
+  assert.equal(goalsAt(settings, "2026-12-20").mealGoals.a?.kcal, 800);
+  assert.equal(goalsAt({ ...settings, goalHistory: undefined, goalsSince: undefined }, "2020-01-01").goals.daily.kcal, 2400);
 });

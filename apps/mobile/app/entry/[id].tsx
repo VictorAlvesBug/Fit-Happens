@@ -1,16 +1,21 @@
-import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { QUICK_ADD_NAME } from "@fit-happens/shared";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
 import { CalendarSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
+import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
+import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
+import { initialComposition, plateGrams, RecipeComposition, type CompositionState } from "@/components/RecipeComposition";
+import type { Food } from "@fit-happens/shared";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
-import { cachedFood } from "@/foodCache";
+import { cachedFood, rememberFoods } from "@/foodCache";
 import { dayName, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, useToast, type IconName } from "@/ui";
+import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
 
 /**
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
@@ -20,9 +25,10 @@ export default function EntryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
-  const { findEntry, update, copy, setSelection } = useDiary();
+  const { user, call } = useAuth();
+  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, refreshFood } = useDiary();
   const toast = useToast();
   const deleteWithUndo = useDeleteWithUndo();
   // Guarda o item da abertura: depois de excluir, a tela ainda mostra o nome enquanto fecha.
@@ -32,11 +38,39 @@ export default function EntryScreen() {
   const [value, setValue] = useState<QuantityValue | null>(
     entry ? { grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) } : null,
   );
+  // Adição rápida: edita os macros (e a descrição) em vez da quantidade.
+  const quickInitial: QuickValue | null = entry?.quick
+    ? { ...entry.quick, name: entry.snapshot.name === QUICK_ADD_NAME ? "" : entry.snapshot.name }
+    : null;
+  const [quick, setQuick] = useState<QuickValue | null>(quickInitial);
   const [date, setDate] = useState(entry?.date ?? "");
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const [sheet, setSheet] = useState<"actions" | "meal" | "day" | DestinationMode | null>(null);
+  const [askOthers, setAskOthers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isRecipe = entry?.type === "recipe";
+  const isQuick = entry?.type === "quick";
+  const [tab, setTab] = useState<"quantity" | "composition">("quantity");
+  // Remonta o editor de quantidade quando a composição muda o peso do prato.
+  const [quantityKey, setQuantityKey] = useState(0);
+  const [composition, setComposition] = useState<CompositionState | null>(() => (entry && isRecipe ? initialComposition(entry) : null));
+  // Alimento de origem: porções e se é meu (para "Editar alimento" ou "Criar cópia").
+  const [food, setFood] = useState<Food | null>(() => (entry?.type === "food" ? (cachedFood(entry.refId) ?? null) : null));
+  useEffect(() => {
+    if (!entry || entry.type !== "food" || food) return;
+    let alive = true;
+    call<{ food: Food }>(`/api/foods/${encodeURIComponent(entry.refId)}`)
+      .then(({ food: f }) => {
+        rememberFoods([f]);
+        if (alive) setFood(f);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry?.refId]);
 
   if (!entry || !user) {
     return (
@@ -49,12 +83,47 @@ export default function EntryScreen() {
 
   const meals = [...user.settings.mealSlots].sort((a, b) => a.order - b.order);
   const mealName = (mid: string) => meals.find((m) => m.id === mid)?.name ?? "";
-  // Porções vêm do alimento, se ele estiver no cache da busca; senão só a porção salva.
-  const servings = cachedFood(entry.refId)?.servings ?? [];
-  const source = entry.refId.startsWith("taco:") ? "TACO" : "Meu alimento";
+  // Porções: as do alimento (ou a porção da receita); senão só a porção salva.
+  const recipeSnap = entry.snapshot.recipe;
+  // Composição ajustada: o lançamento é o prato. Peso = soma crua × (peso pronto ÷ peso cru da receita).
+  const rawOfRecipe = recipeSnap ? recipeSnap.ingredients.reduce((t, i) => t + i.grams, 0) : 0;
+  const cookFactor = recipeSnap && rawOfRecipe > 0 && recipeSnap.totalWeightG > 0 ? recipeSnap.totalWeightG / rawOfRecipe : 1;
+  const plateWeight = composition
+    ? Math.round(composition.items.reduce((t, i) => t + (plateGrams(i) ?? 0), 0) * cookFactor * 10) / 10
+    : 0;
+  const servings = isQuick
+    ? []
+    : isRecipe
+      ? recipeSnap
+        ? [{ name: "porção", grams: composition?.dirty && plateWeight > 0 ? plateWeight : recipeSnap.servingGrams }]
+        : []
+      : (food?.servings ?? []);
+  const mine = !isRecipe && !isQuick && food?.ownerId === user._id;
+  const source = isQuick
+    ? "Adição rápida"
+    : isRecipe
+      ? `Receita${recipeSnap?.customized ? " · ajustada neste lançamento" : ""}`
+      : mine
+        ? "Meu alimento"
+        : entry.refId.startsWith("taco:")
+          ? "Nativo · TACO"
+          : "Nativo";
   const quantityChanged =
-    value != null && (value.grams !== entry.grams || JSON.stringify(value.serving) !== JSON.stringify(entry.serving));
+    !isQuick &&
+    value != null &&
+    (value.grams !== entry.grams || JSON.stringify(value.serving) !== JSON.stringify(entry.serving));
+  const quickChanged =
+    isQuick && quick != null && (["name", "carbs", "fat", "protein", "alcohol"] as const).some((k) => quick[k] !== quickInitial?.[k]);
+  const invalid = isQuick ? !quick : !value;
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
+  const compositionChanged = !!composition?.dirty;
+  const recipeOutdated = isRecipe && entry.recipeStatus === "outdated";
+  const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
+  const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
+  const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
+  const divergedRecipe = recipeOutdated || recipeAdjusted;
+  const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
+  const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
 
   const run = async (action: () => Promise<unknown>, close = true) => {
     setBusy(true);
@@ -69,13 +138,45 @@ export default function EntryScreen() {
     }
   };
 
+  /** Troca de aba mantendo as duas em sincronia: a quantidade segue a composição e vice-versa. */
+  const changeTab = (next: "quantity" | "composition") => {
+    if (next === tab || !composition) return setTab(next);
+    if (next === "quantity" && composition.dirty && compositionValid && plateWeight > 0) {
+      setValue({ grams: plateWeight, serving: { name: "porção", quantity: 1 } });
+      setQuantityKey((k) => k + 1);
+    }
+    if (next === "composition" && value && plateWeight > 0 && Math.abs(value.grams - plateWeight) > 0.05) {
+      // Mudou a quantidade: os ingredientes escalam juntos.
+      const ratio = value.grams / plateWeight;
+      setComposition({
+        ...composition,
+        items: composition.items.map((i) => ({ ...i, text: String(Math.round((plateGrams(i) ?? 0) * ratio * 10) / 10).replace(".", ",") })),
+      });
+    }
+    setTab(next);
+  };
+
   const save = () =>
-    run(() =>
-      update(entry._id, {
+    run(async () => {
+      // Se a quantidade mudou depois de ajustar a composição, os ingredientes escalam juntos.
+      // (Na aba Quantidade o valor foi sincronizado com o prato ao entrar; na Composição, o contrário.)
+      const ratio = compositionChanged && tab === "quantity" && value && plateWeight > 0 ? value.grams / plateWeight : 1;
+      const plate = compositionChanged
+        ? composition!.items.map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(plateGrams(i)! * ratio * 10) / 10 }))
+        : undefined;
+      await update(entry._id, {
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
+        ...(quickChanged ? quick! : {}),
         ...(placeChanged ? { date, mealSlotId: meal } : {}),
-      }),
-    );
+        ...(plate ? { ingredients: plate } : {}),
+      });
+    });
+
+  /** Troca este painel por outra tela (alimento/receita). */
+  const openItem = (pathname: "/food/[id]" | "/recipe/[id]", params: Record<string, string>) => {
+    setSheet(null);
+    router.replace({ pathname, params } as never);
+  };
 
   const onDestination = (mode: DestinationMode, target: { date: string; mealSlotId: string }) =>
     run(async () => {
@@ -85,21 +186,26 @@ export default function EntryScreen() {
       toast({ message: `${mode === "move" ? "Movido" : "Copiado"} para ${mealName(target.mealSlotId)} de ${dayName(target.date)}` });
     });
 
-  const actions: { icon: IconName; label: string; hint: string; onPress?: () => void; danger?: boolean }[] = [
-    {
-      icon: "list",
-      label: "Selecionar vários",
-      hint: "Marque outros itens e aplique a mesma ação",
-      onPress: () => {
-        setSheet(null);
-        setSelection([entry._id]);
-        router.back();
-      },
-    },
+  type Action = { icon: IconName; label: string; hint: string; onPress?: () => void; danger?: boolean };
+  const actions = [
     { icon: "move", label: "Mover para…", hint: "Escolhe refeição e dia; sai daqui", onPress: () => setSheet("move") },
     { icon: "copy", label: "Copiar para…", hint: "Escolhe refeição e dia; fica aqui também", onPress: () => setSheet("copy") },
-    { icon: "group", label: "Agrupar como receita", hint: "Chega com as receitas (entrega 4)" },
-    { icon: "info", label: "Informações nutricionais", hint: "Chega com Meus itens (entrega 4)" },
+    // Adição rápida não tem alimento por trás: não dá para virar ingrediente de receita.
+    ...(isQuick ? [] : [
+    {
+      icon: "group",
+      label: "Agrupar como receita",
+      hint: "Junto com outros itens, vira uma receita",
+      onPress: () => {
+        // Já marca os itens da mesma refeição; o usuário ajusta e toca em "Agrupar".
+        const same = (entriesByDate[entry.date] ?? []).filter((e) => e.mealSlotId === entry.mealSlotId).map((e) => e._id);
+        setSheet(null);
+        setSelection(same.length ? same : [entry._id]);
+        router.back();
+        toast({ message: "Marque os itens e toque em Agrupar" });
+      },
+    }
+    ]),
     {
       icon: "trash",
       label: "Excluir",
@@ -110,20 +216,51 @@ export default function EntryScreen() {
         void run(() => deleteWithUndo([entry]));
       },
     },
-  ];
+  ] as Action[];
+
+  /** Leva os valores deste lançamento para o alimento e pergunta pelos outros lançamentos dele. */
+  const applyToFood = () =>
+    run(async () => {
+      await call(`/api/foods/${encodeURIComponent(entry.refId)}/apply-entry`, { method: "POST", body: { entryId: entry._id } });
+      toast({ message: "Alimento atualizado com este lançamento" });
+      setAskOthers(true);
+    }, false);
+
+  /** Leva os valores deste lançamento para a receita salva e pergunta pelos outros lançamentos dela. */
+  const applyToRecipe = () =>
+    run(async () => {
+      await call(`/api/recipes/${encodeURIComponent(entry.refId)}/apply-entry`, { method: "POST", body: { entryId: entry._id } });
+      toast({ message: "Receita atualizada com este lançamento" });
+      setAskOthers(true);
+    }, false);
 
   return (
     <View style={s.backdrop}>
       <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={[s.panel, { paddingBottom: 16 + insets.bottom }]}>
+      <View style={[s.panel, { paddingBottom: 16 + insets.bottom, maxHeight: windowHeight - insets.top - 24 }]}>
           <View style={s.grabber} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: 560 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
             <View style={s.titleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{entry.snapshot.name}</Text>
                 <Text style={s.source}>{source}</Text>
               </View>
+              {/* Detalhes: valores, porções e qualidade; lá dá para editar (se é meu) ou criar uma cópia. */}
+              {!isQuick && !recipeDeleted && (
+                // Receita lançada que difere da salva: "Detalhes" ficaria mostrando a receita atual, não o que foi
+                // lançado. O acesso à receita original é só pelo botão "Ver receita original".
+                <Pressable
+                  onPress={divergedRecipe ? undefined : () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
+                  disabled={divergedRecipe}
+                  hitSlop={8}
+                  style={[s.details, divergedRecipe && { opacity: 0.35 }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: divergedRecipe }}
+                  accessibilityLabel="Detalhes"
+                >
+                  <Text style={s.detailsText}>Detalhes</Text>
+                </Pressable>
+              )}
               <Pressable
                 onPress={() => setSheet("actions")}
                 hitSlop={10}
@@ -135,12 +272,100 @@ export default function EntryScreen() {
               </Pressable>
             </View>
 
-            <QuantityEditor
-              per100g={entry.snapshot.per100g}
-              servings={servings}
-              initial={{ grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
-              onChange={setValue}
-            />
+            {(recipeOutdated || recipeDeleted || recipeAdjusted) && (
+              <View style={s.outdated}>
+                <Text style={s.outdatedTitle}>
+                  {recipeDeleted ? "Receita original excluída" : recipeOutdated ? "Este lançamento difere da receita salva" : "Composição ajustada neste lançamento"}
+                </Text>
+                <Text style={s.outdatedText}>
+                  {recipeDeleted
+                    ? "Este lançamento guarda a composição da época. Você pode criar uma receita nova a partir dele."
+                    : recipeOutdated
+                      ? "A receita foi alterada depois deste lançamento (ou ele foi ajustado). Os valores aqui são os da época."
+                      : "Os ingredientes aqui foram ajustados só para este dia. A receita salva continua como estava."}
+                </Text>
+                <View style={s.outdatedActions}>
+                  {!recipeDeleted && (
+                    <Chip
+                      label="Atualizar lançamento com a receita"
+                      selected
+                      onPress={() =>
+                        void run(async () => {
+                          await refreshRecipe(entry._id);
+                          toast({ message: "Lançamento atualizado com a receita" });
+                        })
+                      }
+                    />
+                  )}
+                  {!recipeDeleted && <Chip label="Atualizar a receita com este lançamento" onPress={() => void applyToRecipe()} />}
+                  <Chip
+                    label="Criar nova receita a partir deste lançamento"
+                    onPress={() => {
+                      setSheet(null);
+                      router.replace({ pathname: "/recipe/[id]", params: { id: "new", fromEntry: entry._id } } as never);
+                    }}
+                  />
+                  {!recipeDeleted && <Chip label="Ver receita original" onPress={() => openItem("/recipe/[id]", { id: entry.refId })} />}
+                </View>
+              </View>
+            )}
+
+            {(foodOutdated || foodDeleted) && (
+              <View style={s.outdated}>
+                <Text style={s.outdatedTitle}>{foodDeleted ? "Alimento original excluído" : "Este lançamento difere do alimento salvo"}</Text>
+                <Text style={s.outdatedText}>
+                  {foodDeleted
+                    ? "Este lançamento guarda os valores da época. Você pode criar um alimento novo a partir dele."
+                    : "Os valores do alimento mudaram depois deste lançamento. Os valores aqui são os da época."}
+                </Text>
+                <View style={s.outdatedActions}>
+                  {foodOutdated && (
+                    <Chip
+                      label="Atualizar lançamento com o alimento"
+                      selected
+                      onPress={() =>
+                        void run(async () => {
+                          await refreshFood(entry._id);
+                          toast({ message: "Lançamento atualizado com o alimento" });
+                        })
+                      }
+                    />
+                  )}
+                  {foodOutdated && <Chip label="Atualizar o alimento com este lançamento" onPress={() => void applyToFood()} />}
+                  <Chip
+                    label="Criar novo alimento a partir deste lançamento"
+                    onPress={() => {
+                      setSheet(null);
+                      router.replace({ pathname: "/food/[id]", params: { id: "new", fromEntry: entry._id } } as never);
+                    }}
+                  />
+                </View>
+              </View>
+            )}
+
+            {isRecipe && composition && (
+              <Segmented
+                options={[
+                  { value: "quantity", label: "Quantidade" },
+                  { value: "composition", label: "Composição" },
+                ]}
+                value={tab}
+                onChange={changeTab}
+              />
+            )}
+            {isQuick ? (
+              <QuickEditor initial={quickInitial ?? undefined} onChange={setQuick} />
+            ) : tab === "composition" && composition ? (
+              <RecipeComposition state={composition} onChange={setComposition} />
+            ) : (
+              <QuantityEditor
+                key={`${servings.length}:${quantityKey}`}
+                per100g={entry.snapshot.per100g}
+                servings={servings}
+                initial={value ?? { grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
+                onChange={setValue}
+              />
+            )}
 
             <Text style={s.label}>Refeição e dia</Text>
             <View style={s.placeRow}>
@@ -151,11 +376,29 @@ export default function EntryScreen() {
             <Text style={s.hint}>Trocar aqui edita o lançamento. Para copiar, use o ⋯.</Text>
 
             {error && <Text style={s.error}>{error}</Text>}
-            <Button label="Salvar" onPress={save} disabled={!value || (!quantityChanged && !placeChanged)} busy={busy} />
+            <Button
+              label="Salvar"
+              onPress={save}
+              disabled={invalid || !compositionValid || (!quantityChanged && !quickChanged && !placeChanged && !compositionChanged)}
+              busy={busy}
+            />
           </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
+          {/* Teclado aberto: o painel sobe acima dele. */}
+          <KeyboardSpacer minus={4 + insets.bottom} />
+      </View>
 
+      {(isRecipe || entry.type === "food") && (
+        <OutdatedEntriesSheet
+          type={isRecipe ? "recipe" : "food"}
+          recipeId={entry.refId}
+          visible={askOthers}
+          skipId={entry._id}
+          onClose={() => {
+            setAskOthers(false);
+            router.back();
+          }}
+        />
+      )}
       <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>
         <Text style={s.hint}>
           {entry.snapshot.name} · {quantityLabel(entry)} · {mealName(entry.mealSlotId)} de {dayName(entry.date)}
@@ -233,6 +476,12 @@ const styles = (c: Palette) =>
     label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
     placeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
+    details: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+    detailsText: { color: c.primary, fontSize: 15, fontWeight: "600" },
+    outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
+    outdatedTitle: { color: c.warning, fontSize: 14, fontWeight: "700" },
+    outdatedText: { color: c.text, fontSize: 13, lineHeight: 19 },
+    outdatedActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
     error: { color: c.negative, textAlign: "center" },
     action: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingVertical: 6 },
     actionLabel: { color: c.text, fontSize: 15, fontWeight: "600" },

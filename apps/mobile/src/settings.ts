@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { User, UserSettings } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { todayISO } from "@/format";
 
 /**
  * Altera configurações do usuário. Aplica na hora (a tela já reflete a mudança)
@@ -14,7 +15,11 @@ export function useUpdateSettings() {
       const before = user;
       setUser({ ...user, settings: { ...user.settings, ...patch } });
       try {
-        const res = await call<{ user: User }>("/api/me/settings", { method: "PATCH", body: patch });
+        const res = await call<{ user: User }>("/api/me/settings", {
+          method: "PATCH",
+          // Meta nova vale a partir de hoje; a anterior fica guardada com o período em que valeu.
+          body: patch.goals || patch.mealSlots ? { ...patch, goalsFrom: todayISO() } : patch,
+        });
         setUser(res.user);
       } catch (e) {
         setUser(before);

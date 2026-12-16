@@ -8,9 +8,12 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, type IconName } from "./Icon";
@@ -27,6 +30,18 @@ const useStyles = <T,>(make: (c: Palette) => T): [T, Palette] => {
   return [useMemo(() => make(c), [c, make]), c];
 };
 
+/**
+ * Espaço com a altura do teclado, menos `minus`. Anima na thread de UI
+ * (react-native-keyboard-controller), sem re-renderizar a tela: no Android com
+ * a tela de ponta a ponta, mudar o layout pelo JS a cada evento do teclado
+ * fazia o campo perder a primeira tecla digitada.
+ */
+export function KeyboardSpacer({ minus = 0 }: { minus?: number }) {
+  const { height } = useReanimatedKeyboardAnimation();
+  const style = useAnimatedStyle(() => ({ height: Math.max(0, -height.value - minus) }));
+  return <Reanimated.View style={style} />;
+}
+
 /** Tela de aba: título grande no topo, conteúdo rolável e área segura. */
 export function Screen({ title, right, children, scroll = true }: { title: string; right?: ReactNode; children: ReactNode; scroll?: boolean }) {
   const [s] = useStyles(screenStyles);
@@ -38,7 +53,12 @@ export function Screen({ title, right, children, scroll = true }: { title: strin
         </Text>
         {right}
       </View>
-      {scroll ? <ScrollView contentContainerStyle={s.body}>{children}</ScrollView> : <View style={[s.body, { flex: 1 }]}>{children}</View>}
+      {scroll ? (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
+          {children}
+          <KeyboardSpacer />
+        </ScrollView>
+      ) : <View style={[s.body, { flex: 1 }]}>{children}</View>}
     </SafeAreaView>
   );
 }
@@ -158,24 +178,27 @@ export function Button({
 }
 
 /** Etiqueta selecionável (borda azul de 2 px quando marcada). */
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+export function Chip({ label, selected, onPress, compact }: { label: string; selected?: boolean; onPress?: () => void; compact?: boolean }) {
   const c = usePalette();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      hitSlop={compact ? 6 : undefined}
       style={{
-        minHeight: 36,
-        paddingHorizontal: 12,
-        borderRadius: 18,
+        // Altura fixa e borda sempre de 2 px (só a cor muda): a etiqueta selecionada não
+        // cresce nem fica cortada por baixo dentro de listas e rolagens.
+        height: compact ? 32 : 38,
+        paddingHorizontal: compact ? 8 : 12,
+        borderRadius: 19,
         justifyContent: "center",
         backgroundColor: c.surface,
-        borderWidth: selected ? 2 : 1,
+        borderWidth: 2,
         borderColor: selected ? c.primary : c.border,
       }}
     >
-      <Text style={{ fontSize: 13, color: selected ? c.primary : c.textMuted, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontSize: compact ? 12 : 13, lineHeight: compact ? 16 : 18, includeFontPadding: false, color: selected ? c.primary : c.textMuted, fontWeight: selected ? "600" : "400" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -237,13 +260,28 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} accessibilityLabel="Fechar" />
-      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 + insets.bottom, gap: 4 }}>
+      <View
+        style={{
+          backgroundColor: c.surface,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          paddingHorizontal: 20,
+          paddingTop: 10,
+          paddingBottom: 20 + insets.bottom,
+          maxHeight: windowHeight - insets.top - 24,
+        }}
+      >
         <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 8 }} />
         {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
-        {children}
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
+          {children}
+        </ScrollView>
+        {/* Teclado aberto: o painel sobe acima dele. */}
+        <KeyboardSpacer minus={8 + insets.bottom} />
       </View>
     </Modal>
   );

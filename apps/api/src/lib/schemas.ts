@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -18,22 +19,55 @@ const mealSlot = z.object({
 
 const weekday = z.enum(["0", "1", "2", "3", "4", "5", "6"]);
 
+const mealSlots = z
+  .array(mealSlot)
+  .min(1, "Deixe pelo menos uma refeição")
+  .max(12)
+  .refine((slots) => new Set(slots.map((s) => s.id)).size === slots.length, "Refeições com id repetido")
+  .refine(
+    (slots) => slots.every((s) => s.goals?.kcal != null) || slots.every((s) => s.goals == null),
+    "Metas por refeição: todas as refeições têm meta ou nenhuma tem",
+  );
+
+export const bodyProfile = z
+  .object({
+    goal: z.enum(["lose", "maintain", "gain"]),
+    sex: z.enum(["male", "female"]),
+    age: z.number().int().min(10).max(120),
+    heightCm: z.number().min(80).max(250),
+    weightKg: z.number().min(25).max(400),
+    activity: z.enum(["sedentary", "light", "moderate", "active", "veryActive"]),
+  })
+  .strict();
+
 export const settingsPatch = z
   .object({
     carbDisplay: z.enum(["total", "net"]),
     theme: z.enum(["dark", "light", "system"]),
     locale: z.enum(["pt-BR", "en"]),
-    mealSlots: z
-      .array(mealSlot)
-      .min(1)
-      .max(12)
-      .refine((slots) => new Set(slots.map((s) => s.id)).size === slots.length, "Refeições com id repetido"),
+    mealSlots,
     goals: z.object({
       daily: macroGoals,
       byWeekday: z.record(weekday, macroGoals).optional(),
     }),
+    profile: bodyProfile,
+    onboardingDone: z.boolean(),
+    /** Dia (do aparelho) em que as novas metas passam a valer. */
+    goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
   .partial()
+  .strict();
+
+/**
+ * PUT /api/me/meals: grava as refeições e, para cada refeição removida que
+ * tinha lançamentos, para qual refeição eles vão (`moveEntries[removida] = destino`).
+ */
+export const mealsUpdate = z
+  .object({
+    mealSlots,
+    moveEntries: z.record(z.string().min(1).max(40), z.string().min(1).max(40)).default({}),
+    goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  })
   .strict();
 
 export const googleLogin = z.object({ idToken: z.string().min(1) }).strict();
@@ -51,19 +85,61 @@ const grams = z.number().positive().max(10000);
 const serving = z.object({ name: z.string().trim().min(1).max(60), quantity: z.number().positive().max(1000) }).strict();
 const id = z.string().min(1).max(100);
 
-export const newEntry = z
+/** Ingrediente de receita lançada, na quantidade que foi para o prato ("só neste lançamento"). */
+const plateIngredient = z.object({ type: z.enum(["food", "recipe"]), refId: id, grams: z.number().positive().max(10000) }).strict();
+const plateIngredients = z.array(plateIngredient).min(1).max(100);
+
+const foodEntry = z
   .object({
     date: isoDate,
     mealSlotId: id,
-    type: z.literal("food").default("food"),
+    type: z.enum(["food", "recipe"]).default("food"),
     refId: id,
     grams,
     serving: serving.optional(),
+    /** Só para receitas: composição ajustada só neste lançamento. */
+    ingredients: plateIngredients.optional(),
   })
   .strict();
 
+/** Gramas de um macro na adição rápida. */
+const macroGrams = z.number().min(0).max(2000);
+const quickName = z.string().trim().max(80);
+const hasSomeMacro = (m: { carbs?: number; fat?: number; protein?: number; alcohol?: number }) =>
+  (m.carbs ?? 0) + (m.fat ?? 0) + (m.protein ?? 0) + (m.alcohol ?? 0) > 0;
+
+/** Adição rápida: só macros (as calorias são calculadas, nunca enviadas). */
+const quickEntry = z
+  .object({
+    date: isoDate,
+    mealSlotId: id,
+    type: z.literal("quick"),
+    name: quickName.optional(),
+    carbs: macroGrams,
+    fat: macroGrams,
+    protein: macroGrams,
+    alcohol: macroGrams.optional(),
+  })
+  .strict()
+  .refine(hasSomeMacro, "Informe pelo menos um macro");
+
+export const newEntry = z.union([foodEntry, quickEntry]);
+
 export const entryPatch = z
-  .object({ grams, serving: serving.nullable(), date: isoDate, mealSlotId: id })
+  .object({
+    grams,
+    serving: serving.nullable(),
+    date: isoDate,
+    mealSlotId: id,
+    /** Só para receitas: composição ajustada só neste lançamento. */
+    ingredients: plateIngredients,
+    // Só para adição rápida:
+    name: quickName,
+    carbs: macroGrams,
+    fat: macroGrams,
+    protein: macroGrams,
+    alcohol: macroGrams,
+  })
   .partial()
   .strict();
 
@@ -85,3 +161,196 @@ export const copyMeals = z
   .strict();
 
 export const dayNote = z.object({ date: isoDate, text: z.string().max(4000) }).strict();
+
+// ----- Meus itens: alimentos e receitas -----
+
+/** Gramas por 100 g (com folga para arredondamento ao normalizar de outra porção). */
+const per100 = z.number().min(0).max(101);
+const mgPer100 = z.number().min(0).max(100000);
+
+export const nutrients = z
+  .object({
+    kcal: z.number().min(0).max(1000),
+    carbsTotal: per100,
+    fiber: per100.nullable(),
+    fat: per100,
+    protein: per100,
+    sugars: per100.nullable().optional(),
+    addedSugars: per100.nullable().optional(),
+    saturatedFat: per100.nullable().optional(),
+    transFat: per100.nullable().optional(),
+    monounsaturatedFat: per100.nullable().optional(),
+    polyunsaturatedFat: per100.nullable().optional(),
+    cholesterolMg: mgPer100.nullable().optional(),
+    sodiumMg: mgPer100.nullable().optional(),
+    potassiumMg: mgPer100.nullable().optional(),
+    calciumMg: mgPer100.nullable().optional(),
+    ironMg: mgPer100.nullable().optional(),
+    vitaminAMcg: mgPer100.nullable().optional(),
+    vitaminCMg: mgPer100.nullable().optional(),
+    vitaminDMcg: mgPer100.nullable().optional(),
+  })
+  .strict();
+
+const category = z.enum([
+  "cereais", "leguminosas", "carnes", "frutos_mar", "ovos", "laticinios", "soja", "nozes",
+  "frutas", "hortalicas", "oleos", "doces", "bebidas", "outros",
+]);
+
+const foodQuality = z
+  .object({
+    category,
+    // null = "Não se aplica" (escolhido de propósito).
+    protein: z.enum(["complete", "medium", "incomplete"]).nullable(),
+    carbSpeed: z.enum(["fast", "moderate", "slow"]).nullable(),
+    fat: z.enum(["good", "mixed", "bad"]).nullable(),
+  })
+  .partial()
+  .strict();
+
+const foodServing = z.object({ name: z.string().trim().min(1).max(60), grams: z.number().positive().max(10000) }).strict();
+
+const foodFields = {
+  name: z.string().trim().min(1).max(120),
+  brand: z.string().trim().max(60).nullable(),
+  barcode: z.string().regex(/^\d{8,14}$/, "Código de barras deve ter de 8 a 14 dígitos").nullable(),
+  per100g: nutrients,
+  /** Porção em que a tabela foi digitada (só para reexibir). */
+  referenceGrams: z.number().positive().max(10000).nullable(),
+  servings: z
+    .array(foodServing)
+    .max(20)
+    .refine((list) => new Set(list.map((s) => s.name.toLowerCase())).size === list.length, "Porções com nome repetido"),
+  defaultServing: z.string().trim().min(1).max(60).nullable(),
+  quality: foodQuality.nullable(),
+};
+
+export const newFood = z
+  .object({
+    ...foodFields,
+    brand: foodFields.brand.optional(),
+    barcode: foodFields.barcode.optional(),
+    referenceGrams: foodFields.referenceGrams.optional(),
+    servings: foodFields.servings.default([]),
+    defaultServing: foodFields.defaultServing.optional(),
+    quality: foodFields.quality.optional(),
+    copiedFrom: id.optional(),
+    linkEntryId: id.optional(),
+  })
+  .strict();
+
+/** null remove o campo opcional. */
+export const foodPatch = z.object(foodFields).partial().strict();
+
+const recipeIngredient = z
+  .object({
+    type: z.enum(["food", "recipe"]),
+    refId: id,
+    grams: z.number().positive().max(100000),
+    serving: serving.optional(),
+  })
+  .strict();
+
+const recipeFields = {
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(4000).nullable(),
+  ingredients: z.array(recipeIngredient).min(1, "A receita precisa de pelo menos 1 ingrediente").max(100),
+  servings: z.number().positive().max(1000),
+  /** Peso da receita INTEIRA pronta; null = usar a soma dos ingredientes. */
+  cookedWeightG: z.number().positive().max(100000).nullable(),
+};
+
+export const newRecipe = z
+  .object({
+    ...recipeFields,
+    description: recipeFields.description.optional(),
+    cookedWeightG: recipeFields.cookedWeightG.optional(),
+    copiedFrom: id.optional(),
+    /** Receita criada a partir de um lançamento: ao salvar, o lançamento passa a apontar para ela. */
+    linkEntryId: id.optional(),
+  })
+  .strict();
+
+export const recipePatch = z.object(recipeFields).partial().strict();
+
+/** Agrupar itens do Diário como receita. */
+export const recipeFromDiary = z
+  .object({
+    ids,
+    name: recipeFields.name,
+    servings: recipeFields.servings,
+    /** Troca os itens pela receita no Diário (os valores não mudam). */
+    replace: z.boolean().default(true),
+  })
+  .strict();
+
+/** GET /api/progress: sem "from", vai desde o primeiro lançamento. */
+export const progressQuery = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate,
+    group: z.enum(["day", "week", "month"]).default("day"),
+  })
+  .strict();
+
+/** "Salvar versão lançada": receita nova com a composição de um lançamento. */
+export const recipeFromEntry = z
+  .object({
+    entryId: id,
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();
+
+/** Registro corporal (POST /api/body e PUT /api/body/:id). Os campos de composição dependem do exame. */
+const bodyNumber = z.number().finite();
+export const bodyLogInput = z
+  .object({
+    date: isoDate,
+    weightKg: z.number().min(WEIGHT_MIN).max(WEIGHT_MAX),
+    exam: z.enum(["weight", "bioimpedance", "dexa"]).default("weight"),
+    bodyFatPct: bodyNumber.optional(),
+    leanMassKg: bodyNumber.optional(),
+    fatMassKg: bodyNumber.optional(),
+    muscleMassKg: bodyNumber.optional(),
+    boneMassKg: bodyNumber.optional(),
+    visceralFat: bodyNumber.optional(),
+    waterPct: bodyNumber.optional(),
+    photos: z
+      .array(z.object({ id, pose: z.enum(["front", "side", "back"]) }).strict())
+      .max(3)
+      .refine((p) => new Set(p.map((x) => x.pose)).size === p.length, "Uma foto por pose")
+      .refine((p) => new Set(p.map((x) => x.id)).size === p.length, "Foto repetida")
+      .default([]),
+    note: z.string().trim().max(2000).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    const error = bodyValuesError(v.exam, v);
+    if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error, path: ["exam"] });
+  });
+
+export const bodyRestore = z.object({ id }).strict();
+
+// ----- Importar e exportar dados (CSV) e excluir conta -----
+
+/** POST /api/data/import: o CSV vai como texto (até ~4 MB, abaixo do limite da Vercel). */
+export const dataImport = z
+  .object({
+    kind: z.enum(["foods", "recipes", "entries", "body"]),
+    csv: z.string().min(1, "O arquivo está vazio.").max(4_000_000, "Arquivo grande demais (máximo de 4 MB). Divida em arquivos menores."),
+    dryRun: z.boolean().default(true),
+    choices: z.record(z.string().max(200), z.string().max(100)).default({}),
+  })
+  .strict();
+
+/** DELETE /api/me: exige digitar EXCLUIR. */
+export const accountDelete = z.object({ confirm: z.string() }).strict();
+
+/** Ligar um lançamento a outra receita do usuário (ex.: "usar a existente"). */
+export const relinkEntry = z.union([z.object({ recipeId: id }).strict(), z.object({ foodId: id }).strict()]);
+
+/** "Atualizar a receita com este lançamento". */
+export const applyEntry = z.object({ entryId: id }).strict();
+
+/** "Atualizar" vários lançamentos de uma vez com a receita atual. */
+export const refreshMany = z.object({ ids: z.array(id).min(1).max(200) }).strict();

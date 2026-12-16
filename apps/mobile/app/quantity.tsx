@@ -1,74 +1,119 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from "react-native";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { goalsAt } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { BottomPanel } from "@/components/BottomPanel";
+import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
+import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { dayLabel } from "@/format";
+import { deliverFoodAdded } from "@/items";
+import { dayName, entryNutrients, fmt, foodOwner, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
+import { Button, useToast } from "@/ui";
 
-/** Quantidade de um alimento escolhido na busca, antes de lançar. */
+/**
+ * Quantidade de um alimento escolhido na busca (ou lido pela câmera), antes de
+ * lançar: porção, quantidade, prévia dos macros, refeição e dia.
+ * Vindo dos recentes, abre com a última quantidade usada.
+ */
 export default function QuantityScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
-  const { foodId, date, meal } = useLocalSearchParams<{ foodId: string; date: string; meal: string }>();
+  const params = useLocalSearchParams<{
+    foodId: string;
+    date: string;
+    meal: string;
+    grams?: string;
+    servingName?: string;
+    servingQty?: string;
+    /** "recipe" quando veio da aba Minhas Receitas. */
+    type?: string;
+  }>();
   const { user } = useAuth();
-  const { add } = useDiary();
-  const food = cachedFood(foodId);
-  const [value, setValue] = useState<QuantityValue | null>(() => (food ? defaultQuantity(food.servings) : null));
+  const { add, entriesByDate, load } = useDiary();
+  const toast = useToast();
+  const food = cachedFood(params.foodId);
+  const [initial] = useState<QuantityValue | null>(() => {
+    if (!food) return null;
+    const grams = Number(params.grams);
+    if (grams > 0) {
+      const qty = Number(params.servingQty);
+      return params.servingName && qty > 0 ? { grams, serving: { name: params.servingName, quantity: qty } } : { grams };
+    }
+    return defaultQuantity(food.servings);
+  });
+  const [value, setValue] = useState<QuantityValue | null>(initial);
+  const [date, setDate] = useState(params.date);
+  const [meal, setMeal] = useState(params.meal);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const mealName = user?.settings.mealSlots.find((m) => m.id === meal)?.name ?? "";
 
-  if (!food) {
-    return <Text style={[s.error, { margin: 24 }]}>Alimento não encontrado. Volte e busque de novo.</Text>;
+  useEffect(() => {
+    void load(date);
+  }, [date, load]);
+
+  if (!food || !initial) {
+    return (
+      <BottomPanel>
+        <Text style={s.error}>Alimento não encontrado. Volte e busque de novo.</Text>
+        <Button label="Voltar" kind="link" onPress={() => router.back()} />
+      </BottomPanel>
+    );
   }
+
+  const slot = user?.settings.mealSlots.find((m) => m.id === meal);
+  const owner = foodOwner(food, user);
+  const origin = [owner.label, food.source === "taco" ? "TACO" : food.brand].filter(Boolean).join(" · ");
+
+  /** "Almoço fica 642 / 700", quando a refeição tem meta de calorias. */
+  const mealAfter = (kcal: number | null) => {
+    const goal = user ? goalsAt(user.settings, date).mealGoals[meal]?.kcal : undefined;
+    const entries = entriesByDate[date];
+    if (!slot || goal == null || !entries || kcal == null) return null;
+    const consumed = entries.filter((e) => e.mealSlotId === meal).reduce((sum, e) => sum + entryNutrients(e).kcal, 0);
+    return `${slot.name} fica ${fmt(consumed + kcal, 0)} / ${fmt(goal, 0)}`;
+  };
 
   const save = async () => {
     if (!value) return;
     setSaving(true);
     setError(null);
     try {
-      await add({ date, mealSlotId: meal, refId: food._id, ...value });
-      router.dismissTo("/");
+      await add({ date, mealSlotId: meal, refId: food._id, type: params.type === "recipe" ? "recipe" : "food", ...value });
+      toast({ message: `${food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
+      // Volta para a busca (que limpa o texto) para lançar o próximo; sem busca atrás, vai para o Diário.
+      deliverFoodAdded();
+      if (router.canGoBack()) router.back();
+      else router.dismissTo("/");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
       setSaving(false);
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: "Quantidade" }} />
-      <Text style={s.name}>{food.name}</Text>
-      {food.brand && <Text style={s.meta}>{food.brand}</Text>}
-      <Text style={s.meta}>
-        {mealName} · {dayLabel(date)}
-      </Text>
+    <BottomPanel>
+      <View style={{ gap: 2 }}>
+        <Text style={s.name}>{food.name}</Text>
+        <Text style={[s.origin, owner.mine && { color: c.primary, fontWeight: "600" }]}>{origin}</Text>
+      </View>
 
-      <QuantityEditor per100g={food.per100g} servings={food.servings} initial={value ?? { grams: 100 }} onChange={setValue} />
+      <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} aside={mealAfter} />
+
+      <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
 
       {error && <Text style={s.error}>{error}</Text>}
-      <Pressable
-        style={({ pressed }) => [s.button, (!value || saving) && s.disabled, pressed && { opacity: 0.8 }]}
-        onPress={save}
-        disabled={!value || saving}
-        accessibilityRole="button"
-      >
-        {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.buttonText}>Adicionar</Text>}
-      </Pressable>
-    </ScrollView>
+      <Button label="Adicionar" onPress={save} disabled={!value} busy={saving} />
+    </BottomPanel>
   );
 }
 
 const styles = (c: Palette) =>
   StyleSheet.create({
-    container: { padding: 16, gap: 12 },
-    name: { color: c.text, fontSize: 20, fontWeight: "700" },
-    meta: { color: c.textMuted },
+    name: { color: c.text, fontSize: 18, fontWeight: "700" },
+    origin: { color: c.textMuted, fontSize: 13 },
     error: { color: c.negative, textAlign: "center" },
-    button: { backgroundColor: c.primary, borderRadius: 12, paddingVertical: 16, alignItems: "center", marginTop: 8 },
-    disabled: { opacity: 0.5 },
-    buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
   });
