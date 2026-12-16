@@ -82,6 +82,7 @@ tap "Arroz, tipo 1, cozido" 30
 type_into "Campo de quantidade" "200"
 hide_keyboard
 tap "Incluir na receita"
+tap "Voltar"
 wait_for "Arroz, tipo 1, cozido · 200 g"
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
@@ -90,6 +91,7 @@ tap "Feijão, carioca, cozido" 30
 type_into "Campo de quantidade" "100"
 hide_keyboard
 tap "Incluir na receita"
+tap "Voltar"
 wait_for "Feijão, carioca, cozido · 100 g"
 # Arrastar a tela começando em cima de um campo de texto (nome e descrição) tem que rolar a tela.
 swipe_up_from "Nome da receita"
