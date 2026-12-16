@@ -14,6 +14,7 @@ import type { Db } from "mongodb";
 import { closeDb, getDb } from "../src/lib/mongodb.ts";
 import { parseJson, splitArgs, tokenize, toFilter } from "./console/parse.ts";
 import { type FoodLike, type Group, type Ingredient, candidates, findByText, isOld, norm, pickReplacement, swapIngredients } from "./console/trocar.ts";
+import { type Serving, padronizarPorcoes } from "./console/porcoes-case.ts";
 
 const AJUDA = `Comandos:
   colecoes                                  lista as coleções e quantos registros têm
@@ -24,6 +25,7 @@ const AJUDA = `Comandos:
   alterar <col> <id|filtro> <json>          altera campos ($set) dos registros que casam com o filtro
   porcoes <col> <filtro> {"servings":[{"name":"xícara","grams":128}]}
                                             junta porções aos registros: mesmo nome é substituído, o resto fica
+  porcoes-case [filtro]                     padroniza Xícara e Colher de sopa/chá/café (1ª maiúscula) nos SEUS alimentos
   duplicados <col> <filtro>                 entre os SEUS que casam, mantém o mais completo válido e põe " (old)"
                                             nos outros; se todos já são (old), reativa o mais completo
   trocar-old [--mapa arquivo]               troca, nas suas receitas, alimentos "(old)" pelo válido equivalente;
@@ -185,6 +187,23 @@ async function run(line: string): Promise<boolean> {
         },
       ]);
       console.log(`${r.modifiedCount} alterado(s).`);
+      return true;
+    }
+    case "porcoes-case": {
+      const extra = p[0] ? toFilter(p[0]) : {};
+      const filter = await resolveMe({ ...extra, ownerId: "@eu" }, db);
+      const foods = db.collection("foods");
+      const docs = await foods.find({ ...filter, "servings.0": { $exists: true } }, { projection: { name: 1, brand: 1, servings: 1 } }).toArray();
+      const plano = docs
+        .map((d) => ({ d, r: padronizarPorcoes((d.servings ?? []) as Serving[]) }))
+        .filter((x): x is { d: (typeof docs)[number]; r: NonNullable<typeof x.r> } => x.r !== null);
+      for (const { d, r } of plano) console.log(`${String(d.name)}${d.brand ? ` (${String(d.brand)})` : ""}: ${r.mudancas.join("; ")}`);
+      console.log(`${plano.length} alimento(s) seriam alterados (de ${docs.length} com porções).`);
+      if (plano.length === 0 || flags.simular) return true;
+      if (!(await confirm(`Padronizar as porções em ${plano.length} alimento(s)?`, flags))) return console.log("Cancelado."), true;
+      let n = 0;
+      for (const { d, r } of plano) n += (await foods.updateOne({ _id: d._id }, { $set: { servings: r.servings, updatedAt: new Date().toISOString() } })).modifiedCount;
+      console.log(`${n} alterado(s).`);
       return true;
     }
     case "duplicados": {
