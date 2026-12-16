@@ -1,5 +1,6 @@
 import { MongoClient, type Db } from "mongodb";
-import type { BodyLog, DayNote, DiaryEntry, Food, Recipe, SavedMeal, User } from "@fit-happens/shared";
+import type { PhotoStorageKind } from "./photoStore.ts";
+import type { BodyLog, DayNote, DiaryEntry, Food, Recipe, User } from "@fit-happens/shared";
 
 /**
  * Cliente único reaproveitado entre requisições. Em funções serverless (Vercel)
@@ -25,18 +26,56 @@ export async function closeDb(): Promise<void> {
   if (client) await (await client).close();
 }
 
+/** Alimento ou receita excluído (`kind` diz qual é o `doc`). */
+export interface DeletedItem {
+  _id: string;
+  ownerId: string;
+  kind: "food" | "recipe";
+  doc: Food | Recipe;
+  deletedAt: Date;
+}
+
+/**
+ * Foto de um registro corporal (metadados; os bytes ficam no PhotoStore).
+ * `logId` null = enviada mas ainda não salva num registro (apagada depois de 1 dia).
+ */
+export interface BodyPhoto {
+  _id: string;
+  ownerId: string;
+  logId: string | null;
+  storage: PhotoStorageKind;
+  /** Chave no armazenamento ("body/<dono>/<id>"). */
+  key: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+}
+
+/** Contador de leituras de tabela de um usuário num dia (_id "<usuário>:<AAAA-MM-DD>"). */
+export interface LabelReads {
+  _id: string;
+  count: number;
+  createdAt: Date;
+}
+
 /** Coleções tipadas. Todos os _id são strings (UUID ou ids determinísticos como "taco:1"). */
 export function collections(db: Db) {
   return {
     users: db.collection<User>("users"),
     foods: db.collection<Food>("foods"),
     recipes: db.collection<Recipe>("recipes"),
-    savedMeals: db.collection<SavedMeal>("savedMeals"),
     diaryEntries: db.collection<DiaryEntry>("diaryEntries"),
     /** Lançamentos excluídos, guardados por 7 dias para o "Desfazer". */
     deletedEntries: db.collection<DiaryEntry & { deletedAt: Date }>("deletedEntries"),
+    /** Alimentos e receitas excluídos, guardados por 7 dias para o "Desfazer". */
+    deletedItems: db.collection<DeletedItem>("deletedItems"),
     dayNotes: db.collection<DayNote>("dayNotes"),
     bodyLogs: db.collection<BodyLog>("bodyLogs"),
+    /** Registros corporais excluídos, guardados por pouco tempo para o "Desfazer" (depois as fotos são apagadas). */
+    deletedBodyLogs: db.collection<BodyLog & { deletedAt: Date }>("deletedBodyLogs"),
+    bodyPhotos: db.collection<BodyPhoto>("bodyPhotos"),
+    /** Leituras de tabela nutricional por usuário e dia (limite de uso; apagadas após 2 dias). */
+    labelReads: db.collection<LabelReads>("labelReads"),
   };
 }
 
@@ -55,12 +94,17 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.foods.createIndex({ ownerId: 1, name: 1 }),
     c.foods.createIndex({ name: "text", brand: "text" }, { default_language: "portuguese" }),
     c.recipes.createIndex({ ownerId: 1, name: 1 }),
-    c.savedMeals.createIndex({ ownerId: 1, name: 1 }),
+    // Para achar as receitas que usam um alimento/receita antes de excluí-lo.
+    c.recipes.createIndex({ ownerId: 1, "ingredients.refId": 1 }),
+    c.deletedItems.createIndex({ deletedAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 }),
     c.diaryEntries.createIndex({ ownerId: 1, date: 1 }),
     c.diaryEntries.createIndex({ ownerId: 1, createdAt: -1 }),
     c.deletedEntries.createIndex({ deletedAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 }),
     c.deletedEntries.createIndex({ ownerId: 1 }),
     c.dayNotes.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
     c.bodyLogs.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
+    c.deletedBodyLogs.createIndex({ ownerId: 1, deletedAt: 1 }),
+    c.bodyPhotos.createIndex({ ownerId: 1, logId: 1 }),
+    c.labelReads.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2 * 24 * 3600 }),
   ]);
 }

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import type { ThemePreference } from "@fit-happens/shared";
+import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { fmt } from "@/format";
+import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { useUpdateSettings } from "@/settings";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
@@ -14,6 +15,8 @@ export default function AjustesScreen() {
   const c = usePalette();
   const { user, signOut } = useAuth();
   const [themeOpen, setThemeOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const settings = user!.settings;
 
   return (
@@ -45,8 +48,17 @@ export default function AjustesScreen() {
       <View>
         <SectionLabel>Diário</SectionLabel>
         <ListGroup>
-          <ListRow label="Metas do dia" value={`${fmt(settings.goals.daily.kcal, 0)} kcal`} hint="Editar chega na entrega 5" disabled />
-          <ListRow label="Refeições e metas por refeição" value={String(settings.mealSlots.length)} hint="Editar chega na entrega 5" disabled last />
+          <ListRow
+            label="Metas do dia"
+            value={Object.keys(settings.goals.byWeekday ?? {}).length ? "Por dia da semana" : `${fmt(settings.goals.daily.kcal, 0)} kcal`}
+            onPress={() => router.push("/metas")}
+          />
+          <ListRow
+            label="Refeições e metas por refeição"
+            value={`${settings.mealSlots.length}${hasMealGoals(settings.mealSlots) ? " · com metas" : ""}`}
+            onPress={() => router.push("/refeicoes")}
+          />
+          <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" onPress={() => router.push("/onboarding")} last />
         </ListGroup>
       </View>
 
@@ -61,14 +73,16 @@ export default function AjustesScreen() {
       <View>
         <SectionLabel>Dados</SectionLabel>
         <ListGroup>
-          <ListRow label="Importar dados (CSV)" hint="Chega na entrega 9" disabled />
-          <ListRow label="Exportar meus dados (CSV)" hint="Chega na entrega 9" disabled last />
+          <ListRow label="Importar dados (CSV)" onPress={() => setImportOpen(true)} />
+          <ListRow label="Exportar meus dados (CSV)" onPress={() => setExportOpen(true)} last />
         </ListGroup>
       </View>
 
       <Button label="Sair" kind="danger" onPress={signOut} />
 
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
+      <ImportSheet visible={importOpen} onClose={() => setImportOpen(false)} />
+      <ExportSheet visible={exportOpen} onClose={() => setExportOpen(false)} />
     </Screen>
   );
 }

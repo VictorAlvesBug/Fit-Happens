@@ -1,0 +1,234 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import type { Food, ResolvedRecipe, Serving } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
+import { errorMessage } from "@/diaryActions";
+import { rememberFoods } from "@/foodCache";
+import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
+import { dayEndISO, dayStartISO, fmt } from "@/format";
+import { clearIngredientPicker, deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, recipeIngredient, recipeServing } from "@/items";
+import { usePalette, type Palette } from "@/theme";
+import { Button, Chip, Icon, useToast } from "@/ui";
+
+type Item = { kind: "food"; food: Food } | { kind: "recipe"; recipe: ResolvedRecipe };
+
+type Filter = "all" | "mine" | "recipes" | "native";
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "Tudo" },
+  { id: "mine", label: "Meus alimentos" },
+  { id: "recipes", label: "Minhas receitas" },
+  { id: "native", label: "Nativos" },
+];
+
+/**
+ * Escolhe um ingrediente (alimento ou outra receita) e a quantidade.
+ * Quem abriu registra o retorno com onIngredientPicked (src/items.ts).
+ */
+export default function PickIngredientScreen() {
+  const c = usePalette();
+  const s = useMemo(() => styles(c), [c]);
+  const { call } = useAuth();
+  const toast = useToast();
+  const { exclude, title } = useLocalSearchParams<{ exclude?: string; title?: string }>();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Item | null>(null);
+  const [value, setValue] = useState<QuantityValue | null>(null);
+  const requestId = useRef(0);
+  // Filtros de origem e data de criação (o dono já é escolhido nas abas Tudo / Meus / Nativos).
+  const [filters, setFilters] = useState<FoodFilters>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const nFilters = filterCount(filters);
+  const foodQ = filterQuery(filters, dayStartISO, dayEndISO);
+  const recipeQ = filterQuery({ from: filters.from, to: filters.to }, dayStartISO, dayEndISO);
+
+  useEffect(() => {
+    const rid = ++requestId.current;
+    const q = encodeURIComponent(query.trim());
+    const timer = setTimeout(
+      async () => {
+        setLoading(true);
+        try {
+          const wantRecipes = (filter === "all" || filter === "recipes") && !filters.source; // receitas não têm origem
+          const wantFoods = filter !== "recipes";
+          const [r, f] = await Promise.all([
+            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
+            wantFoods ? call<{ foods: Food[] }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`) : Promise.resolve({ foods: [] as Food[] }),
+          ]);
+          if (rid !== requestId.current) return;
+          rememberFoods(f.foods);
+          const foods = filter === "native" ? f.foods.filter((x) => !x.ownerId) : filter === "mine" ? f.foods.filter((x) => !!x.ownerId) : f.foods;
+          const recipes = r.recipes.filter((x) => x._id !== exclude);
+          setItems([
+            ...recipes.slice(0, filter === "recipes" ? 50 : query.trim() ? 10 : 5).map((recipe) => ({ kind: "recipe" as const, recipe })),
+            ...foods.map((food) => ({ kind: "food" as const, food })),
+          ]);
+          setError(null);
+        } catch (e) {
+          if (rid === requestId.current) setError(errorMessage(e));
+        } finally {
+          if (rid === requestId.current) setLoading(false);
+        }
+      },
+      query.trim() ? 300 : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [query, filter, call, exclude, foodQ, recipeQ, filters.source]);
+
+  const servingsOf = (it: Item): Serving[] => (it.kind === "food" ? foodServings(it.food) : [recipeServing(it.recipe)]);
+
+  const choose = (it: Item) => {
+    setPicked(it);
+    setValue(defaultQuantity(servingsOf(it)));
+  };
+
+  // Alimento lido pela câmera vira a escolha.
+  useEffect(() => () => onFoodScanned(null), []);
+  const scan = () => {
+    onFoodScanned((food) => choose({ kind: "food", food }));
+    router.push({ pathname: "/scan", params: { pick: "1" } });
+  };
+
+  // Ao sair da busca, ninguém mais recebe os ingredientes.
+  useEffect(() => () => clearIngredientPicker(), []);
+
+  /** Inclui o ingrediente e continua na busca (com o texto limpo), para escolher o próximo. */
+  const include = (it: Item, v: QuantityValue) => {
+    deliverPickedIngredient(it.kind === "food" ? foodIngredient(it.food, v.grams, v.serving) : recipeIngredient(it.recipe, v.grams, v.serving));
+    toast({ message: `${it.kind === "food" ? it.food.name : it.recipe.name} ${title === "Ingrediente extra" ? "incluído no prato" : "incluído na receita"}` });
+    setQuery("");
+    setPicked(null);
+  };
+
+  const confirm = () => {
+    if (!picked || !value) return;
+    include(picked, value);
+  };
+
+  const header = <Stack.Screen options={{ title: title ?? "Adicionar ingrediente" }} />;
+
+  if (picked) {
+    const name = picked.kind === "food" ? picked.food.name : picked.recipe.name;
+    const per100g = picked.kind === "food" ? picked.food.per100g : picked.recipe.per100g;
+    return (
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        {header}
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+          <View>
+            <Text style={s.title}>{name}</Text>
+            <Text style={s.meta}>{picked.kind === "recipe" ? "Receita (pronta)" : picked.food.ownerId ? "Meu alimento" : "Nativo"}</Text>
+          </View>
+          <QuantityEditor per100g={per100g} servings={servingsOf(picked)} initial={value ?? { grams: 100 }} onChange={setValue} />
+          <Button label={title === "Ingrediente extra" ? "Incluir no prato" : "Incluir na receita"} onPress={confirm} disabled={!value} />
+          <Button label="Escolher outro" kind="link" onPress={() => setPicked(null)} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  return (
+    <View style={s.container}>
+      {header}
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <TextInput
+          style={[s.input, { paddingRight: 40 }]}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Buscar alimento ou receita"
+          placeholderTextColor={c.textMuted}
+          accessibilityLabel="Buscar ingrediente"
+          autoFocus
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {!!query && (
+          <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca" style={{ position: "absolute", right: 8, width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="close" size={16} color={c.textMuted} />
+          </Pressable>
+        )}
+      </View>
+        <Pressable
+          onPress={() => setFiltersOpen(true)}
+          style={s.scan}
+          accessibilityRole="button"
+          accessibilityLabel={nFilters ? `Filtros, ${nFilters} ligados` : "Filtros"}
+        >
+          <Icon name="filter" size={22} color={nFilters ? c.primary : c.text} />
+        </Pressable>
+        <Pressable onPress={scan} style={s.scan} accessibilityRole="button" accessibilityLabel="Escanear código de barras">
+          <Icon name="barcode" size={22} color={c.text} />
+        </Pressable>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, paddingVertical: 6, alignItems: "center" }} keyboardShouldPersistTaps="handled">
+        {FILTERS.map((f) => (
+          <Chip key={f.id} compact label={f.label} selected={filter === f.id} onPress={() => setFilter(f.id)} />
+        ))}
+      </ScrollView>
+      <FoodFiltersSheet
+        visible={filtersOpen}
+        value={filters}
+        hideOwner
+        recipes={filter === "recipes"}
+        onClose={() => setFiltersOpen(false)}
+        onApply={(f) => {
+          setFilters(f);
+          setFiltersOpen(false);
+        }}
+      />
+      {loading && items.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+      {error && <Text style={s.error}>{error}</Text>}
+      {!loading && !error && items.length === 0 && (
+        <Text style={s.hint}>{query.trim() ? "Nada encontrado." : filter === "recipes" ? "Você ainda não tem receitas." : filter === "mine" ? "Você ainda não cadastrou alimentos." : "Busque pelo nome do alimento ou de uma receita sua."}</Text>
+      )}
+      <FlatList
+        data={items}
+        keyExtractor={(it) => (it.kind === "food" ? `f:${it.food._id}` : `r:${it.recipe._id}`)}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => (
+          <View style={s.itemRow}>
+          <Pressable style={({ pressed }) => [s.item, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => choose(item)} accessibilityRole="button">
+            <Text style={s.name}>{item.kind === "food" ? item.food.name : item.recipe.name}</Text>
+            <Text style={s.meta}>
+              {item.kind === "recipe"
+                ? `Receita · 1 porção = ${fmt(item.recipe.servingGrams, 0)} g · ${fmt((item.recipe.per100g.kcal * item.recipe.servingGrams) / 100, 0)} kcal/porção`
+                : `${item.food.brand ? `${item.food.brand} · ` : ""}${fmt(item.food.per100g.kcal, 0)} kcal · C ${fmt(item.food.per100g.carbsTotal)} · G ${fmt(item.food.per100g.fat)} · P ${fmt(item.food.per100g.protein)} por 100 g${item.food.ownerId ? " · meu" : ""}`}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => include(item, defaultQuantity(servingsOf(item)))}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel={`Incluir ${item.kind === "food" ? item.food.name : item.recipe.name}`}
+            style={({ pressed }) => [s.plus, pressed && { opacity: 0.5 }]}
+          >
+            <Icon name="plus" size={22} color={c.primary} />
+          </Pressable>
+          </View>
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = (c: Palette) =>
+  StyleSheet.create({
+    container: { flex: 1, padding: 16, gap: 8 },
+    input: { backgroundColor: c.surface, color: c.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, borderWidth: 1, borderColor: c.border },
+    scan: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
+    itemRow: { flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    item: { paddingVertical: 12 },
+    plus: { width: 44, height: 44, marginLeft: 4, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    name: { color: c.text, fontSize: 15, fontWeight: "500" },
+    title: { color: c.text, fontSize: 18, fontWeight: "700" },
+    meta: { color: c.textMuted, fontSize: 12, marginTop: 2 },
+    hint: { color: c.textMuted, textAlign: "center", marginTop: 24 },
+    error: { color: c.negative, textAlign: "center", marginTop: 12 },
+  });

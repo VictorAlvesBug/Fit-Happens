@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { deleteEntry, updateEntry } from "@/lib/diary";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
+import { withRecipeStatus } from "@/lib/recipes";
 import { entryPatch } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,9 @@ export const PATCH = handle(async (req: Request, { params }: Ctx) => {
   const userId = await requireUser(req);
   const { id } = await params;
   const patch = await readJson(req, entryPatch);
-  return Response.json({ entry: await updateEntry(await getDb(), userId, id, patch) });
+  const db = await getDb();
+  const [entry] = await withRecipeStatus(db, userId, [await updateEntry(db, userId, id, patch)]);
+  return Response.json({ entry });
 });
 
 /** DELETE /api/diary/:id */

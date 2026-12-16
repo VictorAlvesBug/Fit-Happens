@@ -44,6 +44,30 @@ describe("TACO", () => {
     );
   });
 
+  test("micronutrientes por 100 g, com as regras da legenda da TACO", () => {
+    const byId = Object.fromEntries(foods.map((f) => [f._id, f.per100g]));
+    // Arroz tipo 1 cozido: minerais da aba CMV, ácidos graxos da aba AG ("Tr" = 0), colesterol "NA" = 0.
+    assert.deepEqual(
+      [byId["taco:3"]?.sodiumMg, byId["taco:3"]?.potassiumMg, byId["taco:3"]?.calciumMg, byId["taco:3"]?.ironMg, byId["taco:3"]?.cholesterolMg],
+      [1.2, 14.67, 3.54, 0.08, 0],
+    );
+    assert.deepEqual(
+      [byId["taco:3"]?.saturatedFat, byId["taco:3"]?.monounsaturatedFat, byId["taco:3"]?.polyunsaturatedFat],
+      [0.2, 0, 0],
+    );
+    for (const [id, n] of Object.entries(byId)) {
+      // Açúcar não existe na TACO.
+      assert.equal(n.sugars, null, id);
+      for (const k of ["fiber", "sodiumMg", "potassiumMg", "calciumMg", "ironMg", "cholesterolMg", "saturatedFat", "transFat"] as const) {
+        const v = n[k];
+        assert.ok(v == null || v >= 0, `${id}: ${k} negativo`);
+      }
+    }
+    // Quase todos têm os minerais; ácidos graxos faltam só onde a TACO não analisou.
+    assert.ok(foods.filter((f) => f.per100g.sodiumMg == null).length < 15);
+    assert.ok(foods.filter((f) => f.per100g.saturatedFat != null).length > 450);
+  });
+
   test("calorias coerentes com os macros na grande maioria", () => {
     const off = foods.filter((f) => f.per100g.kcal > 20 && kcalLooksInconsistent(f.per100g, 0.2));
     // Bebidas alcoólicas (álcool tem 7 kcal/g e não é macro) e poucos outros casos.

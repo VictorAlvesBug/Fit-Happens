@@ -3,7 +3,8 @@ import type {
   GoalsConfig,
   MacroGoals,
   Nutrients,
-  Recipe,
+  QuickMacros,
+  UserSettings,
   Weekday,
 } from "./types.ts";
 
@@ -100,51 +101,54 @@ export function estimateKcal(n: Nutrients): number {
   return 4 * n.protein + 9 * n.fat + 4 * (n.carbsTotal - fiber) + 2 * fiber;
 }
 
+/** Nome padrão do lançamento de adição rápida sem descrição. */
+export const QUICK_ADD_NAME = "Adição rápida";
+
+/** Calorias de uma adição rápida: 4 kcal/g carboidratos e proteínas, 9 gorduras, 7 álcool. */
+export function quickKcal(m: QuickMacros): number {
+  return round(4 * m.carbs + 9 * m.fat + 4 * m.protein + 7 * m.alcohol, 1);
+}
+
+/** Nutrientes (totais) de uma adição rápida. */
+export function quickNutrients(m: QuickMacros): Nutrients {
+  return { kcal: quickKcal(m), carbsTotal: m.carbs, fiber: null, fat: m.fat, protein: m.protein };
+}
+
 /** true se as calorias divergem dos macros além da tolerância (padrão 15%). */
 export function kcalLooksInconsistent(n: Nutrients, tolerance = 0.15): boolean {
   if (n.kcal <= 0) return estimateKcal(n) > 5;
   return Math.abs(estimateKcal(n) - n.kcal) / n.kcal > tolerance;
 }
 
-/** Peso total da receita pronta (informado) ou a soma dos ingredientes. */
-export function recipeTotalWeight(recipe: Recipe): number {
-  if (recipe.cookedWeightG && recipe.cookedWeightG > 0) return recipe.cookedWeightG;
-  return recipe.groups
-    .flatMap((g) => g.ingredients)
-    .reduce((sum, i) => sum + i.grams, 0);
-}
-
-/** Peso de uma porção da receita, quando ela tem rendimento definido. */
-export function recipeServingWeight(recipe: Recipe): number | null {
-  if (!recipe.yieldServings || recipe.yieldServings <= 0) return null;
-  return recipeTotalWeight(recipe) / recipe.yieldServings;
-}
-
-/**
- * Nutrientes por 100 g da receita pronta, a partir dos nutrientes de cada
- * ingrediente (`foodsById` deve conter todos os foodId usados).
- */
-export function recipePer100g(
-  recipe: Recipe,
-  foodsById: Record<string, Pick<{ per100g: Nutrients }, "per100g">>,
-): Nutrients {
-  const parts = recipe.groups.flatMap((g) =>
-    g.ingredients.map((i) => {
-      const food = foodsById[i.foodId];
-      if (!food) throw new Error(`Ingrediente sem alimento: ${i.foodId}`);
-      return scaleNutrients(food.per100g, i.grams);
-    }),
-  );
-  const total = sumNutrients(parts);
-  const weight = recipeTotalWeight(recipe);
-  if (weight <= 0) return { ...ZERO_NUTRIENTS };
-  return scaleNutrients(total, (100 * 100) / weight);
-}
-
 /** Meta do dia: a do dia da semana, se houver, senão a padrão. */
 export function goalsForDate(goals: GoalsConfig, date: string): MacroGoals {
   const weekday = new Date(`${date}T12:00:00`).getDay() as Weekday;
   return goals.byWeekday?.[weekday] ?? goals.daily;
+}
+
+/** Metas (do dia e por refeição) que valiam em uma data. */
+export interface GoalsAt {
+  goals: GoalsConfig;
+  /** id da refeição → meta; ausente quando não havia meta por refeição. */
+  mealGoals: Record<string, Partial<MacroGoals>>;
+}
+
+/**
+ * Metas que valiam em `date`: as atuais, se já valiam; senão o bloco do
+ * histórico que cobre o dia (dias anteriores ao primeiro bloco usam o primeiro).
+ */
+export function goalsAt(
+  settings: Pick<UserSettings, "goals" | "mealSlots" | "goalHistory" | "goalsSince">,
+  date: string,
+): GoalsAt {
+  const current = (): GoalsAt => ({
+    goals: settings.goals,
+    mealGoals: Object.fromEntries(settings.mealSlots.filter((s) => s.goals).map((s) => [s.id, s.goals!])),
+  });
+  const history = settings.goalHistory ?? [];
+  if (!history.length || (settings.goalsSince != null && date >= settings.goalsSince)) return current();
+  const block = history.find((b) => date >= b.from && date <= b.to) ?? (date < history[0]!.from ? history[0] : undefined);
+  return block ? { goals: block.goals, mealGoals: block.mealGoals ?? {} } : current();
 }
 
 /** Quanto resta (positivo) ou excedeu (negativo) de cada meta. */

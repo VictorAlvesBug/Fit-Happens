@@ -1,25 +1,58 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { DiaryEntry } from "@fit-happens/shared";
+import type { DiaryEntry, ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "./auth";
+import { cacheWindow, clearDiaryCache, readDiaryCache, writeDiaryCache } from "./diaryCache";
+import { todayISO } from "./format";
 
 /**
  * Lançamentos do diário em memória, por data. As telas leem daqui e as
  * alterações (lançar, editar, mover, copiar, excluir) atualizam a API e o cache.
  */
 
-export interface NewEntryInput {
+/** Ingrediente na quantidade que foi para o prato (receita ajustada só neste lançamento). */
+export interface PlateIngredient {
+  type: "food" | "recipe";
+  refId: string;
+  grams: number;
+}
+
+export interface NewFoodEntryInput {
   date: string;
   mealSlotId: string;
+  /** Padrão: "food". */
+  type?: "food" | "recipe";
+  ingredients?: PlateIngredient[];
   refId: string;
   grams: number;
   serving?: { name: string; quantity: number };
 }
+
+/** Adição rápida: só macros; a API calcula as calorias. */
+export interface NewQuickEntryInput {
+  date: string;
+  mealSlotId: string;
+  type: "quick";
+  name?: string;
+  carbs: number;
+  fat: number;
+  protein: number;
+  alcohol?: number;
+}
+
+export type NewEntryInput = NewFoodEntryInput | NewQuickEntryInput;
 
 export interface EntryPatch {
   grams?: number;
   serving?: { name: string; quantity: number } | null;
   date?: string;
   mealSlotId?: string;
+  ingredients?: PlateIngredient[];
+  /** Só adição rápida. */
+  name?: string;
+  carbs?: number;
+  fat?: number;
+  protein?: number;
+  alcohol?: number;
 }
 
 interface DiaryState {
@@ -39,6 +72,13 @@ interface DiaryState {
   removeMany: (ids: string[]) => Promise<string[]>;
   restore: (ids: string[]) => Promise<void>;
   copyMeals: (from: string, to: string, mealSlotIds: string[]) => Promise<DiaryEntry[]>;
+  /** "Agrupar como receita": cria a receita e, com `replace`, troca os itens por ela. */
+  groupAsRecipe: (input: { ids: string[]; name: string; servings: number; replace: boolean }) => Promise<ResolvedRecipe>;
+  /** Receita lançada desatualizada: troca a composição pela da receita atual (mesmos gramas). */
+  refreshRecipe: (id: string) => Promise<DiaryEntry>;
+  refreshFood: (id: string) => Promise<DiaryEntry>;
+  /** "Salvar versão lançada": receita nova com a composição do lançamento, que passa a apontar para ela. */
+  saveLaunchedRecipe: (id: string, name: string) => Promise<ResolvedRecipe>;
   /** Itens marcados no modo "Selecionar vários" (null = fora do modo). */
   selection: string[] | null;
   setSelection: (ids: string[] | null) => void;
@@ -64,32 +104,93 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const entriesRef = useRef(entriesByDate);
   entriesRef.current = entriesByDate;
 
-  // Outra conta (ou saiu): descarta o que estava em memória.
+  // Dias vindos do cache local: aparecem na hora, mas ainda precisam conferir com a API.
+  const hydrated = useRef(new Set<string>());
+  const lastUser = useRef<string | undefined>(undefined);
+
+  // Outra conta (ou saiu): descarta o que estava em memória; com a conta nova,
+  // mostra o que o aparelho já guardou dos 15 dias em volta de hoje.
   const userId = user?._id;
   useEffect(() => {
+    if (lastUser.current && lastUser.current !== userId) void clearDiaryCache(lastUser.current); // saiu da conta
+    lastUser.current = userId;
+    hydrated.current = new Set();
     setEntriesByDate({});
     setErrorByDate({});
     setNotesByDate({});
     setSelection(null);
+    if (!userId) return;
+    let alive = true;
+    void readDiaryCache(userId, todayISO()).then((cached) => {
+      if (!alive || !cached) return;
+      for (const date of Object.keys(cached.entriesByDate)) hydrated.current.add(date);
+      setEntriesByDate((prev) => ({ ...cached.entriesByDate, ...prev }));
+      setNotesByDate((prev) => ({ ...cached.notesByDate, ...prev }));
+    });
+    return () => {
+      alive = false;
+    };
   }, [userId]);
 
   const load = useCallback(
     async (date: string, force = false) => {
-      if (inFlight.current.has(date) || (!force && entriesRef.current[date])) return;
+      const cachedOnly = hydrated.current.has(date);
+      if (inFlight.current.has(date) || (!force && entriesRef.current[date] && !cachedOnly)) return;
       inFlight.current.add(date);
       try {
         const { entries, note } = await call<{ entries: DiaryEntry[]; note?: string }>(`/api/diary?date=${date}`);
+        hydrated.current.delete(date);
         setEntriesByDate((prev) => ({ ...prev, [date]: entries }));
         setNotesByDate((prev) => ({ ...prev, [date]: note ?? "" }));
         setErrorByDate((prev) => ({ ...prev, [date]: undefined }));
       } catch (e) {
-        setErrorByDate((prev) => ({ ...prev, [date]: e instanceof Error ? e.message : String(e) }));
+        // Sem conexão: o que veio do cache continua na tela.
+        if (!entriesRef.current[date]) setErrorByDate((prev) => ({ ...prev, [date]: e instanceof Error ? e.message : String(e) }));
       } finally {
         inFlight.current.delete(date);
       }
     },
     [call],
   );
+
+  // Guarda no aparelho os 15 dias em volta de hoje (com uma pequena espera, para juntar alterações).
+  const notesRef = useRef(notesByDate);
+  notesRef.current = notesByDate;
+  useEffect(() => {
+    if (!userId) return;
+    const timer = setTimeout(() => {
+      const days = new Set(cacheWindow(todayISO()));
+      const entries: Record<string, DiaryEntry[]> = {};
+      const notes: Record<string, string> = {};
+      for (const date of days) {
+        // Dias que ainda são só do cache antigo não precisam ser regravados, mas também não atrapalham.
+        if (entriesByDate[date]) entries[date] = entriesByDate[date]!;
+        if (notesRef.current[date] != null) notes[date] = notesRef.current[date]!;
+      }
+      void writeDiaryCache(userId, { entriesByDate: entries, notesByDate: notes }, todayISO());
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [userId, entriesByDate, notesByDate]);
+
+  // Depois do login, busca em segundo plano os 15 dias que ainda não estão em memória (ou vieram do cache).
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    const run = async () => {
+      await new Promise((r) => setTimeout(r, 1500)); // deixa o dia aberto carregar primeiro
+      const today = todayISO();
+      // Do mais perto de hoje para o mais longe.
+      const order = cacheWindow(today).sort((a, b) => Math.abs(Date.parse(a) - Date.parse(today)) - Math.abs(Date.parse(b) - Date.parse(today)));
+      for (const date of order) {
+        if (!alive) return;
+        if (!entriesRef.current[date] || hydrated.current.has(date)) await load(date);
+      }
+    };
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [userId, load]);
 
   const findEntry = useCallback(
     (id: string) => Object.values(entriesRef.current).flatMap((list) => list ?? []).find((e) => e._id === id),
@@ -201,6 +302,47 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     [call, upsertLocal],
   );
 
+  const groupAsRecipe = useCallback(
+    async (input: { ids: string[]; name: string; servings: number; replace: boolean }) => {
+      const res = await call<{ recipe: ResolvedRecipe; entry: DiaryEntry | null; removed: string[] }>("/api/recipes/from-diary", {
+        body: input,
+      });
+      if (res.removed.length) dropLocal(res.removed);
+      if (res.entry) upsertLocal([res.entry]);
+      return res.recipe;
+    },
+    [call, dropLocal, upsertLocal],
+  );
+
+  const refreshRecipe = useCallback(
+    async (id: string) => {
+      const { entry } = await call<{ entry: DiaryEntry }>(`/api/diary/${id}/refresh-recipe`, { method: "POST", body: {} });
+      upsertLocal([entry]);
+      return entry;
+    },
+    [call, upsertLocal],
+  );
+
+  const refreshFood = useCallback(
+    async (id: string) => {
+      const { entry } = await call<{ entry: DiaryEntry }>(`/api/diary/${id}/refresh-food`, { method: "POST", body: {} });
+      upsertLocal([entry]);
+      return entry;
+    },
+    [call, upsertLocal],
+  );
+
+  const saveLaunchedRecipe = useCallback(
+    async (id: string, name: string) => {
+      const { recipe, entry } = await call<{ recipe: ResolvedRecipe; entry: DiaryEntry }>("/api/recipes/from-entry", {
+        body: { entryId: id, name },
+      });
+      upsertLocal([entry]);
+      return recipe;
+    },
+    [call, upsertLocal],
+  );
+
   const value = useMemo(
     () => ({
       entriesByDate,
@@ -217,10 +359,14 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       removeMany,
       restore,
       copyMeals,
+      groupAsRecipe,
+      refreshRecipe,
+      refreshFood,
+      saveLaunchedRecipe,
       selection,
       setSelection,
     }),
-    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, selection],
+    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, saveLaunchedRecipe, selection],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

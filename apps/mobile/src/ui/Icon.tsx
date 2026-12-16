@@ -18,7 +18,12 @@ export type IconName =
   | "group"
   | "trash"
   | "note"
-  | "more";
+  | "more"
+  | "barcode"
+  | "filter"
+  | "plus"
+  | "search"
+  | "details";
 
 export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
@@ -71,7 +76,25 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
       {name === "chevronRight" && <Path d="M9 6l6 6-6 6" {...p} />}
       {name === "chevronLeft" && <Path d="M15 6l-6 6 6 6" {...p} />}
       {name === "close" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
+      {name === "details" && (
+        <>
+          <Path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" {...p} />
+          <Path d="M13 3l4 4v2.5" {...p} />
+          <Path d="M8.5 9h3M8.5 13h2" {...p} />
+          <Circle cx={16} cy={16} r={3.2} {...p} />
+          <Path d="M18.4 18.4L21 21" {...p} />
+        </>
+      )}
+      {name === "plus" && <Path d="M12 5v14M5 12h14" {...p} />}
       {name === "check" && <Path d="M5 12l5 5 9-10" {...p} />}
+      {name === "filter" && (
+        <>
+          <Path d="M4 7h9M19 7h1M4 17h1M11 17h9M4 12h5M15 12h5" {...p} />
+          <Circle cx={16} cy={7} r={2.2} {...p} />
+          <Circle cx={8} cy={17} r={2.2} {...p} />
+          <Circle cx={12} cy={12} r={2.2} {...p} />
+        </>
+      )}
       {name === "list" && <Path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" {...p} />}
       {name === "move" && <Path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" {...p} />}
       {name === "copy" && (
@@ -89,6 +112,13 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
       )}
       {name === "trash" && <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {...p} />}
       {name === "note" && <Path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h6" {...p} />}
+      {name === "barcode" && <Path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8M18 8v8" {...p} />}
+      {name === "search" && (
+        <>
+          <Circle cx={11} cy={11} r={6.5} {...p} />
+          <Path d="M16 16l4.5 4.5" {...p} />
+        </>
+      )}
       {name === "more" && (
         <>
           <Circle cx={5} cy={12} r={1.6} fill={color} />

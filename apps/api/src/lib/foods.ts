@@ -1,5 +1,5 @@
 import type { Db, Filter } from "mongodb";
-import type { Food } from "@fit-happens/shared";
+import type { Food, FoodSource } from "@fit-happens/shared";
 import { collections } from "./mongodb.ts";
 
 /** Alimentos que o usuário pode ver: os do sistema, os dele e os públicos verificados. */
@@ -24,12 +24,13 @@ export function normalize(text: string): string {
     .toLowerCase();
 }
 
-/** Regex de um termo que ignora acentos e casa no começo de uma palavra ("arro" acha "Arroz"). */
+function termBody(term: string): string {
+  return [...normalize(term)].map((ch) => (ACCENTS[ch] ? `[${ACCENTS[ch]}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("");
+}
+
+/** Regex de um termo que ignora acentos e casa em qualquer parte do nome ("rroz" acha "Arroz"). */
 export function termRegex(term: string): RegExp {
-  const body = [...normalize(term)]
-    .map((ch) => (ACCENTS[ch] ? `[${ACCENTS[ch]}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-    .join("");
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${body}`, "iu");
+  return new RegExp(termBody(term), "iu");
 }
 
 /**
@@ -38,39 +39,106 @@ export function termRegex(term: string): RegExp {
  */
 export function rankFoods<T extends Pick<Food, "name" | "ownerId">>(foods: T[], query: string, userId: string): T[] {
   const q = normalize(query.trim());
+  // Casar no começo de uma palavra vale mais do que casar no meio dela.
+  const wordStart = new RegExp(`(^|[^\\p{L}\\p{N}])${termBody(q)}`, "u");
   const score = (f: T) => {
     const name = normalize(f.name);
-    return (f.ownerId === userId ? 0 : 1000) + (name.startsWith(q) ? 0 : 100) + Math.min(name.length, 99);
+    return (f.ownerId === userId ? 0 : 1000) + (name.startsWith(q) ? 0 : wordStart.test(name) ? 50 : 100) + Math.min(name.length, 49);
   };
   return [...foods].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name, "pt-BR"));
 }
 
-/** Busca por nome/marca: todos os termos precisam aparecer (no começo de alguma palavra). */
-export async function searchFoods(db: Db, userId: string, query: string, limit = 30): Promise<Food[]> {
+/** Filtros opcionais da busca (além do nome). */
+export interface FoodFilters {
+  /** mine = do usuário; system = TACO, TBCA e produtos em cache (sem dono); community = de outros usuários. */
+  owner?: "mine" | "system" | "community";
+  source?: FoodSource;
+  /** Criado entre estes instantes (ISO), inclusive. */
+  createdFrom?: string;
+  createdTo?: string;
+}
+
+export const hasFilters = (f: FoodFilters) => !!(f.owner || f.source || f.createdFrom || f.createdTo);
+
+/** Junta `base` com os filtros do usuário. */
+function withFilters(base: Filter<Food>, userId: string, f: FoodFilters): Filter<Food> {
+  const parts: Filter<Food>[] = [base];
+  if (f.owner === "mine") parts.push({ ownerId: userId });
+  else if (f.owner === "system") parts.push({ ownerId: null });
+  else if (f.owner === "community") parts.push({ ownerId: { $nin: [null, userId] } });
+  if (f.source) parts.push({ source: f.source });
+  if (f.createdFrom || f.createdTo) {
+    parts.push({ createdAt: { ...(f.createdFrom ? { $gte: f.createdFrom } : {}), ...(f.createdTo ? { $lte: f.createdTo } : {}) } });
+  }
+  return parts.length === 1 ? base : { $and: parts };
+}
+
+/** Filtro de busca: todos os termos precisam aparecer (no começo de alguma palavra do nome ou da marca). */
+function searchFilter(base: Filter<Food>, query: string): Filter<Food> | null {
   const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 6);
-  if (terms.length === 0) return [];
-  const filter: Filter<Food> = {
+  if (terms.length === 0) return null;
+  return {
     $and: [
-      visibleTo(userId),
+      base,
       ...terms.map((t) => {
         const re = termRegex(t);
         return { $or: [{ name: re }, { brand: re }] } as Filter<Food>;
       }),
     ],
   };
+}
+
+/** Busca por nome/marca nos alimentos visíveis ao usuário. */
+export async function searchFoods(db: Db, userId: string, query: string, limit = 30, filters: FoodFilters = {}): Promise<Food[]> {
+  const base = withFilters(visibleTo(userId), userId, filters);
+  const filter = searchFilter(base, query) ?? (hasFilters(filters) ? base : null);
+  if (!filter) return [];
   const found = await collections(db).foods.find(filter).limit(300).toArray();
+  // Sem nome, só filtros: os mais novos primeiro.
+  if (!query.trim()) return found.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   return rankFoods(found, query, userId).slice(0, limit);
 }
 
-/** Alimentos lançados recentemente pelo usuário (sem repetir), do mais recente ao mais antigo. */
-export async function recentFoods(db: Db, userId: string, limit = 20): Promise<Food[]> {
+/** Quantos alimentos a busca acharia (até `cap`), para sugerir buscas com menos palavras. */
+export async function countFoods(db: Db, userId: string, query: string, cap = 1000, filters: FoodFilters = {}): Promise<number> {
+  const base = withFilters(visibleTo(userId), userId, filters);
+  const filter = searchFilter(base, query) ?? (hasFilters(filters) ? base : null);
+  if (!filter) return 0;
+  return collections(db).foods.countDocuments(filter, { limit: cap });
+}
+
+/** Alimentos do próprio usuário (aba "Meus Alimentos"), filtrados por `query` se houver. */
+export async function myFoods(db: Db, userId: string, query: string, limit = 50, filters: FoodFilters = {}): Promise<Food[]> {
+  const mine: Filter<Food> = withFilters({ ownerId: userId }, userId, { ...filters, owner: undefined });
+  const filter = searchFilter(mine, query) ?? mine;
+  const found = await collections(db).foods.find(filter).limit(500).toArray();
+  return query.trim()
+    ? rankFoods(found, query, userId).slice(0, limit)
+    : found.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).slice(0, limit);
+}
+
+/** Última quantidade usada de um alimento (para a quantidade abrir já preenchida). */
+export interface LastUsed {
+  grams: number;
+  serving?: { name: string; quantity: number };
+}
+
+/**
+ * Alimentos lançados recentemente pelo usuário (sem repetir), do mais recente ao
+ * mais antigo, com a última quantidade lançada de cada um.
+ */
+export async function recentFoods(
+  db: Db,
+  userId: string,
+  limit = 20,
+): Promise<{ foods: Food[]; lastUsed: Record<string, LastUsed> }> {
   const c = collections(db);
   const recent = await c.diaryEntries
-    .aggregate<{ _id: string }>([
+    .aggregate<{ _id: string; grams: number; serving?: LastUsed["serving"] | null }>([
       { $match: { ownerId: userId, type: "food" } },
       { $sort: { createdAt: -1 } },
       { $limit: 300 },
-      { $group: { _id: "$refId", last: { $first: "$createdAt" } } },
+      { $group: { _id: "$refId", last: { $first: "$createdAt" }, grams: { $first: "$grams" }, serving: { $first: "$serving" } } },
       { $sort: { last: -1 } },
       { $limit: limit },
     ])
@@ -78,7 +146,9 @@ export async function recentFoods(db: Db, userId: string, limit = 20): Promise<F
   const ids = recent.map((r) => r._id);
   const foods = await c.foods.find({ $and: [{ _id: { $in: ids } }, visibleTo(userId)] }).toArray();
   const byId = new Map(foods.map((f) => [f._id, f]));
-  return ids.map((id) => byId.get(id)).filter((f): f is Food => !!f);
+  const lastUsed: Record<string, LastUsed> = {};
+  for (const r of recent) lastUsed[r._id] = { grams: r.grams, ...(r.serving ? { serving: r.serving } : {}) };
+  return { foods: ids.map((id) => byId.get(id)).filter((f): f is Food => !!f), lastUsed };
 }
 
 export async function getVisibleFood(db: Db, userId: string, foodId: string): Promise<Food | null> {

@@ -80,12 +80,35 @@ wait_gone() {
   fail "\"$1\" continuou na tela."
 }
 
+# Toca no elemento assim que ele aparece (um só dump por tentativa: avisos como o
+# "Desfazer" somem em 5 s, e dois dumps seguidos já levam quase isso).
 tap() {
-  local pos
-  wait_for "$1" "${2:-20}"
-  pos="$(find_node "$1")" || fail "Não achei \"$1\"."
-  adb shell input tap $pos
+  local pos limit="${2:-20}" i
+  for ((i = 0; i < limit; i += 2)); do
+    if pos="$(find_node "$1")"; then
+      adb shell input tap $pos
+      sleep 1
+      return 0
+    fi
+    sleep 2
+  done
+  fail "\"$1\" não apareceu na tela."
+}
+
+# Puxa a tela para cima com o dedo começando em cima de um campo de texto ($1) e confere que a tela rolou:
+# o campo $2 (padrão: o próprio $1) sobe, ou sai da tela.
+swipe_up_from() {
+  local pos x y y0 ny watch="${2:-$1}" delta
+  pos="$(find_node "$1")" || fail "\"$1\" não apareceu na tela."
+  read -r x y <<<"$pos"
+  y0="$(find_node "$watch" | cut -d' ' -f2)" || fail "\"$watch\" não apareceu na tela."
+  delta=$((y - 60)); [ "$delta" -gt 500 ] && delta=500
+  adb shell input swipe "$x" "$y" "$x" $((y - delta)) 400
   sleep 1
+  ny="$(find_node "$watch" 2>/dev/null | cut -d' ' -f2 || true)"
+  if [ -n "$ny" ] && [ "$ny" -ge $((y0 - 12)) ]; then
+    fail "A tela não rolou ao arrastar começando no campo \"$1\" (\"$watch\" ficou em y=$ny, era y=$y0)."
+  fi
 }
 
 # Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
@@ -95,6 +118,12 @@ scroll_to() {
   for i in 1 2 3 4; do
     find_node "$1" >/dev/null && return 0
     adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 300
+    sleep 1
+  done
+  # Passou do alvo (a tela já estava rolada para baixo): volta rolando para cima.
+  for i in 1 2 3 4 5 6; do
+    find_node "$1" >/dev/null && return 0
+    adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 7 / 10)) 300
     sleep 1
   done
   find_node "$1" >/dev/null || fail "\"$1\" não apareceu nem rolando a tela."
@@ -146,14 +175,17 @@ check_alive "abrir"
 
 echo "== 2. Busca e lança 150 g de arroz no café da manhã"
 tap "Adicionar em Café da manhã"
-wait_for "Adicionar alimento"
-adb shell input text "arroz%stipo%s1"
+wait_for "Adicionar ao"
+adb shell input text "arroz%stipo%s1"   # o campo de busca já abre com o foco
 tap "Arroz, tipo 1, cozido" 30
-wait_for "Quantidade"
+wait_for "Gramas"
 type_into "Campo de quantidade" "150"
-wait_for "192"     # 128 kcal/100 g × 1,5
+wait_for "192 kcal"     # 128 kcal/100 g × 1,5
 shot quantidade
+hide_keyboard
 tap "Adicionar"
+# Depois de lançar, a busca continua aberta (para lançar vários itens seguidos): volta ao Diário.
+tap "Voltar"
 wait_for "Arroz, tipo 1, cozido · 150 g"
 wait_for "192 kcal"
 wait_for "192 / 2.000 kcal"
@@ -236,15 +268,14 @@ note="$(entries_json | python3 -c "import json,sys; print(json.load(sys.stdin)['
 [ "$note" = "Churrasco" ] || fail "Banco: nota esperada 'Churrasco', veio '$note'."
 shot nota
 
-echo "== 10. Recentes na busca"
+echo "== 10. Aba Tudo na busca (recentes primeiro)"
 adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
 tap "Adicionar em Café da manhã"
-wait_for "Recentes"
+wait_for "Tudo"
 wait_for "Arroz, tipo 1, cozido"
 shot recentes
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-adb shell input keyevent KEYCODE_BACK
+hide_keyboard
+tap "Voltar"
 wait_for "Café da manhã"
 
 echo "== 11. Calendário: vai para ontem e copia as refeições de hoje"
@@ -281,7 +312,7 @@ shot tema-escuro
 adb shell input keyevent KEYCODE_BACK
 wait_gone "Sempre escuro, mesmo com o celular no outro tema."
 tap "Progresso"
-wait_for "Chega na entrega 6"
+wait_for "Calorias e macros"
 tap "Diário"
 wait_for "Café da manhã"
 check_alive "base"

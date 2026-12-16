@@ -1,4 +1,6 @@
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "@/auth";
 import { Icon, type IconName } from "@/ui";
 import { usePalette } from "@/theme";
 
@@ -13,13 +15,18 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 
 export default function TabsLayout() {
   const c = usePalette();
+  // Espaço extra embaixo: o traço de gestos do Android não pode ficar sobre os ícones.
+  const bottomInset = useSafeAreaInsets().bottom;
+  // Usuário novo vê o primeiro acesso antes do app (ausência do campo = já concluído).
+  const needsOnboarding = useAuth().user?.settings.onboardingDone === false;
+  if (needsOnboarding) return <Redirect href="/onboarding" />;
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.textMuted,
-        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border, height: 64, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border, height: 64 + bottomInset, paddingTop: 6, paddingBottom: bottomInset },
         tabBarLabelStyle: { fontSize: 11 },
         sceneStyle: { backgroundColor: c.background },
       }}

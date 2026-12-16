@@ -47,13 +47,14 @@ npm test               # testes unitários (shared e API)
 | `GET /api/me` | Usuário logado e configurações |
 | `PATCH /api/me/settings` | Altera tema, idioma, modo de carboidrato, refeições e metas (só os campos enviados) |
 | `GET /api/foods/barcode/:code` | Produto pelo código de barras (alimentos do usuário, cache e Open Food Facts) |
+| `GET /api/progress?from&to&group=day\|week\|month` | Progresso: totais por dia (ou médias por semana/mês) com a meta de cada linha e o resumo do período; médias só com dias lançados, dados parciais marcados. Sem `from`, desde o primeiro lançamento |
 
 Todas, exceto `health` e `auth/google`, exigem `Authorization: Bearer <token>`.
 
 ### Banco
 
 ```bash
-npm run db:setup -w @fit-happens/api                                  # índices + TACO (idempotente)
+npm run db:setup -w @fit-happens/api                                  # índices + TACO (idempotente; atualiza os alimentos já importados)
 npm run db:import-personal -w @fit-happens/api -- voce@gmail.com      # alimentos pessoais (após o 1º login)
 ```
 
