@@ -4,19 +4,20 @@
 #   Nome (Marca) => reativar       tira o (old) do alimento e ele passa a valer como válido
 # Sem regra, o comando escolhe sozinho (veja com: trocar-old --simular).
 
-# Dados errados no cadastro "válido" (200 kcal na chia) e o (old) é o correto: reativa o (old).
-Chia seeds => reativar
-Cacau em Pó 100% => reativar
-# O cacau em pó sem porcentagem passa a usar o de 100%.
-Cacau Em Pó => Cacau em Pó 100%
+# Chia e cacau: se a simulação diz "Não achei ... entre os (old)", eles já não estão como (old).
+# Chia seeds => reativar
+# Cacau em Pó 100% => reativar
+# Cacau Em Pó => Cacau em Pó 100%
 
 # Não trocar sem você decidir (valores muito diferentes). Troque o "-" por um alimento para trocar.
 Fermento => -
 stevia (newnutrition) => -
 
-# Sem correspondente automático. Descomente e ajuste depois de ver os "Parecidos" na simulação:
-# Creme de Leite lata (Nestlé) => Creme de Leite (Piracanjuba)
-# italac (creme de leite) => Creme de Leite (Piracanjuba)
-# Farinha (Aveia) => Farinha de Aveia
-# Ovo inteiro (Taco) => Ovo
-# Gelatina Limão => Gelatina pronta
+# Sem correspondente automático (decididos a partir da sua simulação):
+Creme de Leite lata (Nestlé) => Creme de Leite (Piracanjuba)
+italac (creme de leite) => Creme de Leite (Piracanjuba)
+Farinha (Aveia) => Farinha de Aveia
+Ovo inteiro (Taco) => Ovo
+# Não há outra gelatina válida: são produtos diferentes (em pó e pronta), então ficam como válidos.
+Gelatina Limão => reativar
+Gelatina pronta => reativar
