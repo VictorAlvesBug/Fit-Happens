@@ -68,6 +68,19 @@ wait_for() {
     find_node "$1" >/dev/null && return 0
     sleep 2
   done
+  echo "--- textos visíveis na tela:"
+  python3 - "$OUT/tela.xml" <<'PY' || true
+import sys
+import xml.etree.ElementTree as ET
+try:
+    for n in ET.parse(sys.argv[1]).iter("node"):
+        t = n.get("text", "") or n.get("content-desc", "")
+        if t:
+            print("  ", t[:120])
+except ET.ParseError:
+    print("   (tela ilegível)")
+PY
+  adb logcat -d -s ReactNativeJS:V 2>/dev/null | tail -15 || true
   fail "\"$1\" não apareceu na tela."
 }
 
