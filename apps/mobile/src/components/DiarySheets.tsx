@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
-import { addDays, brDate, dayName, entryNutrients, fmt, todayISO } from "@/format";
+import { addDays, brDate, dayName, entryNutrients, fmt, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Segmented, Sheet } from "@/ui";
 
@@ -381,13 +381,17 @@ export function ConfirmDeleteSheet({
   const kcal = entries.reduce((t, e) => t + entryNutrients(e).kcal, 0);
   return (
     <Sheet visible={visible} onClose={onClose} title={`Excluir ${entries.length} itens?`}>
-      <Text style={{ color: c.textMuted, fontSize: 14, marginBottom: 4 }}>
-        {entries
-          .slice(0, 4)
-          .map((e) => e.snapshot.name)
-          .join(", ")}
-        {entries.length > 4 ? ` e mais ${entries.length - 4}` : ""}.
-      </Text>
+      <ScrollView style={{ maxHeight: 220, marginBottom: 8 }} contentContainerStyle={{ gap: 4 }}>
+        {entries.map((e) => (
+          <View key={e._id} style={{ flexDirection: "row", gap: 8 }}>
+            <Text style={{ color: c.textMuted, fontSize: 14 }}>•</Text>
+            <Text style={{ flex: 1, color: c.text, fontSize: 14 }}>
+              {e.snapshot.name}
+              <Text style={{ color: c.textMuted }}> · {quantityLabel(e)}</Text>
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
       <Text style={{ color: c.text, fontSize: 14, marginBottom: 12 }}>
         O dia fica com <Text style={{ fontWeight: "700" }}>{fmt(kcal, 0)} kcal</Text> a menos. Dá para desfazer logo depois.
       </Text>
