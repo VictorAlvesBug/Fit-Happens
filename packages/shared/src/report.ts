@@ -152,3 +152,13 @@ export interface ProgressResponse {
   summary: ProgressRow;
   rows: ProgressRow[];
 }
+
+/** "Quem mais contribuiu" com um nutriente no período (alimentos e ingredientes de receitas lançadas). */
+export interface ContributorsResponse {
+  nutrient: ReportNutrient;
+  from: string;
+  to: string;
+  /** Soma do nutriente no período (o que tem valor conhecido). */
+  total: number;
+  items: { name: string; value: number; /** fração do total, de 0 a 1 */ share: number }[];
+}

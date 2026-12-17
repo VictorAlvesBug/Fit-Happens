@@ -5,6 +5,7 @@ import {
   goalsAt,
   goalsForDate,
   totalNutrients,
+  type ContributorsResponse,
   type GoalsConfig,
   type MacroGoals,
   type NutrientTotals,
@@ -141,4 +142,45 @@ export async function getProgress(
     .find({ ownerId: userId, date: { $gte: from, $lte: query.to } }, { projection: { date: 1, grams: 1, "snapshot.per100g": 1 } })
     .toArray();
   return buildProgress(entries, (date) => goalsAt(user.settings, date).goals, { from, to: query.to, group: query.group, firstDate });
+}
+
+/**
+ * Quem mais contribuiu com um nutriente entre `from` e `to`: soma por alimento, abrindo as
+ * receitas lançadas em ingredientes (na parte do prato). Só entra quem tem o valor conhecido.
+ */
+export async function getContributors(
+  db: Db,
+  userId: string,
+  q: { from: string; to: string; nutrient: ReportNutrient; limit?: number },
+): Promise<ContributorsResponse> {
+  if (!(REPORT_NUTRIENTS as readonly string[]).includes(q.nutrient)) throw new HttpError(400, "Nutriente inválido");
+  if (q.from > q.to) throw new HttpError(400, "O início do período é depois do fim");
+  if (daysBetween(q.from, q.to) > 800) throw new HttpError(400, "Período longo demais");
+  const entries = await collections(db)
+    .diaryEntries.find({ ownerId: userId, date: { $gte: q.from, $lte: q.to } })
+    .toArray();
+  const sums = new Map<string, number>();
+  const add = (name: string, value: number | null | undefined) => {
+    if (value == null || !Number.isFinite(value) || value <= 0) return;
+    sums.set(name, (sums.get(name) ?? 0) + value);
+  };
+  for (const e of entries) {
+    const recipe = e.type === "recipe" ? e.snapshot.recipe : undefined;
+    if (recipe && recipe.totalWeightG > 0) {
+      const share = e.grams / recipe.totalWeightG;
+      for (const i of recipe.ingredients) {
+        const per = i.per100g[q.nutrient];
+        if (per != null) add(i.name, (per * i.grams * share) / 100);
+      }
+    } else {
+      const per = e.snapshot.per100g[q.nutrient];
+      if (per != null) add(e.snapshot.name, (per * e.grams) / 100);
+    }
+  }
+  const total = [...sums.values()].reduce((t, v) => t + v, 0);
+  const items = [...sums]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, q.limit ?? 10)
+    .map(([name, value]) => ({ name, value, share: total > 0 ? value / total : 0 }));
+  return { nutrient: q.nutrient, from: q.from, to: q.to, total, items };
 }

@@ -35,6 +35,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     recipeRestore: typeof import("./app/api/recipes/[id]/restore/route.ts");
     fromDiary: typeof import("./app/api/recipes/from-diary/route.ts");
     progress: typeof import("./app/api/progress/route.ts");
+    contributors: typeof import("./app/api/progress/contributors/route.ts");
     fromEntry: typeof import("./app/api/recipes/from-entry/route.ts");
     refreshRecipe: typeof import("./app/api/diary/[id]/refresh-recipe/route.ts");
     relink: typeof import("./app/api/diary/[id]/relink/route.ts");
@@ -82,6 +83,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       recipeRestore: await import("./app/api/recipes/[id]/restore/route.ts"),
       fromDiary: await import("./app/api/recipes/from-diary/route.ts"),
       progress: await import("./app/api/progress/route.ts"),
+      contributors: await import("./app/api/progress/contributors/route.ts"),
       fromEntry: await import("./app/api/recipes/from-entry/route.ts"),
       refreshRecipe: await import("./app/api/diary/[id]/refresh-recipe/route.ts"),
       relink: await import("./app/api/diary/[id]/relink/route.ts"),
@@ -1051,6 +1053,33 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await progress("to=2026-13-01")).status, 400);
     assert.equal((await progress("to=2026-12-01&group=ano")).status, 400);
     assert.equal((await routes.progress.GET(get(undefined, "http://test/api/progress?to=2026-12-01"))).status, 401);
+  });
+
+  test("quem mais contribuiu: soma por alimento e abre as receitas lançadas em ingredientes", async () => {
+    const { token } = await login("google-contrib", "contrib@example.com");
+    type Contrib = { nutrient: string; total: number; items: { name: string; value: number; share: number }[] };
+    const get2 = async (qs: string) => routes.contributors.GET(get(token, `http://test/api/progress/contributors?${qs}`));
+    const day = "2026-12-25";
+    await routes.diary.POST(json({ date: day, mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 200 }, token));
+    let r = await get2(`from=${day}&to=${day}&nutrient=protein`);
+    assert.equal(r.status, 200, await r.clone().text());
+    let out = (await r.json()) as Contrib;
+    assert.equal(out.items.length, 1);
+    close(out.items[0]!.share, 1);
+    close(out.total, out.items[0]!.value);
+    // Receita lançada: aparecem os ingredientes (não a receita), cada um pela parte do prato.
+    r = await routes.recipes.POST(json({ name: "Prato contribuintes", servings: 1, ingredients: [{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 100 }] }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    await routes.diary.POST(json({ date: day, mealSlotId: "jantar", type: "recipe", refId: recipe._id, grams: 200 }, token));
+    out = (await (await get2(`from=${day}&to=${day}&nutrient=protein`)).json()) as Contrib;
+    assert.ok(!out.items.some((i) => i.name === "Prato contribuintes"), "a receita não deve aparecer, só os ingredientes");
+    assert.equal(out.items.length, 2);
+    assert.ok(out.items[0]!.value >= out.items[1]!.value);
+    close(out.items.reduce((t, i) => t + i.share, 0), 1);
+    // Validação e login.
+    assert.equal((await get2(`from=${day}&to=${day}&nutrient=vitaminaX`)).status, 400);
+    assert.equal((await get2(`from=${day}&to=2026-12-01&nutrient=protein`)).status, 400);
+    assert.equal((await routes.contributors.GET(get(undefined, `http://test/api/progress/contributors?from=${day}&to=${day}&nutrient=protein`))).status, 401);
   });
 
   test("receita lançada: nome acompanha, valores deixam desatualizado, atualizar e salvar versão lançada", async () => {

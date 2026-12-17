@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -291,6 +291,15 @@ export const progressQuery = z
     from: isoDate.optional(),
     to: isoDate,
     group: z.enum(["day", "week", "month"]).default("day"),
+  })
+  .strict();
+
+/** GET /api/progress/contributors */
+export const contributorsQuery = z
+  .object({
+    from: isoDate,
+    to: isoDate,
+    nutrient: z.enum(REPORT_NUTRIENTS),
   })
   .strict();
 
