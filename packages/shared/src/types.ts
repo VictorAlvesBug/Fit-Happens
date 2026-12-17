@@ -262,6 +262,8 @@ export interface UserSettings {
   goalsSince?: string;
   /** Perfil informado no primeiro acesso (opcional). */
   profile?: BodyProfile;
+  /** Medidas do Corpo criadas pelo usuário (até 12). */
+  bodyMetrics?: BodyMetricDef[];
   /**
    * `false` só para usuários criados depois da entrega 5 que ainda não passaram
    * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
@@ -371,6 +373,15 @@ export interface BodyComposition {
   waterPct?: number;
 }
 
+/** Medida criada pelo usuário (ex.: circunferência do abdômen). Vale para qualquer registro. */
+export interface BodyMetricDef {
+  /** Identificador estável; é a chave dos valores em `BodyLog.custom`. */
+  id: string;
+  label: string;
+  /** "cm", "kg", "%"... pode ficar vazia. */
+  unit: string;
+}
+
 /** Registro corporal: um por dia. */
 export interface BodyLog extends BodyComposition {
   _id: Id;
@@ -380,6 +391,8 @@ export interface BodyLog extends BodyComposition {
   weightKg: number;
   exam: BodyExam;
   photos: BodyLogPhoto[];
+  /** Valores das medidas personalizadas, por `BodyMetricDef.id`. */
+  custom?: Record<string, number>;
   note?: string;
   createdAt: string;
   updatedAt: string;

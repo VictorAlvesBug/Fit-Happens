@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { CUSTOM_METRIC_MAX, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -51,6 +51,11 @@ export const settingsPatch = z
       byWeekday: z.record(weekday, macroGoals).optional(),
     }),
     profile: bodyProfile,
+    bodyMetrics: z
+      .array(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), label: z.string().trim().min(1).max(30), unit: z.string().trim().max(10) }).strict())
+      .max(CUSTOM_METRIC_MAX)
+      .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Medida repetida")
+      .refine((l) => new Set(l.map((m) => m.label.toLowerCase())).size === l.length, "Já existe uma medida com esse nome"),
     onboardingDone: z.boolean(),
     /** Dia (do aparelho) em que as novas metas passam a valer. */
     goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -315,6 +320,8 @@ export const bodyLogInput = z
     boneMassKg: bodyNumber.optional(),
     visceralFat: bodyNumber.optional(),
     waterPct: bodyNumber.optional(),
+    /** Medidas personalizadas, por id da medida (as chaves são conferidas contra as medidas do usuário). */
+    custom: z.record(z.string().min(1).max(40), bodyNumber).optional(),
     photos: z
       .array(z.object({ id, pose: z.enum(["front", "side", "back"]) }).strict())
       .max(3)

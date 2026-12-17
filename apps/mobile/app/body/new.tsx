@@ -8,12 +8,16 @@ import {
   BODY_EXAMS,
   BODY_EXAM_FIELDS,
   BODY_POSES,
+  CUSTOM_METRIC_MAX,
+  CUSTOM_VALUE_MAX,
+  CUSTOM_VALUE_MIN,
   WEIGHT_MAX,
   WEIGHT_MIN,
   bodyValuesError,
   type BodyComposition,
   type BodyExam,
   type BodyLog,
+  type BodyMetricDef,
   type BodyPose,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -23,6 +27,7 @@ import { CalendarSheet } from "@/components/DiarySheets";
 import { LongText } from "@/components/ItemForm";
 import { WeightWheel } from "@/components/WeightWheel";
 import { brDate, todayISO } from "@/format";
+import { useUpdateSettings } from "@/settings";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, InfoTip, Sheet, KeyboardSpacer, useToast } from "@/ui";
 
@@ -46,6 +51,8 @@ export default function NewBodyLogScreen() {
   const { call, token, user } = useAuth();
   const toast = useToast();
   const { logs, upsert } = useBodyLogs();
+  const updateSettings = useUpdateSettings();
+  const defs: BodyMetricDef[] = user?.settings.bodyMetrics ?? [];
   const editing = id ? logs?.find((l) => l._id === id) : undefined;
   const lastWeight = logs?.find((l) => l._id !== id)?.weightKg ?? user?.settings.profile?.weightKg ?? 70;
 
@@ -64,6 +71,14 @@ export default function NewBodyLogScreen() {
     }
     return v;
   });
+  const customText = (log?: BodyLog) => Object.fromEntries(Object.entries(log?.custom ?? {}).map(([k, v]) => [k, String(v).replace(".", ",")]));
+  const [custom, setCustom] = useState<Record<string, string>>(() => customText(editing));
+  // null: painel fechado; { def: undefined }: nova medida; { def }: editar medida.
+  const [metricSheet, setMetricSheet] = useState<{ def?: BodyMetricDef } | null>(null);
+  const [metricName, setMetricName] = useState("");
+  const [metricUnit, setMetricUnit] = useState("");
+  const [metricValue, setMetricValue] = useState("");
+  const [metricError, setMetricError] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Partial<Record<BodyPose, PhotoSlot>>>(() =>
     Object.fromEntries((editing?.photos ?? []).map((p) => [p.pose, { id: p.id }])),
   );
@@ -90,6 +105,7 @@ export default function NewBodyLogScreen() {
       if (n != null) v[f.key] = String(n).replace(".", ",");
     }
     setValues(v);
+    setCustom(customText(editing));
   }, [editing]);
 
   const taken = logs?.find((l) => l.date === date && l._id !== id);
@@ -117,6 +133,51 @@ export default function NewBodyLogScreen() {
     }
   };
 
+  const openMetric = (def?: BodyMetricDef) => {
+    setMetricName(def?.label ?? "");
+    setMetricUnit(def?.unit ?? "");
+    setMetricValue("");
+    setMetricError(null);
+    setMetricSheet({ def });
+  };
+
+  const saveMetric = async () => {
+    const label = metricName.trim();
+    const unit = metricUnit.trim();
+    if (!label) return setMetricError("Dê um nome para a medida.");
+    const editingDef = metricSheet?.def;
+    if (defs.some((d) => d.id !== editingDef?.id && d.label.toLowerCase() === label.toLowerCase())) return setMetricError("Já existe uma medida com esse nome.");
+    // Medida nova: o valor deste registro vai junto (nome, valor e unidade opcional de uma vez).
+    const newId = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    let value: number | null = null;
+    if (!editingDef && metricValue.trim()) {
+      value = parseNumber(metricValue);
+      if (value == null || value < CUSTOM_VALUE_MIN || value > CUSTOM_VALUE_MAX) return setMetricError(`Valor: use um número de ${CUSTOM_VALUE_MIN} a ${CUSTOM_VALUE_MAX}.`);
+    }
+    const next = editingDef
+      ? defs.map((d) => (d.id === editingDef.id ? { ...d, label, unit } : d))
+      : [...defs, { id: newId, label, unit }];
+    try {
+      await updateSettings({ bodyMetrics: next });
+      if (!editingDef && value != null) setCustom((v) => ({ ...v, [newId]: metricValue.trim() }));
+      setMetricSheet(null);
+    } catch (e) {
+      setMetricError(e instanceof Error ? e.message : "Não foi possível salvar a medida.");
+    }
+  };
+
+  const removeMetric = async () => {
+    const editingDef = metricSheet?.def;
+    if (!editingDef) return;
+    try {
+      await updateSettings({ bodyMetrics: defs.filter((d) => d.id !== editingDef.id) });
+      setCustom((v) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== editingDef.id)));
+      setMetricSheet(null);
+    } catch (e) {
+      setMetricError(e instanceof Error ? e.message : "Não foi possível remover a medida.");
+    }
+  };
+
   const fields = BODY_EXAM_FIELDS[exam];
   const uploading = Object.values(photos).some((p) => p?.uploading);
 
@@ -133,11 +194,20 @@ export default function NewBodyLogScreen() {
     }
     const valuesError = bodyValuesError(exam, composition);
     if (valuesError) return setError(valuesError);
+    const customValues: Record<string, number> = {};
+    for (const d of defs) {
+      const text = custom[d.id];
+      if (!text?.trim()) continue;
+      const n = parseNumber(text);
+      if (n == null || n < CUSTOM_VALUE_MIN || n > CUSTOM_VALUE_MAX) return setError(`${d.label}: use um valor de ${CUSTOM_VALUE_MIN} a ${CUSTOM_VALUE_MAX}`);
+      customValues[d.id] = n;
+    }
     const body = {
       date,
       weightKg: weight,
       exam,
       ...composition,
+      ...(Object.keys(customValues).length ? { custom: customValues } : {}),
       photos: BODY_POSES.flatMap((p) => (photos[p.value]?.id ? [{ id: photos[p.value]!.id!, pose: p.value }] : [])),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
@@ -286,6 +356,36 @@ export default function NewBodyLogScreen() {
         </View>
 
         <View style={s.card}>
+          <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>Outras medidas (opcional)</Text>
+          {defs.length > 0 && (
+            <View style={s.grid}>
+              {defs.map((d) => (
+                <View key={d.id} style={s.field}>
+                  <Pressable onPress={() => openMetric(d)} accessibilityRole="button" accessibilityLabel={`Editar medida ${d.label}`} style={{ minHeight: 28, justifyContent: "center" }}>
+                    <Text style={s.fieldLabel}>{d.label} ✎</Text>
+                  </Pressable>
+                  <View style={s.fieldBox}>
+                    <TextInput
+                      value={custom[d.id] ?? ""}
+                      onChangeText={(t) => setCustom((v) => ({ ...v, [d.id]: t }))}
+                      keyboardType="decimal-pad"
+                      selectTextOnFocus
+                      placeholder="—"
+                      placeholderTextColor={c.textSubtle}
+                      accessibilityLabel={`Medida: ${d.label}`}
+                      style={s.fieldInput}
+                    />
+                    {!!d.unit && <Text style={{ color: c.textMuted, fontSize: 13 }}>{d.unit}</Text>}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+          {defs.length < CUSTOM_METRIC_MAX && <Button kind="secondary" label="+ Nova medida" onPress={() => openMetric()} />}
+          <Text style={s.hint}>Cintura, abdômen, braço, coxa… crie a medida uma vez (nome, valor e unidade opcional); nos próximos registros a unidade já vem fixa e você só preenche o valor.</Text>
+        </View>
+
+        <View style={s.card}>
           <Text style={s.label}>Observação (opcional)</Text>
           <LongText
             a11y="Campo de observação"
@@ -315,6 +415,54 @@ export default function NewBodyLogScreen() {
           setCalendar(false);
         }}
       />
+      <Sheet visible={metricSheet != null} onClose={() => setMetricSheet(null)} title={metricSheet?.def ? "Editar medida" : "Nova medida"}>
+        <Text style={s.fieldLabel}>Nome</Text>
+        <TextInput
+          value={metricName}
+          onChangeText={setMetricName}
+          maxLength={30}
+          placeholder="Ex.: Circunferência do abdômen"
+          placeholderTextColor={c.textSubtle}
+          accessibilityLabel="Nome da medida"
+          style={s.sheetInput}
+        />
+        {!metricSheet?.def && (
+          <>
+            <View style={{ height: 8 }} />
+            <Text style={s.fieldLabel}>Valor</Text>
+            <TextInput
+              value={metricValue}
+              onChangeText={setMetricValue}
+              keyboardType="decimal-pad"
+              placeholder="Ex.: 84,5"
+              placeholderTextColor={c.textSubtle}
+              accessibilityLabel="Valor da medida"
+              style={s.sheetInput}
+            />
+          </>
+        )}
+        <View style={{ height: 8 }} />
+        <Text style={s.fieldLabel}>Unidade (opcional)</Text>
+        <TextInput
+          value={metricUnit}
+          onChangeText={setMetricUnit}
+          maxLength={10}
+          placeholder="Ex.: cm"
+          placeholderTextColor={c.textSubtle}
+          accessibilityLabel="Unidade da medida"
+          style={s.sheetInput}
+        />
+        {metricError && <Text style={{ color: c.negative, fontSize: 13, marginTop: 6 }}>{metricError}</Text>}
+        <View style={{ height: 10 }} />
+        <Button label="Salvar medida" onPress={() => void saveMetric()} />
+        {metricSheet?.def && (
+          <>
+            <View style={{ height: 8 }} />
+            <Button kind="danger" label="Remover medida" onPress={() => void removeMetric()} />
+            <Text style={s.hint}>Os valores já registrados ficam guardados, mas deixam de aparecer.</Text>
+          </>
+        )}
+      </Sheet>
       <Sheet visible={photoMenu != null} onClose={() => setPhotoMenu(null)} title={photoMenu ? POSE_A11Y[photoMenu] : undefined}>
         <Button kind="secondary" label="Tirar foto" onPress={() => photoMenu && void choosePhoto(photoMenu, "camera")} />
         <View style={{ height: 8 }} />
@@ -352,6 +500,7 @@ const styles = (c: Palette) =>
     slot: { flex: 1, aspectRatio: 1, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt },
     slotEmpty: { borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong },
     slotTag: { position: "absolute", bottom: 4, fontSize: 11, color: "#FFFFFF", backgroundColor: "rgba(0,0,0,0.45)", paddingHorizontal: 6, borderRadius: 6, overflow: "hidden" },
+    sheetInput: { minHeight: 44, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, color: c.text },
     hint: { fontSize: 12, lineHeight: 18, color: c.textMuted },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     field: { width: "48%", gap: 2 },

@@ -1,4 +1,4 @@
-import type { BodyComposition, BodyExam, BodyLog, BodyPose } from "./types.ts";
+import type { BodyComposition, BodyExam, BodyLog, BodyMetricDef, BodyPose } from "./types.ts";
 
 /**
  * Registros corporais: tipos de exame, campos de cada exame (rótulo, unidade,
@@ -127,3 +127,35 @@ export function bodyDelta(logs: BodyLog[], log: BodyLog, metric: BodyMetric): { 
   if (!prev) return null;
   return { diff: value - (prev[metric] as number), since: prev.date };
 }
+
+/** Quantas medidas personalizadas cada pessoa pode ter. */
+export const CUSTOM_METRIC_MAX = 12;
+/** Faixa aceita para o valor de uma medida personalizada. */
+export const CUSTOM_VALUE_MIN = 0;
+export const CUSTOM_VALUE_MAX = 100000;
+
+/** Mensagem de erro dos valores personalizados (ids que a pessoa não tem, números fora da faixa), ou null. */
+export function customValuesError(defs: BodyMetricDef[] | undefined, custom: Record<string, number> | undefined): string | null {
+  if (!custom) return null;
+  const known = new Map((defs ?? []).map((d) => [d.id, d]));
+  for (const [id, v] of Object.entries(custom)) {
+    const def = known.get(id);
+    if (!def) return "Medida personalizada desconhecida. Atualize a lista de medidas.";
+    if (!Number.isFinite(v) || v < CUSTOM_VALUE_MIN || v > CUSTOM_VALUE_MAX) return `${def.label}: use um valor de ${CUSTOM_VALUE_MIN} a ${CUSTOM_VALUE_MAX}`;
+  }
+  return null;
+}
+
+/** Variação de uma medida personalizada desde o registro anterior que a tem. */
+export function customDelta(logs: BodyLog[], log: BodyLog, id: string): { diff: number; since: string } | null {
+  const value = log.custom?.[id];
+  if (value == null) return null;
+  let prev: BodyLog | undefined;
+  for (const l of logs) {
+    if (l.date < log.date && l.custom?.[id] != null && (!prev || l.date > prev.date)) prev = l;
+  }
+  return prev ? { diff: value - prev.custom![id]!, since: prev.date } : null;
+}
+
+/** Formata o valor de uma medida personalizada com a unidade ("84,5 cm"). */
+export const customLabel = (def: BodyMetricDef) => (def.unit ? `${def.label} (${def.unit})` : def.label);

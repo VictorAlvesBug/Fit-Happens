@@ -210,6 +210,23 @@ shot comparar-fotos
 tap "Voltar"
 wait_for "Registros"
 
+echo "-- Medida personalizada (criada e preenchida pela API; aparece como opção do gráfico)"
+curl -sf -X PATCH -H "Authorization: Bearer $E2E_TOKEN" -H "Content-Type: application/json" \
+  -d '{"bodyMetrics":[{"id":"abd","label":"Abdômen","unit":"cm"}]}' "$API/api/me/settings" >/dev/null || fail "PATCH das medidas falhou."
+curl -sf -X PUT -H "Authorization: Bearer $E2E_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"date\":\"$TODAY\",\"weightKg\":$C7_W,\"photos\":[{\"id\":\"$C7_PHOTO2\",\"pose\":\"front\"}],\"custom\":{\"abd\":84.5}}" \
+  "$API/api/body/$(c7_log_id "$TODAY")" >/dev/null || fail "PUT do registro com medida personalizada falhou."
+# As medidas vêm das configurações, que o app só relê ao abrir: reinicia como depois de criar a medida em outro aparelho.
+restart_app
+wait_for "Café da manhã" 60
+tap "Corpo"
+c7_top
+wait_for "Registro de $C7_TODAY_BR"
+tap "Abdômen"
+wait_for "84,5 cm"
+shot medida-personalizada
+tap "Peso"
+
 echo "-- Volta ao Diário"
 tap "Diário"
 wait_for "Café da manhã"
