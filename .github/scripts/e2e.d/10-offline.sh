@@ -26,6 +26,9 @@ adb reverse --remove tcp:3000
 restart_app
 wait_for "Café da manhã" 60
 tap "Meus itens"
+wait_for "Buscar nos meus alimentos" 30
+# Filtra pelo nome para o item não ficar abaixo da dobra da lista; o título da aba mostra quantos alimentos a cópia tem.
+type_into "Buscar nos meus alimentos" "Offline"
 wait_for "$D10_NAME" 30
 shot sem-conexao-meus-itens
 adb reverse tcp:3000 tcp:3000
