@@ -1466,6 +1466,41 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.bodyRestore.POST(json({ id: simple._id }, token))).status, 404);
   });
 
+  test("corpo: medidas personalizadas (criar medida, registrar em qualquer exame, validar)", async () => {
+    type Log = { _id: string; weightKg: number; exam: string; custom?: Record<string, number> };
+    const { token } = await login("google-medidas", "medidas@example.com");
+    const other = await login("google-medidas-2", "medidas2@example.com");
+    const patch = (body: unknown, t = token) => routes.settings.PATCH(json(body, t, "PATCH"));
+
+    // Medidas: nome e unidade; sem repetir id nem nome.
+    assert.equal((await patch({ bodyMetrics: [{ id: "abd", label: "Abdômen", unit: "cm" }, { id: "abd", label: "Outro", unit: "" }] })).status, 400);
+    assert.equal((await patch({ bodyMetrics: [{ id: "abd", label: "Abdômen", unit: "cm" }, { id: "x", label: "abdômen", unit: "" }] })).status, 400);
+    assert.equal((await patch({ bodyMetrics: [{ id: "a b", label: "Ruim", unit: "" }] })).status, 400);
+    let r = await patch({ bodyMetrics: [{ id: "abd", label: "Abdômen", unit: "cm" }, { id: "coxa", label: "Coxa", unit: "cm" }] });
+    assert.equal(r.status, 200, await r.clone().text());
+
+    // Vale em qualquer exame, inclusive "Apenas peso".
+    r = await routes.body.POST(json({ date: "2026-12-01", weightKg: 80, custom: { abd: 84.5 } }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const log = ((await r.json()) as { log: Log }).log;
+    assert.deepEqual(log.custom, { abd: 84.5 });
+    r = await routes.body.POST(json({ date: "2026-12-08", weightKg: 79.5, exam: "bioimpedance", bodyFatPct: 20, custom: { abd: 83, coxa: 55 } }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+
+    // Medida que a pessoa não tem, ou valor fora da faixa: 400.
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, custom: { fantasma: 1 } }, token))).status, 400);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, custom: { abd: -3 } }, token))).status, 400);
+    // A medida de uma pessoa não vale para outra.
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, custom: { abd: 80 } }, other.token))).status, 400);
+
+    // Editar mantém e troca os valores; sem custom, saem.
+    r = await routes.bodyLog.PUT(json({ date: "2026-12-01", weightKg: 80, custom: { abd: 83.9 } }, token, "PUT"), idParams(log._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual(((await r.json()) as { log: Log }).log.custom, { abd: 83.9 });
+    r = await routes.bodyLog.PUT(json({ date: "2026-12-01", weightKg: 80 }, token, "PUT"), idParams(log._id));
+    assert.equal(((await r.json()) as { log: Log }).log.custom, undefined);
+  });
+
   test("corpo: fotos privadas (envio, leitura só pelo dono, troca e exclusão)", async () => {
     const { token } = await login("google-fotos", "fotos@example.com");
     const other = await login("google-fotos-2", "fotos2@example.com");

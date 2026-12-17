@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bodyDelta, bodyValuesError, daysBetweenDates } from "./body.ts";
+import { bodyDelta, bodyValuesError, customDelta, customLabel, customValuesError, daysBetweenDates } from "./body.ts";
 import type { BodyLog } from "./types.ts";
 
 const log = (date: string, weightKg: number, extra: Partial<BodyLog> = {}): BodyLog => ({
@@ -44,4 +44,21 @@ test("bodyDelta: compara com o registro anterior que tem o valor", () => {
 test("daysBetweenDates", () => {
   assert.equal(daysBetweenDates("2026-09-03", "2026-12-01"), 89);
   assert.equal(daysBetweenDates("2026-12-31", "2027-01-01"), 1);
+});
+
+test("medidas personalizadas: valida ids e faixa, e calcula a variação", () => {
+  const defs = [{ id: "abd", label: "Abdômen", unit: "cm" }];
+  assert.equal(customValuesError(defs, undefined), null);
+  assert.equal(customValuesError(defs, { abd: 84.5 }), null);
+  assert.ok(customValuesError(defs, { outra: 1 }));
+  assert.ok(customValuesError(defs, { abd: -1 }));
+  assert.ok(customValuesError(undefined, { abd: 1 }));
+  const mk = (date: string, custom?: Record<string, number>) => ({ ...log(date, 80), custom });
+  const logs = [mk("2026-11-01", { abd: 90 }), mk("2026-11-15"), mk("2026-12-01", { abd: 88.5 })];
+  const d = customDelta(logs, logs[2]!, "abd")!;
+  assert.equal(d.since, "2026-11-01");
+  assert.ok(Math.abs(d.diff + 1.5) < 1e-9);
+  assert.equal(customDelta(logs, logs[0]!, "abd"), null);
+  assert.equal(customDelta(logs, logs[1]!, "abd"), null);
+  assert.equal(customLabel(defs[0]!), "Abdômen (cm)");
 });
