@@ -10,6 +10,7 @@ export type IconName =
   | "info"
   | "chevronRight"
   | "chevronLeft"
+  | "chevronDown"
   | "close"
   | "check"
   | "list"
@@ -78,6 +79,7 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
       )}
       {name === "chevronRight" && <Path d="M9 6l6 6-6 6" {...p} />}
       {name === "chevronLeft" && <Path d="M15 6l-6 6 6 6" {...p} />}
+      {name === "chevronDown" && <Path d="M6 9l6 6 6-6" {...p} />}
       {name === "close" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
       {name === "details" && (
         <>

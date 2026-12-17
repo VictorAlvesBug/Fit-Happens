@@ -19,7 +19,7 @@ pick_d2() {
 echo "-- 4.1 Alimento próprio: tabela de 30 g normalizada para 100 g"
 tap "Meus itens"
 wait_for "Meus Alimentos"
-tap "+ Novo"
+tap "+ Novo alimento"
 wait_for "Novo alimento"
 type_into "Nome do alimento" "Pasta%sde%samendoim%se2e"
 type_into "Gramas da porção de referência" "30"

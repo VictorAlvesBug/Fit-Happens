@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,7 +8,8 @@ import { useAuth } from "@/auth";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt } from "@/format";
-import { cardPortion, normalizeText } from "@/items";
+import { RECIPE_GROUP_TITLE, cardPortion, normalizeText, rankRecipes, type RecipeGroupId } from "@/items";
+import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { usePalette, type Palette } from "@/theme";
 import { GroupFoodsSheet } from "@/components/GroupFoodsSheet";
 import { Checkbox } from "@/components/DiarySheets";
@@ -62,6 +63,30 @@ export default function ItensScreen() {
   // Receitas: cada termo precisa estar no nome da receita ou no nome de algum ingrediente.
   const terms = q ? q.split(/\s+/) : [];
   const shownRecipes = (recipes ?? []).filter((r) => terms.every((t) => normalizeText(r.name).includes(t) || r.ingredients.some((i) => normalizeText(i.name).includes(t))));
+
+  // Com busca: receitas pelo nome (começo, depois meio) e, em outro grupo recolhível, pelos ingredientes.
+  const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
+  const recipeRows = useMemo<({ recipe: ResolvedRecipe } | { header: RecipeGroupId; count: number })[]>(() => {
+    if (!q) return shownRecipes.map((recipe) => ({ recipe }));
+    const g = rankRecipes(shownRecipes, q);
+    const out: ({ recipe: ResolvedRecipe } | { header: RecipeGroupId; count: number })[] = [];
+    for (const [id, list] of [["name", g.byName], ["ingredient", g.byIngredient]] as const) {
+      if (!list.length) continue;
+      out.push({ header: id, count: list.length });
+      if (!closedGroups[id]) out.push(...list.map((recipe) => ({ recipe })));
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipes, q, closedGroups]);
+
+  // Páginas de Alimentos e Receitas: dá para deslizar de lado entre elas.
+  const pager = useRef<ScrollView>(null);
+  const [pageW, setPageW] = useState(0);
+  const [pageH, setPageH] = useState(0);
+  const goTab = (t: Tab) => {
+    setTab(t);
+    pager.current?.scrollTo({ x: t === "foods" ? 0 : pageW, animated: true });
+  };
 
   const remove = async (item: NonNullable<typeof menu>) => {
     setMenu(null);
@@ -195,7 +220,7 @@ export default function ItensScreen() {
           ).map((t) => (
             <Pressable
               key={t.id}
-              onPress={() => setTab(t.id)}
+              onPress={() => goTab(t.id)}
               accessibilityRole="tab"
               accessibilityLabel={t.label}
               accessibilityState={{ selected: tab === t.id }}
@@ -218,7 +243,24 @@ export default function ItensScreen() {
       )}
       {loading && !error ? (
         <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
-      ) : tab === "foods" ? (
+      ) : (
+        <ScrollView
+          ref={pager}
+          horizontal
+          pagingEnabled
+          nestedScrollEnabled
+          scrollEnabled={!selected}
+          showsHorizontalScrollIndicator={false}
+          onLayout={(e) => {
+            setPageW(e.nativeEvent.layout.width);
+            setPageH(e.nativeEvent.layout.height);
+          }}
+          onMomentumScrollEnd={(e) => pageW && setTab(Math.round(e.nativeEvent.contentOffset.x / pageW) >= 1 ? "recipes" : "foods")}
+          style={{ flex: 1 }}
+        >
+          {pageW > 0 && (
+            <>
+              <View style={{ width: pageW, height: pageH }}>
         <FlatList
           data={shownFoods}
           keyExtractor={(f) => f._id}
@@ -245,31 +287,45 @@ export default function ItensScreen() {
             );
           }}
         />
-      ) : (
+              </View>
+              <View style={{ width: pageW, height: pageH }}>
         <FlatList
-          data={shownRecipes}
-          keyExtractor={(r) => r._id}
+          data={recipeRows}
+          keyExtractor={(r) => ("header" in r ? `h:${r.header}` : r.recipe._id)}
           contentContainerStyle={s.list}
           ListEmptyComponent={
             <Text style={s.empty}>{q ? "Nenhuma receita encontrada." : "Crie receitas com alimentos e outras receitas, ou agrupe itens do Diário."}</Text>
           }
           ListFooterComponent={shownRecipes.length ? <Text style={s.footnote}>Valores sempre por porção. Segure um card para Criar cópia ou Excluir.</Text> : null}
-          renderItem={({ item }) => (
+          renderItem={({ item: entry }) =>
+            "header" in entry ? (
+              <ResultGroupHeader
+                title={RECIPE_GROUP_TITLE[entry.header]}
+                count={entry.count}
+                open={!closedGroups[entry.header]}
+                onToggle={() => setClosedGroups((cur) => ({ ...cur, [entry.header]: !cur[entry.header] }))}
+              />
+            ) : (
             <ItemCard
-              name={item.name}
+              name={entry.recipe.name}
               lines={[
-                `Rende ${fmt(item.servings, 1)} · 1 porção = ${fmt(item.servingGrams, 0)} g`,
-                `${item.ingredients.length} ${item.ingredients.length === 1 ? "ingrediente" : "ingredientes"}${item.fromDiary ? " · do Diário" : ""}`,
-                `Criada em ${createdDate(item.createdAt)}`,
+                `Rende ${fmt(entry.recipe.servings, 1)} · 1 porção = ${fmt(entry.recipe.servingGrams, 0)} g`,
+                `${entry.recipe.ingredients.length} ${entry.recipe.ingredients.length === 1 ? "ingrediente" : "ingredientes"}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
+                `Criada em ${createdDate(entry.recipe.createdAt)}`,
               ]}
-              n={scaleNutrients(item.per100g, item.servingGrams)}
+              n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
               unit="kcal/porção"
-              onPress={() => open("recipes", item._id)}
-              onLongPress={() => setMenu({ kind: "recipes", id: item._id, name: item.name })}
+              onPress={() => open("recipes", entry.recipe._id)}
+              onLongPress={() => setMenu({ kind: "recipes", id: entry.recipe._id, name: entry.recipe.name })}
               s={s}
             />
-          )}
+            )
+          }
         />
+              </View>
+            </>
+          )}
+        </ScrollView>
       )}
 
       {selected ? (
@@ -283,7 +339,7 @@ export default function ItensScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [s.fab, pressed && { opacity: 0.8 }]}
       >
-        <Text style={s.fabText}>{tab === "foods" ? "+ Novo" : "+ Nova receita"}</Text>
+        <Text style={s.fabText}>{tab === "foods" ? "+ Novo alimento" : "+ Nova receita"}</Text>
       </Pressable>
       )}
 
