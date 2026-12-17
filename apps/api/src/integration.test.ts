@@ -796,7 +796,17 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     r = await routes.recipes.GET(get(token, `http://test/api/recipes?q=${encodeURIComponent("arroz feij")}`));
     assert.equal(r.status, 200);
     const found = ((await r.json()) as { recipes: RecipeDoc[] }).recipes;
-    assert.deepEqual(found.map((x) => x._id), [base._id]);
+    // Também acha receitas que têm o termo num ingrediente (o prato leva a receita "Arroz com feijão").
+    assert.deepEqual(found.map((x) => x._id), [base._id, prato._id]);
+    r = await routes.recipes.GET(get(token, `http://test/api/recipes?q=${encodeURIComponent("completo")}`));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [prato._id]);
+    // "Receitas que usam este item": ingrediente direto, de alimento ou de receita.
+    r = await routes.recipes.GET(get(token, `http://test/api/recipes?uses=${encodeURIComponent(base._id)}`));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [prato._id]);
+    r = await routes.recipes.GET(get(token, "http://test/api/recipes?uses=taco:561"));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [base._id]);
+    r = await routes.recipes.GET(get(token, "http://test/api/recipes?uses=taco:3"));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [base._id, prato._id]);
     assert.ok(found[0]!.per100g.kcal > 0 && found[0]!.servingGrams === 150 && found[0]!.servings === 2);
     r = await routes.recipes.GET(get(other.token, "http://test/api/recipes"));
     assert.deepEqual(((await r.json()) as { recipes: unknown[] }).recipes, []);
