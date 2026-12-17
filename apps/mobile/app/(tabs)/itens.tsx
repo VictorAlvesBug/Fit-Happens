@@ -84,8 +84,8 @@ export default function ItensScreen() {
   const [pageW, setPageW] = useState(0);
   const [pageH, setPageH] = useState(0);
   const goTab = (t: Tab) => {
-    setTab(t);
-    pager.current?.scrollTo({ x: t === "foods" ? 0 : pageW, animated: true });
+    setTab(t); // o destaque muda na hora; a página acompanha sem esperar animação
+    pager.current?.scrollTo({ x: t === "foods" ? 0 : pageW, animated: false });
   };
 
   const remove = async (item: NonNullable<typeof menu>) => {
@@ -174,6 +174,85 @@ export default function ItensScreen() {
   const open = (kind: Tab, id: string) =>
     router.push(kind === "foods" ? { pathname: "/food/[id]", params: { id } } : { pathname: "/recipe/[id]", params: { id } });
 
+  // As duas páginas só são redesenhadas quando os dados mudam: trocar de aba (toque ou deslize) não mexe nas listas.
+  const foodsPage = useMemo(
+    () => (
+        <FlatList
+          data={shownFoods}
+          keyExtractor={(f) => f._id}
+          contentContainerStyle={s.list}
+          initialNumToRender={8}
+          windowSize={5}
+          removeClippedSubviews
+          ListEmptyComponent={
+            <Text style={s.empty}>
+              {q ? "Nenhum alimento encontrado." : "Cadastre os alimentos que você come e não estão na TACO (ex.: whey, pão de forma da sua marca)."}
+            </Text>
+          }
+          renderItem={({ item }) => {
+            const p = cardPortion(item);
+            return (
+              <ItemCard
+                name={item.name}
+                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
+                n={scaleNutrients(item.per100g, p.grams)}
+                unit="kcal"
+                onPress={() => (selected ? toggle(item._id) : open("foods", item._id))}
+                onLongPress={() => (selected ? toggle(item._id) : setMenu({ kind: "foods", id: item._id, name: item.name }))}
+                selecting={selected != null}
+                selected={selected?.includes(item._id) ?? false}
+                s={s}
+              />
+            );
+          }}
+        />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shownFoods, q, selected, s],
+  );
+  const recipesPage = useMemo(
+    () => (
+        <FlatList
+          data={recipeRows}
+          keyExtractor={(r) => ("header" in r ? `h:${r.header}` : r.recipe._id)}
+          contentContainerStyle={s.list}
+          initialNumToRender={8}
+          windowSize={5}
+          removeClippedSubviews
+          ListEmptyComponent={
+            <Text style={s.empty}>{q ? "Nenhuma receita encontrada." : "Crie receitas com alimentos e outras receitas, ou agrupe itens do Diário."}</Text>
+          }
+          ListFooterComponent={shownRecipes.length ? <Text style={s.footnote}>Valores sempre por porção. Segure um card para Criar cópia ou Excluir.</Text> : null}
+          renderItem={({ item: entry }) =>
+            "header" in entry ? (
+              <ResultGroupHeader
+                title={RECIPE_GROUP_TITLE[entry.header]}
+                count={entry.count}
+                open={!closedGroups[entry.header]}
+                onToggle={() => setClosedGroups((cur) => ({ ...cur, [entry.header]: !cur[entry.header] }))}
+              />
+            ) : (
+            <ItemCard
+              name={entry.recipe.name}
+              lines={[
+                `Rende ${fmt(entry.recipe.servings, 1)} · 1 porção = ${fmt(entry.recipe.servingGrams, 0)} g`,
+                `${entry.recipe.ingredients.length} ${entry.recipe.ingredients.length === 1 ? "ingrediente" : "ingredientes"}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
+                `Criada em ${createdDate(entry.recipe.createdAt)}`,
+              ]}
+              n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
+              unit="kcal/porção"
+              onPress={() => open("recipes", entry.recipe._id)}
+              onLongPress={() => setMenu({ kind: "recipes", id: entry.recipe._id, name: entry.recipe.name })}
+              s={s}
+            />
+            )
+          }
+        />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recipeRows, shownRecipes.length, q, selected, closedGroups, s],
+  );
+
   const loading = foods == null || recipes == null;
 
   return (
@@ -255,74 +334,15 @@ export default function ItensScreen() {
             setPageW(e.nativeEvent.layout.width);
             setPageH(e.nativeEvent.layout.height);
           }}
-          onMomentumScrollEnd={(e) => pageW && setTab(Math.round(e.nativeEvent.contentOffset.x / pageW) >= 1 ? "recipes" : "foods")}
+          scrollEventThrottle={16}
+          // A aba muda assim que a outra página passa da metade, sem esperar o fim do deslize.
+          onScroll={(e) => pageW && setTab(e.nativeEvent.contentOffset.x / pageW > 0.5 ? "recipes" : "foods")}
           style={{ flex: 1 }}
         >
           {pageW > 0 && (
             <>
-              <View style={{ width: pageW, height: pageH }}>
-        <FlatList
-          data={shownFoods}
-          keyExtractor={(f) => f._id}
-          contentContainerStyle={s.list}
-          ListEmptyComponent={
-            <Text style={s.empty}>
-              {q ? "Nenhum alimento encontrado." : "Cadastre os alimentos que você come e não estão na TACO (ex.: whey, pão de forma da sua marca)."}
-            </Text>
-          }
-          renderItem={({ item }) => {
-            const p = cardPortion(item);
-            return (
-              <ItemCard
-                name={item.name}
-                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
-                n={scaleNutrients(item.per100g, p.grams)}
-                unit="kcal"
-                onPress={() => (selected ? toggle(item._id) : open("foods", item._id))}
-                onLongPress={() => (selected ? toggle(item._id) : setMenu({ kind: "foods", id: item._id, name: item.name }))}
-                selecting={selected != null}
-                selected={selected?.includes(item._id) ?? false}
-                s={s}
-              />
-            );
-          }}
-        />
-              </View>
-              <View style={{ width: pageW, height: pageH }}>
-        <FlatList
-          data={recipeRows}
-          keyExtractor={(r) => ("header" in r ? `h:${r.header}` : r.recipe._id)}
-          contentContainerStyle={s.list}
-          ListEmptyComponent={
-            <Text style={s.empty}>{q ? "Nenhuma receita encontrada." : "Crie receitas com alimentos e outras receitas, ou agrupe itens do Diário."}</Text>
-          }
-          ListFooterComponent={shownRecipes.length ? <Text style={s.footnote}>Valores sempre por porção. Segure um card para Criar cópia ou Excluir.</Text> : null}
-          renderItem={({ item: entry }) =>
-            "header" in entry ? (
-              <ResultGroupHeader
-                title={RECIPE_GROUP_TITLE[entry.header]}
-                count={entry.count}
-                open={!closedGroups[entry.header]}
-                onToggle={() => setClosedGroups((cur) => ({ ...cur, [entry.header]: !cur[entry.header] }))}
-              />
-            ) : (
-            <ItemCard
-              name={entry.recipe.name}
-              lines={[
-                `Rende ${fmt(entry.recipe.servings, 1)} · 1 porção = ${fmt(entry.recipe.servingGrams, 0)} g`,
-                `${entry.recipe.ingredients.length} ${entry.recipe.ingredients.length === 1 ? "ingrediente" : "ingredientes"}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
-                `Criada em ${createdDate(entry.recipe.createdAt)}`,
-              ]}
-              n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
-              unit="kcal/porção"
-              onPress={() => open("recipes", entry.recipe._id)}
-              onLongPress={() => setMenu({ kind: "recipes", id: entry.recipe._id, name: entry.recipe.name })}
-              s={s}
-            />
-            )
-          }
-        />
-              </View>
+              <View style={{ width: pageW, height: pageH }}>{foodsPage}</View>
+              <View style={{ width: pageW, height: pageH }}>{recipesPage}</View>
             </>
           )}
         </ScrollView>
