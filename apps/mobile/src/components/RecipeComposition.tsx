@@ -69,6 +69,15 @@ export function RecipeComposition({ state, onChange }: { state: CompositionState
       <Text style={{ color: c.textMuted, fontSize: 13 }}>Quanto de cada ingrediente foi para o seu prato</Text>
       {state.items.map((item, i) => (
         <View key={`${item.type}:${item.refId}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
+          <Pressable
+            onPress={() => router.push({ pathname: item.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: item.refId, view: "1" } } as never)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Detalhes de ${item.name}`}
+            style={{ width: 36, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="details" size={19} color={c.textMuted} />
+          </Pressable>
           <Text style={{ flex: 1, color: c.text, fontSize: 14 }} numberOfLines={2}>
             {item.name}
           </Text>
@@ -81,15 +90,6 @@ export function RecipeComposition({ state, onChange }: { state: CompositionState
             style={{ width: 76, minHeight: 44, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, textAlign: "center", color: c.text, fontSize: 15 }}
           />
           <Text style={{ color: c.textMuted }}>g</Text>
-          <Pressable
-            onPress={() => router.push({ pathname: item.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: item.refId, view: "1" } } as never)}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={`Detalhes de ${item.name}`}
-            style={{ width: 36, height: 44, alignItems: "center", justifyContent: "center" }}
-          >
-            <Icon name="details" size={19} color={c.textMuted} />
-          </Pressable>
           <Pressable
             onPress={() => set({ items: state.items.filter((_, j) => j !== i) })}
             hitSlop={6}

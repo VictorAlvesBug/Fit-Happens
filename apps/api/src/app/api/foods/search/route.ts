@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { countFoods, hasFilters, myFoods, recentFoods, searchFoods, type FoodFilters } from "@/lib/foods";
+import { countFoods, hasFilters, lastUsedFor, myFoods, recentFoods, searchFoods, type FoodFilters } from "@/lib/foods";
 import { handle, HttpError } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 
@@ -45,12 +45,14 @@ export const GET = handle(async (req: Request) => {
   const filters = readFilters(url);
   const db = await getDb();
   if (url.searchParams.get("mine") === "1") {
-    return Response.json({ foods: await myFoods(db, userId, q, limit, filters), mine: true });
+    const foods = await myFoods(db, userId, q, limit, filters);
+    return Response.json({ foods, lastUsed: await lastUsedFor(db, userId, foods.map((f) => f._id)), mine: true });
   }
   if (!q.trim() && !hasFilters(filters)) {
     const { foods, lastUsed } = await recentFoods(db, userId, limit);
-    return Response.json({ foods, lastUsed, recent: true });
+    // Incluir como ingrediente de uma receita também conta como "última porção usada".
+    return Response.json({ foods, lastUsed: { ...lastUsed, ...(await lastUsedFor(db, userId, foods.map((f) => f._id))) }, recent: true });
   }
   const [foods, total] = await Promise.all([searchFoods(db, userId, q, limit, filters), countFoods(db, userId, q, 1000, filters)]);
-  return Response.json({ foods, total, recent: false });
+  return Response.json({ foods, total, lastUsed: await lastUsedFor(db, userId, foods.map((f) => f._id)), recent: false });
 });

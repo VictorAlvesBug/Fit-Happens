@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
+import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   goalsAt,
   goalsForDate,
@@ -149,12 +149,24 @@ export default function DiaryScreen() {
     [selection, dayEntries],
   );
   const selectedSum = sumNutrients(selected.map(entryNutrients));
+  const allSelected = (dayEntries?.length ?? 0) > 0 && selected.length === dayEntries!.length;
+  const bottomInset = useSafeAreaInsets().bottom;
+
+  // Voltar do Android durante a seleção só desfaz a seleção (não sai da tela).
+  useEffect(() => {
+    if (!selection) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setSelection(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [selection, setSelection]);
 
   const toggle = useCallback(
     (id: string) => {
       const cur = selection ?? [];
       const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-      setSelection(next.length ? next : null);
+      setSelection(next); // sem itens marcados continua no modo de seleção (Voltar cancela)
     },
     [selection, setSelection],
   );
@@ -171,13 +183,13 @@ export default function DiaryScreen() {
     }
   };
 
-  const onDestination = (mode: DestinationMode, target: { date: string; mealSlotId: string }) => {
+  const onDestination = (mode: DestinationMode, target: { date: string; mealSlotId: string }, keepSelection = false) => {
     const ids = selected.map((e) => e._id);
     void run(
       () => (mode === "move" ? diary.moveMany(ids, target) : diary.copy(ids, target)),
       () => {
         setDestination(null);
-        setSelection(null);
+        if (!keepSelection) setSelection(null);
         const where = `${meals.find((m) => m.id === target.mealSlotId)?.name ?? ""} de ${dayName(target.date)}`;
         toast({ message: `${ids.length === 1 ? "1 item" : `${ids.length} itens`} ${mode === "move" ? "movido(s)" : "copiado(s)"} para ${where}` });
       },
@@ -207,12 +219,15 @@ export default function DiaryScreen() {
             </Text>
           </View>
           <Pressable
-            onPress={() => setSelection((dayEntries ?? []).map((e) => e._id))}
+            onPress={() => setSelection(allSelected ? [] : (dayEntries ?? []).map((e) => e._id))}
             hitSlop={8}
-            accessibilityRole="button"
-            style={s.headerBtn}
+            accessibilityRole="checkbox"
+            accessibilityLabel="Todos"
+            accessibilityState={{ checked: allSelected }}
+            style={[s.headerBtn, { flexDirection: "row", gap: 8 }]}
           >
-            <Text style={{ color: c.primary, fontWeight: "600" }}>Todos</Text>
+            <Checkbox on={allSelected} c={c} />
+            <Text style={{ color: c.text, fontWeight: "600" }}>Todos</Text>
           </Pressable>
         </View>
       ) : (
@@ -264,7 +279,7 @@ export default function DiaryScreen() {
             onRetry={() => load(d, true)}
             onToggle={toggle}
             onLongPress={(id) => setSelection([id])}
-            onDropTo={(mealSlotId) => onDestination("move", { date: d, mealSlotId })}
+            onDropTo={(mealSlotId) => onDestination("move", { date: d, mealSlotId }, true)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
           />
@@ -272,7 +287,7 @@ export default function DiaryScreen() {
       />
 
       {selection && (
-        <View style={s.selectionBar}>
+        <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick")} c={c} s={s} />
@@ -663,6 +678,13 @@ function MealCard({
   s: Styles;
 }) {
   const flashId = useFlashId();
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggleExpanded = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   // Na seleção, refeição vazia aparece compacta: é onde dá para soltar os itens arrastados.
   if (selection && items.length === 0) {
     return (
@@ -710,28 +732,69 @@ function MealCard({
       )}
       {items.map((e) => {
         const on = !!selection?.includes(e._id);
+        const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
+        const open = !!rec && expanded.has(e._id);
+        const share = rec && rec.totalWeightG > 0 ? e.grams / rec.totalWeightG : 0;
+        const press = () => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }));
+        const longPress = () => (selection ? onToggle(e._id) : onLongPress(e._id));
         const row = (
-          <Pressable
-            key={e._id}
-            style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
-            onPress={() => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }))}
-            onLongPress={() => (selection ? onToggle(e._id) : onLongPress(e._id))}
-            delayLongPress={350}
-            accessibilityRole={selection ? "checkbox" : "button"}
-            accessibilityState={selection ? { checked: on } : undefined}
-          >
-            {selection && <Checkbox on={on} c={c} />}
-            <Text style={s.itemName} numberOfLines={2}>
-              {e.snapshot.name}
-              <Text style={s.itemQty}> · {quantityLabel(e)}</Text>
-            </Text>
-            <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
-            {on && (
-              <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>
-                <Icon name="move" size={20} color={c.textMuted} />
+          <View key={e._id}>
+            <Pressable
+              style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
+              onPress={press}
+              onLongPress={longPress}
+              delayLongPress={350}
+              accessibilityRole={selection ? "checkbox" : "button"}
+              accessibilityLabel={`${e.snapshot.name} · ${quantityLabel(e)}`}
+              accessibilityState={selection ? { checked: on } : undefined}
+            >
+              {selection && <Checkbox on={on} c={c} />}
+              {/* Todos os itens reservam o espaço da seta, para os nomes ficarem alinhados. */}
+              <View style={s.expandSlot}>
+                {rec && (
+                  <Pressable
+                    onPress={() => toggleExpanded(e._id)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${open ? "Recolher" : "Ver"} ingredientes de ${e.snapshot.name}`}
+                    accessibilityState={{ expanded: open }}
+                    style={s.expandBtn}
+                  >
+                    <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
+                      <Icon name="chevronRight" size={16} color={c.textMuted} />
+                    </View>
+                  </Pressable>
+                )}
               </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.itemName} numberOfLines={2}>
+                  {e.snapshot.name}
+                </Text>
+                <Text style={s.itemQty} numberOfLines={1}>
+                  {quantityLabel(e)}
+                </Text>
+              </View>
+              <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
+              {on && (
+                <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>
+                  <Icon name="menu" size={20} color={c.textMuted} />
+                </View>
+              )}
+            </Pressable>
+            {open && (
+              // O conteúdo é da receita: tocar ou segurar age como na linha dela.
+              <Pressable onPress={press} onLongPress={longPress} delayLongPress={350} style={s.ingredients} accessibilityRole="button">
+                {rec.ingredients.map((i, n) => (
+                  <View key={`${i.refId}-${n}`} style={s.ingredientRow}>
+                    <Text style={s.ingredientGrams}>{fmt(i.grams * share)} g</Text>
+                    <Text style={s.ingredientName} numberOfLines={1} ellipsizeMode="tail">
+                      {i.name}
+                    </Text>
+                  </View>
+                ))}
+              </Pressable>
             )}
-          </Pressable>
+          </View>
         );
         // Só o item que pisca ganha a animação; os demais continuam leves (a seleção refaz todos os itens).
         return flashId === e._id ? (
@@ -781,7 +844,19 @@ const styles = (c: Palette) =>
       borderBottomColor: c.border,
     },
     itemName: { color: c.text, fontSize: 14, flex: 1 },
-    itemQty: { color: c.textMuted, fontSize: 13 },
+    itemQty: { color: c.textMuted, fontSize: 13, marginTop: 1 },
+    expandSlot: { width: 22, alignItems: "center", justifyContent: "center", marginRight: -6 },
+    expandBtn: { width: 22, height: 32, alignItems: "center", justifyContent: "center" },
+    ingredients: {
+      paddingLeft: 28,
+      paddingBottom: 8,
+      gap: 3,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border,
+    },
+    ingredientRow: { flexDirection: "row", gap: 10, alignItems: "baseline" },
+    ingredientGrams: { width: 64, color: c.textMuted, fontSize: 13, textAlign: "right" },
+    ingredientName: { flex: 1, color: c.textMuted, fontSize: 13 },
     itemKcal: { color: c.text, fontWeight: "600" },
     dragHandle: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },

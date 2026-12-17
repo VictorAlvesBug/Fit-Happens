@@ -94,14 +94,19 @@ function resolve(graph: Graph, recipe: Recipe, memo = new Map<string, ResolvedRe
   return resolved;
 }
 
-export async function listRecipes(db: Db, userId: string, query = ""): Promise<ResolvedRecipe[]> {
+/**
+ * Receitas do usuário, calculadas. `query`: cada termo precisa aparecer no nome da receita ou no nome de
+ * um ingrediente. `uses`: só as que têm esse alimento ou receita como ingrediente direto.
+ */
+export async function listRecipes(db: Db, userId: string, query = "", uses?: string): Promise<ResolvedRecipe[]> {
   const graph = await loadGraph(db, userId);
   const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 6).map(termRegex);
   const memo = new Map<string, ResolvedRecipe>();
   return [...graph.recipes.values()]
-    .filter((r) => terms.every((t) => t.test(r.name)))
+    .filter((r) => !uses || r.ingredients.some((i) => i.refId === uses))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
-    .map((r) => resolve(graph, r, memo));
+    .map((r) => resolve(graph, r, memo))
+    .filter((r) => terms.every((t) => t.test(r.name) || r.ingredients.some((i) => t.test(i.name))));
 }
 
 export async function getRecipe(db: Db, userId: string, id: string): Promise<ResolvedRecipe> {
