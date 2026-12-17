@@ -607,14 +607,17 @@ function Summary({
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
         </Text>
-        <Pressable
-          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Nutrientes do dia"
-        >
-          <Text style={s.link}>Nutrientes ›</Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <MacroViewToggle view={view} />
+          <Pressable
+            onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Nutrientes do dia"
+          >
+            <Text style={s.link}>Nutrientes ›</Text>
+          </Pressable>
+        </View>
       </View>
       <Bar value={consumed.kcal} goal={goals.kcal} c={c} height={8} />
       <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "flex-start" }}>
@@ -632,9 +635,6 @@ function Summary({
           );
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />
-      </View>
-      <View style={{ marginTop: 8 }}>
-        <MacroViewToggle view={view} />
       </View>
     </Pressable>
   );
