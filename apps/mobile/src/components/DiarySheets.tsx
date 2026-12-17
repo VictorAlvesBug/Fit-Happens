@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { confirmDiscard } from "@/useDiscardGuard";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
@@ -335,7 +336,7 @@ export function NoteSheet({
     if (visible) setText(initial);
   }, [visible, initial]);
   return (
-    <Sheet visible={visible} onClose={onClose} title={`Nota do dia · ${dayName(date)}`}>
+    <Sheet visible={visible} onClose={() => (text.trim() === initial.trim() ? onClose() : confirmDiscard(onClose))} title={`Nota do dia · ${dayName(date)}`}>
       <TextInput
         value={text}
         onChangeText={setText}

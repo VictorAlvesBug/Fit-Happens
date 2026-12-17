@@ -161,8 +161,13 @@ else
   sleep 2
   find_node "Editar registro" >/dev/null || adb shell input keyevent KEYCODE_BACK
   sleep 1
+  # Voltar com o registro preenchido pede confirmação: descarta e segue.
   tap "Voltar"
-  tap "Voltar"
+  sleep 1
+  if find_node "Descartar alterações?" >/dev/null; then tap "Descartar"; sleep 1; fi
+  find_node "Voltar" >/dev/null && tap "Voltar"
+  sleep 1
+  if find_node "Descartar alterações?" >/dev/null; then tap "Descartar"; sleep 1; fi
   C7_PHOTO="$(c7_upload "$C7_FIXTURE")" || fail "Envio da foto pela API falhou."
   curl -sf -X PUT -H "Authorization: Bearer $E2E_TOKEN" -H "Content-Type: application/json" \
     -d "{\"date\":\"$C7_YESTERDAY\",\"weightKg\":83.1,\"exam\":\"bioimpedance\",\"bodyFatPct\":18.2,\"visceralFat\":7,\"photos\":[{\"id\":\"$C7_PHOTO\",\"pose\":\"front\"}]}" \

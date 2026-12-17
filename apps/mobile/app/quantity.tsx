@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { goalsAt } from "@fit-happens/shared";
@@ -50,6 +51,9 @@ export default function QuantityScreen() {
   const [meal, setMeal] = useState(params.meal);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const allowLeaving = useDiscardGuard(
+    () => !!value && !!initial && (value.grams !== initial.grams || JSON.stringify(value.serving) !== JSON.stringify(initial.serving)),
+  );
 
   useEffect(() => {
     void load(date);
@@ -86,6 +90,7 @@ export default function QuantityScreen() {
       toast({ message: `${food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
       // Volta para a busca (que limpa o texto) para lançar o próximo; sem busca atrás, vai para o Diário.
       deliverFoodAdded();
+      allowLeaving();
       if (router.canGoBack()) router.back();
       else router.dismissTo("/");
     } catch (e) {

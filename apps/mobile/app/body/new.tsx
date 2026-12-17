@@ -1,3 +1,4 @@
+import { confirmDiscard, useDiscardGuard } from "@/useDiscardGuard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { TextInput as RNTextInput } from "react-native";
@@ -88,6 +89,42 @@ export default function NewBodyLogScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const weightInput = useRef<RNTextInput>(null);
+
+  // Alterações não salvas: compara o formulário com o registro aberto (ou com o registro vazio).
+  const formKey = (f: { date: string; weight: number; exam: string; values: Record<string, string | undefined>; custom: Record<string, string>; photos: (string | undefined)[]; note: string }) => {
+    const clean = (o: Record<string, string | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v.trim() !== "").sort(([a], [b]) => a.localeCompare(b)));
+    return JSON.stringify({ ...f, values: clean(f.values), custom: clean(f.custom), note: f.note.trim() });
+  };
+  const textOf = (n: number | undefined) => (n == null ? undefined : String(n).replace(".", ","));
+  const baselineKey = editing
+    ? formKey({
+        date: editing.date,
+        weight: editing.weightKg,
+        exam: editing.exam,
+        values: Object.fromEntries(BODY_EXAM_FIELDS[editing.exam].map((f) => [f.key, textOf(editing[f.key] as number | undefined)])),
+        custom: customText(editing),
+        photos: BODY_POSES.map((p) => editing.photos?.find((x) => x.pose === p.value)?.id),
+        note: editing.note ?? "",
+      })
+    : formKey({ date: todayISO(), weight: Math.round(lastWeight * 10) / 10, exam: "weight", values: {}, custom: {}, photos: BODY_POSES.map(() => undefined), note: "" });
+  const currentKey = formKey({
+    date,
+    weight,
+    exam,
+    values: values as Record<string, string | undefined>,
+    custom,
+    photos: BODY_POSES.map((p) => photos[p.value]?.id ?? photos[p.value]?.localUri),
+    note,
+  });
+  const metricDef = metricSheet?.def;
+  const metricDirty = metricSheet
+    ? metricDef
+      ? metricName.trim() !== metricDef.label || metricUnit.trim() !== (metricDef.unit ?? "") || metricValue.trim() !== ""
+      : !!(metricName.trim() || metricUnit.trim() || metricValue.trim())
+    : false;
+  const closeMetricSheet = () => (metricDirty ? confirmDiscard(() => setMetricSheet(null)) : setMetricSheet(null));
+  const loaded = !id || !!editing;
+  const allowLeaving = useDiscardGuard(loaded && currentKey !== baselineKey);
 
   // Abriu a edição antes da lista carregar: preenche quando chegar.
   const filled = useRef(!!editing || !id);
@@ -218,6 +255,7 @@ export default function NewBodyLogScreen() {
         : await call<{ log: BodyLog }>("/api/body", { body });
       upsert(r.log);
       toast({ message: id ? "Registro atualizado" : "Registro salvo" });
+      allowLeaving();
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível salvar.");
@@ -415,7 +453,7 @@ export default function NewBodyLogScreen() {
           setCalendar(false);
         }}
       />
-      <Sheet visible={metricSheet != null} onClose={() => setMetricSheet(null)} title={metricSheet?.def ? "Editar medida" : "Nova medida"}>
+      <Sheet visible={metricSheet != null} onClose={closeMetricSheet} title={metricSheet?.def ? "Editar medida" : "Nova medida"}>
         <Text style={s.fieldLabel}>Nome</Text>
         <TextInput
           value={metricName}

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { QUICK_ADD_NAME } from "@fit-happens/shared";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -47,6 +48,9 @@ export default function EntryScreen() {
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const [sheet, setSheet] = useState<"actions" | "meal" | "day" | DestinationMode | null>(null);
   const [askOthers, setAskOthers] = useState(false);
+  // Pede confirmação ao voltar com alterações não salvas (o resultado é calculado mais abaixo).
+  const unsavedRef = useRef(false);
+  const allowLeaving = useDiscardGuard(() => unsavedRef.current);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isRecipe = entry?.type === "recipe";
@@ -117,6 +121,7 @@ export default function EntryScreen() {
   const invalid = isQuick ? !quick : !value;
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
   const compositionChanged = !!composition?.dirty;
+  unsavedRef.current = quantityChanged || quickChanged || placeChanged || compositionChanged;
   const recipeOutdated = isRecipe && entry.recipeStatus === "outdated";
   const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
   const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
@@ -130,7 +135,10 @@ export default function EntryScreen() {
     setError(null);
     try {
       await action();
-      if (close) router.back();
+      if (close) {
+        allowLeaving();
+        router.back();
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -423,6 +431,7 @@ export default function EntryScreen() {
           skipId={entry._id}
           onClose={() => {
             setAskOthers(false);
+            allowLeaving();
             router.back();
           }}
         />
