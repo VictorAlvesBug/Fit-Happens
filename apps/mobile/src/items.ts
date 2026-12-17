@@ -135,7 +135,8 @@ export const normalizeText = (t: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-export type RecipeGroupId = "name" | "ingredient";
+/** Grupos recolhíveis dos resultados de busca: alimentos, receitas pelo nome e receitas pelos ingredientes. */
+export type RecipeGroupId = "foods" | "name" | "ingredient";
 
 /**
  * Separa as receitas de uma busca: primeiro as que têm o nome começando pelo que foi digitado,
@@ -158,4 +159,4 @@ export function rankRecipes<R extends { name: string; ingredients: { name: strin
   };
 }
 
-export const RECIPE_GROUP_TITLE: Record<RecipeGroupId, string> = { name: "Busca por nome da receita", ingredient: "Busca por ingredientes" };
+export const RECIPE_GROUP_TITLE: Record<RecipeGroupId, string> = { foods: "Alimentos", name: "Busca por nome da receita", ingredient: "Busca por ingredientes" };

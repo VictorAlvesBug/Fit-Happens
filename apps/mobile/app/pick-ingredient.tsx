@@ -15,7 +15,7 @@ import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, useToast } from "@/ui";
 
-type Item = { kind: "food"; food: Food } | { kind: "recipe"; recipe: ResolvedRecipe; group?: RecipeGroupId };
+type Item = { kind: "food"; food: Food; group?: RecipeGroupId } | { kind: "recipe"; recipe: ResolvedRecipe; group?: RecipeGroupId };
 type ListItem = Item | { header: RecipeGroupId; count: number };
 
 type Filter = "all" | "mine" | "recipes" | "native";
@@ -79,7 +79,7 @@ export default function PickIngredientScreen() {
             : recipes.slice(0, limit).map((recipe) => ({ kind: "recipe" as const, recipe }));
           // Alimentos primeiro; depois as receitas (pelo nome e, por fim, pelos ingredientes).
           setItems([
-            ...foods.map((food) => ({ kind: "food" as const, food })),
+            ...foods.map((food) => ({ kind: "food" as const, food, ...(filter === "all" && query.trim() ? { group: "foods" as const } : {}) })),
             ...recipeItems,
           ]);
           setError(null);
@@ -96,12 +96,12 @@ export default function PickIngredientScreen() {
 
   const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
   const listData = useMemo<ListItem[]>(() => {
-    const counts = { name: 0, ingredient: 0 };
-    for (const it of items) if (it.kind === "recipe" && it.group) counts[it.group]++;
+    const counts = { foods: 0, name: 0, ingredient: 0 };
+    for (const it of items) if (it.group) counts[it.group]++;
     const seen = new Set<RecipeGroupId>();
     const out: ListItem[] = [];
     for (const it of items) {
-      const g = it.kind === "recipe" ? it.group : undefined;
+      const g = it.group;
       if (g && !seen.has(g)) {
         seen.add(g);
         out.push({ header: g, count: counts[g] });

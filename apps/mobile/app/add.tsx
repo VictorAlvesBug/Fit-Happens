@@ -150,12 +150,14 @@ export default function AddFoodScreen() {
             for (const f of recent.foods) {
               // Com busca, só os recentes que casam com ela.
               const food = bare ? f : pool.get(f._id);
-              if (food) recentRows.push({ food, kind: "food", ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
+              if (food) recentRows.push({ food, kind: "food", ...(bare ? {} : { group: "foods" as const }), ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
             }
             const rest = [...pool.values()].filter((f) => !recentIds.has(f._id));
             // Última porção usada (lançada ou como ingrediente), também nos itens que não são recentes.
             const lastOf = (id: string) => found.lastUsed?.[id] ?? native.lastUsed?.[id];
-            const asFood = (food: Food) => ({ food, kind: "food" as const, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
+            // Com busca, os alimentos formam o primeiro grupo recolhível.
+            const foodGroup = bare ? {} : { group: "foods" as const };
+            const asFood = (food: Food) => ({ food, kind: "food" as const, ...foodGroup, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
             // Com texto ou filtro: todos os alimentos primeiro, depois as receitas (pelo nome e, por fim, pelos ingredientes).
             // Sem busca: as receitas ficam entre os meus alimentos e os nativos, para não sumirem no fim da lista.
             next = bare
@@ -245,7 +247,7 @@ export default function AddFoodScreen() {
   const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
   const listData = useMemo<ListItem[]>(() => {
     const out: ListItem[] = [];
-    const counts = { name: 0, ingredient: 0 };
+    const counts = { foods: 0, name: 0, ingredient: 0 };
     for (const r of foods) if (r.group) counts[r.group]++;
     const seen = new Set<RecipeGroupId>();
     for (const r of foods) {
