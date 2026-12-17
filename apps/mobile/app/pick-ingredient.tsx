@@ -42,6 +42,8 @@ export default function PickIngredientScreen() {
   const [picked, setPicked] = useState<Item | null>(null);
   const [value, setValue] = useState<QuantityValue | null>(null);
   const requestId = useRef(0);
+  // Última porção usada de cada alimento (lançada ou como ingrediente).
+  const lastUsed = useRef<Record<string, QuantityValue>>({});
   // Filtros de origem e data de criação (o dono já é escolhido nas abas Tudo / Meus / Nativos).
   const [filters, setFilters] = useState<FoodFilters>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -60,10 +62,11 @@ export default function PickIngredientScreen() {
           const wantFoods = filter !== "recipes";
           const [r, f] = await Promise.all([
             wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
-            wantFoods ? call<{ foods: Food[] }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`) : Promise.resolve({ foods: [] as Food[] }),
+            wantFoods ? call<{ foods: Food[]; lastUsed?: Record<string, QuantityValue> }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`) : Promise.resolve({ foods: [] as Food[], lastUsed: {} as Record<string, QuantityValue> }),
           ]);
           if (rid !== requestId.current) return;
           rememberFoods(f.foods);
+          lastUsed.current = { ...lastUsed.current, ...(f.lastUsed ?? {}) };
           const foods = filter === "native" ? f.foods.filter((x) => !x.ownerId) : filter === "mine" ? f.foods.filter((x) => !!x.ownerId) : f.foods;
           const recipes = r.recipes.filter((x) => x._id !== exclude);
           setItems([
@@ -84,9 +87,10 @@ export default function PickIngredientScreen() {
 
   const servingsOf = (it: Item): Serving[] => (it.kind === "food" ? foodServings(it.food) : [recipeServing(it.recipe)]);
 
+  const startQuantity = (it: Item): QuantityValue => (it.kind === "food" ? lastUsed.current[it.food._id] : undefined) ?? defaultQuantity(servingsOf(it));
   const choose = (it: Item) => {
     setPicked(it);
-    setValue(defaultQuantity(servingsOf(it)));
+    setValue(startQuantity(it));
   };
 
   // Alimento lido pela câmera vira a escolha.
@@ -121,9 +125,26 @@ export default function PickIngredientScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {header}
         <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-          <View>
-            <Text style={s.title}>{name}</Text>
-            <Text style={s.meta}>{picked.kind === "recipe" ? "Receita (pronta)" : picked.food.ownerId ? "Meu alimento" : "Nativo"}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {/* Lupa com papel: abre os detalhes do item antes de incluir. */}
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: picked.kind === "recipe" ? "/recipe/[id]" : "/food/[id]",
+                  params: { id: picked.kind === "recipe" ? picked.recipe._id : picked.food._id, view: "1" },
+                } as never)
+              }
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Detalhes de ${name}`}
+              style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
+            >
+              <Icon name="details" size={22} color={c.primary} />
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={s.title}>{name}</Text>
+              <Text style={s.meta}>{picked.kind === "recipe" ? "Receita (pronta)" : picked.food.ownerId ? "Meu alimento" : "Nativo"}</Text>
+            </View>
           </View>
           <QuantityEditor per100g={per100g} servings={servingsOf(picked)} initial={value ?? { grams: 100 }} onChange={setValue} />
           <Button label={title === "Ingrediente extra" ? "Incluir no prato" : "Incluir na receita"} onPress={confirm} disabled={!value} />
@@ -203,7 +224,7 @@ export default function PickIngredientScreen() {
             </Text>
           </Pressable>
           <Pressable
-            onPress={() => include(item, defaultQuantity(servingsOf(item)))}
+            onPress={() => include(item, startQuantity(item))}
             hitSlop={4}
             accessibilityRole="button"
             accessibilityLabel={`Incluir ${item.kind === "food" ? item.food.name : item.recipe.name}`}

@@ -140,6 +140,7 @@ export function Field({
   multiline,
   style,
   center,
+  autoFocus,
 }: {
   label: string;
   a11y: string;
@@ -151,6 +152,8 @@ export function Field({
   multiline?: boolean;
   style?: StyleProp<ViewStyle>;
   center?: boolean;
+  /** Abre o teclado já neste campo (ao criar um item novo, o nome). */
+  autoFocus?: boolean;
 }) {
   const c = usePalette();
   const inputRef = useRef<RNTextInput>(null);
@@ -215,6 +218,7 @@ export function Field({
         placeholderTextColor={c.textSubtle}
         keyboardType={keyboardType}
         editable={editable}
+        autoFocus={autoFocus && editable}
         selectTextOnFocus
         accessibilityLabel={a11y}
         style={inputStyle}

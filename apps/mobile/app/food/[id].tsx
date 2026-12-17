@@ -270,7 +270,7 @@ export default function FoodScreen() {
               )}
             </View>
           )}
-          <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Pasta de amendoim" />
+          <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Field label="Marca (opcional)" a11y="Marca" value={brand} onChangeText={setBrand} editable={!readOnly} style={{ flex: 1 }} />
             <Field

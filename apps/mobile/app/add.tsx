@@ -119,14 +119,14 @@ export default function AddFoodScreen() {
           } else if (tab === "mine") {
             const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`);
             rememberFoods(res.foods);
-            next = res.foods.map((food) => ({ food, kind: "food" as const }));
+            next = res.foods.map((food) => ({ food, kind: "food" as const, ...(res.lastUsed?.[food._id] ? { last: res.lastUsed[food._id] } : {}) }));
           } else {
             // Tudo: recentes, depois meus alimentos e receitas, depois os nativos.
             const bare = !q && !fq;
             const [recent, found, native, recipes] = await Promise.all([
               call<SearchResponse>("/api/foods/search"),
               call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`),
-              bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] }),
+              bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] } as SearchResponse),
               recipesReq,
             ]);
             rememberFoods([...recent.foods, ...found.foods, ...native.foods, ...recipes.map((r) => recipeAsFood(r))]);
@@ -140,11 +140,14 @@ export default function AddFoodScreen() {
               if (food) recentRows.push({ food, kind: "food", ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
             }
             const rest = [...pool.values()].filter((f) => !recentIds.has(f._id));
+            // Última porção usada (lançada ou como ingrediente), também nos itens que não são recentes.
+            const lastOf = (id: string) => found.lastUsed?.[id] ?? native.lastUsed?.[id];
+            const asFood = (food: Food) => ({ food, kind: "food" as const, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
             next = [
               ...recentRows,
-              ...rest.filter((f) => f.ownerId === user?._id).map((food) => ({ food, kind: "food" as const })),
+              ...rest.filter((f) => f.ownerId === user?._id).map(asFood),
               ...recipes.map(asRecipe),
-              ...rest.filter((f) => f.ownerId !== user?._id).map((food) => ({ food, kind: "food" as const })),
+              ...rest.filter((f) => f.ownerId !== user?._id).map(asFood),
             ];
           }
           if (id !== requestId.current) return;

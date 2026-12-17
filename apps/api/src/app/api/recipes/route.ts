@@ -7,8 +7,8 @@ import { newRecipe } from "@/lib/schemas";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/recipes?q=&createdFrom=&createdTo=: receitas do usuário (todos os termos no nome, sem
- * acento), criadas entre os dois instantes ISO (inclusive; ambos opcionais).
+ * GET /api/recipes?q=&uses=&createdFrom=&createdTo=: receitas do usuário (todos os termos no nome da receita ou
+ * de um ingrediente, sem acento); `uses` (id de alimento ou receita) só as que o têm como ingrediente; criadas entre os dois instantes ISO (inclusive; ambos opcionais).
  * Cada uma vem calculada: { _id, name, servings, servingGrams, per100g, totalWeightG,
  * totalRawG, ingredients[{ type, refId, grams, name, per100g }], quality, ... }.
  */
@@ -24,7 +24,8 @@ export const GET = handle(async (req: Request) => {
   };
   const from = instant("createdFrom");
   const to = instant("createdTo");
-  const recipes = await listRecipes(await getDb(), userId, q);
+  const uses = params.get("uses")?.slice(0, 100) || undefined;
+  const recipes = await listRecipes(await getDb(), userId, q, uses);
   return Response.json({ recipes: recipes.filter((r) => (!from || r.createdAt >= from) && (!to || r.createdAt <= to)) });
 });
 

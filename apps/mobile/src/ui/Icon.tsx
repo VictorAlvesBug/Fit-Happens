@@ -19,6 +19,7 @@ export type IconName =
   | "trash"
   | "note"
   | "more"
+  | "menu"
   | "barcode"
   | "filter"
   | "plus"
@@ -119,6 +120,7 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
           <Path d="M16 16l4.5 4.5" {...p} />
         </>
       )}
+      {name === "menu" && <Path d="M4 7h16M4 12h16M4 17h16" {...p} />}
       {name === "more" && (
         <>
           <Circle cx={5} cy={12} r={1.6} fill={color} />

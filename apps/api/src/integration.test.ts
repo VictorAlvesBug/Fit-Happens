@@ -38,6 +38,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     fromEntry: typeof import("./app/api/recipes/from-entry/route.ts");
     refreshRecipe: typeof import("./app/api/diary/[id]/refresh-recipe/route.ts");
     relink: typeof import("./app/api/diary/[id]/relink/route.ts");
+    explode: typeof import("./app/api/diary/[id]/explode/route.ts");
     refreshMany: typeof import("./app/api/diary/refresh-many/route.ts");
     draft: typeof import("./app/api/recipes/draft/route.ts");
     applyEntry: typeof import("./app/api/recipes/[id]/apply-entry/route.ts");
@@ -85,6 +86,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       fromEntry: await import("./app/api/recipes/from-entry/route.ts"),
       refreshRecipe: await import("./app/api/diary/[id]/refresh-recipe/route.ts"),
       relink: await import("./app/api/diary/[id]/relink/route.ts"),
+      explode: await import("./app/api/diary/[id]/explode/route.ts"),
       refreshMany: await import("./app/api/diary/refresh-many/route.ts"),
       draft: await import("./app/api/recipes/draft/route.ts"),
       applyEntry: await import("./app/api/recipes/[id]/apply-entry/route.ts"),
@@ -794,7 +796,17 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     r = await routes.recipes.GET(get(token, `http://test/api/recipes?q=${encodeURIComponent("arroz feij")}`));
     assert.equal(r.status, 200);
     const found = ((await r.json()) as { recipes: RecipeDoc[] }).recipes;
-    assert.deepEqual(found.map((x) => x._id), [base._id]);
+    // Também acha receitas que têm o termo num ingrediente (o prato leva a receita "Arroz com feijão").
+    assert.deepEqual(found.map((x) => x._id), [base._id, prato._id]);
+    r = await routes.recipes.GET(get(token, `http://test/api/recipes?q=${encodeURIComponent("completo")}`));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [prato._id]);
+    // "Receitas que usam este item": ingrediente direto, de alimento ou de receita.
+    r = await routes.recipes.GET(get(token, `http://test/api/recipes?uses=${encodeURIComponent(base._id)}`));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [prato._id]);
+    r = await routes.recipes.GET(get(token, "http://test/api/recipes?uses=taco:561"));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [base._id]);
+    r = await routes.recipes.GET(get(token, "http://test/api/recipes?uses=taco:3"));
+    assert.deepEqual(((await r.json()) as { recipes: RecipeDoc[] }).recipes.map((x) => x._id), [base._id, prato._id]);
     assert.ok(found[0]!.per100g.kcal > 0 && found[0]!.servingGrams === 150 && found[0]!.servings === 2);
     r = await routes.recipes.GET(get(other.token, "http://test/api/recipes"));
     assert.deepEqual(((await r.json()) as { recipes: unknown[] }).recipes, []);
@@ -1043,6 +1055,76 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await progress("to=2026-13-01")).status, 400);
     assert.equal((await progress("to=2026-12-01&group=ano")).status, 400);
     assert.equal((await routes.progress.GET(get(undefined, "http://test/api/progress?to=2026-12-01"))).status, 401);
+  });
+
+  test("explodir receita lançada: um lançamento por ingrediente, proporcional ao prato, e desfazer", async () => {
+    const { token } = await login("google-explode", "explode@example.com");
+    type XEntry = Entry & { type: string; refId: string; mealSlotId: string; date: string };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato explodido", servings: 2, cookedWeightG: 240, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-22", mealSlotId: "jantar", type: "recipe", refId: recipe._id, grams: 120 }, token));
+    const entry = ((await r.json()) as { entry: XEntry }).entry;
+    const day = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-22"))).json()) as { entries: XEntry[] }).entries;
+
+    // Metade do peso pronto (120 de 240 g): metade de cada ingrediente cru.
+    r = await routes.explode.POST(json({}, token), idParams(entry._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    const out = (await r.json()) as { created: (XEntry & { grams: number })[]; removed: XEntry };
+    assert.deepEqual(out.created.map((e) => [e.refId, e.grams, e.type, e.mealSlotId]), [["taco:3", 100, "food", "jantar"], ["taco:561", 50, "food", "jantar"]]);
+    assert.equal(out.removed._id, entry._id);
+    assert.deepEqual((await day()).map((e) => e.refId), ["taco:3", "taco:561"]);
+
+    // Desfazer: apaga os criados e restaura a receita.
+    await routes.batch.POST(json({ action: "delete", ids: out.created.map((e) => e._id) }, token));
+    await routes.restore.POST(json({ ids: [entry._id] }, token));
+    assert.deepEqual((await day()).map((e) => e._id), [entry._id]);
+
+    // Alimento solto não explode; adição rápida também não.
+    r = await routes.diary.POST(json({ date: "2026-12-22", mealSlotId: "jantar", type: "food", refId: "taco:3", grams: 50 }, token));
+    const food = ((await r.json()) as { entry: XEntry }).entry;
+    assert.equal((await routes.explode.POST(json({}, token), idParams(food._id))).status, 400);
+    assert.equal((await routes.explode.POST(json({}, token), idParams("nao-existe"))).status, 404);
+  });
+
+  test("voltar à composição da receita religa o lançamento (sem personalizado nem desatualizado)", async () => {
+    const { token } = await login("google-relink-plate", "relinkplate@example.com");
+    type PEntry = Entry & { recipeStatus?: string; grams: number; snapshot: { recipe?: { customized?: boolean; ingredients: { refId: string; grams: number }[] } } };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato religa", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-23", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150 }, token));
+    const entry = ((await r.json()) as { entry: PEntry }).entry;
+    const patch = async (plate: { type: string; refId: string; grams: number }[]) => {
+      const res = await routes.entry.PATCH(json({ ingredients: plate }, token, "PATCH"), idParams(entry._id));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { entry: PEntry }).entry;
+    };
+    // Prato diferente: personalizado.
+    let e = await patch([{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }]);
+    assert.equal(e.snapshot.recipe!.customized, true);
+    // Volta às proporções da receita (qualquer escala): religa.
+    e = await patch([{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 50 }]);
+    assert.equal(e.snapshot.recipe!.customized, undefined);
+    assert.equal(e.recipeStatus, undefined);
+    close(e.grams, 150);
+    assert.deepEqual(e.snapshot.recipe!.ingredients.map((i) => i.grams), [200, 100]); // composição da receita, na escala dela
+  });
+
+  test("última porção usada vale também como ingrediente de receita", async () => {
+    const { token } = await login("google-last-used", "lastused@example.com");
+    type Found = { foods: { _id: string }[]; lastUsed?: Record<string, { grams: number; serving?: { name: string; quantity: number } }> };
+    const search = async (q: string) => (await (await routes.search.GET(get(token, `http://test/api/foods/search?q=${encodeURIComponent(q)}`))).json()) as Found;
+    assert.equal((await search("arroz tipo 1")).lastUsed?.["taco:3"], undefined); // nunca usado
+    // Como ingrediente de uma receita.
+    let r = await routes.recipes.POST(json({ name: "Receita última porção", servings: 1, ingredients: [{ type: "food", refId: "taco:3", grams: 123 }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal((await search("arroz tipo 1")).lastUsed?.["taco:3"]?.grams, 123);
+    // Lançado depois no Diário: vale o mais recente.
+    await new Promise((ok) => setTimeout(ok, 5));
+    r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 77 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal((await search("arroz tipo 1")).lastUsed?.["taco:3"]?.grams, 77);
   });
 
   test("receita lançada: nome acompanha, valores deixam desatualizado, atualizar e salvar versão lançada", async () => {

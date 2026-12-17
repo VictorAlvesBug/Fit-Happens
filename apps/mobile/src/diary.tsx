@@ -77,6 +77,8 @@ interface DiaryState {
   /** Receita lançada desatualizada: troca a composição pela da receita atual (mesmos gramas). */
   refreshRecipe: (id: string) => Promise<DiaryEntry>;
   refreshFood: (id: string) => Promise<DiaryEntry>;
+  /** "Explodir": troca a receita lançada por um lançamento por ingrediente. */
+  explode: (id: string) => Promise<{ created: DiaryEntry[]; removed: DiaryEntry; skipped: string[] }>;
   /** "Salvar versão lançada": receita nova com a composição do lançamento, que passa a apontar para ela. */
   saveLaunchedRecipe: (id: string, name: string) => Promise<ResolvedRecipe>;
   /** Itens marcados no modo "Selecionar vários" (null = fora do modo). */
@@ -323,6 +325,16 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     [call, upsertLocal],
   );
 
+  const explode = useCallback(
+    async (id: string) => {
+      const out = await call<{ created: DiaryEntry[]; removed: DiaryEntry; skipped: string[] }>(`/api/diary/${id}/explode`, { method: "POST", body: {} });
+      dropLocal([id]);
+      upsertLocal(out.created);
+      return out;
+    },
+    [call, dropLocal, upsertLocal],
+  );
+
   const refreshFood = useCallback(
     async (id: string) => {
       const { entry } = await call<{ entry: DiaryEntry }>(`/api/diary/${id}/refresh-food`, { method: "POST", body: {} });
@@ -362,11 +374,12 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       groupAsRecipe,
       refreshRecipe,
       refreshFood,
+      explode,
       saveLaunchedRecipe,
       selection,
       setSelection,
     }),
-    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, saveLaunchedRecipe, selection],
+    [entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, explode, saveLaunchedRecipe, selection],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

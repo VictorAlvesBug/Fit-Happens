@@ -59,7 +59,9 @@ export default function ItensScreen() {
   const q = normalizeText(query.trim());
   const match = (name: string) => !q || q.split(/\s+/).every((t) => normalizeText(name).includes(t));
   const shownFoods = (foods ?? []).filter((f) => match(f.name) || (!!f.brand && match(f.brand)));
-  const shownRecipes = (recipes ?? []).filter((r) => match(r.name));
+  // Receitas: cada termo precisa estar no nome da receita ou no nome de algum ingrediente.
+  const terms = q ? q.split(/\s+/) : [];
+  const shownRecipes = (recipes ?? []).filter((r) => terms.every((t) => normalizeText(r.name).includes(t) || r.ingredients.some((i) => normalizeText(i.name).includes(t))));
 
   const remove = async (item: NonNullable<typeof menu>) => {
     setMenu(null);
