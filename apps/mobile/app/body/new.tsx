@@ -77,6 +77,7 @@ export default function NewBodyLogScreen() {
   const [metricSheet, setMetricSheet] = useState<{ def?: BodyMetricDef } | null>(null);
   const [metricName, setMetricName] = useState("");
   const [metricUnit, setMetricUnit] = useState("");
+  const [metricValue, setMetricValue] = useState("");
   const [metricError, setMetricError] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Partial<Record<BodyPose, PhotoSlot>>>(() =>
     Object.fromEntries((editing?.photos ?? []).map((p) => [p.pose, { id: p.id }])),
@@ -135,6 +136,7 @@ export default function NewBodyLogScreen() {
   const openMetric = (def?: BodyMetricDef) => {
     setMetricName(def?.label ?? "");
     setMetricUnit(def?.unit ?? "");
+    setMetricValue("");
     setMetricError(null);
     setMetricSheet({ def });
   };
@@ -145,11 +147,19 @@ export default function NewBodyLogScreen() {
     if (!label) return setMetricError("Dê um nome para a medida.");
     const editingDef = metricSheet?.def;
     if (defs.some((d) => d.id !== editingDef?.id && d.label.toLowerCase() === label.toLowerCase())) return setMetricError("Já existe uma medida com esse nome.");
+    // Medida nova: o valor deste registro vai junto (nome, valor e unidade opcional de uma vez).
+    const newId = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    let value: number | null = null;
+    if (!editingDef && metricValue.trim()) {
+      value = parseNumber(metricValue);
+      if (value == null || value < CUSTOM_VALUE_MIN || value > CUSTOM_VALUE_MAX) return setMetricError(`Valor: use um número de ${CUSTOM_VALUE_MIN} a ${CUSTOM_VALUE_MAX}.`);
+    }
     const next = editingDef
       ? defs.map((d) => (d.id === editingDef.id ? { ...d, label, unit } : d))
-      : [...defs, { id: `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, label, unit }];
+      : [...defs, { id: newId, label, unit }];
     try {
       await updateSettings({ bodyMetrics: next });
+      if (!editingDef && value != null) setCustom((v) => ({ ...v, [newId]: metricValue.trim() }));
       setMetricSheet(null);
     } catch (e) {
       setMetricError(e instanceof Error ? e.message : "Não foi possível salvar a medida.");
@@ -372,7 +382,7 @@ export default function NewBodyLogScreen() {
             </View>
           )}
           {defs.length < CUSTOM_METRIC_MAX && <Button kind="secondary" label="+ Nova medida" onPress={() => openMetric()} />}
-          <Text style={s.hint}>Cintura, abdômen, braço, coxa… crie as medidas que quiser acompanhar. Valem para qualquer registro.</Text>
+          <Text style={s.hint}>Cintura, abdômen, braço, coxa… crie a medida uma vez (nome, valor e unidade opcional); nos próximos registros a unidade já vem fixa e você só preenche o valor.</Text>
         </View>
 
         <View style={s.card}>
@@ -416,6 +426,21 @@ export default function NewBodyLogScreen() {
           accessibilityLabel="Nome da medida"
           style={s.sheetInput}
         />
+        {!metricSheet?.def && (
+          <>
+            <View style={{ height: 8 }} />
+            <Text style={s.fieldLabel}>Valor</Text>
+            <TextInput
+              value={metricValue}
+              onChangeText={setMetricValue}
+              keyboardType="decimal-pad"
+              placeholder="Ex.: 84,5"
+              placeholderTextColor={c.textSubtle}
+              accessibilityLabel="Valor da medida"
+              style={s.sheetInput}
+            />
+          </>
+        )}
         <View style={{ height: 8 }} />
         <Text style={s.fieldLabel}>Unidade (opcional)</Text>
         <TextInput
