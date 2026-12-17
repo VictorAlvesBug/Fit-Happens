@@ -105,6 +105,22 @@ export async function createEntry(db: Db, userId: string, input: NewEntry): Prom
   return entry;
 }
 
+/** O prato tem os mesmos ingredientes da receita, todos na mesma proporção (tolerância de 1%)? */
+export function samePlateAsRecipe(recipe: { type: string; refId: string; grams: number }[], plate: PlateIngredient[]): boolean {
+  if (recipe.length === 0 || recipe.length !== plate.length) return false;
+  const byKey = new Map(plate.map((p) => [`${p.type}:${p.refId}`, p.grams]));
+  if (byKey.size !== plate.length) return false;
+  let scale: number | null = null;
+  for (const r of recipe) {
+    const g = byKey.get(`${r.type}:${r.refId}`);
+    if (g === undefined || !(r.grams > 0) || !(g > 0)) return false;
+    const k = g / r.grams;
+    if (scale === null) scale = k;
+    else if (Math.abs(k - scale) > scale * 0.01) return false;
+  }
+  return true;
+}
+
 export interface EntryPatch {
   grams?: number;
   /** null remove a porção (quantidade passa a ser só em gramas). */
@@ -157,9 +173,23 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
       const snap = { name: current.snapshot.name, recipe: current.snapshot.recipe };
       // O lançamento passa a ser o prato: peso = soma do prato (ajustada pelo peso pronto), 1 porção.
       const custom = await customizeSnapshot(db, userId, snap, ingredients);
-      update.$set.snapshot = custom.snapshot;
-      update.$set.grams = custom.grams;
-      update.$set.serving = { name: "porção", quantity: 1 };
+      // Voltou à composição da receita (mesmos ingredientes, mesma proporção): religa o lançamento
+      // à receita, sem "personalizado" nem "desatualizado".
+      const fresh = await recipeSnapshot(db, userId, current.refId).catch(() => null);
+      const relink = fresh && samePlateAsRecipe(fresh.recipe!.ingredients, ingredients);
+      if (relink) {
+        const f = fresh.recipe!;
+        const plateRaw = ingredients.reduce((t, i) => t + i.grams, 0);
+        const rawBase = f.ingredients.reduce((t, i) => t + i.grams, 0);
+        const grams = Math.round(plateRaw * (rawBase > 0 && f.totalWeightG > 0 ? f.totalWeightG / rawBase : 1) * 10) / 10;
+        update.$set.snapshot = fresh;
+        update.$set.grams = grams;
+        update.$set.serving = { name: "porção", quantity: f.servingGrams > 0 ? Math.round((grams / f.servingGrams) * 100) / 100 : 1 };
+      } else {
+        update.$set.snapshot = custom.snapshot;
+        update.$set.grams = custom.grams;
+        update.$set.serving = { name: "porção", quantity: 1 };
+      }
     }
   }
   if (ingredients) {

@@ -1077,6 +1077,30 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.explode.POST(json({}, token), idParams("nao-existe"))).status, 404);
   });
 
+  test("voltar à composição da receita religa o lançamento (sem personalizado nem desatualizado)", async () => {
+    const { token } = await login("google-relink-plate", "relinkplate@example.com");
+    type PEntry = Entry & { recipeStatus?: string; grams: number; snapshot: { recipe?: { customized?: boolean; ingredients: { refId: string; grams: number }[] } } };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato religa", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-23", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150 }, token));
+    const entry = ((await r.json()) as { entry: PEntry }).entry;
+    const patch = async (plate: { type: string; refId: string; grams: number }[]) => {
+      const res = await routes.entry.PATCH(json({ ingredients: plate }, token, "PATCH"), idParams(entry._id));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { entry: PEntry }).entry;
+    };
+    // Prato diferente: personalizado.
+    let e = await patch([{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }]);
+    assert.equal(e.snapshot.recipe!.customized, true);
+    // Volta às proporções da receita (qualquer escala): religa.
+    e = await patch([{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 50 }]);
+    assert.equal(e.snapshot.recipe!.customized, undefined);
+    assert.equal(e.recipeStatus, undefined);
+    close(e.grams, 150);
+    assert.deepEqual(e.snapshot.recipe!.ingredients.map((i) => i.grams), [200, 100]); // composição da receita, na escala dela
+  });
+
   test("receita lançada: nome acompanha, valores deixam desatualizado, atualizar e salvar versão lançada", async () => {
     const { token } = await login("google-rec-status", "recstatus@example.com");
     type SEntry = Entry & {
