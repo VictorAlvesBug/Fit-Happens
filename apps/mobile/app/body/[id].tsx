@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BODY_EXAM_FIELDS, BODY_POSES, bodyDelta, examLabel, type BodyLog, type BodyMetric } from "@fit-happens/shared";
+import { BODY_EXAM_FIELDS, BODY_POSES, bodyDelta, customDelta, examLabel, type BodyLog, type BodyMetric } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { kg, num, signed, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
@@ -46,7 +46,7 @@ export default function BodyLogScreen() {
     return null;
   };
 
-  const tiles: { key: BodyMetric; label: string; value: string; delta?: string; good?: boolean | null }[] = [];
+  const tiles: { key: string; label: string; value: string; delta?: string; good?: boolean | null }[] = [];
   const addTile = (key: BodyMetric, label: string, value: string, decimals: number, deltaUnit: string) => {
     const d = bodyDelta(logs!, log, key);
     tiles.push({ key, label, value, delta: d ? `${signed(d.diff, decimals)}${deltaUnit} desde ${brDate(d.since)}` : undefined, good: d ? isGood(key, d.diff) : null });
@@ -58,6 +58,14 @@ export default function BodyLogScreen() {
     const label = f.key === "bodyFatPct" ? "Gordura (BF)" : f.label;
     const value = f.unit === "%" ? `${num(v, f.decimals)}%` : f.unit === "nível" ? num(v, 0) : `${num(v, f.decimals)} ${f.unit}`;
     addTile(f.key, label, value, f.decimals || 0, f.unit === "%" ? " pp" : f.unit === "nível" ? "" : ` ${f.unit}`);
+  }
+
+  for (const d of user?.settings.bodyMetrics ?? []) {
+    const v = log.custom?.[d.id];
+    if (v == null) continue;
+    const dl = customDelta(logs!, log, d.id);
+    const unit = d.unit ? ` ${d.unit}` : "";
+    tiles.push({ key: `c:${d.id}`, label: d.label, value: `${num(v, 1)}${unit}`, delta: dl ? `${signed(dl.diff, 1)}${unit} desde ${brDate(dl.since)}` : undefined, good: null });
   }
 
   const del = async () => {

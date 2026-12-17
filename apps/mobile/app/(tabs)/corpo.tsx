@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { examLabel, type BodyLog, type BodyMetric } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -8,7 +8,7 @@ import { BodyChart } from "@/components/BodyChart";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { brDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Card, Screen, SectionLabel, Segmented } from "@/ui";
+import { Button, Card, Chip, Screen, SectionLabel } from "@/ui";
 
 /** Aba Corpo: gráfico dos registros (peso, BF ou massa magra), lista e comparar fotos. */
 
@@ -20,8 +20,10 @@ const PERIODS: { value: Period; label: string; months: number | null; phrase: st
   { value: "all", label: "Tudo", months: null, phrase: "" },
 ];
 
-type Metric = Extract<BodyMetric, "weightKg" | "bodyFatPct" | "leanMassKg">;
-const METRICS: { value: Metric; label: string; name: string; unit: string; deltaUnit: string }[] = [
+/** "weightKg", "bodyFatPct", "leanMassKg" ou "c:<id>" (medida personalizada). */
+type Metric = string;
+type MetricInfo = { value: Metric; label: string; name: string; unit: string; deltaUnit: string };
+const METRICS: MetricInfo[] = [
   { value: "weightKg", label: "Peso", name: "Peso", unit: " kg", deltaUnit: " kg" },
   { value: "bodyFatPct", label: "BF", name: "BF", unit: "%", deltaUnit: " pp" },
   { value: "leanMassKg", label: "Massa", name: "Massa magra", unit: " kg", deltaUnit: " kg" },
@@ -40,7 +42,13 @@ const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export default function CorpoScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
-  const goal = useAuth().user?.settings.profile?.goal;
+  const { user } = useAuth();
+  const goal = user?.settings.profile?.goal;
+  const customDefs = user?.settings.bodyMetrics ?? [];
+  const allMetrics: MetricInfo[] = [
+    ...METRICS,
+    ...customDefs.map((d) => ({ value: `c:${d.id}`, label: d.label, name: d.label, unit: d.unit ? ` ${d.unit}` : "", deltaUnit: d.unit ? ` ${d.unit}` : "" })),
+  ];
   const { logs, error, loading, reload } = useBodyLogs();
   const [metric, setMetric] = useState<Metric>("weightKg");
   const [period, setPeriod] = useState<Period>("3m");
@@ -52,15 +60,17 @@ export default function CorpoScreen() {
     }, [reload]),
   );
 
-  const info = METRICS.find((m) => m.value === metric)!;
+  const info = allMetrics.find((m) => m.value === metric) ?? METRICS[0]!;
+  const isCustom = metric.startsWith("c:");
+  const valueOf = (l: BodyLog): number | undefined => (isCustom ? l.custom?.[metric.slice(2)] : (l[metric as BodyMetric] as number | undefined));
   const per = PERIODS.find((p) => p.value === period)!;
   const today = todayISO();
   const asc = useMemo(() => [...(logs ?? [])].reverse(), [logs]);
-  const withMetric = asc.filter((l) => l[metric] != null);
+  const withMetric = asc.filter((l) => valueOf(l) != null);
   const lastDate = asc.length ? asc[asc.length - 1]!.date : today;
   const to = lastDate > today ? lastDate : today;
   const from = per.months ? addMonths(today, -per.months) : (withMetric[0]?.date ?? addMonths(today, -1));
-  const points = withMetric.filter((l) => l.date >= from && l.date <= to).map((l) => ({ date: l.date, value: l[metric] as number }));
+  const points = withMetric.filter((l) => l.date >= from && l.date <= to).map((l) => ({ date: l.date, value: valueOf(l)! }));
   const first = points[0];
   const last = points[points.length - 1];
   const diff = first && last && points.length > 1 ? last.value - first.value : null;
@@ -80,9 +90,11 @@ export default function CorpoScreen() {
         }
       >
         <Card style={{ gap: 10 }}>
-          <View style={{ width: 220 }}>
-            <Segmented value={metric} onChange={setMetric} options={METRICS.map((m) => ({ value: m.value, label: m.label }))} />
-          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {allMetrics.map((m) => (
+              <Chip key={m.value} label={m.label} selected={metric === m.value} onPress={() => setMetric(m.value)} />
+            ))}
+          </ScrollView>
           <View style={s.periods}>
             {PERIODS.map((p) => {
               const on = p.value === period;
@@ -111,7 +123,7 @@ export default function CorpoScreen() {
             </View>
           ) : (
             <Text style={s.muted}>
-              {logs == null ? " " : withMetric.length ? `Nenhum registro de ${info.name} neste período.` : metric === "weightKg" ? "Nenhum registro ainda. Toque em + Registro para começar." : `Nenhum registro com ${info.name} ainda (vem dos exames de bioimpedância ou DEXA).`}
+              {logs == null ? " " : withMetric.length ? `Nenhum registro de ${info.name} neste período.` : metric === "weightKg" ? "Nenhum registro ainda. Toque em + Registro para começar." : isCustom ? `Nenhum registro de ${info.name} ainda. Preencha em Outras medidas ao criar um registro.` : `Nenhum registro com ${info.name} ainda (vem dos exames de bioimpedância ou DEXA).`}
             </Text>
           )}
           <BodyChart points={points} from={from} to={to} accessibilityLabel={a11y} />
@@ -153,6 +165,7 @@ function LogRow({ log, last, c, s }: { log: BodyLog; last: boolean; c: Palette; 
   const details = [
     examLabel(log.exam, true),
     log.leanMassKg != null ? `massa magra ${num(log.leanMassKg, 1)} kg` : null,
+    log.custom && Object.keys(log.custom).length ? `${Object.keys(log.custom).length} ${Object.keys(log.custom).length === 1 ? "medida" : "medidas"}` : null,
     log.photos.length ? `${log.photos.length} ${log.photos.length === 1 ? "foto" : "fotos"}` : null,
   ]
     .filter(Boolean)
