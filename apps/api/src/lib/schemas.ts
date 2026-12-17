@@ -43,6 +43,7 @@ export const bodyProfile = z
 export const settingsPatch = z
   .object({
     carbDisplay: z.enum(["total", "net"]),
+    macroView: z.enum(["remaining", "portion"]),
     theme: z.enum(["dark", "light", "system"]),
     locale: z.enum(["pt-BR", "en"]),
     mealSlots,

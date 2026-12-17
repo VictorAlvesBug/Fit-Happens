@@ -199,6 +199,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(user.settings.goals.daily.kcal, 2104);
 
     assert.equal((await routes.settings.PATCH(json({ theme: "roxo" }, token, "PATCH"))).status, 400);
+    assert.equal((await routes.settings.PATCH(json({ macroView: "portion" }, token, "PATCH"))).status, 200);
+    assert.equal((await routes.settings.PATCH(json({ macroView: "metade" }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({ hacker: true }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({}, token, "PATCH"))).status, 400);
     const dup = [
