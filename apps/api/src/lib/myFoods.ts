@@ -9,6 +9,8 @@ import { collections } from "./mongodb.ts";
 /** Alimentos próprios do usuário ("Meus Alimentos"): criar, editar, excluir e desfazer. */
 
 export interface FoodInput {
+  /** Id gerado no aparelho (lançar/criar sem conexão e reenviar sem duplicar). */
+  clientId?: string;
   name: string;
   brand?: string | null;
   barcode?: string | null;
@@ -50,13 +52,20 @@ export async function listMyFoods(db: Db, userId: string, query = ""): Promise<F
 
 export async function createFood(db: Db, userId: string, raw: FoodInput): Promise<Food> {
   const input = clean(raw);
+  if (raw.clientId) {
+    const existing = await collections(db).foods.findOne({ _id: raw.clientId });
+    if (existing) {
+      if (existing.ownerId !== userId) throw new HttpError(409, "Id já usado");
+      return existing;
+    }
+  }
   assertDefaultServing(input.servings, input.defaultServing);
   if (input.copiedFrom && !(await getVisibleFood(db, userId, input.copiedFrom))) {
     throw new HttpError(404, "Alimento de origem não encontrado");
   }
   const now = new Date().toISOString();
   const food: Food = {
-    _id: randomUUID(),
+    _id: raw.clientId ?? randomUUID(),
     ownerId: userId,
     visibility: "private",
     source: "user",

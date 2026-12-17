@@ -8,6 +8,7 @@ import {
 } from "@react-native-google-signin/google-signin";
 import type { User } from "@fit-happens/shared";
 import { api, ApiError, isNetworkError } from "./api";
+import { clearReads, isCacheable, readRead, writeRead } from "./readCache";
 import { E2E_TOKEN, GOOGLE_WEB_CLIENT_ID } from "./config";
 
 /**
@@ -164,19 +165,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await GoogleSignin.signOut().catch(() => {});
+    if (user) await clearReads(user._id); // sair da conta apaga as cópias locais; sessão expirada não
     await clearSession();
-  }, [clearSession]);
+  }, [clearSession, user]);
 
   const call = useCallback(
     async <T,>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> => {
+      const isRead = (options.method ?? "GET") === "GET" && options.body === undefined;
+      const cacheUser = isRead && user && isCacheable(path) ? user._id : null;
       try {
-        return await api<T>(path, { ...options, token });
+        const data = await api<T>(path, { ...options, token });
+        if (cacheUser) void writeRead(cacheUser, path, data);
+        return data;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) await clearSession();
+        // Sem conexão: devolve a última cópia desta leitura, se houver.
+        if (cacheUser && isNetworkError(e)) {
+          const saved = await readRead<T>(cacheUser, path);
+          if (saved) return saved.data;
+        }
         throw e;
       }
     },
-    [token, clearSession],
+    [token, user, clearSession],
   );
 
   const value = useMemo<AuthState>(

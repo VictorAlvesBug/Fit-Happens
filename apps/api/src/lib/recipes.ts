@@ -28,6 +28,8 @@ import { collections } from "./mongodb.ts";
  */
 
 export interface RecipeInput {
+  /** Id gerado no aparelho (criar sem conexão e reenviar sem duplicar). */
+  clientId?: string;
   name: string;
   description?: string | null;
   ingredients: RecipeIngredient[];
@@ -132,7 +134,14 @@ async function checkIngredients(db: Db, userId: string, recipeId: string, ingred
 }
 
 export async function createRecipe(db: Db, userId: string, input: RecipeInput, extra: Partial<Recipe> = {}): Promise<ResolvedRecipe> {
-  const _id = randomUUID();
+  if (input.clientId) {
+    const existing = await collections(db).recipes.findOne({ _id: input.clientId });
+    if (existing) {
+      if (existing.ownerId !== userId) throw new HttpError(409, "Id já usado");
+      return getRecipe(db, userId, existing._id);
+    }
+  }
+  const _id = input.clientId ?? randomUUID();
   await checkIngredients(db, userId, _id, input.ingredients);
   if (input.copiedFrom && !(await collections(db).recipes.findOne({ _id: input.copiedFrom, ownerId: userId }))) {
     throw new HttpError(404, "Receita de origem não encontrada");
