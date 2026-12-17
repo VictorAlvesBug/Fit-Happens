@@ -5,17 +5,15 @@ import type { ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { errorMessage } from "@/diaryActions";
 import { usePalette } from "@/theme";
-import { Sheet } from "@/ui";
 
-/** "Receitas que usam este item": minhas receitas que têm o alimento (ou a receita) como ingrediente. Tocar abre a receita. */
-export function UsedInSheet({ visible, onClose, id, title }: { visible: boolean; onClose: () => void; id: string; title: string }) {
+/** "Receitas que usam este item": minhas receitas que têm o alimento (ou a receita) como ingrediente. Tocar abre a receita. Fica dentro do painel "Onde foi usado". */
+export function UsedInList({ onOpen, id }: { onOpen: () => void; id: string }) {
   const c = usePalette();
   const { call } = useAuth();
   const [recipes, setRecipes] = useState<ResolvedRecipe[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!visible) return;
     let alive = true;
     setRecipes(null);
     setError(null);
@@ -25,24 +23,23 @@ export function UsedInSheet({ visible, onClose, id, title }: { visible: boolean;
     return () => {
       alive = false;
     };
-  }, [visible, id, call]);
+  }, [id, call]);
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Receitas que usam este item">
-      <Text style={{ fontSize: 13, color: c.textMuted, marginBottom: 6 }}>{title}</Text>
+    <>
       {error ? (
         <Text style={{ color: c.negative, fontSize: 14 }}>{error}</Text>
       ) : recipes == null ? (
         <ActivityIndicator color={c.primary} />
       ) : recipes.length === 0 ? (
-        <Text style={{ fontSize: 14, color: c.textMuted }}>Nenhuma receita sua usa este item.</Text>
+        <Text style={{ color: c.textMuted, textAlign: "center", marginVertical: 24 }}>Nenhuma receita sua usa este item.</Text>
       ) : (
-        <ScrollView style={{ maxHeight: 360 }}>
+        <ScrollView style={{ maxHeight: 480 }} contentContainerStyle={{ paddingBottom: 8 }}>
           {recipes.map((r) => (
             <Pressable
               key={r._id}
               onPress={() => {
-                onClose();
+                onOpen();
                 router.push({ pathname: "/recipe/[id]", params: { id: r._id, view: "1" } });
               }}
               accessibilityRole="button"
@@ -57,6 +54,6 @@ export function UsedInSheet({ visible, onClose, id, title }: { visible: boolean;
           ))}
         </ScrollView>
       )}
-    </Sheet>
+    </>
   );
 }

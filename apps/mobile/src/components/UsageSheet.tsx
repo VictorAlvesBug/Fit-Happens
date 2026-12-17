@@ -6,7 +6,8 @@ import { openDiaryAt } from "@/diaryNav";
 import { errorMessage } from "@/diaryActions";
 import { brDate, dayName, fmt, todayISO } from "@/format";
 import { usePalette } from "@/theme";
-import { Button, Sheet, Tag } from "@/ui";
+import { UsedInList } from "@/components/UsedInSheet";
+import { Button, Segmented, Sheet, Tag } from "@/ui";
 
 interface Row {
   _id: string;
@@ -35,6 +36,7 @@ export function UsageSheet({ visible, onClose, type, id, title }: { visible: boo
   const [moreFuture, setMoreFuture] = useState(false);
   const [loading, setLoading] = useState(false);
   const [first, setFirst] = useState(true);
+  const [tab, setTab] = useState<"entries" | "recipes">("entries");
   const [error, setError] = useState<string | null>(null);
   const meals = user?.settings.mealSlots ?? [];
 
@@ -126,6 +128,10 @@ export function UsageSheet({ visible, onClose, type, id, title }: { visible: boo
       <Text style={{ color: c.textMuted, fontSize: 13 }} numberOfLines={2}>
         {title}
       </Text>
+      <Segmented value={tab} onChange={setTab} options={[{ value: "entries", label: "Lançamentos" }, { value: "recipes", label: "Receitas" }]} />
+      {tab === "recipes" ? (
+        <UsedInList id={id} onOpen={onClose} />
+      ) : (
       <ScrollView style={{ maxHeight: 480 }} contentContainerStyle={{ paddingBottom: 8 }}>
         {first && loading && <ActivityIndicator style={{ marginVertical: 24 }} />}
         {!first && past.length === 0 && future.length === 0 && !error && (
@@ -137,6 +143,7 @@ export function UsageSheet({ visible, onClose, type, id, title }: { visible: boo
         {morePast && <Button label="Ver mais antigos" kind="link" onPress={() => void loadMore("past")} />}
         {error && <Text style={{ color: c.negative, textAlign: "center" }}>{error}</Text>}
       </ScrollView>
+      )}
     </Sheet>
   );
 }

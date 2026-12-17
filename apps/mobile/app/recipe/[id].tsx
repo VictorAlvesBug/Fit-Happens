@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
-import { UsedInSheet } from "@/components/UsedInSheet";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -57,7 +56,6 @@ export default function RecipeScreen() {
   const [editing, setEditing] = useState<number | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [usageOpen, setUsageOpen] = useState(false);
-  const [usedInOpen, setUsedInOpen] = useState(false);
   const [askOthers, setAskOthers] = useState(false);
   // Rascunho a partir de um lançamento: receita idêntica que o usuário já tem (se houver).
   const [existing, setExisting] = useState<{ _id: string; name: string } | null>(null);
@@ -375,7 +373,6 @@ export default function RecipeScreen() {
           </View>
         )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
-        {!isNew && original && <Button label="Receitas que usam este item" kind="secondary" onPress={() => setUsedInOpen(true)} />}
         {!isNew && original && !readOnly && !dirty && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
         {!isNew && original && !readOnly && dirty && <Text style={[s.small, { color: c.textSubtle }]}>Salve as mudanças para lançar esta receita no Diário.</Text>}
         {error && <Text style={s.error}>{error}</Text>}
@@ -410,7 +407,6 @@ export default function RecipeScreen() {
         )}
       </Sheet>
 
-      {original && <UsedInSheet visible={usedInOpen} onClose={() => setUsedInOpen(false)} id={original._id} title={original.name} />}
       {original && <UsageSheet visible={usageOpen} onClose={() => setUsageOpen(false)} type="recipe" id={original._id} title={original.name} />}
       {original && (
         <OutdatedEntriesSheet

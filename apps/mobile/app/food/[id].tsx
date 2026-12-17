@@ -16,7 +16,6 @@ import { Checkbox } from "@/components/DiarySheets";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
-import { UsedInSheet } from "@/components/UsedInSheet";
 
 /**
  * Alimento (cadastro, edição e "Informações nutricionais").
@@ -59,7 +58,6 @@ export default function FoodScreen() {
   const [original, setOriginal] = useState<Food | null>(null);
   const [mine, setMine] = useState(isNew);
   const [usageOpen, setUsageOpen] = useState(false);
-  const [usedInOpen, setUsedInOpen] = useState(false);
   const [loading, setLoading] = useState(!isNew || !!copyOf || !!fromEntry);
   const [askOthers, setAskOthers] = useState(false);
   // Rascunho a partir de um lançamento: alimento seu com os mesmos valores, se já existir.
@@ -387,7 +385,6 @@ export default function FoodScreen() {
           </View>
         )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
-        {!isNew && original && <Button label="Receitas que usam este item" kind="secondary" onPress={() => setUsedInOpen(true)} />}
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
 
@@ -410,7 +407,6 @@ export default function FoodScreen() {
           }}
         />
       )}
-      {original && <UsedInSheet visible={usedInOpen} onClose={() => setUsedInOpen(false)} id={original._id} title={original.name} />}
       {original && <UsageSheet visible={usageOpen} onClose={() => setUsageOpen(false)} type="food" id={original._id} title={original.name} />}
 
       <PortionSheet

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
-import { addDays, brDate, dayName, entryNutrients, fmt, quantityLabel, todayISO } from "@/format";
+import { addDays, brDate, dayName, entryNutrients, fmt, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Segmented, Sheet } from "@/ui";
 
@@ -385,9 +385,9 @@ export function ConfirmDeleteSheet({
         {entries.map((e) => (
           <View key={e._id} style={{ flexDirection: "row", gap: 8 }}>
             <Text style={{ color: c.textMuted, fontSize: 14 }}>•</Text>
-            <Text style={{ flex: 1, color: c.text, fontSize: 14 }}>
+            <Text style={{ width: 64, color: c.textMuted, fontSize: 14, textAlign: "right" }}>{e.type === "quick" ? "—" : `${fmt(e.grams)} g`}</Text>
+            <Text style={{ flex: 1, color: c.text, fontSize: 14 }} numberOfLines={1} ellipsizeMode="tail">
               {e.snapshot.name}
-              <Text style={{ color: c.textMuted }}> · {quantityLabel(e)}</Text>
             </Text>
           </View>
         ))}
