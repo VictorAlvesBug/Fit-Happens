@@ -28,7 +28,7 @@ export default function EntryScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
-  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, refreshFood } = useDiary();
+  const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, refreshFood, explode, removeMany, restore } = useDiary();
   const toast = useToast();
   const deleteWithUndo = useDeleteWithUndo();
   // Guarda o item da abertura: depois de excluir, a tela ainda mostra o nome enquanto fecha.
@@ -206,6 +206,34 @@ export default function EntryScreen() {
       },
     }
     ]),
+    // Receita lançada: troca por um lançamento por ingrediente (cada um vira editável).
+    ...(isRecipe && entry?.snapshot.recipe
+      ? [
+          {
+            icon: "list",
+            label: "Explodir em ingredientes",
+            hint: "Lança cada ingrediente separado, nas quantidades do prato",
+            onPress: () => {
+              setSheet(null);
+              void run(async () => {
+                const { created, removed, skipped } = await explode(entry._id);
+                toast({
+                  message: `${created.length} ingredientes lançados${skipped.length ? ` (${skipped.length} sem origem, ignorados)` : ""}`,
+                  duration: 8000,
+                  action: {
+                    label: "Desfazer",
+                    onPress: () => {
+                      removeMany(created.map((c) => c._id))
+                        .then(() => restore([removed._id]))
+                        .catch((e: unknown) => toast({ message: errorMessage(e) }));
+                    },
+                  },
+                });
+              });
+            },
+          },
+        ]
+      : []),
     {
       icon: "trash",
       label: "Excluir",

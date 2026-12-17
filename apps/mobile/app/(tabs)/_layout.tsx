@@ -1,6 +1,7 @@
 import { Redirect, Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
+import { useDiary } from "@/diary";
 import { Icon, type IconName } from "@/ui";
 import { usePalette } from "@/theme";
 
@@ -18,6 +19,8 @@ export default function TabsLayout() {
   // Espaço extra embaixo: o traço de gestos do Android não pode ficar sobre os ícones.
   const bottomInset = useSafeAreaInsets().bottom;
   // Usuário novo vê o primeiro acesso antes do app (ausência do campo = já concluído).
+  // Na seleção de itens do Diário, a barra de ações ocupa o lugar do menu inferior.
+  const selecting = useDiary().selection != null;
   const needsOnboarding = useAuth().user?.settings.onboardingDone === false;
   if (needsOnboarding) return <Redirect href="/onboarding" />;
   return (
@@ -26,7 +29,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.textMuted,
-        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border, height: 64 + bottomInset, paddingTop: 6, paddingBottom: bottomInset },
+        tabBarStyle: { display: selecting ? "none" : "flex", backgroundColor: c.surface, borderTopColor: c.border, height: 64 + bottomInset, paddingTop: 6, paddingBottom: bottomInset },
         tabBarLabelStyle: { fontSize: 11 },
         sceneStyle: { backgroundColor: c.background },
       }}

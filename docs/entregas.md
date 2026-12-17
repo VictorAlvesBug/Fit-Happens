@@ -18,6 +18,7 @@ Wireframes: canvas "Fit Happens – wireframes" (claude.ai). Cada entrega gera u
 | 12a | Refinamentos do Diário e da busca | 1, 3, 4, 5 | Chamada ao Claude para criar alimento por IA |
 | 12b | Refinamentos de visão e compartilhamento: resumo, Progresso, markdown, itens públicos | 1, 13, 14 | — |
 | 12c | Corpo com métricas personalizadas e "onde usei este item" | 15, 16 | — |
+| 13 | Diário: nome e quantidade em linhas separadas, receita expansível, "Explodir em ingredientes", seleção com caixa "Todos", ações no lugar do menu e voltar desfaz a seleção | 1, 2, 3 | — |
 
 ## Entrega 4: receita lançada desatualizada
 

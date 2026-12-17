@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
+import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   goalsAt,
   goalsForDate,
@@ -149,6 +149,18 @@ export default function DiaryScreen() {
     [selection, dayEntries],
   );
   const selectedSum = sumNutrients(selected.map(entryNutrients));
+  const allSelected = (dayEntries?.length ?? 0) > 0 && selected.length === dayEntries!.length;
+  const bottomInset = useSafeAreaInsets().bottom;
+
+  // Voltar do Android durante a seleção só desfaz a seleção (não sai da tela).
+  useEffect(() => {
+    if (!selection) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setSelection(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [selection, setSelection]);
 
   const toggle = useCallback(
     (id: string) => {
@@ -207,12 +219,15 @@ export default function DiaryScreen() {
             </Text>
           </View>
           <Pressable
-            onPress={() => setSelection((dayEntries ?? []).map((e) => e._id))}
+            onPress={() => setSelection(allSelected ? null : (dayEntries ?? []).map((e) => e._id))}
             hitSlop={8}
-            accessibilityRole="button"
-            style={s.headerBtn}
+            accessibilityRole="checkbox"
+            accessibilityLabel="Todos"
+            accessibilityState={{ checked: allSelected }}
+            style={[s.headerBtn, { flexDirection: "row", gap: 8 }]}
           >
-            <Text style={{ color: c.primary, fontWeight: "600" }}>Todos</Text>
+            <Checkbox on={allSelected} c={c} />
+            <Text style={{ color: c.text, fontWeight: "600" }}>Todos</Text>
           </Pressable>
         </View>
       ) : (
@@ -272,7 +287,7 @@ export default function DiaryScreen() {
       />
 
       {selection && (
-        <View style={s.selectionBar}>
+        <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick")} c={c} s={s} />
@@ -663,6 +678,13 @@ function MealCard({
   s: Styles;
 }) {
   const flashId = useFlashId();
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggleExpanded = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   // Na seleção, refeição vazia aparece compacta: é onde dá para soltar os itens arrastados.
   if (selection && items.length === 0) {
     return (
@@ -710,28 +732,60 @@ function MealCard({
       )}
       {items.map((e) => {
         const on = !!selection?.includes(e._id);
+        const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
+        const open = !!rec && expanded.has(e._id);
+        const share = rec && rec.totalWeightG > 0 ? e.grams / rec.totalWeightG : 0;
         const row = (
-          <Pressable
-            key={e._id}
-            style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
-            onPress={() => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }))}
-            onLongPress={() => (selection ? onToggle(e._id) : onLongPress(e._id))}
-            delayLongPress={350}
-            accessibilityRole={selection ? "checkbox" : "button"}
-            accessibilityState={selection ? { checked: on } : undefined}
-          >
-            {selection && <Checkbox on={on} c={c} />}
-            <Text style={s.itemName} numberOfLines={2}>
-              {e.snapshot.name}
-              <Text style={s.itemQty}> · {quantityLabel(e)}</Text>
-            </Text>
-            <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
-            {on && (
-              <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>
-                <Icon name="move" size={20} color={c.textMuted} />
+          <View key={e._id}>
+            <Pressable
+              style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
+              onPress={() => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }))}
+              onLongPress={() => (selection ? onToggle(e._id) : onLongPress(e._id))}
+              delayLongPress={350}
+              accessibilityRole={selection ? "checkbox" : "button"}
+              accessibilityLabel={`${e.snapshot.name} · ${quantityLabel(e)}`}
+              accessibilityState={selection ? { checked: on } : undefined}
+            >
+              {selection && <Checkbox on={on} c={c} />}
+              <View style={{ flex: 1 }}>
+                <Text style={s.itemName} numberOfLines={2}>
+                  {e.snapshot.name}
+                </Text>
+                <Text style={s.itemQty} numberOfLines={1}>
+                  {quantityLabel(e)}
+                </Text>
+              </View>
+              <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
+              {rec && (
+                <Pressable
+                  onPress={() => toggleExpanded(e._id)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${open ? "Recolher" : "Ver"} ingredientes de ${e.snapshot.name}`}
+                  accessibilityState={{ expanded: open }}
+                  style={s.expandBtn}
+                >
+                  <View style={{ transform: [{ rotate: open ? "-90deg" : "90deg" }] }}>
+                    <Icon name="chevronRight" size={18} color={c.textMuted} />
+                  </View>
+                </Pressable>
+              )}
+              {on && (
+                <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>
+                  <Icon name="menu" size={20} color={c.textMuted} />
+                </View>
+              )}
+            </Pressable>
+            {open && (
+              <View style={s.ingredients}>
+                {rec.ingredients.map((i, n) => (
+                  <Text key={`${i.refId}-${n}`} style={s.ingredient} numberOfLines={1}>
+                    {i.name} <Text style={{ color: c.textSubtle }}>· {fmt(i.grams * share)} g</Text>
+                  </Text>
+                ))}
               </View>
             )}
-          </Pressable>
+          </View>
         );
         // Só o item que pisca ganha a animação; os demais continuam leves (a seleção refaz todos os itens).
         return flashId === e._id ? (
@@ -781,7 +835,10 @@ const styles = (c: Palette) =>
       borderBottomColor: c.border,
     },
     itemName: { color: c.text, fontSize: 14, flex: 1 },
-    itemQty: { color: c.textMuted, fontSize: 13 },
+    itemQty: { color: c.textMuted, fontSize: 13, marginTop: 1 },
+    expandBtn: { width: 32, height: 32, alignItems: "center", justifyContent: "center", marginRight: -6 },
+    ingredients: { paddingLeft: 12, paddingBottom: 8, gap: 3, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    ingredient: { color: c.textMuted, fontSize: 13 },
     itemKcal: { color: c.text, fontWeight: "600" },
     dragHandle: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },

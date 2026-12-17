@@ -194,6 +194,46 @@ export async function deleteEntry(db: Db, userId: string, id: string): Promise<v
   await deleteEntries(db, userId, [id]);
 }
 
+/**
+ * "Explodir" uma receita lançada: troca o lançamento por um lançamento para cada ingrediente,
+ * na mesma refeição e dia, com as quantidades que couberam no prato. Ingredientes cujo
+ * alimento/receita não existe mais são ignorados. O lançamento original vai para a lixeira
+ * (dá para desfazer com /restore, apagando antes os criados).
+ */
+export async function explodeEntry(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<{ created: DiaryEntry[]; removed: DiaryEntry; skipped: string[] }> {
+  const entry = await collections(db).diaryEntries.findOne({ _id: id, ownerId: userId });
+  if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+  const recipe = entry.type === "recipe" ? entry.snapshot.recipe : undefined;
+  if (!recipe) throw new HttpError(400, "Só receitas lançadas podem ser explodidas");
+  const share = recipe.totalWeightG > 0 ? entry.grams / recipe.totalWeightG : 0;
+  const skipped: string[] = [];
+  const parts = recipe.ingredients.filter((i) => {
+    if (i.missing) skipped.push(i.name);
+    return !i.missing;
+  });
+  if (parts.length === 0) throw new HttpError(400, "A receita lançada não tem ingredientes disponíveis");
+  const created: DiaryEntry[] = [];
+  try {
+    for (const i of parts) {
+      const grams = Math.round(i.grams * share * 10) / 10;
+      if (!(grams > 0)) continue;
+      created.push(
+        await createEntry(db, userId, { date: entry.date, mealSlotId: entry.mealSlotId, type: i.type, refId: i.refId, grams }),
+      );
+    }
+  } catch (e) {
+    if (created.length) await collections(db).diaryEntries.deleteMany({ _id: { $in: created.map((c) => c._id) }, ownerId: userId });
+    throw e;
+  }
+  if (created.length === 0) throw new HttpError(400, "Nenhum ingrediente com quantidade neste prato");
+  const [removed] = await deleteEntries(db, userId, [id]);
+  return { created, removed: removed!, skipped };
+}
+
 /** Desfaz uma exclusão recente: devolve os lançamentos ao diário. */
 export async function restoreEntries(db: Db, userId: string, ids: string[]): Promise<DiaryEntry[]> {
   const c = collections(db);
