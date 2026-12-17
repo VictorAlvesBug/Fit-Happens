@@ -19,6 +19,8 @@ export type IconName =
   | "trash"
   | "note"
   | "more"
+  | "star"
+  | "starFilled"
   | "barcode"
   | "filter"
   | "plus"
@@ -119,6 +121,8 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
           <Path d="M16 16l4.5 4.5" {...p} />
         </>
       )}
+      {name === "star" && <Path d="M12 3.5l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.9l6-.9z" {...p} />}
+      {name === "starFilled" && <Path d="M12 3.5l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.9l6-.9z" {...p} fill={color} />}
       {name === "more" && (
         <>
           <Circle cx={5} cy={12} r={1.6} fill={color} />

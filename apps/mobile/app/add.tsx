@@ -11,6 +11,7 @@ import { onFoodAdded } from "@/items";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods } from "@/foodCache";
+import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -219,7 +220,12 @@ export default function AddFoodScreen() {
     [adding, add, date, meal, user, toast],
   );
 
-  const foods = rows;
+  const favs = useFavorites();
+  // Favoritos primeiro (a ordem de cada grupo se mantém).
+  const foods = useMemo(
+    () => (favs.ids.size ? [...rows.filter((r) => favs.ids.has(r.food._id)), ...rows.filter((r) => !favs.ids.has(r.food._id))] : rows),
+    [rows, favs.ids],
+  );
   const noResults = tab === "all" && !!q && !fq && !loading && !error && foods.length === 0;
 
   const renderFood = ({ item: row }: { item: Row }) => {
@@ -264,6 +270,15 @@ export default function AddFoodScreen() {
               Criado em {createdDate(item.createdAt)}
             </Text>
           )}
+        </Pressable>
+        <Pressable
+          onPress={() => void favs.toggle(item._id).catch((e: unknown) => toast({ message: errorMessage(e) }))}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`${favs.isFavorite(item._id) ? "Desfavoritar" : "Favoritar"} ${item.name}`}
+          style={s.star}
+        >
+          <Icon name={favs.isFavorite(item._id) ? "starFilled" : "star"} size={20} color={favs.isFavorite(item._id) ? c.primary : c.textMuted} />
         </Pressable>
         <Pressable
           onPress={() => void quickAdd(row, portion)}
@@ -535,6 +550,7 @@ const styles = (c: Palette) =>
     tabText: { fontSize: 13, color: c.textMuted },
     rowWrap: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: c.surfaceAlt },
     row: { paddingVertical: 11, gap: 2 },
+    star: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
     plus: { width: 44, height: 44, marginLeft: 4, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
     name: { flex: 1, color: c.text, fontSize: 15 },

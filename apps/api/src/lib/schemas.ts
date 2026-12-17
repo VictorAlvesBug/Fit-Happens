@@ -52,6 +52,7 @@ export const settingsPatch = z
     }),
     profile: bodyProfile,
     onboardingDone: z.boolean(),
+    favorites: z.array(z.string().min(1).max(100)).max(2000),
     /** Dia (do aparelho) em que as novas metas passam a valer. */
     goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })

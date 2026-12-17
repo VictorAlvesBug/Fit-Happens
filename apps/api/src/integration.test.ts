@@ -196,6 +196,14 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(user.settings.carbDisplay, "total"); // não mudou
     assert.equal(user.settings.goals.daily.kcal, 2104);
 
+    // Favoritos: lista de ids; guarda e devolve; substituir pela lista nova.
+    let fav = await routes.settings.PATCH(json({ favorites: ["taco:3", "abc"] }, token, "PATCH"));
+    assert.equal(fav.status, 200, await fav.clone().text());
+    assert.deepEqual(((await fav.json()) as { user: { settings: { favorites: string[] } } }).user.settings.favorites, ["taco:3", "abc"]);
+    fav = await routes.settings.PATCH(json({ favorites: [] }, token, "PATCH"));
+    assert.deepEqual(((await fav.json()) as { user: { settings: { favorites: string[] } } }).user.settings.favorites, []);
+    assert.equal((await routes.settings.PATCH(json({ favorites: [""] }, token, "PATCH"))).status, 400);
+
     assert.equal((await routes.settings.PATCH(json({ theme: "roxo" }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({ hacker: true }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({}, token, "PATCH"))).status, 400);
