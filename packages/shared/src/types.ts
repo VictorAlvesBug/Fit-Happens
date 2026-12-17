@@ -269,6 +269,8 @@ export interface UserSettings {
    * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
    */
   onboardingDone?: boolean;
+  /** Ids de alimentos e receitas favoritos (estrelinha), para achar de novo com facilidade. */
+  favorites?: string[];
 }
 
 export interface User {
