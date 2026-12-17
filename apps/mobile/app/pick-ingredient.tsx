@@ -77,9 +77,10 @@ export default function PickIngredientScreen() {
           const recipeItems: Item[] = ranked
             ? [...ranked.byName.map((recipe) => ({ kind: "recipe" as const, recipe, group: "name" as const })), ...ranked.byIngredient.map((recipe) => ({ kind: "recipe" as const, recipe, group: "ingredient" as const }))].slice(0, limit)
             : recipes.slice(0, limit).map((recipe) => ({ kind: "recipe" as const, recipe }));
+          // Alimentos primeiro; depois as receitas (pelo nome e, por fim, pelos ingredientes).
           setItems([
-            ...recipeItems,
             ...foods.map((food) => ({ kind: "food" as const, food })),
+            ...recipeItems,
           ]);
           setError(null);
         } catch (e) {

@@ -156,12 +156,11 @@ export default function AddFoodScreen() {
             // Última porção usada (lançada ou como ingrediente), também nos itens que não são recentes.
             const lastOf = (id: string) => found.lastUsed?.[id] ?? native.lastUsed?.[id];
             const asFood = (food: Food) => ({ food, kind: "food" as const, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
-            next = [
-              ...recentRows,
-              ...rest.filter((f) => f.ownerId === user?._id).map(asFood),
-              ...asRecipeRows(recipes),
-              ...rest.filter((f) => f.ownerId !== user?._id).map(asFood),
-            ];
+            // Com texto ou filtro: todos os alimentos primeiro, depois as receitas (pelo nome e, por fim, pelos ingredientes).
+            // Sem busca: as receitas ficam entre os meus alimentos e os nativos, para não sumirem no fim da lista.
+            next = bare
+              ? [...recentRows, ...rest.filter((f) => f.ownerId === user?._id).map(asFood), ...asRecipeRows(recipes), ...rest.filter((f) => f.ownerId !== user?._id).map(asFood)]
+              : [...recentRows, ...rest.filter((f) => f.ownerId === user?._id).map(asFood), ...rest.filter((f) => f.ownerId !== user?._id).map(asFood), ...asRecipeRows(recipes)];
           }
           if (id !== requestId.current) return;
           setRows(next);
