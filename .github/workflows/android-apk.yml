@@ -25,6 +25,7 @@ concurrency:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           # APK distribuído: arm64-v8a para celulares e x86_64 para o emulador.
@@ -79,17 +80,17 @@ jobs:
       # não para publicar na Play Store.
       - name: Compilar APK
         working-directory: apps/mobile/android
-        # O Maven Central às vezes responde 429/5xx e derruba o build sem culpa do código:
-        # tenta de novo (com espera crescente); o cache do Gradle faz as novas tentativas serem rápidas.
+        # O Maven Central às vezes responde 429/5xx por vários minutos e derruba o build sem culpa do código:
+        # tenta até 5 vezes, esperando mais a cada vez (90 s, 3 min, 4,5 min, 6 min).
         run: |
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if ./gradlew assembleRelease -PreactNativeArchitectures=${{ matrix.archs }} --no-daemon \
                 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000 \
                 -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000; then
               exit 0
             fi
-            echo "::warning::Compilação falhou (tentativa $attempt de 3)."
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 45))
+            echo "::warning::Compilação falhou (tentativa $attempt de 5)."
+            [ "$attempt" -lt 5 ] && sleep $((attempt * 90))
           done
           exit 1
 
