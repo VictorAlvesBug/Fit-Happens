@@ -151,6 +151,38 @@ export async function recentFoods(
   return { foods: ids.map((id) => byId.get(id)).filter((f): f is Food => !!f), lastUsed };
 }
 
+/**
+ * Última quantidade usada de cada item, lançada no Diário ou incluída como ingrediente de uma
+ * receita sua (vale a mais recente). Itens nunca usados ficam de fora.
+ */
+export async function lastUsedFor(db: Db, userId: string, ids: string[]): Promise<Record<string, LastUsed>> {
+  if (ids.length === 0) return {};
+  const c = collections(db);
+  const best = new Map<string, { at: string; used: LastUsed }>();
+  const take = (id: string, at: string, grams: number, serving?: LastUsed["serving"] | null) => {
+    const cur = best.get(id);
+    if (!cur || at > cur.at) best.set(id, { at, used: { grams, ...(serving ? { serving } : {}) } });
+  };
+  const entries = await c.diaryEntries
+    .aggregate<{ _id: string; at: string; grams: number; serving?: LastUsed["serving"] | null }>([
+      { $match: { ownerId: userId, refId: { $in: ids }, type: { $in: ["food", "recipe"] } } },
+      { $sort: { createdAt: -1 } },
+      { $group: { _id: "$refId", at: { $first: "$createdAt" }, grams: { $first: "$grams" }, serving: { $first: "$serving" } } },
+    ])
+    .toArray();
+  for (const e of entries) take(e._id, e.at, e.grams, e.serving);
+  const want = new Set(ids);
+  const recipes = await c.recipes
+    .find({ ownerId: userId, "ingredients.refId": { $in: ids } }, { projection: { ingredients: 1, updatedAt: 1 } })
+    .sort({ updatedAt: -1 })
+    .limit(200)
+    .toArray();
+  for (const r of recipes) {
+    for (const i of r.ingredients) if (want.has(i.refId) && i.grams > 0) take(i.refId, r.updatedAt, i.grams, i.serving);
+  }
+  return Object.fromEntries([...best].map(([id, v]) => [id, v.used]));
+}
+
 export async function getVisibleFood(db: Db, userId: string, foodId: string): Promise<Food | null> {
   return collections(db).foods.findOne({ $and: [{ _id: foodId }, visibleTo(userId)] });
 }

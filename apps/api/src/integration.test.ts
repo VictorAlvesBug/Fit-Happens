@@ -1101,6 +1101,22 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual(e.snapshot.recipe!.ingredients.map((i) => i.grams), [200, 100]); // composição da receita, na escala dela
   });
 
+  test("última porção usada vale também como ingrediente de receita", async () => {
+    const { token } = await login("google-last-used", "lastused@example.com");
+    type Found = { foods: { _id: string }[]; lastUsed?: Record<string, { grams: number; serving?: { name: string; quantity: number } }> };
+    const search = async (q: string) => (await (await routes.search.GET(get(token, `http://test/api/foods/search?q=${encodeURIComponent(q)}`))).json()) as Found;
+    assert.equal((await search("arroz tipo 1")).lastUsed?.["taco:3"], undefined); // nunca usado
+    // Como ingrediente de uma receita.
+    let r = await routes.recipes.POST(json({ name: "Receita última porção", servings: 1, ingredients: [{ type: "food", refId: "taco:3", grams: 123 }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal((await search("arroz tipo 1")).lastUsed?.["taco:3"]?.grams, 123);
+    // Lançado depois no Diário: vale o mais recente.
+    await new Promise((ok) => setTimeout(ok, 5));
+    r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 77 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal((await search("arroz tipo 1")).lastUsed?.["taco:3"]?.grams, 77);
+  });
+
   test("receita lançada: nome acompanha, valores deixam desatualizado, atualizar e salvar versão lançada", async () => {
     const { token } = await login("google-rec-status", "recstatus@example.com");
     type SEntry = Entry & {

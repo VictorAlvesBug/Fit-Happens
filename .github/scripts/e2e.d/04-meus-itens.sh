@@ -188,14 +188,16 @@ rid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entri
 echo "-- 4.7b Receita expansível no Diário e Explodir em ingredientes"
 # Rótulo do lançamento ("nome · quantidade") e o 1º ingrediente na escala do prato, como o app mostra.
 rlabel="$(api "/api/diary?date=$TODAY" | jq_py "[ '%s · %s' % (e['snapshot']['name'], ('%s %s (%s g)' % (('%g' % e['serving']['quantity']).replace('.', ','), e['serving']['name'], ('%g' % e['grams']).replace('.', ','))) if e.get('serving') else ('%s g' % ('%g' % e['grams']).replace('.', ','))) for e in d['entries'] if e['_id'] == '$rid' ][0]")" || fail "Não montei o rótulo do lançamento."
-ing1="$(api "/api/diary?date=$TODAY" | jq_py "[ '%s · %s g' % (i['name'], ('%g' % round(i['grams'] * e['grams'] / e['snapshot']['recipe']['totalWeightG'], 1)).replace('.', ',')) for e in d['entries'] if e['_id'] == '$rid' for i in e['snapshot']['recipe']['ingredients'] ][0]")" || fail "Não montei o ingrediente esperado."
+ing_name="$(api "/api/diary?date=$TODAY" | jq_py "[ i['name'] for e in d['entries'] if e['_id'] == '$rid' for i in e['snapshot']['recipe']['ingredients'] ][0]")" || fail "Não montei o nome do ingrediente esperado."
+ing_g="$(api "/api/diary?date=$TODAY" | jq_py "[ '%s g' % ('%g' % round(i['grams'] * e['grams'] / e['snapshot']['recipe']['totalWeightG'], 1)).replace('.', ',') for e in d['entries'] if e['_id'] == '$rid' for i in e['snapshot']['recipe']['ingredients'] ][0]")" || fail "Não montei a quantidade esperada."
 ids_before="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(sorted(e['_id'] for e in d['entries']))")"
 scroll_to "Ver ingredientes de Arroz com feijao e2e"
 tap "Ver ingredientes de Arroz com feijao e2e"
-wait_for "$ing1"
+wait_for "$ing_name"
+wait_for "$ing_g"
 shot receita-expandida
 tap "Recolher ingredientes de Arroz com feijao e2e"
-wait_gone "$ing1"
+wait_gone "$ing_g"
 tap "$rlabel"
 tap "Mais ações"
 tap "Explodir em ingredientes"
@@ -312,9 +314,15 @@ read -r hx hy < <(find_node "Arrastar selecionados") || fail "Alça de arrastar 
 read -r jx jy < <(find_node "Jantar") || fail "Refeição Jantar não apareceu na seleção."
 shot arrastar
 adb shell input swipe "$hx" "$hy" "$jx" "$jy" 1500
-wait_gone "1 selecionado"
+# Depois de arrastar a seleção continua (dá para mover e depois agrupar).
+wait_for "1 selecionado"
 got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
+# Desmarcar o último item mantém o modo de seleção; "Sair da seleção" cancela.
+tap "Arroz, tipo 1, cozido · 100 g"
+wait_for "0 selecionados"
+tap "Sair da seleção"
+wait_gone "0 selecionados"
 # Devolve para o lanche (estado esperado pelos próximos passos).
 api_patch "/api/diary/$aid" '{"mealSlotId":"lanche"}' >/dev/null || fail "Não consegui devolver o arroz."
 tap "Meus itens"
