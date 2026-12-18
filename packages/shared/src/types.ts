@@ -215,6 +215,8 @@ export interface GoalsConfig {
 }
 
 export type CarbDisplay = "total" | "net";
+/** Como os macros aparecem nos resumos: o que resta/excedeu da meta, ou o consumido sobre a meta (40 g / 48 g). */
+export type MacroView = "remaining" | "portion";
 export type ThemePreference = "dark" | "light" | "system";
 export type Locale = "pt-BR" | "en";
 
@@ -248,6 +250,8 @@ export interface GoalBlock {
 
 export interface UserSettings {
   carbDisplay: CarbDisplay;
+  /** Visão dos macros nos resumos do Diário, das refeições e do Progresso. Ausente: "remaining". */
+  macroView?: MacroView;
   theme: ThemePreference;
   locale: Locale;
   /**
