@@ -13,8 +13,16 @@ export function useDeleteWithUndo() {
   return useCallback(
     async (entries: DiaryEntry[]) => {
       const ids = entries.map((e) => e._id);
-      if (ids.length === 1) await remove(ids[0]!);
-      else await removeMany(ids);
+      // Os itens somem na hora e o aviso aparece já; o servidor confirma em segundo plano.
+      // Se ele recusar, os itens voltam (feito dentro de remove/removeMany) e o erro aparece.
+      const request = ids.length === 1 ? remove(ids[0]!) : removeMany(ids);
+      const done = request.then(
+        () => true,
+        (e: unknown) => {
+          toast({ message: errorMessage(e) });
+          return false;
+        },
+      );
       toast({
         message: ids.length === 1 ? `${entries[0]!.snapshot.name} excluído` : `${ids.length} itens excluídos`,
         // 8 s: tempo para perceber o engano e tocar em "Desfazer".
@@ -22,7 +30,8 @@ export function useDeleteWithUndo() {
         action: {
           label: "Desfazer",
           onPress: () => {
-            restore(ids).catch((e: unknown) =>
+            // Se a exclusão ainda estiver em andamento, o desfazer espera ela terminar.
+            done.then((ok) => (ok ? restore(ids) : undefined)).catch((e: unknown) =>
               toast({ message: e instanceof Error ? e.message : "Não foi possível desfazer" }),
             );
           },

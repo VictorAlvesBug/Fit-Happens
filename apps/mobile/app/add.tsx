@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { isAborted } from "@/api";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -106,6 +107,9 @@ export default function AddFoodScreen() {
 
   useEffect(() => {
     const id = ++requestId.current;
+    // Cada digitação cancela a busca anterior que ainda não respondeu: nunca há duas em paralelo.
+    const ctrl = new AbortController();
+    const opt = { signal: ctrl.signal };
     setFewer([]);
     setLoading(true);
     const timer = setTimeout(
@@ -116,7 +120,7 @@ export default function AddFoodScreen() {
           const recipeFilters = filterQuery({ from: filters.from, to: filters.to }, dayStartISO, dayEndISO);
           const wantRecipes = tab !== "mine" && !filters.source; // receitas não têm origem
           const recipesReq = wantRecipes
-            ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${enc}${recipeFilters ? `&${recipeFilters}` : ""}`).then((r) => r.recipes)
+            ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${enc}${recipeFilters ? `&${recipeFilters}` : ""}`, opt).then((r) => r.recipes)
             : Promise.resolve([] as ResolvedRecipe[]);
           const asRecipe = (r: ResolvedRecipe, group?: RecipeGroupId): Row => ({ food: recipeAsFood(r), kind: "recipe", ...(group ? { group } : {}) });
           // Com texto, as receitas vêm em dois grupos: pelo nome (começo, depois meio) e pelos ingredientes.
@@ -130,15 +134,15 @@ export default function AddFoodScreen() {
             next = asRecipeRows(await recipesReq);
             rememberFoods(next.map((r) => r.food)); // a tela de quantidade busca o item no cache
           } else if (tab === "mine") {
-            const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`);
+            const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`, opt);
             rememberFoods(res.foods);
             next = res.foods.map((food) => ({ food, kind: "food" as const, ...(res.lastUsed?.[food._id] ? { last: res.lastUsed[food._id] } : {}) }));
           } else {
             // Tudo: recentes, depois meus alimentos e receitas, depois os nativos.
             const bare = !q && !fq;
             const [recent, found, native, recipes] = await Promise.all([
-              call<SearchResponse>("/api/foods/search"),
-              call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`),
+              call<SearchResponse>("/api/foods/search", opt),
+              call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`, opt),
               bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] } as SearchResponse),
               recipesReq,
             ]);
@@ -172,7 +176,7 @@ export default function AddFoodScreen() {
           if (tab === "all" && next.length === 0 && terms.length > 1 && !fq) {
             const counts = await Promise.all(
               terms.map((term) =>
-                call<SearchResponse>(`/api/foods/search?q=${encodeURIComponent(term)}&limit=1`)
+                call<SearchResponse>(`/api/foods/search?q=${encodeURIComponent(term)}&limit=1`, opt)
                   .then((r) => ({ term, total: r.total ?? r.foods.length }))
                   .catch(() => ({ term, total: 0 })),
               ),
@@ -180,14 +184,17 @@ export default function AddFoodScreen() {
             if (id === requestId.current) setFewer(counts.filter((x) => x.total > 0));
           }
         } catch (e) {
-          if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
+          if (id === requestId.current && !isAborted(e)) setError(e instanceof Error ? e.message : String(e));
         } finally {
           if (id === requestId.current) setLoading(false);
         }
       },
       q ? 300 : 0,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
   }, [q, tab, call, fq, reload, filters.from, filters.to, filters.source, user?._id]);
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
