@@ -19,21 +19,29 @@ got="$(api "/api/foods/$D10_ID" | python3 -c "import json,sys; print(json.load(s
 [ "$got" = "$D10_ID" ] || fail "O id do aparelho não virou o id do alimento."
 
 echo "-- 10.2 Meus itens abre sem conexão (cópia da última leitura)"
+count_foods() { grep -o 'Meus Alimentos ([0-9]*)' "$OUT/tela.xml" | head -1; }
 tap "Meus itens"
-wait_for "$D10_NAME"
+wait_for "Meus Alimentos" 30
+sleep 3
+find_node "Meus Alimentos" >/dev/null || true
+ONLINE_COUNT="$(count_foods)"
+echo "   online:  $ONLINE_COUNT"
 tap "Diário"
 adb reverse --remove tcp:3000
 restart_app
 wait_for "Café da manhã" 60
 tap "Meus itens"
-wait_for "Buscar nos meus alimentos" 30
-# Filtra pelo nome para o item não ficar abaixo da dobra da lista; o título da aba mostra quantos alimentos a cópia tem.
-type_into "Buscar nos meus alimentos" "Offline"
-wait_for "$D10_NAME" 30
+wait_for "Meus Alimentos" 30
+sleep 3
+find_node "Meus Alimentos" >/dev/null || true
+OFFLINE_COUNT="$(count_foods)"
+echo "   offline: $OFFLINE_COUNT"
 shot sem-conexao-meus-itens
 adb reverse tcp:3000 tcp:3000
 restart_app
 wait_for "Café da manhã" 60
+[ -n "$OFFLINE_COUNT" ] || fail "Meus itens não abriu sem conexão."
+[ "$OFFLINE_COUNT" = "$ONLINE_COUNT" ] || fail "A cópia sem conexão está desatualizada ($OFFLINE_COUNT, online $ONLINE_COUNT)."
 
 echo "-- 10.3 Limpeza"
 curl -sf -X DELETE -H "Authorization: Bearer $E2E_TOKEN" "$API/api/foods/$D10_ID" >/dev/null || fail "Excluir o alimento do teste falhou."
