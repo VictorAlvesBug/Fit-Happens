@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -43,6 +44,11 @@ export default function MetasScreen() {
   const [mealOn, setMealOn] = useState(hasMealGoals(settings.mealSlots));
   const [busy, setBusy] = useState(false);
   const n = settings.mealSlots.length;
+  // Avisa antes de sair com metas alteradas e não salvas.
+  const snapshot = JSON.stringify({ mode, daily, week, mealOn });
+  const base = useRef<string | null>(null);
+  if (base.current === null) base.current = snapshot;
+  const allowLeaving = useDiscardGuard(snapshot !== base.current);
 
   const save = async (then: () => void) => {
     const goals: GoalsConfig =
@@ -141,6 +147,7 @@ export default function MetasScreen() {
           onPress={() =>
             void save(() => {
               toast({ message: "Metas salvas" });
+              allowLeaving();
               leaveScreen();
             })
           }

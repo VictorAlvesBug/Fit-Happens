@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CUSTOM_METRIC_MAX, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { CUSTOM_METRIC_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -57,6 +57,7 @@ export const settingsPatch = z
       .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Medida repetida")
       .refine((l) => new Set(l.map((m) => m.label.toLowerCase())).size === l.length, "Já existe uma medida com esse nome"),
     onboardingDone: z.boolean(),
+    favorites: z.array(z.string().min(1).max(100)).max(2000),
     /** Dia (do aparelho) em que as novas metas passam a valer. */
     goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
@@ -295,6 +296,15 @@ export const progressQuery = z
     from: isoDate.optional(),
     to: isoDate,
     group: z.enum(["day", "week", "month"]).default("day"),
+  })
+  .strict();
+
+/** GET /api/progress/contributors */
+export const contributorsQuery = z
+  .object({
+    from: isoDate,
+    to: isoDate,
+    nutrient: z.enum(REPORT_NUTRIENTS),
   })
   .strict();
 

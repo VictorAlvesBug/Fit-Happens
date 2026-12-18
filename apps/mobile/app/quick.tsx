@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { StyleSheet, Text } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/auth";
@@ -24,6 +25,7 @@ export default function QuickAddScreen() {
   const [meal, setMeal] = useState(params.meal);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const allowLeaving = useDiscardGuard(() => !!value && (!!value.name || value.carbs > 0 || value.fat > 0 || value.protein > 0 || (value.alcohol ?? 0) > 0));
 
   const save = async () => {
     if (!value) return;
@@ -36,6 +38,7 @@ export default function QuickAddScreen() {
         const slot = user?.settings.mealSlots.find((m) => m.id === meal);
         toast({ message: `Adicionado em ${slot?.name ?? "refeição"} de ${dayName(date)}` });
       }
+      allowLeaving();
       router.dismissTo("/");
     } catch (e) {
       setError(errorMessage(e));

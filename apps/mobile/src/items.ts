@@ -134,3 +134,29 @@ export const normalizeText = (t: string) =>
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
+
+/** Grupos recolhíveis dos resultados de busca: alimentos, receitas pelo nome e receitas pelos ingredientes. */
+export type RecipeGroupId = "foods" | "name" | "ingredient";
+
+/**
+ * Separa as receitas de uma busca: primeiro as que têm o nome começando pelo que foi digitado,
+ * depois as que têm no meio do nome (grupo "name"); por último as que só casam pelos ingredientes.
+ */
+export function rankRecipes<R extends { name: string; ingredients: { name: string }[] }>(recipes: R[], query: string): { byName: R[]; byIngredient: R[] } {
+  const q = normalizeText(query.trim());
+  const terms = q ? q.split(/\s+/) : [];
+  const byName: { r: R; rank: number }[] = [];
+  const byIngredient: R[] = [];
+  for (const r of recipes) {
+    const name = normalizeText(r.name);
+    if (terms.every((t) => name.includes(t))) byName.push({ r, rank: name.startsWith(q) || name.startsWith(terms[0] ?? "") ? 0 : 1 });
+    else byIngredient.push(r);
+  }
+  const byText = (a: R, b: R) => a.name.localeCompare(b.name, "pt-BR");
+  return {
+    byName: byName.sort((a, b) => a.rank - b.rank || byText(a.r, b.r)).map((x) => x.r),
+    byIngredient: byIngredient.sort(byText),
+  };
+}
+
+export const RECIPE_GROUP_TITLE: Record<RecipeGroupId, string> = { foods: "Alimentos", name: "Busca por nome da receita", ingredient: "Busca por ingredientes" };

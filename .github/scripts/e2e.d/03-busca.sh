@@ -101,6 +101,14 @@ wait_for "Amanhã ▾"
 shot busca-amanha
 tap "Buscar alimento"
 adb shell input text "arroz%stipo%s1"
+# Estrelinha de favoritos: marca, confere no banco e desmarca.
+tap "Favoritar Arroz, tipo 1, cozido"
+wait_for "Desfavoritar Arroz, tipo 1, cozido"
+sleep 2
+fav="$(api /api/me | python3 -c "import json,sys; print(','.join(json.load(sys.stdin)['user']['settings'].get('favorites', [])))")"
+[ "$fav" = "taco:3" ] || fail "Banco: favorito esperado taco:3, veio '$fav'."
+tap "Desfavoritar Arroz, tipo 1, cozido"
+wait_for "Favoritar Arroz, tipo 1, cozido"
 tap "Arroz, tipo 1, cozido" 30
 wait_for "Gramas"
 type_into "Campo de quantidade" "50"

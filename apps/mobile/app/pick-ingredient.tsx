@@ -10,11 +10,13 @@ import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { dayEndISO, dayStartISO, fmt } from "@/format";
-import { clearIngredientPicker, deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, recipeIngredient, recipeServing } from "@/items";
+import { RECIPE_GROUP_TITLE, clearIngredientPicker, deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, rankRecipes, recipeIngredient, recipeServing, type RecipeGroupId } from "@/items";
+import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, useToast } from "@/ui";
 
-type Item = { kind: "food"; food: Food } | { kind: "recipe"; recipe: ResolvedRecipe };
+type Item = { kind: "food"; food: Food; group?: RecipeGroupId } | { kind: "recipe"; recipe: ResolvedRecipe; group?: RecipeGroupId };
+type ListItem = Item | { header: RecipeGroupId; count: number };
 
 type Filter = "all" | "mine" | "recipes" | "native";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -69,9 +71,16 @@ export default function PickIngredientScreen() {
           lastUsed.current = { ...lastUsed.current, ...(f.lastUsed ?? {}) };
           const foods = filter === "native" ? f.foods.filter((x) => !x.ownerId) : filter === "mine" ? f.foods.filter((x) => !!x.ownerId) : f.foods;
           const recipes = r.recipes.filter((x) => x._id !== exclude);
+          const limit = filter === "recipes" ? 50 : query.trim() ? 10 : 5;
+          // Com texto: receitas pelo nome (começo, depois meio) e, em outro grupo, pelos ingredientes.
+          const ranked = query.trim() ? rankRecipes(recipes, query) : null;
+          const recipeItems: Item[] = ranked
+            ? [...ranked.byName.map((recipe) => ({ kind: "recipe" as const, recipe, group: "name" as const })), ...ranked.byIngredient.map((recipe) => ({ kind: "recipe" as const, recipe, group: "ingredient" as const }))].slice(0, limit)
+            : recipes.slice(0, limit).map((recipe) => ({ kind: "recipe" as const, recipe }));
+          // Alimentos primeiro; depois as receitas (pelo nome e, por fim, pelos ingredientes).
           setItems([
-            ...recipes.slice(0, filter === "recipes" ? 50 : query.trim() ? 10 : 5).map((recipe) => ({ kind: "recipe" as const, recipe })),
-            ...foods.map((food) => ({ kind: "food" as const, food })),
+            ...foods.map((food) => ({ kind: "food" as const, food, ...(filter === "all" && query.trim() ? { group: "foods" as const } : {}) })),
+            ...recipeItems,
           ]);
           setError(null);
         } catch (e) {
@@ -84,6 +93,23 @@ export default function PickIngredientScreen() {
     );
     return () => clearTimeout(timer);
   }, [query, filter, call, exclude, foodQ, recipeQ, filters.source]);
+
+  const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
+  const listData = useMemo<ListItem[]>(() => {
+    const counts = { foods: 0, name: 0, ingredient: 0 };
+    for (const it of items) if (it.group) counts[it.group]++;
+    const seen = new Set<RecipeGroupId>();
+    const out: ListItem[] = [];
+    for (const it of items) {
+      const g = it.group;
+      if (g && !seen.has(g)) {
+        seen.add(g);
+        out.push({ header: g, count: counts[g] });
+      }
+      if (!g || !closedGroups[g]) out.push(it);
+    }
+    return out;
+  }, [items, closedGroups]);
 
   const servingsOf = (it: Item): Serving[] => (it.kind === "food" ? foodServings(it.food) : [recipeServing(it.recipe)]);
 
@@ -210,10 +236,22 @@ export default function PickIngredientScreen() {
         <Text style={s.hint}>{query.trim() ? "Nada encontrado." : filter === "recipes" ? "Você ainda não tem receitas." : filter === "mine" ? "Você ainda não cadastrou alimentos." : "Busque pelo nome do alimento ou de uma receita sua."}</Text>
       )}
       <FlatList
-        data={items}
-        keyExtractor={(it) => (it.kind === "food" ? `f:${it.food._id}` : `r:${it.recipe._id}`)}
+        data={listData}
+        keyExtractor={(it) => ("header" in it ? `h:${it.header}` : it.kind === "food" ? `f:${it.food._id}` : `r:${it.recipe._id}`)}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
+        renderItem={({ item: entry }) => {
+          if ("header" in entry) {
+            return (
+              <ResultGroupHeader
+                title={RECIPE_GROUP_TITLE[entry.header]}
+                count={entry.count}
+                open={!closedGroups[entry.header]}
+                onToggle={() => setClosedGroups((cur) => ({ ...cur, [entry.header]: !cur[entry.header] }))}
+              />
+            );
+          }
+          const item = entry;
+          return (
           <View style={s.itemRow}>
           <Pressable style={({ pressed }) => [s.item, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => choose(item)} accessibilityRole="button">
             <Text style={s.name}>{item.kind === "food" ? item.food.name : item.recipe.name}</Text>
@@ -233,7 +271,8 @@ export default function PickIngredientScreen() {
             <Icon name="plus" size={22} color={c.primary} />
           </Pressable>
           </View>
-        )}
+          );
+        }}
       />
     </View>
   );

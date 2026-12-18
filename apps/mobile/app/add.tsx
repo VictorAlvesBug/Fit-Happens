@@ -7,10 +7,12 @@ import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/sha
 import { useAuth } from "@/auth";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
-import { onFoodAdded } from "@/items";
+import { RECIPE_GROUP_TITLE, onFoodAdded, rankRecipes, type RecipeGroupId } from "@/items";
+import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods } from "@/foodCache";
+import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -23,6 +25,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "recipes", label: "Minhas Receitas" },
 ];
 
+/** Item da lista: uma linha ou o cabeçalho de um grupo de receitas. */
+type ListItem = Row | { header: RecipeGroupId; count: number };
+
 interface SearchResponse {
   foods: Food[];
   total?: number;
@@ -33,6 +38,8 @@ interface SearchResponse {
 interface Row {
   food: Food;
   kind: "food" | "recipe";
+  /** Grupo da busca de receitas (só com texto digitado). */
+  group?: RecipeGroupId;
   /** Última quantidade lançada (só alimentos recentes). */
   last?: QuantityValue;
 }
@@ -111,10 +118,16 @@ export default function AddFoodScreen() {
           const recipesReq = wantRecipes
             ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${enc}${recipeFilters ? `&${recipeFilters}` : ""}`).then((r) => r.recipes)
             : Promise.resolve([] as ResolvedRecipe[]);
-          const asRecipe = (r: ResolvedRecipe): Row => ({ food: recipeAsFood(r), kind: "recipe" });
+          const asRecipe = (r: ResolvedRecipe, group?: RecipeGroupId): Row => ({ food: recipeAsFood(r), kind: "recipe", ...(group ? { group } : {}) });
+          // Com texto, as receitas vêm em dois grupos: pelo nome (começo, depois meio) e pelos ingredientes.
+          const asRecipeRows = (list: ResolvedRecipe[]): Row[] => {
+            if (!q) return list.map((r) => asRecipe(r));
+            const g = rankRecipes(list, q);
+            return [...g.byName.map((r) => asRecipe(r, "name")), ...g.byIngredient.map((r) => asRecipe(r, "ingredient"))];
+          };
           let next: Row[];
           if (tab === "recipes") {
-            next = (await recipesReq).map(asRecipe);
+            next = asRecipeRows(await recipesReq);
             rememberFoods(next.map((r) => r.food)); // a tela de quantidade busca o item no cache
           } else if (tab === "mine") {
             const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`);
@@ -137,18 +150,19 @@ export default function AddFoodScreen() {
             for (const f of recent.foods) {
               // Com busca, só os recentes que casam com ela.
               const food = bare ? f : pool.get(f._id);
-              if (food) recentRows.push({ food, kind: "food", ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
+              if (food) recentRows.push({ food, kind: "food", ...(bare ? {} : { group: "foods" as const }), ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
             }
             const rest = [...pool.values()].filter((f) => !recentIds.has(f._id));
             // Última porção usada (lançada ou como ingrediente), também nos itens que não são recentes.
             const lastOf = (id: string) => found.lastUsed?.[id] ?? native.lastUsed?.[id];
-            const asFood = (food: Food) => ({ food, kind: "food" as const, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
-            next = [
-              ...recentRows,
-              ...rest.filter((f) => f.ownerId === user?._id).map(asFood),
-              ...recipes.map(asRecipe),
-              ...rest.filter((f) => f.ownerId !== user?._id).map(asFood),
-            ];
+            // Com busca, os alimentos formam o primeiro grupo recolhível.
+            const foodGroup = bare ? {} : { group: "foods" as const };
+            const asFood = (food: Food) => ({ food, kind: "food" as const, ...foodGroup, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
+            // Com texto ou filtro: todos os alimentos primeiro, depois as receitas (pelo nome e, por fim, pelos ingredientes).
+            // Sem busca: as receitas ficam entre os meus alimentos e os nativos, para não sumirem no fim da lista.
+            next = bare
+              ? [...recentRows, ...rest.filter((f) => f.ownerId === user?._id).map(asFood), ...asRecipeRows(recipes), ...rest.filter((f) => f.ownerId !== user?._id).map(asFood)]
+              : [...recentRows, ...rest.filter((f) => f.ownerId === user?._id).map(asFood), ...rest.filter((f) => f.ownerId !== user?._id).map(asFood), ...asRecipeRows(recipes)];
           }
           if (id !== requestId.current) return;
           setRows(next);
@@ -222,10 +236,43 @@ export default function AddFoodScreen() {
     [adding, add, date, meal, user, toast],
   );
 
-  const foods = rows;
+  const favs = useFavorites();
+  // Favoritos primeiro (a ordem de cada grupo se mantém).
+  const foods = useMemo(() => {
+    if (!favs.ids.size) return rows;
+    const isFav = (r: Row) => favs.ids.has(r.food._id) && !r.group; // os grupos de receitas mantêm a ordem
+    return [...rows.filter(isFav), ...rows.filter((r) => !isFav(r))];
+  }, [rows, favs.ids]);
+  // Grupos recolhidos e a lista com os cabeçalhos dos grupos de receitas.
+  const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
+  const listData = useMemo<ListItem[]>(() => {
+    const out: ListItem[] = [];
+    const counts = { foods: 0, name: 0, ingredient: 0 };
+    for (const r of foods) if (r.group) counts[r.group]++;
+    const seen = new Set<RecipeGroupId>();
+    for (const r of foods) {
+      if (r.group && !seen.has(r.group)) {
+        seen.add(r.group);
+        out.push({ header: r.group, count: counts[r.group] });
+      }
+      if (!r.group || !closedGroups[r.group]) out.push(r);
+    }
+    return out;
+  }, [foods, closedGroups]);
   const noResults = tab === "all" && !!q && !fq && !loading && !error && foods.length === 0;
 
-  const renderFood = ({ item: row }: { item: Row }) => {
+  const renderFood = ({ item: entry }: { item: ListItem }) => {
+    if ("header" in entry) {
+      return (
+        <ResultGroupHeader
+          title={RECIPE_GROUP_TITLE[entry.header]}
+          count={entry.count}
+          open={!closedGroups[entry.header]}
+          onToggle={() => setClosedGroups((cur) => ({ ...cur, [entry.header]: !cur[entry.header] }))}
+        />
+      );
+    }
+    const row = entry;
     const item = row.food;
     const portion = row.last ?? defaultQuantity(item.servings);
     const n = scaleNutrients(item.per100g, portion.grams);
@@ -267,6 +314,15 @@ export default function AddFoodScreen() {
               Criado em {createdDate(item.createdAt)}
             </Text>
           )}
+        </Pressable>
+        <Pressable
+          onPress={() => void favs.toggle(item._id).catch((e: unknown) => toast({ message: errorMessage(e) }))}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`${favs.isFavorite(item._id) ? "Desfavoritar" : "Favoritar"} ${item.name}`}
+          style={s.star}
+        >
+          <Icon name={favs.isFavorite(item._id) ? "starFilled" : "star"} size={20} color={favs.isFavorite(item._id) ? c.primary : c.textMuted} />
         </Pressable>
         <Pressable
           onPress={() => void quickAdd(row, portion)}
@@ -384,8 +440,8 @@ export default function AddFoodScreen() {
           />
         ) : (
           <FlatList
-            data={foods}
-            keyExtractor={(r) => `${r.kind}:${r.food._id}`}
+            data={listData}
+            keyExtractor={(r) => ("header" in r ? `h:${r.header}` : `${r.kind}:${r.food._id}`)}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12 }}
             renderItem={renderFood}
@@ -538,6 +594,7 @@ const styles = (c: Palette) =>
     tabText: { fontSize: 13, color: c.textMuted },
     rowWrap: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: c.surfaceAlt },
     row: { paddingVertical: 11, gap: 2 },
+    star: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
     plus: { width: 44, height: 44, marginLeft: 4, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
     name: { flex: 1, color: c.text, fontSize: 15 },

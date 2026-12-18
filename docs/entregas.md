@@ -20,6 +20,7 @@ Wireframes: canvas "Fit Happens – wireframes" (claude.ai). Cada entrega gera u
 | 12c | Corpo com métricas personalizadas e "onde usei este item" | 15, 16 | — |
 | 13 | Diário: nome e quantidade em linhas separadas, receita expansível, "Explodir em ingredientes", seleção com caixa "Todos", ações no lugar do menu e voltar desfaz a seleção | 1, 2, 3 | — |
 | 14 | "Receitas que usam este item" nos painéis de alimento e receita, busca de receitas também pelo ingrediente e cursor já no nome ao criar item | 4 |
+| 15 | Busca de receitas em dois grupos recolhíveis (nome, com começo antes do meio, e ingredientes) em Meus itens, Adicionar e ingrediente; botão "+ Novo alimento"; deslizar de lado entre Alimentos e Receitas; confirmação ao sair sem salvar em registro de Corpo, medida nova, nota do dia, lançamento, adição rápida, quantidade, metas, refeições e leitura de etiqueta | 4 |
 
 ## Entrega 4: receita lançada desatualizada
 

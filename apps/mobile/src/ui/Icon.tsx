@@ -10,6 +10,7 @@ export type IconName =
   | "info"
   | "chevronRight"
   | "chevronLeft"
+  | "chevronDown"
   | "close"
   | "check"
   | "list"
@@ -20,6 +21,8 @@ export type IconName =
   | "note"
   | "more"
   | "menu"
+  | "star"
+  | "starFilled"
   | "barcode"
   | "filter"
   | "plus"
@@ -76,6 +79,7 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
       )}
       {name === "chevronRight" && <Path d="M9 6l6 6-6 6" {...p} />}
       {name === "chevronLeft" && <Path d="M15 6l-6 6 6 6" {...p} />}
+      {name === "chevronDown" && <Path d="M6 9l6 6 6-6" {...p} />}
       {name === "close" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
       {name === "details" && (
         <>
@@ -121,6 +125,8 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
         </>
       )}
       {name === "menu" && <Path d="M4 7h16M4 12h16M4 17h16" {...p} />}
+      {name === "star" && <Path d="M12 3.5l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.9l6-.9z" {...p} />}
+      {name === "starFilled" && <Path d="M12 3.5l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.9l6-.9z" {...p} fill={color} />}
       {name === "more" && (
         <>
           <Circle cx={5} cy={12} r={1.6} fill={color} />

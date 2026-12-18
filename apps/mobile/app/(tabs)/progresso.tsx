@@ -8,9 +8,11 @@ import {
   MICRO_REFERENCE_NOTE,
   NUTRIENT_INFO,
   outOfReference,
+  type ContributorsResponse,
   type ProgressGroup,
   type ProgressResponse,
   type ProgressRow,
+  type ReportNutrient,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { CalendarSheet } from "@/components/DiarySheets";
@@ -111,6 +113,10 @@ export default function ProgressoScreen() {
   const [cache, setCache] = useState<Record<string, ProgressResponse | undefined>>({});
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  // "Quem mais contribuiu" com um nutriente (toque numa linha dos micronutrientes).
+  const [contribKey, setContribKey] = useState<ReportNutrient | null>(null);
+  const [contrib, setContrib] = useState<ContributorsResponse | null>(null);
+  const [contribError, setContribError] = useState<string | null>(null);
 
   const range = rangeFor(period, anchor, end);
   const key = `${range.from ?? ""}|${range.to}|${range.group}`;
@@ -141,6 +147,19 @@ export default function ProgressoScreen() {
       alive = false;
     };
   }, [key, version, call]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setContrib(null);
+    setContribError(null);
+    if (!contribKey || !data) return;
+    let alive = true;
+    call<ContributorsResponse>(`/api/progress/contributors?from=${data.from}&to=${data.to}&nutrient=${contribKey}`)
+      .then((res) => alive && setContrib(res))
+      .catch((e: unknown) => alive && setContribError(errorMessage(e)));
+    return () => {
+      alive = false;
+    };
+  }, [contribKey, data?.from, data?.to, call]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = data?.rows ?? [];
   const selectedIndex = (() => {
@@ -242,9 +261,36 @@ export default function ProgressoScreen() {
               </View>
             </>
           ) : (
-            <Micros data={data} period={period} c={c} s={s} />
+            <Micros data={data} period={period} onPick={setContribKey} c={c} s={s} />
           ))}
       </ScrollView>
+
+      <Sheet visible={contribKey != null} onClose={() => setContribKey(null)} title={contribKey ? `O que mais contribuiu: ${NUTRIENT_INFO[contribKey].name}` : undefined}>
+        {contribKey && data && (
+          <View style={{ gap: 8 }}>
+            <Text style={s.muted}>
+              {rangeLabel(data.from, data.to)} · inclui os ingredientes das receitas lançadas
+            </Text>
+            {contribError && <Text style={{ color: c.negative }}>{contribError}</Text>}
+            {!contrib && !contribError && <ActivityIndicator color={c.primary} />}
+            {contrib && contrib.items.length === 0 && <Text style={s.muted}>Nenhum lançamento com este nutriente no período.</Text>}
+            {contrib && contrib.items.length > 0 && (
+              <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 6 }}>
+                {contrib.items.map((it, i) => (
+                  <View key={`${it.name}-${i}`} style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}>
+                    <Text style={{ color: c.textMuted, fontSize: 14 }}>•</Text>
+                    <Text style={{ flex: 1, color: c.text, fontSize: 14 }} numberOfLines={2}>
+                      {it.name}
+                    </Text>
+                    <Text style={{ color: c.text, fontSize: 14, fontWeight: "600" }}>{fmtNutrient(contrib.nutrient, it.value)}</Text>
+                    <Text style={{ width: 44, textAlign: "right", color: c.textMuted, fontSize: 13 }}>{Math.round(it.share * 100)}%</Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        )}
+      </Sheet>
 
       <Sheet visible={periodOpen} onClose={() => setPeriodOpen(false)} title="Período">
         {PERIODS.map((p) => (
@@ -523,7 +569,7 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
   );
 }
 
-function Micros({ data, period, c, s }: { data: ProgressResponse; period: Period; c: Palette; s: Styles }) {
+function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period: Period; onPick: (key: ReportNutrient) => void; c: Palette; s: Styles }) {
   const { summary, rows } = data;
   const chartTitle = period === "week" ? "Seg–Dom" : period === "1y" || period === "all" ? "Meses" : "Semanas";
   return (
@@ -545,11 +591,12 @@ function Micros({ data, period, c, s }: { data: ProgressResponse; period: Period
           const max = Math.max(goal, ...values.map((x) => x.v ?? 0)) * 1.05 || 1;
           const avgText = summary.daysLogged ? fmtNutrient(ref.key, avg) : "—";
           return (
-            <View
+            <Pressable
               key={ref.key}
-              style={[s.microRow, { borderBottomColor: c.surfaceAlt }]}
-              accessible
-              accessibilityLabel={`${info.name}: ${avgText}${partial ? ", parcial" : ""}, meta ${ref.kind === "max" ? "máximo" : "mínimo"} ${fmtNutrient(ref.key, goal)}`}
+              onPress={() => onPick(ref.key)}
+              style={({ pressed }) => [s.microRow, { borderBottomColor: c.surfaceAlt }, pressed && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${info.name}: ${avgText}${partial ? ", parcial" : ""}, meta ${ref.kind === "max" ? "máximo" : "mínimo"} ${fmtNutrient(ref.key, goal)}. Toque para ver o que mais contribuiu`}
             >
               <Text style={{ flex: 1, fontSize: 13, color: c.text }}>
                 {info.short}
@@ -582,7 +629,7 @@ function Micros({ data, period, c, s }: { data: ProgressResponse; period: Period
                   </View>
                 ))}
               </View>
-            </View>
+            </Pressable>
           );
         })}
       </View>
