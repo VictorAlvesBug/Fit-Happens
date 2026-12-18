@@ -10,6 +10,7 @@ import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt } from "@/format";
 import { RECIPE_GROUP_TITLE, cardPortion, normalizeText, rankRecipes, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
 import { GroupFoodsSheet } from "@/components/GroupFoodsSheet";
 import { Checkbox } from "@/components/DiarySheets";
@@ -193,6 +194,7 @@ export default function ItensScreen() {
             const p = cardPortion(item);
             return (
               <ItemCard
+                id={item._id}
                 name={item.name}
                 lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
                 n={scaleNutrients(item.per100g, p.grams)}
@@ -233,6 +235,7 @@ export default function ItensScreen() {
               />
             ) : (
             <ItemCard
+              id={entry.recipe._id}
               name={entry.recipe.name}
               lines={[
                 `Rende ${fmt(entry.recipe.servings, 1)} · 1 porção = ${fmt(entry.recipe.servingGrams, 0)} g`,
@@ -424,6 +427,7 @@ export default function ItensScreen() {
 
 /** Card de alimento/receita: kcal à direita e C/G/P sempre na mesma posição. */
 function ItemCard({
+  id,
   name,
   lines,
   n,
@@ -434,6 +438,7 @@ function ItemCard({
   selected,
   s,
 }: {
+  id: string;
   name: string;
   lines: string[];
   n: Nutrients;
@@ -465,6 +470,7 @@ function ItemCard({
             </Text>
           ))}
         </View>
+        {!selecting && <FavoriteStar id={id} name={name} style={{ marginRight: -4 }} />}
         <View style={{ alignItems: "flex-end", width: 76 }}>
           <Text style={s.cardKcal}>{fmt(n.kcal, 0)}</Text>
           <Text style={s.cardLine}>{unit}</Text>

@@ -27,6 +27,7 @@ import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { useDiary } from "@/diary";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -774,6 +775,7 @@ function MealCard({
                   {quantityLabel(e)}
                 </Text>
               </View>
+              {!selection && e.type !== "quick" && <FavoriteStar id={e.refId} name={e.snapshot.name} size={18} style={{ width: 30 }} />}
               <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
               {on && (
                 <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>

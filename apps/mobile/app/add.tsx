@@ -9,6 +9,7 @@ import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { RECIPE_GROUP_TITLE, onFoodAdded, rankRecipes, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods } from "@/foodCache";
@@ -315,15 +316,7 @@ export default function AddFoodScreen() {
             </Text>
           )}
         </Pressable>
-        <Pressable
-          onPress={() => void favs.toggle(item._id).catch((e: unknown) => toast({ message: errorMessage(e) }))}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={`${favs.isFavorite(item._id) ? "Desfavoritar" : "Favoritar"} ${item.name}`}
-          style={s.star}
-        >
-          <Icon name={favs.isFavorite(item._id) ? "starFilled" : "star"} size={20} color={favs.isFavorite(item._id) ? c.primary : c.textMuted} />
-        </Pressable>
+        <FavoriteStar id={item._id} name={item.name} />
         <Pressable
           onPress={() => void quickAdd(row, portion)}
           disabled={adding != null}

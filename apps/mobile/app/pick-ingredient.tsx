@@ -12,6 +12,7 @@ import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/
 import { dayEndISO, dayStartISO, fmt } from "@/format";
 import { RECIPE_GROUP_TITLE, clearIngredientPicker, deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, rankRecipes, recipeIngredient, recipeServing, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, useToast } from "@/ui";
 
@@ -261,6 +262,7 @@ export default function PickIngredientScreen() {
                 : `${item.food.brand ? `${item.food.brand} · ` : ""}${fmt(item.food.per100g.kcal, 0)} kcal · C ${fmt(item.food.per100g.carbsTotal)} · G ${fmt(item.food.per100g.fat)} · P ${fmt(item.food.per100g.protein)} por 100 g${item.food.ownerId ? " · meu" : ""}`}
             </Text>
           </Pressable>
+          <FavoriteStar id={item.kind === "food" ? item.food._id : item.recipe._id} name={item.kind === "food" ? item.food.name : item.recipe.name} />
           <Pressable
             onPress={() => include(item, startQuantity(item))}
             hitSlop={4}

@@ -7,6 +7,7 @@ import { scaleNutrients, type Food, type FoodQuality, type Nutrients, type Servi
 import { useAuth } from "@/auth";
 import { CardTitle, Field, FormCard, QualityCard } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
@@ -230,7 +231,15 @@ export default function FoodScreen() {
     <Stack.Screen
       options={{
         title,
-        headerRight: !isNew && original && (mine ? !readOnly : true) ? () => <Button label="Criar cópia" kind="link" onPress={copy} /> : undefined,
+        headerRight:
+          !isNew && original
+            ? () => (
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <FavoriteStar id={original._id} name={original.name} />
+                  {(mine ? !readOnly : true) && <Button label="Criar cópia" kind="link" onPress={copy} />}
+                </View>
+              )
+            : undefined,
       }}
     />
   );
