@@ -68,6 +68,7 @@ found="$(api "/api/foods/barcode/$T8_CODE" | python3 -c "import json,sys; print(
 [ "$found" = "$T8_FOOD" ] || fail "O código $T8_CODE não achou o alimento criado (veio '$found')."
 
 echo "-- tabela: o mesmo código agora abre direto a quantidade"
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard

@@ -193,6 +193,7 @@ shot diario-vazio
 check_alive "abrir"
 
 echo "== 2. Busca e lança 150 g de arroz no café da manhã"
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 adb shell input text "arroz%stipo%s1"   # o campo de busca já abre com o foco
@@ -295,6 +296,7 @@ shot nota
 
 echo "== 10. Aba Tudo na busca (recentes primeiro)"
 adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Tudo"
 wait_for "Arroz, tipo 1, cozido"

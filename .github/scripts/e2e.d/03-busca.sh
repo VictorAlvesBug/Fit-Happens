@@ -14,6 +14,7 @@ print(' '.join('%s:%g:%s' % (e['mealSlotId'], e['snapshot']['per100g']['kcal'], 
 
 echo "-- abas da busca"
 diary_top
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
@@ -84,6 +85,7 @@ q="$(quick_entries "$TODAY")"
 
 echo "-- lança no jantar de amanhã pelo seletor do topo da busca"
 diary_top
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
@@ -138,6 +140,7 @@ wait_for "Hoje ▾"
 echo "-- câmera: abre e fecha"
 adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
 diary_top
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard

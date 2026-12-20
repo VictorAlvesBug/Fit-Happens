@@ -176,6 +176,7 @@ tap "Ir para o dia"
 wait_for "Hoje ▾"
 
 echo "-- 4.7 A receita aparece na busca do Diário e lança por lá"
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
@@ -409,6 +410,7 @@ hide_keyboard
 wait_for "Criado em $TODAY_BR"   # o alimento próprio criado nos passos anteriores
 tap "Diário"
 wait_for "Hoje ▾"
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 adb shell input text "arroz%stipo%s1"
