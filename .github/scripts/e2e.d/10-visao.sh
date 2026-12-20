@@ -4,6 +4,7 @@
 
 echo "-- 10.1 Alternar a visão dos macros no Diário"
 tap "Diário"
+reveal "Café da manhã"
 wait_for "Café da manhã" 30
 wait_for "Mostrar consumido sobre a meta" 20
 tap "Mostrar consumido sobre a meta"

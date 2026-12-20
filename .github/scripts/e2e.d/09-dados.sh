@@ -213,4 +213,5 @@ PY
 [ -n "$D9_TAB" ] || fail "Não achei a aba Diário."
 adb shell input tap $D9_TAB
 wait_for "Hoje ▾"
+reveal "Café da manhã"
 wait_for "Café da manhã"

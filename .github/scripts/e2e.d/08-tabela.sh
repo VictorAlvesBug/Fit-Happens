@@ -37,6 +37,7 @@ type_into "Nome do alimento" "Granola%sE2E%sTabela"
 type_into "Quanto vai consumir agora" "60"
 hide_keyboard
 tap "Salvar e adicionar ao diário"
+reveal "Café da manhã"
 wait_for "Café da manhã" 30
 wait_for "Hoje ▾"
 shot tabela-lancado

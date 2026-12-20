@@ -150,5 +150,6 @@ shot camera
 tap "Fechar"
 wait_for "Adicionar ao"
 tap "Voltar"
+reveal "Café da manhã"
 wait_for "Café da manhã"
 wait_for "Hoje ▾"
