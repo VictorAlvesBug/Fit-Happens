@@ -4,12 +4,6 @@
 
 TOMORROW="$(python3 -c "import datetime; print(datetime.date.fromisoformat('$TODAY') + datetime.timedelta(days=1))")"
 
-# Volta ao topo do Diário (os botões "Adicionar em" ficam abaixo da dobra se a tela rolou).
-diary_top() {
-  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
-  sleep 1
-}
-
 # Lançamentos de adição rápida num dia: "refeição:kcal:nome" separados por espaço.
 quick_entries() {
   api "/api/diary?date=$1" | python3 -c "

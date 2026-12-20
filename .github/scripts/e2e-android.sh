@@ -112,6 +112,12 @@ swipe_up_from() {
   fi
 }
 
+# Volta ao topo do Diário (os botões "Adicionar em" ficam abaixo da dobra se a tela rolou).
+diary_top() {
+  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
+  sleep 1
+}
+
 # Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
 scroll_to() {
   local i
@@ -249,6 +255,7 @@ tap "Excluir"
 tap "Desfazer" 8
 sleep 2
 [ "$(count_entries)" = "2" ] || fail "Banco: esperado 2 lançamentos após desfazer, veio $(count_entries)."
+diary_top   # o resumo fica no topo; a lista foi rolada para achar o item
 wait_for "256 / 2.000 kcal"
 
 echo "== 8. Exclui um item pelo menu ⋯ (sempre com confirmação)"
@@ -258,6 +265,7 @@ tap "Mais ações"
 tap "Excluir"
 wait_for "Excluir 1 item?"
 tap "Excluir"
+diary_top
 wait_for "128 / 2.000 kcal"
 [ "$(count_entries)" = "1" ] || fail "Banco: esperado 1 lançamento, veio $(count_entries)."
 shot excluido
