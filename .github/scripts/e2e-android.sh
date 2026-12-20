@@ -14,7 +14,8 @@ SCREEN_H="$(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\2/' | tr -d '\
 mkdir -p "$OUT"
 STEP=0
 
-shot() { STEP=$((STEP + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $STEP)-$1.png" 2>/dev/null || true; }
+# Screenshots só com E2E_SHOTS=1 (cada uma custa uns segundos); a da falha sempre sai.
+shot() { [ "${E2E_SHOTS:-0}" = "1" ] || [ "$1" = "falha" ] || return 0; STEP=$((STEP + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $STEP)-$1.png" 2>/dev/null || true; }
 
 fail() {
   echo "::error::$1"
@@ -66,7 +67,7 @@ wait_for() {
   local limit="${2:-20}" i
   for ((i = 0; i < limit; i += 2)); do
     find_node "$1" >/dev/null && return 0
-    sleep 2
+    sleep 1
   done
   fail "\"$1\" não apareceu na tela."
 }
@@ -75,7 +76,7 @@ wait_gone() {
   local i
   for ((i = 0; i < 20; i += 2)); do
     find_node "$1" >/dev/null || return 0
-    sleep 2
+    sleep 1
   done
   fail "\"$1\" continuou na tela."
 }
@@ -90,7 +91,7 @@ tap() {
       sleep 1
       return 0
     fi
-    sleep 2
+    sleep 1
   done
   fail "\"$1\" não apareceu na tela."
 }
@@ -323,8 +324,13 @@ check_alive "base"
 
 # Passos das entregas seguintes: um arquivo por entrega, rodados em ordem.
 # Cada um começa e termina no Diário de hoje, sem painel aberto.
+# E2E_SECTIONS: "all" (padrão) ou prefixos separados por espaço ("03 04"); vazio = só o fluxo principal.
+SECTIONS="${E2E_SECTIONS-all}"
+echo "Seções do e2e: ${SECTIONS:-(só o fluxo principal)}"
 for step in "$(dirname "$0")"/e2e.d/*.sh; do
   [ -e "$step" ] || continue
+  prefix="$(basename "$step" | cut -d- -f1)"
+  if [ "$SECTIONS" != "all" ] && [[ " $SECTIONS " != *" $prefix "* ]]; then echo "-- pulando $(basename "$step")"; continue; fi
   echo "== $(basename "$step")"
   # shellcheck source=/dev/null
   source "$step"

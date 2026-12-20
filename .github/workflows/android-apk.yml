@@ -148,6 +148,15 @@ jobs:
       LABEL_READER: fake
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # precisa do histórico para ver o que mudou em relação à main
+
+      - name: Escolher as seções do e2e
+        # Na main, a pedido ou com [e2e-full] no commit roda tudo; nas branches, só o fluxo
+        # principal e as seções das telas que mudaram (mapa em .github/scripts/e2e-sections.sh).
+        run: |
+          git fetch -q origin main || true
+          echo "E2E_SECTIONS=$(.github/scripts/e2e-sections.sh origin/main)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v5
         with:
