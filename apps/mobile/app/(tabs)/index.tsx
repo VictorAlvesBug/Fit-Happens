@@ -24,6 +24,7 @@ import {
   type DestinationMode,
 } from "@/components/DiarySheets";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
+import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { useDiary } from "@/diary";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
@@ -594,6 +595,7 @@ function Summary({
   s: Styles;
 }) {
   const left = remaining(goals, consumed, settings.carbDisplay);
+  const view = macroViewOf(settings);
   const macros = [
     { key: "carbs", letter: "C", left: left.carbs ?? 0, goal: goals.carbs },
     { key: "fat", letter: "G", left: left.fat ?? 0, goal: goals.fat },
@@ -606,25 +608,29 @@ function Summary({
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
         </Text>
-        <Pressable
-          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Nutrientes do dia"
-        >
-          <Text style={s.link}>Nutrientes ›</Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <MacroViewToggle view={view} />
+          <Pressable
+            onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Nutrientes do dia"
+          >
+            <Text style={s.link}>Nutrientes ›</Text>
+          </Pressable>
+        </View>
       </View>
       <Bar value={consumed.kcal} goal={goals.kcal} c={c} height={8} />
       <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "flex-start" }}>
         {macros.map((m) => {
-          const over = m.left < 0;
+          const t = macroText(view, m.goal - m.left, m.goal);
+          const over = t.over;
           return (
             <View key={m.key} style={{ flex: 1, gap: 4 }}>
               <Text style={{ color: over ? c.negative : c.text, fontSize: 14 }}>
-                <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {fmt(Math.abs(m.left), 0)} g
+                <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {t.main}
               </Text>
-              <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{over ? "excedidos" : "restantes"}</Text>
+              <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{t.sub}</Text>
               <Bar value={m.goal - m.left} goal={m.goal} c={c} height={4} />
             </View>
           );
@@ -697,6 +703,7 @@ function MealCard({
   }
   const total = sumNutrients(items.map(entryNutrients));
   const left = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
+  const view = macroViewOf(settings);
   const macros = [
     { letter: "C", value: total.carbsTotal, left: left?.carbs, goal: meal.goals?.carbs },
     { letter: "G", value: total.fat, left: left?.fat, goal: meal.goals?.fat },
@@ -720,7 +727,8 @@ function MealCard({
                 style={[s.macroChip, { backgroundColor: m.left >= 0 ? c.positiveSoft : c.negativeSoft }, isNearGoal(m.left, m.goal) && { opacity: 0.55 }]}
               >
                 <Text style={{ fontSize: 12, color: m.left >= 0 ? c.positive : c.negative }}>
-                  <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {m.left >= 0 ? "faltam" : "passou"} {fmt(Math.abs(m.left), 0)} g
+                  <Text style={{ fontWeight: "700" }}>{m.letter}</Text>{" "}
+                  {view === "portion" ? `${fmt(m.goal! - m.left, 0)} / ${fmt(m.goal!, 0)} g` : `${m.left >= 0 ? "faltam" : "passou"} ${fmt(Math.abs(m.left), 0)} g`}
                 </Text>
               </View>
             ) : (
@@ -729,6 +737,7 @@ function MealCard({
               </Text>
             ),
           )}
+          {left && <MacroViewToggle view={view} />}
         </View>
       )}
       {items.map((e) => {
