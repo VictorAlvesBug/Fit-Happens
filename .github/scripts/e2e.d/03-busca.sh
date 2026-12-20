@@ -26,7 +26,7 @@ hide_keyboard
 wait_for "Arroz, tipo 1, cozido"   # recentes: o arroz lançado no teste principal
 wait_for "Nativo"
 tap "Meus Alimentos"
-wait_for "Você ainda não tem alimentos próprios. Toque em Criar alimento."
+wait_for "Você ainda não tem alimentos próprios. Toque em Novo alimento."
 tap "Minhas Receitas"
 wait_for "Você ainda não tem receitas. Crie uma em Meus itens."
 shot busca-receitas
@@ -82,6 +82,8 @@ echo "-- exclui a adição rápida"
 tap "Bolo da festa · C 10 g · G 5 g · P 25 g"
 tap "Mais ações"
 tap "Excluir"
+wait_for "Excluir 1 item?"
+tap "Excluir"
 wait_gone "Bolo da festa · C 10 g · G 5 g · P 25 g"
 q="$(quick_entries "$TODAY")"
 [ -z "$q" ] || fail "Banco: adição rápida deveria ter sido excluída, veio '$q'."
@@ -130,6 +132,8 @@ scroll_to "Arroz, tipo 1, cozido · 50 g"
 shot diario-amanha
 tap "Arroz, tipo 1, cozido · 50 g"
 tap "Mais ações"
+tap "Excluir"
+wait_for "Excluir 1 item?"
 tap "Excluir"
 wait_gone "Arroz, tipo 1, cozido · 50 g"
 diary_top

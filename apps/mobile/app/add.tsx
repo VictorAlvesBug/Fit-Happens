@@ -226,16 +226,18 @@ export default function AddFoodScreen() {
     async (row: Row, portion: QuantityValue) => {
       if (adding) return;
       setAdding(row.food._id);
+      // Responde na hora: o ✓ aparece já; se o servidor recusar, volta para o + e avisa.
+      setJustAdded(row.food._id);
+      if (addedTimer.current) clearTimeout(addedTimer.current);
       try {
         await add({ date, mealSlotId: meal, refId: row.food._id, type: row.kind, ...portion });
         const slot = user?.settings.mealSlots.find((m) => m.id === meal);
         toast({ message: `${row.food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
         setQuery("");
         setReload((n) => n + 1);
-        setJustAdded(row.food._id);
-        if (addedTimer.current) clearTimeout(addedTimer.current);
         addedTimer.current = setTimeout(() => setJustAdded(null), 1800);
       } catch (e) {
+        setJustAdded(null);
         toast({ message: errorMessage(e) });
       } finally {
         setAdding(null);
@@ -288,12 +290,9 @@ export default function AddFoodScreen() {
     return (
       <View style={s.rowWrap}>
         <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => openRow(row, portion)}>
-          <View style={s.rowTop}>
-            <Text style={s.name} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
-          </View>
+          <Text style={s.name} numberOfLines={1}>
+            {item.name}
+          </Text>
           <View style={s.rowTop}>
             <View style={s.portionLine}>
               <Text style={s.meta} numberOfLines={1}>
@@ -314,9 +313,10 @@ export default function AddFoodScreen() {
                 </Text>
               )}
             </View>
-            <Text style={s.kcalUnit}>kcal</Text>
           </View>
-          <Text style={s.macros}>{macroLine(n)}</Text>
+          <Text style={s.macros}>
+            <Text style={{ fontWeight: "700", color: c.text }}>{fmt(n.kcal, 0)} kcal</Text> · {macroLine(n)}
+          </Text>
           {(item.ownerId != null || item.source === "off") && (
             <Text style={s.created} accessibilityLabel={`Criado em ${createdDate(item.createdAt)}`}>
               Criado em {createdDate(item.createdAt)}
@@ -345,7 +345,7 @@ export default function AddFoodScreen() {
   const emptyText = () => {
     if (nFilters) return "Nenhum item com estes filtros. Toque em Filtros para mudar ou limpar.";
     if (tab === "mine") {
-      return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Toque em Criar alimento.";
+      return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Toque em Novo alimento.";
     }
     if (tab === "recipes") {
       return q ? `Nenhuma receita sua com "${q}".` : "Você ainda não tem receitas. Crie uma em Meus itens.";
@@ -478,7 +478,10 @@ export default function AddFoodScreen() {
 
       <View style={s.bottom}>
         <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={s.bottomText}>Criar alimento</Text>
+          <Text style={s.bottomText}>Novo alimento</Text>
+        </Pressable>
+        <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Text style={s.bottomText}>Nova receita</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
           <Text style={s.bottomText}>Adição rápida</Text>
@@ -598,13 +601,11 @@ const styles = (c: Palette) =>
     plus: { width: 44, height: 44, marginLeft: 4, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
     name: { flex: 1, color: c.text, fontSize: 15 },
-    kcal: { width: 64, textAlign: "right", color: c.text, fontSize: 15, fontWeight: "600" },
     portionLine: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, overflow: "hidden" },
     meta: { color: c.textMuted, fontSize: 12, flexShrink: 1 },
     mine: { color: c.primary, fontWeight: "600" },
     native: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 6, paddingHorizontal: 5 },
     nativeText: { color: c.textMuted, fontSize: 11, fontWeight: "600" },
-    kcalUnit: { width: 64, textAlign: "right", color: c.textMuted, fontSize: 11 },
     macros: { color: c.textMuted, fontSize: 12 },
     created: { color: c.textSubtle, fontSize: 11 },
     badge: { position: "absolute", top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },

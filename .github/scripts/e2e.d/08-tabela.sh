@@ -93,6 +93,8 @@ scroll_to "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 tap "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 tap "Mais ações"
 tap "Excluir"
+wait_for "Excluir 1 item?"
+tap "Excluir"
 wait_gone "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 wait_gone "Desfazer"
 sleep 2

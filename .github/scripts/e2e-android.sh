@@ -249,9 +249,11 @@ sleep 2
 [ "$(count_entries)" = "2" ] || fail "Banco: esperado 2 lançamentos após desfazer, veio $(count_entries)."
 wait_for "256 / 2.000 kcal"
 
-echo "== 8. Exclui um item pelo menu ⋯ (sem confirmação)"
+echo "== 8. Exclui um item pelo menu ⋯ (sempre com confirmação)"
 tap "Arroz, tipo 1, cozido · 100 g"
 tap "Mais ações"
+tap "Excluir"
+wait_for "Excluir 1 item?"
 tap "Excluir"
 wait_for "128 / 2.000 kcal"
 [ "$(count_entries)" = "1" ] || fail "Banco: esperado 1 lançamento, veio $(count_entries)."

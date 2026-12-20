@@ -33,6 +33,8 @@ export default function ItensScreen() {
   const [recipes, setRecipes] = useState<ResolvedRecipe[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ kind: Tab; id: string; name: string } | null>(null);
+  /** Item do menu ⋯ que espera a confirmação de exclusão. */
+  const [confirmOne, setConfirmOne] = useState<{ kind: Tab; id: string; name: string } | null>(null);
   // Seleção de vários alimentos (para agrupar em receita ou excluir).
   const [selected, setSelected] = useState<string[] | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -385,6 +387,24 @@ export default function ItensScreen() {
         </View>
       </Sheet>
 
+      <Sheet visible={confirmOne != null} onClose={() => setConfirmOne(null)} title={`Excluir ${confirmOne?.kind === "recipes" ? "receita" : "alimento"}?`}>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: c.textMuted, fontSize: 14 }}>
+            {confirmOne?.name}. Os lançamentos já feitos no Diário não mudam. Dá para desfazer logo depois.
+          </Text>
+          <Button
+            label="Excluir"
+            kind="danger"
+            onPress={() => {
+              const item = confirmOne;
+              setConfirmOne(null);
+              if (item) void remove(item);
+            }}
+          />
+          <Button label="Cancelar" kind="link" onPress={() => setConfirmOne(null)} />
+        </View>
+      </Sheet>
+
       <Sheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.name}>
         {menu && (
           <View>
@@ -415,7 +435,7 @@ export default function ItensScreen() {
                   );
                 },
               },
-              { icon: "trash" as const, label: "Excluir", hint: "Dá para desfazer logo depois", danger: true, onPress: () => void remove(menu) },
+              { icon: "trash" as const, label: "Excluir", hint: "Sempre pede confirmação; dá para desfazer logo depois", danger: true, onPress: () => { setConfirmOne(menu); setMenu(null); } },
             ].map((a) => (
               <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.label} style={({ pressed }) => [s.action, pressed && { opacity: 0.6 }]}>
                 <Icon name={a.icon} size={22} color={a.danger ? c.negative : c.text} />

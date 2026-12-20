@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
-import { CalendarSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
+import { CalendarSheet, ConfirmDeleteSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
@@ -46,7 +46,7 @@ export default function EntryScreen() {
   const [quick, setQuick] = useState<QuickValue | null>(quickInitial);
   const [date, setDate] = useState(entry?.date ?? "");
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
-  const [sheet, setSheet] = useState<"actions" | "meal" | "day" | DestinationMode | null>(null);
+  const [sheet, setSheet] = useState<"actions" | "meal" | "day" | "delete" | DestinationMode | null>(null);
   const [askOthers, setAskOthers] = useState(false);
   // Pede confirmação ao voltar com alterações não salvas (o resultado é calculado mais abaixo).
   const unsavedRef = useRef(false);
@@ -251,12 +251,9 @@ export default function EntryScreen() {
     {
       icon: "trash",
       label: "Excluir",
-      hint: "Dá para desfazer logo depois",
+      hint: "Sempre pede confirmação; dá para desfazer logo depois",
       danger: true,
-      onPress: () => {
-        setSheet(null);
-        void run(() => deleteWithUndo([entry]));
-      },
+      onPress: () => setSheet("delete"),
     },
   ] as Action[];
 
@@ -465,6 +462,15 @@ export default function EntryScreen() {
         ))}
       </Sheet>
 
+      <ConfirmDeleteSheet
+        visible={sheet === "delete"}
+        entries={entry ? [entry] : []}
+        onClose={() => setSheet(null)}
+        onConfirm={() => {
+          setSheet(null);
+          if (entry) void run(() => deleteWithUndo([entry]));
+        }}
+      />
       <Sheet visible={sheet === "meal"} onClose={() => setSheet(null)} title="Refeição">
         <View style={s.placeRow}>
           {meals.map((m) => (

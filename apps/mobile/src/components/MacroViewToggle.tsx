@@ -1,9 +1,9 @@
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
 import type { MacroView, UserSettings } from "@fit-happens/shared";
 import { useUpdateSettings } from "@/settings";
 import { fmt } from "@/format";
 import { usePalette } from "@/theme";
-import { useToast } from "@/ui";
+import { Icon, useToast } from "@/ui";
 
 /** Visão escolhida pelo usuário (padrão: o que resta ou excedeu). */
 export const macroViewOf = (settings: Pick<UserSettings, "macroView">): MacroView => settings.macroView ?? "remaining";
@@ -21,7 +21,7 @@ export function macroText(view: MacroView, consumed: number, goal: number) {
     : { main: `${fmt(Math.abs(left), 0)} g`, sub: over ? "excedidos" : "restantes", over };
 }
 
-/** Pílula que alterna a visão dos macros; vale para o Diário, as refeições e o Progresso. */
+/** Botão (só o ícone, em azul) que alterna a visão dos macros; vale para o Diário, as refeições e o Progresso. */
 export function MacroViewToggle({ view }: { view: MacroView }) {
   const c = usePalette();
   const update = useUpdateSettings();
@@ -30,12 +30,12 @@ export function MacroViewToggle({ view }: { view: MacroView }) {
   return (
     <Pressable
       onPress={() => update({ macroView: next }).catch(() => toast({ message: "Não foi possível salvar a visão. Tente de novo." }))}
-      hitSlop={8}
+      hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={view === "remaining" ? "Mostrar consumido sobre a meta" : "Mostrar o que resta da meta"}
-      style={{ alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, borderColor: c.border, paddingHorizontal: 8, paddingVertical: 2 }}
+      style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
     >
-      <Text style={{ color: c.textMuted, fontSize: 11 }}>{view === "remaining" ? "Restante" : "Porção"} ⇄</Text>
+      <Icon name="swap" size={20} color={c.primary} />
     </Pressable>
   );
 }

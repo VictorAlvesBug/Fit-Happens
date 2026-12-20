@@ -28,7 +28,6 @@ import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewT
 import { useDiary } from "@/diary";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
-import { FavoriteStar } from "@/components/FavoriteStar";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -510,6 +509,18 @@ const DayPage = memo(function DayPage({
     <View ref={rootRef} style={{ width }} collapsable={false}>
     <ScrollView style={{ width }} contentContainerStyle={s.page} scrollEnabled={!drag}>
       <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />
+      <Pressable
+        onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+        accessibilityRole="button"
+        accessibilityLabel="Nutrientes do dia"
+        style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
+          <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
+        </View>
+        <Icon name="chevronRight" size={18} color={c.textSubtle} />
+      </Pressable>
 
       {error && !entries && (
         <Pressable onPress={onRetry} style={s.errorBox}>
@@ -608,16 +619,8 @@ function Summary({
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
         </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ alignSelf: "flex-start", marginTop: -8, marginRight: -8 }}>
           <MacroViewToggle view={view} />
-          <Pressable
-            onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Nutrientes do dia"
-          >
-            <Text style={s.link}>Nutrientes ›</Text>
-          </Pressable>
         </View>
       </View>
       <Bar value={consumed.kcal} goal={goals.kcal} c={c} height={8} />
@@ -720,6 +723,7 @@ function MealCard({
       </View>
       {(items.length > 0 || left) && (
         <View style={s.macroChips}>
+          <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           {macros.map((m) =>
             m.left != null ? (
               <View
@@ -737,6 +741,7 @@ function MealCard({
               </Text>
             ),
           )}
+          </View>
           {left && <MacroViewToggle view={view} />}
         </View>
       )}
@@ -784,7 +789,6 @@ function MealCard({
                   {quantityLabel(e)}
                 </Text>
               </View>
-              {!selection && e.type !== "quick" && <FavoriteStar id={e.refId} name={e.snapshot.name} size={18} style={{ width: 30 }} />}
               <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
               {on && (
                 <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>
@@ -843,7 +847,7 @@ const styles = (c: Palette) =>
     mealHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
     mealName: { color: c.text, fontSize: 16, fontWeight: "600" },
     mealKcal: { color: c.textMuted, fontSize: 14 },
-    macroChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, alignItems: "center" },
+    macroChips: { flexDirection: "row", gap: 8, marginTop: 8, alignItems: "center" },
     macroChip: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
     item: {
       flexDirection: "row",
@@ -868,7 +872,7 @@ const styles = (c: Palette) =>
     ingredientRow: { flexDirection: "row", gap: 10, alignItems: "baseline" },
     ingredientGrams: { width: 64, color: c.textMuted, fontSize: 13, textAlign: "right" },
     ingredientName: { flex: 1, color: c.textMuted, fontSize: 13 },
-    itemKcal: { color: c.text, fontWeight: "600" },
+    itemKcal: { color: c.text, fontWeight: "600", width: 44, textAlign: "right" },
     dragHandle: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },
     dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
