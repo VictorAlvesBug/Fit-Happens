@@ -172,12 +172,18 @@ export default function EntryScreen() {
       const plate = compositionChanged
         ? composition!.items.map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(plateGrams(i)! * ratio * 10) / 10 }))
         : undefined;
-      await update(entry._id, {
+      const patch = {
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
         ...(quickChanged ? quick! : {}),
         ...(placeChanged ? { date, mealSlotId: meal } : {}),
         ...(plate ? { ingredients: plate } : {}),
-      });
+      };
+      if (!quickChanged && !plate) {
+        // Quantidade, porção, dia e refeição já mudam na tela; fecha na hora e o servidor confirma depois.
+        void update(entry._id, patch).catch((e: unknown) => toast({ message: errorMessage(e) }));
+        return;
+      }
+      await update(entry._id, patch);
     });
 
   /** Troca este painel por outra tela (alimento/receita). */
@@ -188,7 +194,7 @@ export default function EntryScreen() {
 
   const onDestination = (mode: DestinationMode, target: { date: string; mealSlotId: string }) =>
     run(async () => {
-      if (mode === "move") await update(entry._id, target);
+      if (mode === "move") void update(entry._id, target).catch((e: unknown) => toast({ message: errorMessage(e) }));
       else await copy([entry._id], target);
       setSheet(null);
       toast({ message: `${mode === "move" ? "Movido" : "Copiado"} para ${mealName(target.mealSlotId)} de ${dayName(target.date)}` });

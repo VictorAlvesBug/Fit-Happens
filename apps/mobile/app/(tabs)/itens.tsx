@@ -92,9 +92,14 @@ export default function ItensScreen() {
   const remove = async (item: NonNullable<typeof menu>) => {
     setMenu(null);
     const base = item.kind === "foods" ? "/api/foods" : "/api/recipes";
+    // Some da lista na hora; se o servidor recusar, volta e avisa.
+    const keepFoods = foods;
+    const keepRecipes = recipes;
+    if (item.kind === "foods") setFoods((cur) => cur?.filter((f) => f._id !== item.id) ?? cur);
+    else setRecipes((cur) => cur?.filter((r) => r._id !== item.id) ?? cur);
     try {
       await call(`${base}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
-      await load();
+      void load();
       toast({
         message: `${item.name} excluído`,
         action: {
@@ -107,6 +112,8 @@ export default function ItensScreen() {
         },
       });
     } catch (e) {
+      setFoods(keepFoods);
+      setRecipes(keepRecipes);
       toast({ message: errorMessage(e) });
     }
   };

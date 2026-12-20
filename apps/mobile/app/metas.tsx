@@ -59,15 +59,9 @@ export default function MetasScreen() {
             byWeekday: Object.fromEntries(WEEKDAYS.map((d) => [d.value, roundGoals(week[d.value])])) as GoalsConfig["byWeekday"],
           };
     const on = mealOn && mode === "same";
-    setBusy(true);
-    try {
-      await update({ goals, mealSlots: mealSlotsFor(on, goals.daily, settings.mealSlots) });
-      then();
-    } catch (e) {
-      toast({ message: errorMessage(e) });
-    } finally {
-      setBusy(false);
-    }
+    // As metas já mudam na tela; volta na hora e, se o servidor recusar, elas voltam e o erro aparece.
+    update({ goals, mealSlots: mealSlotsFor(on, goals.daily, settings.mealSlots) }).catch((e: unknown) => toast({ message: errorMessage(e) }));
+    then();
   };
 
   return (

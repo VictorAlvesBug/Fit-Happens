@@ -1,3 +1,4 @@
+import { isAborted } from "@/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
@@ -56,6 +57,9 @@ export default function PickIngredientScreen() {
 
   useEffect(() => {
     const rid = ++requestId.current;
+    // Cada digitação cancela a busca anterior que ainda não respondeu: nunca há duas em paralelo.
+    const ctrl = new AbortController();
+    const opt = { signal: ctrl.signal };
     const q = encodeURIComponent(query.trim());
     const timer = setTimeout(
       async () => {
@@ -64,8 +68,8 @@ export default function PickIngredientScreen() {
           const wantRecipes = (filter === "all" || filter === "recipes") && !filters.source; // receitas não têm origem
           const wantFoods = filter !== "recipes";
           const [r, f] = await Promise.all([
-            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
-            wantFoods ? call<{ foods: Food[]; lastUsed?: Record<string, QuantityValue> }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`) : Promise.resolve({ foods: [] as Food[], lastUsed: {} as Record<string, QuantityValue> }),
+            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`, opt) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
+            wantFoods ? call<{ foods: Food[]; lastUsed?: Record<string, QuantityValue> }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`, opt) : Promise.resolve({ foods: [] as Food[], lastUsed: {} as Record<string, QuantityValue> }),
           ]);
           if (rid !== requestId.current) return;
           rememberFoods(f.foods);
@@ -85,14 +89,17 @@ export default function PickIngredientScreen() {
           ]);
           setError(null);
         } catch (e) {
-          if (rid === requestId.current) setError(errorMessage(e));
+          if (rid === requestId.current && !isAborted(e)) setError(errorMessage(e));
         } finally {
           if (rid === requestId.current) setLoading(false);
         }
       },
       query.trim() ? 300 : 0,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
   }, [query, filter, call, exclude, foodQ, recipeQ, filters.source]);
 
   const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});

@@ -48,7 +48,7 @@ interface AuthState {
   retry: () => Promise<void>;
   setUser: (user: User) => void;
   /** Chama a API com o token da sessão; sessão inválida (401) volta para o login. */
-  call: <T>(path: string, options?: { method?: string; body?: unknown }) => Promise<T>;
+  call: <T>(path: string, options?: { method?: string; body?: unknown; signal?: AbortSignal }) => Promise<T>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -168,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearSession]);
 
   const call = useCallback(
-    async <T,>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> => {
+    async <T,>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> => {
       try {
         return await api<T>(path, { ...options, token });
       } catch (e) {
