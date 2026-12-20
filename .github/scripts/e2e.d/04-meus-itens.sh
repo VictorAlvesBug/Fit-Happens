@@ -45,6 +45,7 @@ check_alive "alimento próprio"
 echo "-- 4.2 Criar cópia de um alimento da TACO (pelos Detalhes do item no Diário)"
 tap "Diário"
 wait_for "Hoje ▾"
+reveal "Arroz, tipo 1, cozido · 100 g"
 tap "Arroz, tipo 1, cozido · 100 g"
 tap "Detalhes"
 wait_for "Alimento"
@@ -93,6 +94,7 @@ tap "Incluir na receita"
 # A busca de ingredientes continua aberta depois de incluir: volta à receita.
 hide_keyboard
 adb shell input keyevent KEYCODE_BACK
+reveal "Arroz, tipo 1, cozido · 200 g"
 wait_for "Arroz, tipo 1, cozido · 200 g"
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
@@ -104,6 +106,7 @@ tap "Incluir na receita"
 # A busca de ingredientes continua aberta depois de incluir: volta à receita.
 hide_keyboard
 adb shell input keyevent KEYCODE_BACK
+reveal "Feijão, carioca, cozido · 100 g"
 wait_for "Feijão, carioca, cozido · 100 g"
 # Arrastar a tela começando em cima de um campo de texto (nome e descrição) tem que rolar a tela.
 swipe_up_from "Nome da receita"
@@ -147,6 +150,7 @@ tap "Escolher dia"
 pick_d2
 tap "Ir para o dia"
 wait_for "$D2_BR ▾"
+reveal "Arroz com feijao e2e · 1 porção (200 g)"
 long_press "Arroz com feijao e2e · 1 porção (200 g)"
 wait_for "1 selecionado"
 tap "Todos"
@@ -157,6 +161,7 @@ shot agrupar
 type_into "Nome da receita agrupada" "Prato%se2e"
 hide_keyboard
 tap "Criar receita"
+reveal "Prato e2e · 1 porção (250 g)"
 wait_for "Prato e2e · 1 porção (250 g)"
 shot agrupado
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%g' % (e['type'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"
@@ -225,6 +230,7 @@ status_of() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['sn
 tap "Meus itens"
 tap "Diário"
 scroll_to "Sopa leve e2e · 1 porção (100 g)"
+reveal "Sopa leve e2e · 1 porção (100 g)"
 tap "Sopa leve e2e · 1 porção (100 g)"
 wait_for "Este lançamento difere da receita salva"
 shot receita-desatualizada
@@ -238,6 +244,7 @@ api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","
 tap "Meus itens"
 tap "Diário"
 scroll_to "Sopa leve e2e · 1 porção (100 g)"
+reveal "Sopa leve e2e · 1 porção (100 g)"
 tap "Sopa leve e2e · 1 porção (100 g)"
 wait_for "Este lançamento difere da receita salva"
 tap "Criar nova receita a partir deste lançamento"
@@ -268,6 +275,7 @@ fstatus() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%g' % (e['snap
 tap "Meus itens"
 tap "Diário"
 scroll_to "Iogurte e2e · 100 g"
+reveal "Iogurte e2e · 100 g"
 tap "Iogurte e2e · 100 g"
 wait_for "Este lançamento difere do alimento salvo"
 shot alimento-desatualizado
@@ -286,6 +294,7 @@ peid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"ty
 tap "Meus itens"
 tap "Diário"
 scroll_to "Marmita e2e · 1 porção (200 g)"
+reveal "Marmita e2e · 1 porção (200 g)"
 tap "Marmita e2e · 1 porção (200 g)"
 tap "Composição"
 type_into "Gramas de Arroz, tipo 1, cozido" "50"
@@ -307,6 +316,7 @@ wait_for "Hoje ▾"
 echo "-- 4.10 Seleção: arrasta os itens selecionados para outra refeição"
 aid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entries'] if e['snapshot']['name'] == 'Arroz, tipo 1, cozido')")"
 [ -n "$aid" ] || fail "Banco: esperado o arroz de hoje."
+reveal "Arroz, tipo 1, cozido · 100 g"
 long_press "Arroz, tipo 1, cozido · 100 g"
 wait_for "1 selecionado"
 wait_for "Arraste itens para cá"
@@ -319,6 +329,7 @@ wait_for "1 selecionado"
 got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
 # Desmarcar o último item mantém o modo de seleção; "Sair da seleção" cancela.
+reveal "Arroz, tipo 1, cozido · 100 g"
 tap "Arroz, tipo 1, cozido · 100 g"
 wait_for "0 selecionados"
 tap "Sair da seleção"

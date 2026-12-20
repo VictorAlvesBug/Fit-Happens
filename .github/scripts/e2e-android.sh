@@ -119,7 +119,7 @@ diary_top() {
 }
 
 # Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
-scroll_to() {
+scroll_try() {
   local i
   read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
   for i in 1 2 3 4; do
@@ -133,7 +133,19 @@ scroll_to() {
     adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 7 / 10)) 300
     sleep 1
   done
-  find_node "$1" >/dev/null || fail "\"$1\" não apareceu nem rolando a tela."
+  find_node "$1" >/dev/null || return 1
+}
+scroll_to() { scroll_try "$1" || fail "\"$1\" não apareceu nem rolando a tela."; }
+
+# Rola até o item se ele já estiver na lista; se ainda não existe (o app está terminando de gravar),
+# espera um pouco e tenta de novo. Nunca falha: o tap/wait_for seguinte é quem confere.
+reveal() {
+  local i
+  for i in 1 2 3; do
+    scroll_try "$1" && return 0
+    sleep 2
+  done
+  return 0
 }
 
 # Fecha o teclado virtual, se estiver aberto (BACK sem teclado fecharia a tela).

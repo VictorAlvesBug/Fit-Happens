@@ -90,6 +90,7 @@ wait_for "Hoje ▾"
 
 echo "-- tabela: apaga o lançamento (o alimento fica em Meus itens, com nome único)"
 scroll_to "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
+reveal "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 tap "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 tap "Mais ações"
 tap "Excluir"
