@@ -238,6 +238,7 @@ sleep 1
 [ "$(meals_of_entries)" = "lanche:100 lanche:100" ] || fail "Banco: esperado 2 no lanche, veio '$(meals_of_entries)'."
 
 echo "== 7. Exclui os dois (com confirmação) e desfaz"
+scroll_to "Arroz, tipo 1, cozido · 100 g"   # o cartão Nutrientes empurra o Lanche para baixo
 long_press "Arroz, tipo 1, cozido · 100 g"
 tap "Todos"
 tap "Excluir"
@@ -250,6 +251,7 @@ sleep 2
 wait_for "256 / 2.000 kcal"
 
 echo "== 8. Exclui um item pelo menu ⋯ (sempre com confirmação)"
+scroll_to "Arroz, tipo 1, cozido · 100 g"
 tap "Arroz, tipo 1, cozido · 100 g"
 tap "Mais ações"
 tap "Excluir"
