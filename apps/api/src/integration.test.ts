@@ -1540,6 +1540,49 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(((await r.json()) as { log: Log }).log.custom, undefined);
   });
 
+  test("sem conexão: criar com id do aparelho e reenviar não duplica", async () => {
+    const { token } = await login("google-offline", "offline@example.com");
+    const other = await login("google-offline-2", "offline2@example.com");
+    const entryId = "11111111-1111-4111-8111-111111111111";
+    const foodId = "22222222-2222-4222-8222-222222222222";
+    const recipeId = "33333333-3333-4333-8333-333333333333";
+
+    // Lançamento: o id do aparelho vira o id do registro; reenviar devolve o mesmo, sem segundo lançamento.
+    const body = { clientId: entryId, date: "2026-12-12", mealSlotId: "almoco", refId: "taco:3", grams: 100 };
+    let r = await routes.diary.POST(json(body, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal(((await r.json()) as { entry: { _id: string } }).entry._id, entryId);
+    r = await routes.diary.POST(json(body, token));
+    assert.equal(r.status, 201);
+    assert.equal(((await r.json()) as { entry: { _id: string } }).entry._id, entryId);
+    r = await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-12"));
+    assert.equal(((await r.json()) as { entries: unknown[] }).entries.length, 1);
+    // O id de outra pessoa não pode ser usado.
+    assert.equal((await routes.diary.POST(json({ ...body, clientId: entryId }, other.token))).status, 409);
+    // Id que não é uuid: 400.
+    assert.equal((await routes.diary.POST(json({ ...body, clientId: "abc" }, token))).status, 400);
+
+    // Alimento próprio.
+    const food = { clientId: foodId, name: "Pão offline", per100g: { kcal: 250, carbsTotal: 50, fiber: 2, fat: 3, protein: 8 }, servings: [] };
+    r = await routes.foods.POST(json(food, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal(((await r.json()) as { food: { _id: string } }).food._id, foodId);
+    r = await routes.foods.POST(json(food, token));
+    assert.equal(((await r.json()) as { food: { _id: string } }).food._id, foodId);
+    r = await routes.foods.GET(get(token));
+    assert.equal(((await r.json()) as { foods: { name: string }[] }).foods.filter((f) => f.name === "Pão offline").length, 1);
+
+    // Receita.
+    const recipe = { clientId: recipeId, name: "Receita offline", servings: 1, ingredients: [{ type: "food", refId: foodId, grams: 100 }] };
+    r = await routes.recipes.POST(json(recipe, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.equal(((await r.json()) as { recipe: { _id: string } }).recipe._id, recipeId);
+    r = await routes.recipes.POST(json(recipe, token));
+    assert.equal(((await r.json()) as { recipe: { _id: string } }).recipe._id, recipeId);
+    r = await routes.recipes.GET(get(token));
+    assert.equal(((await r.json()) as { recipes: { name: string }[] }).recipes.filter((x) => x.name === "Receita offline").length, 1);
+  });
+
   test("corpo: fotos privadas (envio, leitura só pelo dono, troca e exclusão)", async () => {
     const { token } = await login("google-fotos", "fotos@example.com");
     const other = await login("google-fotos-2", "fotos2@example.com");

@@ -23,6 +23,8 @@ export async function listEntries(db: Db, userId: string, date: string): Promise
 type PlateIngredient = { type: "food" | "recipe"; refId: string; grams: number };
 
 export interface NewFoodEntry {
+  /** Id gerado no aparelho (uuid), para lançar sem conexão e reenviar sem duplicar. */
+  clientId?: string;
   date: string;
   mealSlotId: string;
   type: "food" | "recipe";
@@ -34,6 +36,7 @@ export interface NewFoodEntry {
 }
 
 export interface NewQuickEntry {
+  clientId?: string;
   date: string;
   mealSlotId: string;
   type: "quick";
@@ -72,11 +75,19 @@ async function snapshotFor(db: Db, userId: string, input: NewFoodEntry): Promise
 
 /** Lança um alimento, uma receita ou uma adição rápida. Nome e nutrientes são congelados no snapshot. */
 export async function createEntry(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry> {
+  // Reenvio de um lançamento feito sem conexão: o id veio do aparelho; se já existe, devolve o mesmo.
+  if (input.clientId) {
+    const existing = await collections(db).diaryEntries.findOne({ _id: input.clientId });
+    if (existing) {
+      if (existing.ownerId !== userId) throw new HttpError(409, "Id já usado");
+      return existing;
+    }
+  }
   await assertMealSlot(db, userId, input.mealSlotId);
   if (input.type === "quick") {
     const macros = { carbs: input.carbs, fat: input.fat, protein: input.protein, alcohol: input.alcohol ?? 0 };
     const entry: DiaryEntry = {
-      _id: randomUUID(),
+      _id: input.clientId ?? randomUUID(),
       ownerId: userId,
       date: input.date,
       mealSlotId: input.mealSlotId,
@@ -90,7 +101,7 @@ export async function createEntry(db: Db, userId: string, input: NewEntry): Prom
   // Receita com a composição ajustada: o lançamento é o prato (1 porção do peso dele).
   const plate = snapshot.recipe?.customized ? snapshot.recipe.totalWeightG : null;
   const entry: DiaryEntry = {
-    _id: randomUUID(),
+    _id: input.clientId ?? randomUUID(),
     ownerId: userId,
     date: input.date,
     mealSlotId: input.mealSlotId,

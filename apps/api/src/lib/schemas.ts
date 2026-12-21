@@ -106,6 +106,8 @@ const foodEntry = z
     serving: serving.optional(),
     /** Só para receitas: composição ajustada só neste lançamento. */
     ingredients: plateIngredients.optional(),
+    /** Id gerado no aparelho (uuid): permite lançar sem conexão e reenviar sem duplicar. */
+    clientId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -121,6 +123,8 @@ const quickEntry = z
     date: isoDate,
     mealSlotId: id,
     type: z.literal("quick"),
+    /** Id gerado no aparelho (uuid): permite lançar sem conexão e reenviar sem duplicar. */
+    clientId: z.string().uuid().optional(),
     name: quickName.optional(),
     carbs: macroGrams,
     fat: macroGrams,
@@ -243,6 +247,8 @@ export const newFood = z
     quality: foodFields.quality.optional(),
     copiedFrom: id.optional(),
     linkEntryId: id.optional(),
+    /** Id gerado no aparelho (uuid): permite lançar sem conexão e reenviar sem duplicar. */
+    clientId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -275,6 +281,8 @@ export const newRecipe = z
     copiedFrom: id.optional(),
     /** Receita criada a partir de um lançamento: ao salvar, o lançamento passa a apontar para ela. */
     linkEntryId: id.optional(),
+    /** Id gerado no aparelho (uuid): permite lançar sem conexão e reenviar sem duplicar. */
+    clientId: z.string().uuid().optional(),
   })
   .strict();
 
