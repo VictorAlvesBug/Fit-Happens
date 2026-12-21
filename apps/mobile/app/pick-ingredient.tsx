@@ -57,9 +57,9 @@ export default function PickIngredientScreen() {
 
   useEffect(() => {
     const rid = ++requestId.current;
-    // Cada digitação cancela a busca anterior que ainda não respondeu: nunca há duas em paralelo.
-    const ctrl = new AbortController();
-    const opt = { signal: ctrl.signal };
+    // Respostas de buscas antigas são ignoradas pelo número do pedido (não cancelamos o pedido na rede:
+    // cancelar derrubava a conexão compartilhada e as buscas seguintes falhavam com "Sem conexão").
+    const opt = {};
     const q = encodeURIComponent(query.trim());
     const timer = setTimeout(
       async () => {
@@ -98,7 +98,6 @@ export default function PickIngredientScreen() {
     );
     return () => {
       clearTimeout(timer);
-      ctrl.abort();
     };
   }, [query, filter, call, exclude, foodQ, recipeQ, filters.source]);
 

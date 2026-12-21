@@ -108,9 +108,9 @@ export default function AddFoodScreen() {
 
   useEffect(() => {
     const id = ++requestId.current;
-    // Cada digitação cancela a busca anterior que ainda não respondeu: nunca há duas em paralelo.
-    const ctrl = new AbortController();
-    const opt = { signal: ctrl.signal };
+    // Respostas de buscas antigas são ignoradas pelo número do pedido (não cancelamos o pedido na rede:
+    // cancelar derrubava a conexão compartilhada e as buscas seguintes falhavam com "Sem conexão").
+    const opt = {};
     setFewer([]);
     setLoading(true);
     const timer = setTimeout(
@@ -194,7 +194,6 @@ export default function AddFoodScreen() {
     );
     return () => {
       clearTimeout(timer);
-      ctrl.abort();
     };
   }, [q, tab, call, fq, reload, filters.from, filters.to, filters.source, user?._id]);
 
