@@ -706,7 +706,7 @@ function MealCard({
   }
   const total = sumNutrients(items.map(entryNutrients));
   const left = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
-  const view = macroViewOf(settings);
+  const view = macroViewOf(settings, "mealMacroView");
   const macros = [
     { letter: "C", value: total.carbsTotal, left: left?.carbs, goal: meal.goals?.carbs },
     { letter: "G", value: total.fat, left: left?.fat, goal: meal.goals?.fat },
@@ -742,7 +742,7 @@ function MealCard({
             ),
           )}
           </View>
-          {left && <MacroViewToggle view={view} />}
+          {left && <MacroViewToggle view={view} field="mealMacroView" />}
         </View>
       )}
       {items.map((e) => {
