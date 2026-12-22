@@ -1,3 +1,4 @@
+import { SelectionHeader } from "@/components/SelectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
@@ -221,7 +222,8 @@ export default function ItensScreen() {
                 lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
-                onPress={() => (selected ? toggle(item._id) : open("foods", item._id))}
+                onPress={() => open("foods", item._id)}
+                onToggle={() => toggle(item._id)}
                 onLongPress={() => (selected ? toggle(item._id) : startSelect("foods", item._id))}
                 selecting={selected != null && selKind === "foods"}
                 selected={(selKind === "foods" && selected?.includes(item._id)) ?? false}
@@ -266,7 +268,8 @@ export default function ItensScreen() {
               ]}
               n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
               unit="kcal/porção"
-              onPress={() => (selected ? toggle(entry.recipe._id) : open("recipes", entry.recipe._id))}
+              onPress={() => open("recipes", entry.recipe._id)}
+              onToggle={() => toggle(entry.recipe._id)}
               onLongPress={() => (selected ? toggle(entry.recipe._id) : startSelect("recipes", entry.recipe._id))}
               selecting={selected != null && selKind === "recipes"}
               selected={(selKind === "recipes" && selected?.includes(entry.recipe._id)) ?? false}
@@ -286,17 +289,15 @@ export default function ItensScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       {selected && (
-        <View style={s.selectionHeader}>
-          <Text style={s.selectionCount} accessibilityRole="header">
-            {selected.length} {selected.length === 1 ? "selecionado" : "selecionados"}
-          </Text>
-          <Pressable onPress={() => setSelected((selKind === "foods" ? shownFoods.map((f) => f._id) : shownRecipes.map((r) => r._id)))} accessibilityRole="button" hitSlop={8}>
-            <Text style={{ color: c.primary, fontWeight: "600" }}>Todos</Text>
-          </Pressable>
-          <Pressable onPress={() => setSelected(null)} accessibilityRole="button" hitSlop={8}>
-            <Text style={{ color: c.primary, fontWeight: "600" }}>Cancelar</Text>
-          </Pressable>
-        </View>
+        <SelectionHeader
+          count={selected.length}
+          allSelected={selected.length > 0 && selected.length === (selKind === "foods" ? shownFoods.length : shownRecipes.length)}
+          onToggleAll={() => {
+            const all = selKind === "foods" ? shownFoods.map((f) => f._id) : shownRecipes.map((r) => r._id);
+            setSelected(selected.length === all.length ? [] : all);
+          }}
+          onCancel={() => setSelected(null)}
+        />
       )}
       <View style={[s.header, selected && { display: "none" }]}>
         <Text style={s.title} accessibilityRole="header">
@@ -426,6 +427,7 @@ function ItemCard({
   n,
   unit,
   onPress,
+  onToggle,
   onLongPress,
   selecting,
   selected,
@@ -437,6 +439,8 @@ function ItemCard({
   n: Nutrients;
   unit: string;
   onPress: () => void;
+  /** Na seleção, tocar na caixa marca/desmarca; o resto do card abre o item. */
+  onToggle: () => void;
   onLongPress: () => void;
   selecting?: boolean;
   selected?: boolean;
@@ -452,7 +456,18 @@ function ItemCard({
       style={({ pressed }) => [s.card, selected && { borderColor: c.primary }, pressed && { opacity: 0.7 }]}
     >
       <View style={s.cardTop}>
-        {selecting && <Checkbox on={!!selected} c={c} />}
+        {selecting && (
+          <Pressable
+            onPress={onToggle}
+            hitSlop={10}
+            accessibilityRole="checkbox"
+            accessibilityLabel={`Selecionar ${name}`}
+            accessibilityState={{ checked: !!selected }}
+            style={{ minWidth: 36, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Checkbox on={!!selected} c={c} />
+          </Pressable>
+        )}
         {!selecting && <FavoriteStar id={id} name={name} style={{ marginLeft: -6, marginRight: -6, alignSelf: "flex-start" }} />}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={s.cardName} numberOfLines={1}>

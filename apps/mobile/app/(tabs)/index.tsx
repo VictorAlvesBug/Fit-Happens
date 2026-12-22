@@ -1,3 +1,4 @@
+import { SelectionHeader } from "@/components/SelectionHeader";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -211,31 +212,13 @@ export default function DiaryScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       {selection ? (
-        <View style={s.header}>
-          <Pressable onPress={() => setSelection(null)} hitSlop={10} accessibilityLabel="Sair da seleção" style={s.headerBtn}>
-            <Icon name="close" size={22} color={c.text} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={s.headerTitle}>
-              {selected.length} {selected.length === 1 ? "selecionado" : "selecionados"}
-            </Text>
-            <Text style={s.headerSub} numberOfLines={1}>
-              Soma: {fmt(selectedSum.kcal, 0)} kcal · C {fmt(selectedSum.carbsTotal, 0)} g · G {fmt(selectedSum.fat, 0)} g · P{" "}
-              {fmt(selectedSum.protein, 0)} g
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => setSelection(allSelected ? [] : (dayEntries ?? []).map((e) => e._id))}
-            hitSlop={8}
-            accessibilityRole="checkbox"
-            accessibilityLabel="Todos"
-            accessibilityState={{ checked: allSelected }}
-            style={[s.headerBtn, { flexDirection: "row", gap: 8 }]}
-          >
-            <Checkbox on={allSelected} c={c} />
-            <Text style={{ color: c.text, fontWeight: "600" }}>Todos</Text>
-          </Pressable>
-        </View>
+        <SelectionHeader
+          count={selected.length}
+          info={`Soma: ${fmt(selectedSum.kcal, 0)} kcal · C ${fmt(selectedSum.carbsTotal, 0)} g · G ${fmt(selectedSum.fat, 0)} g · P ${fmt(selectedSum.protein, 0)} g`}
+          allSelected={allSelected}
+          onToggleAll={() => setSelection(allSelected ? [] : (dayEntries ?? []).map((e) => e._id))}
+          onCancel={() => setSelection(null)}
+        />
       ) : (
         <View style={s.header}>
           <Pressable onPress={() => goTo(addDays(date, -1))} hitSlop={10} accessibilityLabel="Dia anterior" style={s.headerBtn}>
@@ -815,7 +798,8 @@ function MealCard({
         const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
         const open = !!rec && expanded.has(e._id);
         const share = rec && rec.totalWeightG > 0 ? e.grams / rec.totalWeightG : 0;
-        const press = () => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }));
+        // Na seleção, tocar na caixa marca/desmarca; tocar no resto da linha abre o item (a seleção continua).
+        const press = () => router.push({ pathname: "/entry/[id]", params: { id: e._id } });
         const longPress = () => (selection ? onToggle(e._id) : onLongPress(e._id));
         const row = (
           <View key={e._id}>
@@ -824,12 +808,20 @@ function MealCard({
               onPress={press}
               onLongPress={longPress}
               delayLongPress={350}
-              accessibilityRole={selection ? "checkbox" : "button"}
+              accessibilityRole="button"
               accessibilityLabel={`${e.snapshot.name} · ${quantityLabel(e)}`}
-              accessibilityState={selection ? { checked: on } : undefined}
             >
               {selection ? (
-                <Checkbox on={on} c={c} />
+                <Pressable
+                  onPress={() => onToggle(e._id)}
+                  hitSlop={10}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`Selecionar ${e.snapshot.name}`}
+                  accessibilityState={{ checked: on }}
+                  style={{ minWidth: 36, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Checkbox on={on} c={c} />
+                </Pressable>
               ) : (
                 // Alça à esquerda de toda linha: arrastar move só este item para outra refeição.
                 <View
