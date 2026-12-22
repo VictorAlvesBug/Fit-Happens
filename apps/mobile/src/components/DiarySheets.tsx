@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmDiscard } from "@/useDiscardGuard";
 import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
+import { useOnBackground } from "@/useOnBackground";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
 import { addDays, brDate, dayName, entryNutrients, fmt, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -350,6 +351,9 @@ export function NoteSheet({
   useEffect(() => {
     if (visible) setText(initial);
   }, [visible, initial]);
+  // Trocar de app com a nota aberta e alterada salva o texto, para não perder o que foi escrito.
+  const dirty = visible && text.trim() !== initial.trim();
+  useOnBackground(() => onSave(text), dirty && !busy);
   return (
     <Sheet visible={visible} onClose={() => (text.trim() === initial.trim() ? onClose() : confirmDiscard(onClose))} title={`Nota do dia · ${dayName(date)}`}>
       <TextInput
@@ -358,7 +362,7 @@ export function NoteSheet({
         multiline
         autoFocus
         maxLength={4000}
-        placeholder="Ex.: almocei fora e lancei os macros aproximados."
+        placeholder="Escreva a nota do dia"
         placeholderTextColor={c.textSubtle}
         accessibilityLabel="Texto da nota"
         style={{
@@ -374,7 +378,7 @@ export function NoteSheet({
           backgroundColor: c.surfaceAlt,
         }}
       />
-      <Text style={{ color: c.textSubtle, fontSize: 12, marginVertical: 6 }}>Só você vê. Apagar todo o texto remove a nota.</Text>
+      <View style={{ height: 10 }} />
       <Button label="Salvar nota" onPress={() => onSave(text)} busy={busy} disabled={text.trim() === initial.trim()} />
     </Sheet>
   );
