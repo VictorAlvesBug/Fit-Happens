@@ -17,6 +17,7 @@ import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, type IconName } from "./Icon";
+import { ExpandedContext, PanelHandle, usePanelGesture } from "./panelGesture";
 
 export { Icon, type IconName };
 
@@ -264,8 +265,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} accessibilityLabel="Fechar" />
-      <View
-        style={{
+      <SheetBody onClose={onClose} style={{
           backgroundColor: c.surface,
           borderTopLeftRadius: 20,
           borderTopRightRadius: 20,
@@ -273,17 +273,26 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           paddingTop: 10,
           paddingBottom: 20 + insets.bottom,
           maxHeight: windowHeight - insets.top - 24,
-        }}
-      >
-        <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 8 }} />
+        }}>
         {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
           {children}
         </ScrollView>
         {/* Teclado aberto: o painel sobe acima dele. */}
         <KeyboardSpacer minus={8 + insets.bottom} />
-      </View>
+      </SheetBody>
     </Modal>
+  );
+}
+
+/** Corpo animado dos painéis: a alça fecha ao arrastar para baixo. */
+function SheetBody({ onClose, style, children }: { onClose: () => void; style: object; children: ReactNode }) {
+  const { translateY, expanded, handleProps } = usePanelGesture(onClose);
+  return (
+    <Animated.View style={[style, { transform: [{ translateY }] }]}>
+      <PanelHandle handleProps={handleProps} />
+      <ExpandedContext.Provider value={expanded}>{children}</ExpandedContext.Provider>
+    </Animated.View>
   );
 }
 

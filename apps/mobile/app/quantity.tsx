@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { goalsAt } from "@fit-happens/shared";
+import { goalsAt, scaleNutrients, type Nutrients } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { BottomPanel } from "@/components/BottomPanel";
+import { BottomPanel, usePanelExpanded } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { foodPreview, useDiary } from "@/diary";
@@ -123,6 +123,8 @@ export default function QuantityScreen() {
 
       <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} aside={mealAfter} />
 
+      {value && <ExpandedNutrients per100g={food.per100g} grams={value.grams} />}
+
       <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
 
       {error && <Text style={s.error}>{error}</Text>}
@@ -137,3 +139,29 @@ const styles = (c: Palette) =>
     origin: { color: c.textMuted, fontSize: 13 },
     error: { color: c.negative, textAlign: "center" },
   });
+
+/** Aparece quando o painel é puxado para cima: todos os nutrientes da quantidade escolhida. */
+function ExpandedNutrients({ per100g, grams }: { per100g: Nutrients; grams: number }) {
+  const c = usePalette();
+  const expanded = usePanelExpanded();
+  if (!expanded) {
+    return <Text style={{ fontSize: 12, color: c.textSubtle, textAlign: "center" }}>Puxe para cima para ver todos os nutrientes</Text>;
+  }
+  const n = scaleNutrients(per100g, grams);
+  const rows: [string, number | null | undefined, string][] = [
+    ["Calorias", n.kcal, "kcal"], ["Carboidratos", n.carbsTotal, "g"], ["Fibras", n.fiber, "g"], ["Açúcares", n.sugars, "g"],
+    ["Gorduras", n.fat, "g"], ["Saturada", n.saturatedFat, "g"], ["Trans", n.transFat, "g"], ["Proteínas", n.protein, "g"],
+    ["Sódio", n.sodiumMg, "mg"], ["Potássio", n.potassiumMg, "mg"], ["Cálcio", n.calciumMg, "mg"], ["Ferro", n.ironMg, "mg"],
+    ["Colesterol", n.cholesterolMg, "mg"], ["Vitamina C", n.vitaminCMg, "mg"],
+  ];
+  return (
+    <View style={{ gap: 6 }}>
+      {rows.filter(([, v]) => v != null).map(([label, v, unit]) => (
+        <View key={label} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text style={{ color: c.textMuted, fontSize: 14 }}>{label}</Text>
+          <Text style={{ color: c.text, fontSize: 14, fontWeight: "600" }}>{fmt(v!, 1)} {unit}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}

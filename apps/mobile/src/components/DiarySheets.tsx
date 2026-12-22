@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmDiscard } from "@/useDiscardGuard";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
 import { addDays, brDate, dayName, entryNutrients, fmt, todayISO } from "@/format";
@@ -43,6 +43,21 @@ export function CalendarPicker({ value, onChange }: { value: string; onChange: (
     setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
   };
 
+  // Deslizar de lado troca de mês (esquerda = próximo), como no calendário do Google.
+  const shiftRef = useRef(shift);
+  shiftRef.current = shift;
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderRelease: (_, g) => {
+          if (g.dx < -50) shiftRef.current(1);
+          else if (g.dx > 50) shiftRef.current(-1);
+        },
+      }),
+    [],
+  );
+
   return (
     <View style={{ gap: 10 }}>
       <View style={s.chips}>
@@ -65,7 +80,7 @@ export function CalendarPicker({ value, onChange }: { value: string; onChange: (
           <Icon name="chevronRight" size={20} color={c.text} />
         </Pressable>
       </View>
-      <View style={s.grid}>
+      <View style={s.grid} {...swipe.panHandlers}>
         {WEEK.map((w, i) => (
           <Text key={`w${i}`} style={s.weekday}>
             {w}
