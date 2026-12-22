@@ -15,6 +15,7 @@ import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Sheet, Tag, useToast } from "@/ui";
 import { Checkbox } from "@/components/DiarySheets";
 import { useDiscardGuard } from "@/useDiscardGuard";
+import { useFormDraft } from "@/useFormDraft";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 
@@ -171,7 +172,27 @@ export default function FoodScreen() {
   useEffect(() => {
     if (!loading && !readOnly && baseline === null) setBaseline(formKey);
   }, [loading, readOnly, baseline, formKey]);
-  const allowLeaving = useDiscardGuard(!readOnly && baseline !== null && formKey !== baseline);
+  const foodDirty = !readOnly && baseline !== null && formKey !== baseline;
+  // Rascunho no aparelho: se o app for para segundo plano com alterações, elas voltam ao reabrir esta tela.
+  const clearDraft = useFormDraft({
+    screenKey: `food:${isNew ? "new" : id}`,
+    ready: baseline !== null && !readOnly,
+    dirty: foodDirty,
+    get: () => [name, brand, barcode, refText, values, servings, defaultServing ?? null, quality],
+    apply: (d) => {
+      const [n, b, bc, rt, v, sv, ds, q] = d as [string, string, string, string, Values, Serving[], string | null, FoodQuality];
+      setName(n);
+      setBrand(b);
+      setBarcode(bc);
+      setRefText(rt);
+      setValues(v);
+      setServings(sv);
+      setDefaultServing(ds ?? undefined);
+      setQuality(q);
+    },
+    onRestored: () => toast({ message: "Rascunho recuperado" }),
+  });
+  const allowLeaving = useDiscardGuard(foodDirty, clearDraft);
 
   const startEditing = () => {
     if (original) fill(original, true);
@@ -212,6 +233,7 @@ export default function FoodScreen() {
         : await call<{ food: Food }>(`/api/foods/${encodeURIComponent(id)}`, { method: "PATCH", body });
       rememberFoods([food]);
       allowLeaving();
+      clearDraft();
       toast({ message: `${food.name} salvo` });
       // Mudou valores de um alimento já lançado: pergunta pelos lançamentos que usam os valores antigos.
       const key = (n: Nutrients) => JSON.stringify(Object.entries(n).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(Number(v) * 1000) / 1000]).sort());
@@ -384,6 +406,7 @@ export default function FoodScreen() {
                     await call(`/api/diary/${encodeURIComponent(fromEntry)}/relink`, { method: "POST", body: { foodId: existing._id } });
                     toast({ message: "Lançamento ligado ao alimento existente" });
                     allowLeaving();
+                    clearDraft();
                     router.back();
                   } catch (e) {
                     setError(errorMessage(e));
