@@ -1,9 +1,11 @@
 import { isAborted } from "@/api";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
 import type { Food, ResolvedRecipe, Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
@@ -32,7 +34,23 @@ const FILTERS: { id: Filter; label: string }[] = [
  * Escolhe um ingrediente (alimento ou outra receita) e a quantidade.
  * Quem abriu registra o retorno com onIngredientPicked (src/items.ts).
  */
-export default function PickIngredientScreen() {
+/** Painel que sobe de baixo (arrastar a alça para baixo fecha), com a tela anterior escurecida ao fundo. */
+export default function PickIngredientPanel() {
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
+  const { translateY, handleProps } = usePanelGesture(() => router.back());
+  return (
+    <View style={{ flex: 1, backgroundColor: c.overlay }}>
+      <Pressable style={{ height: insets.top + 36 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
+      <Animated.View style={{ flex: 1, transform: [{ translateY }], backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" }}>
+        <PanelHandle handleProps={handleProps} />
+        <PickIngredientScreen />
+      </Animated.View>
+    </View>
+  );
+}
+
+function PickIngredientScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const { call } = useAuth();
@@ -149,7 +167,7 @@ export default function PickIngredientScreen() {
     include(picked, value);
   };
 
-  const header = <Stack.Screen options={{ title: title ?? "Adicionar ingrediente" }} />;
+  const header = <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingHorizontal: 16, paddingBottom: 6 }}>{title ?? "Adicionar ingrediente"}</Text>;
 
   if (picked) {
     const name = picked.kind === "food" ? picked.food.name : picked.recipe.name;

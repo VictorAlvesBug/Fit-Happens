@@ -43,7 +43,7 @@ export function usePanelGesture(onClose: () => void) {
 export function PanelHandle({ handleProps }: { handleProps: object }) {
   const c = usePalette();
   return (
-    <View {...handleProps} accessibilityLabel="Arraste para baixo para fechar ou para cima para ampliar" style={{ alignSelf: "stretch", alignItems: "center", paddingTop: 2, paddingBottom: 14, marginTop: -2 }}>
+    <View {...handleProps} accessibilityLabel="Arraste para baixo para fechar ou para cima para ampliar" style={{ alignSelf: "stretch", alignItems: "center", paddingTop: 16, paddingBottom: 22, marginTop: -14 }}>
       <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border }} />
     </View>
   );

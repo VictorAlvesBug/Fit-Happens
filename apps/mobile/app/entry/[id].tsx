@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { QUICK_ADD_NAME } from "@fit-happens/shared";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
@@ -17,6 +17,7 @@ import { cachedFood, rememberFoods } from "@/foodCache";
 import { dayName, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
+import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
 
 /**
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
@@ -27,6 +28,8 @@ export default function EntryScreen() {
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  // Arrastar a alça: para baixo fecha, para cima amplia (igual aos outros painéis).
+  const { translateY: panelY, expanded: panelExpanded, handleProps } = usePanelGesture(() => router.back());
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
   const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, refreshFood, explode, removeMany, restore } = useDiary();
@@ -278,9 +281,9 @@ export default function EntryScreen() {
   return (
     <View style={s.backdrop}>
       <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
-      <View style={[s.panel, { paddingBottom: 16 + insets.bottom, maxHeight: windowHeight - insets.top - 24 }]}>
-          <View style={s.grabber} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
+      <Animated.View style={[s.panel, { transform: [{ translateY: panelY }], paddingBottom: 16 + insets.bottom, maxHeight: windowHeight - insets.top - 24 }]}>
+          <PanelHandle handleProps={handleProps} />
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: panelExpanded ? windowHeight - insets.top - 80 : Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
             <View style={s.titleRow}>
               {/* Lupa com papel à esquerda do nome (como nos outros painéis): abre valores, porções e qualidade do item.
                   Sem efeito quando o alimento original foi excluído ou a receita lançada difere da salva. */}
@@ -425,7 +428,7 @@ export default function EntryScreen() {
           </ScrollView>
           {/* Teclado aberto: o painel sobe acima dele. */}
           <KeyboardSpacer minus={4 + insets.bottom} />
-      </View>
+      </Animated.View>
 
       {(isRecipe || entry.type === "food") && (
         <OutdatedEntriesSheet
