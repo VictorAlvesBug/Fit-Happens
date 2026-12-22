@@ -383,6 +383,8 @@ export default function AddFoodScreen() {
             returnKeyType="search"
             accessibilityLabel="Buscar alimento"
           />
+          {/* Buscando: o círculo aparece no campo mesmo quando a lista antiga ainda está na tela. */}
+          {loading && <ActivityIndicator size="small" color={c.primary} accessibilityLabel="Buscando" />}
           {!!query && (
             <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca">
               <Icon name="close" size={18} color={c.textSubtle} />

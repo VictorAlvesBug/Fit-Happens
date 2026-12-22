@@ -193,7 +193,7 @@ export default function PickIngredientScreen() {
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
       <View style={{ flex: 1, justifyContent: "center" }}>
         <TextInput
-          style={[s.input, { paddingRight: 40 }]}
+          style={[s.input, { paddingRight: loading ? 72 : 40 }]}
           value={query}
           onChangeText={setQuery}
           placeholder="Buscar alimento ou receita"
@@ -203,6 +203,7 @@ export default function PickIngredientScreen() {
           autoCorrect={false}
           returnKeyType="search"
         />
+        {loading && <ActivityIndicator size="small" color={c.primary} accessibilityLabel="Buscando" style={{ position: "absolute", right: query ? 44 : 12 }} />}
         {!!query && (
           <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca" style={{ position: "absolute", right: 8, width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
             <Icon name="close" size={16} color={c.textMuted} />
