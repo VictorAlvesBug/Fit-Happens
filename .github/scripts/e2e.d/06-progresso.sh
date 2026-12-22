@@ -71,7 +71,8 @@ wait_for "Período"
 tap "Últimos 3 meses"
 wait_for "Semanas"
 tap "Calorias e macros"
-scroll_to "Semana de $(python3 -c "import datetime as d; print(d.date.fromisoformat('$P6_MONDAY').strftime('%d/%m'))")"
+# O período de 3 meses termina na semana do dia escolhido (o primeiro dos 7 dias, tocado acima).
+scroll_to "Semana de $(python3 -c "import datetime as d; s=d.date.fromisoformat('$P6_START'); print((s - d.timedelta(days=s.weekday())).strftime('%d/%m'))")"
 shot progresso-3-meses
 
 echo "-- Volta para a semana e para o Diário"
