@@ -9,6 +9,7 @@ import {
 import type { User } from "@fit-happens/shared";
 import { api, ApiError, isNetworkError } from "./api";
 import { clearReads, isCacheable, readRead, writeRead } from "./readCache";
+import { clearKnownFoods, loadKnownFoods } from "./foodCache";
 import { E2E_TOKEN, GOOGLE_WEB_CLIENT_ID } from "./config";
 
 /**
@@ -163,9 +164,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    if (user?._id) void loadKnownFoods(user._id);
+  }, [user?._id]);
+
   const signOut = useCallback(async () => {
     await GoogleSignin.signOut().catch(() => {});
-    if (user) await clearReads(user._id); // sair da conta apaga as cópias locais; sessão expirada não
+    if (user) {
+      await clearReads(user._id); // sair da conta apaga as cópias locais; sessão expirada não
+      await clearKnownFoods(user._id);
+    }
     await clearSession();
   }, [clearSession, user]);
 

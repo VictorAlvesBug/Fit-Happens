@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { isAborted } from "@/api";
+import { ApiError, isAborted } from "@/api";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,7 +13,7 @@ import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
-import { rememberFoods } from "@/foodCache";
+import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
@@ -88,6 +88,8 @@ export default function AddFoodScreen() {
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
   const [loading, setLoading] = useState(true);
+  // Sem conexão: a lista vem dos alimentos já vistos neste aparelho.
+  const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fewer, setFewer] = useState<{ term: string; total: number }[]>([]);
   const requestId = useRef(0);
@@ -177,6 +179,7 @@ export default function AddFoodScreen() {
           if (id !== requestId.current) return;
           setRows(next);
           setError(null);
+          setOffline(false);
           // Nada encontrado com várias palavras: quantos acharia cada uma sozinha.
           const terms = termsOf(q);
           if (tab === "all" && next.length === 0 && terms.length > 1 && !fq) {
@@ -190,7 +193,13 @@ export default function AddFoodScreen() {
             if (id === requestId.current) setFewer(counts.filter((x) => x.total > 0));
           }
         } catch (e) {
-          if (id === requestId.current && !isAborted(e)) setError(e instanceof Error ? e.message : String(e));
+          if (id === requestId.current && e instanceof ApiError && e.status === 0 && tab !== "recipes") {
+            // Sem conexão: procura nos alimentos já vistos neste aparelho.
+            const local = searchKnownFoods(q, { userId: user?._id, mineOnly: tab === "mine", limit: 40 });
+            setRows(local.map((food) => ({ food, kind: "food" as const, ...(q ? { group: "foods" as const } : {}) })));
+            setOffline(true);
+            setError(null);
+          } else if (id === requestId.current && !isAborted(e)) setError(e instanceof Error ? e.message : String(e));
         } finally {
           if (id === requestId.current) setLoading(false);
         }
@@ -454,6 +463,7 @@ export default function AddFoodScreen() {
             ListHeaderComponent={
               <>
                 {loading && foods.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+                {offline && <Text style={s.hint}>Sem conexão: mostrando só os alimentos já vistos neste aparelho.</Text>}
                 {error && <Text style={s.error}>{error}</Text>}
                 {!loading && !error && foods.length === 0 && <Text style={[s.hint, { textAlign: "center", marginTop: 24 }]}>{emptyText()}</Text>}
               </>
