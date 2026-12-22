@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useHasDraft } from "@/useFormDraft";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -31,6 +32,7 @@ export default function ItensScreen() {
   const { call } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("foods");
+  const hasDraft = useHasDraft(tab === "foods" ? "food:new" : "recipe:new");
   const [query, setQuery] = useState("");
   const [foods, setFoods] = useState<Food[] | null>(null);
   const [recipes, setRecipes] = useState<ResolvedRecipe[] | null>(null);
@@ -397,9 +399,11 @@ export default function ItensScreen() {
       <Pressable
         onPress={() => router.push(tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } })}
         accessibilityRole="button"
-        style={({ pressed }) => [s.fab, pressed && { opacity: 0.8 }]}
+        style={({ pressed }) => [s.fab, hasDraft && s.fabDraft, pressed && { opacity: 0.8 }]}
       >
-        <Text style={s.fabText}>{tab === "foods" ? "+ Novo alimento" : "+ Nova receita"}</Text>
+        <Text style={[s.fabText, hasDraft && s.fabDraftText]}>
+          {tab === "foods" ? (hasDraft ? "Continuar rascunho do alimento" : "+ Novo alimento") : hasDraft ? "Continuar rascunho da receita" : "+ Nova receita"}
+        </Text>
       </Pressable>
       )}
 
@@ -520,6 +524,8 @@ const styles = (c: Palette) =>
     selectionCount: { flex: 1, fontSize: 17, fontWeight: "700", color: c.text },
     selectionBar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, padding: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border },
     fab: { position: "absolute", right: 16, bottom: 16, minHeight: 52, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.primary, justifyContent: "center" },
+    fabDraft: { backgroundColor: c.warningSoft, borderWidth: 2, borderColor: c.warning },
+    fabDraftText: { color: c.warning },
     fabText: { color: c.onPrimary, fontSize: 15, fontWeight: "600" },
     action: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, paddingVertical: 6 },
     actionLabel: { color: c.text, fontSize: 15, fontWeight: "600" },

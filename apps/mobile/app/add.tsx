@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "
 import { ApiError, isAborted } from "@/api";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
+import { useHasDraft } from "@/useFormDraft";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -214,6 +215,9 @@ export default function AddFoodScreen() {
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
   const goLabel = () => router.push({ pathname: "/scan", params: { date, meal, mode: "label" } });
+  // Rascunho esperando: os botões avisam (outro nome e outra cor) que o formulário volta como foi deixado.
+  const foodDraft = useHasDraft("food:new");
+  const recipeDraft = useHasDraft("recipe:new");
   const goNewFood = () => router.push({ pathname: "/food/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
   const goNewRecipe = () => router.push({ pathname: "/recipe/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
 
@@ -493,11 +497,11 @@ export default function AddFoodScreen() {
       />
 
       <View style={s.bottom}>
-        <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={s.bottomText}>Novo alimento</Text>
+        <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, foodDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Text style={[s.bottomText, foodDraft && s.bottomDraftText]}>{foodDraft ? "Continuar alimento" : "Novo alimento"}</Text>
         </Pressable>
-        <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={s.bottomText}>Nova receita</Text>
+        <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, recipeDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Text style={[s.bottomText, recipeDraft && s.bottomDraftText]}>{recipeDraft ? "Continuar receita" : "Nova receita"}</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
           <Text style={s.bottomText}>Adição rápida</Text>
@@ -638,6 +642,8 @@ const styles = (c: Palette) =>
     optionHint: { color: c.textMuted, fontSize: 12 },
     bottom: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: c.border },
     bottomBtn: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    bottomDraft: { backgroundColor: c.warningSoft, borderColor: c.warning, borderWidth: 2 },
+    bottomDraftText: { color: c.warning },
     bottomText: { color: c.text, fontSize: 14, fontWeight: "600" },
     bottomHint: { color: c.textMuted, fontSize: 11 },
   });

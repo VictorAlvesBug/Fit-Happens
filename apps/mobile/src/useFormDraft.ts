@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "@/auth";
 import { useOnBackground } from "@/useOnBackground";
@@ -59,4 +60,28 @@ export function useFormDraft<T>({
   return useCallback(() => {
     if (key) void AsyncStorage.removeItem(key).catch(() => {});
   }, [key]);
+}
+
+/** Há um rascunho guardado e ainda válido para esta tela? Confere de novo toda vez que a tela de origem ganha foco. */
+export function useHasDraft(screenKey: string): boolean {
+  const { user } = useAuth();
+  const key = user ? `fh:draft:${user._id}:${screenKey}` : null;
+  const [has, setHas] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!key) return;
+      let alive = true;
+      void AsyncStorage.getItem(key)
+        .then((raw) => {
+          if (!alive) return;
+          const saved = raw ? (JSON.parse(raw) as { at: number }) : null;
+          setHas(!!saved && Date.now() - saved.at <= MAX_AGE_MS);
+        })
+        .catch(() => alive && setHas(false));
+      return () => {
+        alive = false;
+      };
+    }, [key]),
+  );
+  return has;
 }

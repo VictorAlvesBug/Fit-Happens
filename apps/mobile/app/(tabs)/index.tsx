@@ -460,6 +460,9 @@ const DayPage = memo(function DayPage({
   const dragYRef = useRef(0);
   const dropRef = useRef(onDropTo);
   dropRef.current = onDropTo;
+  // O PanResponder é criado uma vez: a lista atual vem por ref (senão a refeição de cada linha ficava desconhecida).
+  const listRef = useRef(list);
+  listRef.current = list;
   const measureCards = () => {
     rootRef.current?.measureInWindow((_x, top, _w, h) => {
       rootY.current = top;
@@ -469,7 +472,7 @@ const DayPage = memo(function DayPage({
     const cards = [...cardRefs.current];
     let pending = cards.length;
     // As medições terminam fora de ordem: só vale o conjunto quando todas voltaram.
-    const mealOf = new Map(list.map((e) => [e._id, e.mealSlotId]));
+    const mealOf = new Map(listRef.current.map((e) => [e._id, e.mealSlotId]));
     const rows = [...rowRefs.current].filter(([, v]) => !!v);
     const nextRows: { id: string; mealId: string; y1: number; y2: number }[] = [];
     let pendingRows = rows.length;
