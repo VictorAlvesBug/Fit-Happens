@@ -197,11 +197,8 @@ export default function DiaryScreen() {
     );
   };
 
-  const onDelete = () => {
-    if (selected.length === 1) {
-      void run(() => deleteWithUndo(selected), () => setSelection(null));
-    } else setConfirmDelete(true);
-  };
+  // Excluir sempre pede confirmação, também com um só item selecionado.
+  const onDelete = () => setConfirmDelete(true);
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
