@@ -1,6 +1,6 @@
 import { isAborted } from "@/api";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams } from "expo-router";
@@ -17,7 +17,7 @@ import { RECIPE_GROUP_TITLE, clearIngredientPicker, deliverPickedIngredient, foo
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, useToast } from "@/ui";
+import { Button, Chip, Icon, KeyboardSpacer, useToast } from "@/ui";
 
 type Item = { kind: "food"; food: Food; group?: RecipeGroupId } | { kind: "recipe"; recipe: ResolvedRecipe; group?: RecipeGroupId };
 type ListItem = Item | { header: RecipeGroupId; count: number };
@@ -38,14 +38,27 @@ const FILTERS: { id: Filter; label: string }[] = [
 export default function PickIngredientPanel() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const { translateY, handleProps } = usePanelGesture(() => router.back());
   return (
     <View style={{ flex: 1, backgroundColor: c.overlay }}>
-      <Pressable style={{ height: insets.top + 36 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
-      <Animated.View style={{ flex: 1, transform: [{ translateY }], backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" }}>
+      <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
+      {/* Mesma altura máxima dos outros painéis (600); com o teclado aberto o painel encolhe e sobe. */}
+      <Animated.View
+        style={{
+          height: Math.min(600, windowHeight - insets.top - 80),
+          flexShrink: 1,
+          transform: [{ translateY }],
+          backgroundColor: c.background,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          overflow: "hidden",
+        }}
+      >
         <PanelHandle handleProps={handleProps} />
         <PickIngredientScreen />
       </Animated.View>
+      <KeyboardSpacer minus={insets.bottom} />
     </View>
   );
 }
