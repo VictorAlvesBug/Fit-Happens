@@ -186,6 +186,7 @@ echo "-- 5.7 Restaura as metas padrão"
 settings_patch "{\"onboardingDone\":true,\"goals\":$DEFAULT_GOALS,\"mealSlots\":$DEFAULT_SLOTS}"
 restart_app
 wait_for "Hoje ▾" 60
+reveal "Café da manhã"
 wait_for "Café da manhã"
 sleep 3   # a sessão é conferida na API em segundo plano; espera o app ler o estado restaurado
 [ "$(setting "s['goals']['daily']['kcal']")" = "2000" ] || fail "Banco: meta deveria voltar a 2000."

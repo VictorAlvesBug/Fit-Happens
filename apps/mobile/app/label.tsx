@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -61,6 +62,8 @@ export default function LabelScreen() {
   const [meal, setMeal] = useState(params.meal ?? [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order)[0]?.id ?? "");
   const [busy, setBusy] = useState<"save" | "add" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A leitura da tabela usa a cota de leituras: pergunta antes de descartá-la sem salvar.
+  const allowLeaving = useDiscardGuard(true);
 
   const barcode = params.barcode && /^\d{8,14}$/.test(params.barcode) ? params.barcode : null;
   const amount = parseNum(amountText);
@@ -133,9 +136,11 @@ export default function LabelScreen() {
         });
         const slot = user?.settings.mealSlots.find((m) => m.id === meal);
         toast({ message: `${food.name} salvo e adicionado em ${slot?.name ?? "refeição"} de ${dayName(date)}` });
+        allowLeaving();
         router.dismissTo("/");
       } else {
         toast({ message: `${food.name} salvo em Meus itens` });
+        allowLeaving();
         router.back();
       }
     } catch (e) {

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDiscardGuard } from "@/useDiscardGuard";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -48,6 +49,11 @@ export default function RefeicoesScreen() {
   const [confirm, setConfirm] = useState<MealSlot | null>(null);
   const [busy, setBusy] = useState(false);
   const mealOn = hasMealGoals(slots);
+  // Avisa antes de sair com mudanças nas refeições ainda não salvas.
+  const snapshot = JSON.stringify({ slots, moves });
+  const base = useRef<string | null>(null);
+  if (base.current === null) base.current = snapshot;
+  const allowLeaving = useDiscardGuard(snapshot !== base.current);
 
   useEffect(() => {
     call<{ counts: Record<string, number> }>("/api/me/meals")
@@ -111,6 +117,7 @@ export default function RefeicoesScreen() {
         body: { mealSlots: final, moveEntries: resolveMoves(final), goalsFrom: todayISO() },
       });
       setUser(res.user);
+      allowLeaving();
       leaveScreen();
       toast({
         message: res.moved ? `Refeições salvas. ${res.moved === 1 ? "1 lançamento movido" : `${res.moved} lançamentos movidos`}.` : "Refeições salvas",

@@ -149,7 +149,6 @@ PY
   sleep 2
 done
 if [ -n "$C7_PICKED" ]; then
-  sleep 3
   wait_gone "Enviando foto…"
   shot foto-escolhida
   tap "Salvar registro"
@@ -161,8 +160,13 @@ else
   sleep 2
   find_node "Editar registro" >/dev/null || adb shell input keyevent KEYCODE_BACK
   sleep 1
+  # Voltar com o registro preenchido pede confirmação: descarta e segue.
   tap "Voltar"
-  tap "Voltar"
+  sleep 1
+  if find_node "Descartar alterações?" >/dev/null; then tap "Descartar"; sleep 1; fi
+  find_node "Voltar" >/dev/null && tap "Voltar"
+  sleep 1
+  if find_node "Descartar alterações?" >/dev/null; then tap "Descartar"; sleep 1; fi
   C7_PHOTO="$(c7_upload "$C7_FIXTURE")" || fail "Envio da foto pela API falhou."
   curl -sf -X PUT -H "Authorization: Bearer $E2E_TOKEN" -H "Content-Type: application/json" \
     -d "{\"date\":\"$C7_YESTERDAY\",\"weightKg\":83.1,\"exam\":\"bioimpedance\",\"bodyFatPct\":18.2,\"visceralFat\":7,\"photos\":[{\"id\":\"$C7_PHOTO\",\"pose\":\"front\"}]}" \
@@ -209,6 +213,23 @@ wait_for "Data da foto depois: $C7_TODAY_BR"
 shot comparar-fotos
 tap "Voltar"
 wait_for "Registros"
+
+echo "-- Medida personalizada (criada e preenchida pela API; aparece como opção do gráfico)"
+curl -sf -X PATCH -H "Authorization: Bearer $E2E_TOKEN" -H "Content-Type: application/json" \
+  -d '{"bodyMetrics":[{"id":"abd","label":"Abdômen","unit":"cm"}]}' "$API/api/me/settings" >/dev/null || fail "PATCH das medidas falhou."
+curl -sf -X PUT -H "Authorization: Bearer $E2E_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"date\":\"$TODAY\",\"weightKg\":$C7_W,\"photos\":[{\"id\":\"$C7_PHOTO2\",\"pose\":\"front\"}],\"custom\":{\"abd\":84.5}}" \
+  "$API/api/body/$(c7_log_id "$TODAY")" >/dev/null || fail "PUT do registro com medida personalizada falhou."
+# As medidas vêm das configurações, que o app só relê ao abrir: reinicia como depois de criar a medida em outro aparelho.
+restart_app
+wait_for "Café da manhã" 60
+tap "Corpo"
+c7_top
+wait_for "Registro de $C7_TODAY_BR"
+tap "Abdômen"
+wait_for "84,5 cm"
+shot medida-personalizada
+tap "Peso"
 
 echo "-- Volta ao Diário"
 tap "Diário"

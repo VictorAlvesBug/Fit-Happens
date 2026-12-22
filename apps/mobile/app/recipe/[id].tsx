@@ -1,3 +1,4 @@
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { useEffect, useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
@@ -171,7 +172,14 @@ export default function RecipeScreen() {
       options={{
         title: isNew ? "Nova receita" : "Receita",
         headerRight:
-          !isNew && original ? () => <Button label="Criar cópia" kind="link" onPress={() => router.replace({ pathname: "/recipe/[id]", params: { id: "new", copyOf: original._id } })} /> : undefined,
+          !isNew && original
+            ? () => (
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <FavoriteStar id={original._id} name={original.name} />
+                  <Button label="Criar cópia" kind="link" onPress={() => router.replace({ pathname: "/recipe/[id]", params: { id: "new", copyOf: original._id } })} />
+                </View>
+              )
+            : undefined,
       }}
     />
   );

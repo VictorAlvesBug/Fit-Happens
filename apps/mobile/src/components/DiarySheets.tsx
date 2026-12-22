@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { confirmDiscard } from "@/useDiscardGuard";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
@@ -335,7 +336,7 @@ export function NoteSheet({
     if (visible) setText(initial);
   }, [visible, initial]);
   return (
-    <Sheet visible={visible} onClose={onClose} title={`Nota do dia · ${dayName(date)}`}>
+    <Sheet visible={visible} onClose={() => (text.trim() === initial.trim() ? onClose() : confirmDiscard(onClose))} title={`Nota do dia · ${dayName(date)}`}>
       <TextInput
         value={text}
         onChangeText={setText}
@@ -380,7 +381,7 @@ export function ConfirmDeleteSheet({
   const c = usePalette();
   const kcal = entries.reduce((t, e) => t + entryNutrients(e).kcal, 0);
   return (
-    <Sheet visible={visible} onClose={onClose} title={`Excluir ${entries.length} itens?`}>
+    <Sheet visible={visible} onClose={onClose} title={entries.length === 1 ? "Excluir 1 item?" : `Excluir ${entries.length} itens?`}>
       <ScrollView style={{ maxHeight: 220, marginBottom: 8 }} contentContainerStyle={{ gap: 4 }}>
         {entries.map((e) => (
           <View key={e._id} style={{ flexDirection: "row", gap: 8 }}>

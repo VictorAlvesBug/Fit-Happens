@@ -35,6 +35,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     recipeRestore: typeof import("./app/api/recipes/[id]/restore/route.ts");
     fromDiary: typeof import("./app/api/recipes/from-diary/route.ts");
     progress: typeof import("./app/api/progress/route.ts");
+    contributors: typeof import("./app/api/progress/contributors/route.ts");
     fromEntry: typeof import("./app/api/recipes/from-entry/route.ts");
     refreshRecipe: typeof import("./app/api/diary/[id]/refresh-recipe/route.ts");
     relink: typeof import("./app/api/diary/[id]/relink/route.ts");
@@ -83,6 +84,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       recipeRestore: await import("./app/api/recipes/[id]/restore/route.ts"),
       fromDiary: await import("./app/api/recipes/from-diary/route.ts"),
       progress: await import("./app/api/progress/route.ts"),
+      contributors: await import("./app/api/progress/contributors/route.ts"),
       fromEntry: await import("./app/api/recipes/from-entry/route.ts"),
       refreshRecipe: await import("./app/api/diary/[id]/refresh-recipe/route.ts"),
       relink: await import("./app/api/diary/[id]/relink/route.ts"),
@@ -198,7 +200,20 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(user.settings.carbDisplay, "total"); // não mudou
     assert.equal(user.settings.goals.daily.kcal, 2104);
 
+    // Favoritos: lista de ids; guarda e devolve; substituir pela lista nova.
+    let fav = await routes.settings.PATCH(json({ favorites: ["taco:3", "abc"] }, token, "PATCH"));
+    assert.equal(fav.status, 200, await fav.clone().text());
+    assert.deepEqual(((await fav.json()) as { user: { settings: { favorites: string[] } } }).user.settings.favorites, ["taco:3", "abc"]);
+    fav = await routes.settings.PATCH(json({ favorites: [] }, token, "PATCH"));
+    assert.deepEqual(((await fav.json()) as { user: { settings: { favorites: string[] } } }).user.settings.favorites, []);
+    assert.equal((await routes.settings.PATCH(json({ favorites: [""] }, token, "PATCH"))).status, 400);
+
     assert.equal((await routes.settings.PATCH(json({ theme: "roxo" }, token, "PATCH"))).status, 400);
+    assert.equal((await routes.settings.PATCH(json({ macroView: "portion" }, token, "PATCH"))).status, 200);
+    assert.equal((await routes.settings.PATCH(json({ macroView: "metade" }, token, "PATCH"))).status, 400);
+    // Refeições e Progresso têm a própria visão, independente do resumo do Diário.
+    assert.equal((await routes.settings.PATCH(json({ mealMacroView: "remaining", progressMacroView: "portion" }, token, "PATCH"))).status, 200);
+    assert.equal((await routes.settings.PATCH(json({ mealMacroView: "metade" }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({ hacker: true }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({}, token, "PATCH"))).status, 400);
     const dup = [
@@ -1127,6 +1142,33 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await search("arroz tipo 1")).lastUsed?.["taco:3"]?.grams, 77);
   });
 
+  test("quem mais contribuiu: soma por alimento e abre as receitas lançadas em ingredientes", async () => {
+    const { token } = await login("google-contrib", "contrib@example.com");
+    type Contrib = { nutrient: string; total: number; items: { name: string; value: number; share: number }[] };
+    const get2 = async (qs: string) => routes.contributors.GET(get(token, `http://test/api/progress/contributors?${qs}`));
+    const day = "2026-12-25";
+    await routes.diary.POST(json({ date: day, mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 200 }, token));
+    let r = await get2(`from=${day}&to=${day}&nutrient=protein`);
+    assert.equal(r.status, 200, await r.clone().text());
+    let out = (await r.json()) as Contrib;
+    assert.equal(out.items.length, 1);
+    close(out.items[0]!.share, 1);
+    close(out.total, out.items[0]!.value);
+    // Receita lançada: aparecem os ingredientes (não a receita), cada um pela parte do prato.
+    r = await routes.recipes.POST(json({ name: "Prato contribuintes", servings: 1, ingredients: [{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 100 }] }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    await routes.diary.POST(json({ date: day, mealSlotId: "jantar", type: "recipe", refId: recipe._id, grams: 200 }, token));
+    out = (await (await get2(`from=${day}&to=${day}&nutrient=protein`)).json()) as Contrib;
+    assert.ok(!out.items.some((i) => i.name === "Prato contribuintes"), "a receita não deve aparecer, só os ingredientes");
+    assert.equal(out.items.length, 2);
+    assert.ok(out.items[0]!.value >= out.items[1]!.value);
+    close(out.items.reduce((t, i) => t + i.share, 0), 1);
+    // Validação e login.
+    assert.equal((await get2(`from=${day}&to=${day}&nutrient=vitaminaX`)).status, 400);
+    assert.equal((await get2(`from=${day}&to=2026-12-01&nutrient=protein`)).status, 400);
+    assert.equal((await routes.contributors.GET(get(undefined, `http://test/api/progress/contributors?from=${day}&to=${day}&nutrient=protein`))).status, 401);
+  });
+
   test("receita lançada: nome acompanha, valores deixam desatualizado, atualizar e salvar versão lançada", async () => {
     const { token } = await login("google-rec-status", "recstatus@example.com");
     type SEntry = Entry & {
@@ -1507,6 +1549,41 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(((await r.json()) as { recipe: { _id: string } }).recipe._id, recipeId);
     r = await routes.recipes.GET(get(token));
     assert.equal(((await r.json()) as { recipes: { name: string }[] }).recipes.filter((x) => x.name === "Receita offline").length, 1);
+  });
+
+  test("corpo: medidas personalizadas (criar medida, registrar em qualquer exame, validar)", async () => {
+    type Log = { _id: string; weightKg: number; exam: string; custom?: Record<string, number> };
+    const { token } = await login("google-medidas", "medidas@example.com");
+    const other = await login("google-medidas-2", "medidas2@example.com");
+    const patch = (body: unknown, t = token) => routes.settings.PATCH(json(body, t, "PATCH"));
+
+    // Medidas: nome e unidade; sem repetir id nem nome.
+    assert.equal((await patch({ bodyMetrics: [{ id: "abd", label: "Abdômen", unit: "cm" }, { id: "abd", label: "Outro", unit: "" }] })).status, 400);
+    assert.equal((await patch({ bodyMetrics: [{ id: "abd", label: "Abdômen", unit: "cm" }, { id: "x", label: "abdômen", unit: "" }] })).status, 400);
+    assert.equal((await patch({ bodyMetrics: [{ id: "a b", label: "Ruim", unit: "" }] })).status, 400);
+    let r = await patch({ bodyMetrics: [{ id: "abd", label: "Abdômen", unit: "cm" }, { id: "coxa", label: "Coxa", unit: "cm" }] });
+    assert.equal(r.status, 200, await r.clone().text());
+
+    // Vale em qualquer exame, inclusive "Apenas peso".
+    r = await routes.body.POST(json({ date: "2026-12-01", weightKg: 80, custom: { abd: 84.5 } }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const log = ((await r.json()) as { log: Log }).log;
+    assert.deepEqual(log.custom, { abd: 84.5 });
+    r = await routes.body.POST(json({ date: "2026-12-08", weightKg: 79.5, exam: "bioimpedance", bodyFatPct: 20, custom: { abd: 83, coxa: 55 } }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+
+    // Medida que a pessoa não tem, ou valor fora da faixa: 400.
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, custom: { fantasma: 1 } }, token))).status, 400);
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, custom: { abd: -3 } }, token))).status, 400);
+    // A medida de uma pessoa não vale para outra.
+    assert.equal((await routes.body.POST(json({ date: "2026-12-02", weightKg: 80, custom: { abd: 80 } }, other.token))).status, 400);
+
+    // Editar mantém e troca os valores; sem custom, saem.
+    r = await routes.bodyLog.PUT(json({ date: "2026-12-01", weightKg: 80, custom: { abd: 83.9 } }, token, "PUT"), idParams(log._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual(((await r.json()) as { log: Log }).log.custom, { abd: 83.9 });
+    r = await routes.bodyLog.PUT(json({ date: "2026-12-01", weightKg: 80 }, token, "PUT"), idParams(log._id));
+    assert.equal(((await r.json()) as { log: Log }).log.custom, undefined);
   });
 
   test("corpo: fotos privadas (envio, leitura só pelo dono, troca e exclusão)", async () => {

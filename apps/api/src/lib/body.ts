@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MongoServerError, type Db } from "mongodb";
-import { BODY_FIELD_KEYS, type BodyLog } from "@fit-happens/shared";
+import { BODY_FIELD_KEYS, customValuesError, type BodyLog } from "@fit-happens/shared";
 import { HttpError } from "./http.ts";
 import { collections, type BodyPhoto } from "./mongodb.ts";
 import { photoStore, photoStoreFor, sniffImageType, type StoredPhoto } from "./photoStore.ts";
@@ -83,6 +83,14 @@ async function assertPhotos(db: Db, userId: string, input: BodyLogInput, logId: 
   if (found.length !== ids.length) throw new HttpError(400, "Foto não encontrada. Envie a foto de novo.");
 }
 
+/** Confere que as medidas personalizadas enviadas existem nas medidas do usuário e estão na faixa. */
+async function assertCustom(db: Db, userId: string, input: BodyLogInput): Promise<void> {
+  if (!input.custom || !Object.keys(input.custom).length) return;
+  const user = await collections(db).users.findOne({ _id: userId }, { projection: { "settings.bodyMetrics": 1 } });
+  const error = customValuesError(user?.settings?.bodyMetrics, input.custom);
+  if (error) throw new HttpError(400, error);
+}
+
 /** Monta o documento a partir do que o app enviou (campos ausentes ficam de fora). */
 function buildLog(userId: string, id: string, input: BodyLogInput, createdAt: string): BodyLog {
   const log: BodyLog = {
@@ -98,6 +106,7 @@ function buildLog(userId: string, id: string, input: BodyLogInput, createdAt: st
   if (input.exam !== "weight") {
     for (const key of BODY_FIELD_KEYS) if (input[key] != null) log[key] = input[key];
   }
+  if (input.custom && Object.keys(input.custom).length) log.custom = input.custom;
   if (input.note) log.note = input.note;
   return log;
 }
@@ -107,6 +116,7 @@ export async function createBodyLog(db: Db, userId: string, input: BodyLogInput)
   await purgeExpired(db, userId);
   const id = randomUUID();
   await assertPhotos(db, userId, input, id);
+  await assertCustom(db, userId, input);
   const log = buildLog(userId, id, input, new Date().toISOString());
   try {
     await c.bodyLogs.insertOne(log);
@@ -125,6 +135,7 @@ export async function updateBodyLog(db: Db, userId: string, id: string, input: B
   const c = collections(db);
   const current = await getBodyLog(db, userId, id);
   await assertPhotos(db, userId, input, id);
+  await assertCustom(db, userId, input);
   const log = buildLog(userId, id, input, current.createdAt);
   try {
     await c.bodyLogs.replaceOne({ _id: id, ownerId: userId }, log);

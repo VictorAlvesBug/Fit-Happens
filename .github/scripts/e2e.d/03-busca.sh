@@ -4,12 +4,6 @@
 
 TOMORROW="$(python3 -c "import datetime; print(datetime.date.fromisoformat('$TODAY') + datetime.timedelta(days=1))")"
 
-# Volta ao topo do Diário (os botões "Adicionar em" ficam abaixo da dobra se a tela rolou).
-diary_top() {
-  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
-  sleep 1
-}
-
 # Lançamentos de adição rápida num dia: "refeição:kcal:nome" separados por espaço.
 quick_entries() {
   api "/api/diary?date=$1" | python3 -c "
@@ -20,13 +14,14 @@ print(' '.join('%s:%g:%s' % (e['mealSlotId'], e['snapshot']['per100g']['kcal'], 
 
 echo "-- abas da busca"
 diary_top
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
 wait_for "Arroz, tipo 1, cozido"   # recentes: o arroz lançado no teste principal
 wait_for "Nativo"
 tap "Meus Alimentos"
-wait_for "Você ainda não tem alimentos próprios. Toque em Criar alimento."
+wait_for "Você ainda não tem alimentos próprios. Toque em Novo alimento."
 tap "Minhas Receitas"
 wait_for "Você ainda não tem receitas. Crie uma em Meus itens."
 shot busca-receitas
@@ -82,12 +77,15 @@ echo "-- exclui a adição rápida"
 tap "Bolo da festa · C 10 g · G 5 g · P 25 g"
 tap "Mais ações"
 tap "Excluir"
+wait_for "Excluir 1 item?"
+tap "Excluir"
 wait_gone "Bolo da festa · C 10 g · G 5 g · P 25 g"
 q="$(quick_entries "$TODAY")"
 [ -z "$q" ] || fail "Banco: adição rápida deveria ter sido excluída, veio '$q'."
 
 echo "-- lança no jantar de amanhã pelo seletor do topo da busca"
 diary_top
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
@@ -101,6 +99,14 @@ wait_for "Amanhã ▾"
 shot busca-amanha
 tap "Buscar alimento"
 adb shell input text "arroz%stipo%s1"
+# Estrelinha de favoritos: marca, confere no banco e desmarca.
+tap "Favoritar Arroz, tipo 1, cozido"
+wait_for "Desfavoritar Arroz, tipo 1, cozido"
+sleep 2
+fav="$(api /api/me | python3 -c "import json,sys; print(','.join(json.load(sys.stdin)['user']['settings'].get('favorites', [])))")"
+[ "$fav" = "taco:3" ] || fail "Banco: favorito esperado taco:3, veio '$fav'."
+tap "Desfavoritar Arroz, tipo 1, cozido"
+wait_for "Favoritar Arroz, tipo 1, cozido"
 tap "Arroz, tipo 1, cozido" 30
 wait_for "Gramas"
 type_into "Campo de quantidade" "50"
@@ -117,11 +123,14 @@ n="$(count_entries)"
 echo "-- confere amanhã no Diário, apaga e volta para hoje"
 tap "Próximo dia"
 wait_for "Amanhã ▾"
+reveal "64 kcal"
 wait_for "64 kcal"
 scroll_to "Arroz, tipo 1, cozido · 50 g"
 shot diario-amanha
 tap "Arroz, tipo 1, cozido · 50 g"
 tap "Mais ações"
+tap "Excluir"
+wait_for "Excluir 1 item?"
 tap "Excluir"
 wait_gone "Arroz, tipo 1, cozido · 50 g"
 diary_top
@@ -131,6 +140,7 @@ wait_for "Hoje ▾"
 echo "-- câmera: abre e fecha"
 adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
 diary_top
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
@@ -140,5 +150,6 @@ shot camera
 tap "Fechar"
 wait_for "Adicionar ao"
 tap "Voltar"
+reveal "Café da manhã"
 wait_for "Café da manhã"
 wait_for "Hoje ▾"

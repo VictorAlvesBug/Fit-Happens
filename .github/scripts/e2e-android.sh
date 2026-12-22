@@ -14,7 +14,8 @@ SCREEN_H="$(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\2/' | tr -d '\
 mkdir -p "$OUT"
 STEP=0
 
-shot() { STEP=$((STEP + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $STEP)-$1.png" 2>/dev/null || true; }
+# Screenshots só com E2E_SHOTS=1 (cada uma custa uns segundos); a da falha sempre sai.
+shot() { [ "${E2E_SHOTS:-0}" = "1" ] || [ "$1" = "falha" ] || return 0; STEP=$((STEP + 1)); adb exec-out screencap -p > "$OUT/$(printf %02d $STEP)-$1.png" 2>/dev/null || true; }
 
 fail() {
   echo "::error::$1"
@@ -66,7 +67,7 @@ wait_for() {
   local limit="${2:-20}" i
   for ((i = 0; i < limit; i += 2)); do
     find_node "$1" >/dev/null && return 0
-    sleep 2
+    sleep 1
   done
   echo "--- textos visíveis na tela:"
   python3 - "$OUT/tela.xml" <<'PY' || true
@@ -88,7 +89,7 @@ wait_gone() {
   local i
   for ((i = 0; i < 20; i += 2)); do
     find_node "$1" >/dev/null || return 0
-    sleep 2
+    sleep 1
   done
   fail "\"$1\" continuou na tela."
 }
@@ -103,7 +104,7 @@ tap() {
       sleep 1
       return 0
     fi
-    sleep 2
+    sleep 1
   done
   fail "\"$1\" não apareceu na tela."
 }
@@ -124,8 +125,14 @@ swipe_up_from() {
   fi
 }
 
+# Volta ao topo do Diário (os botões "Adicionar em" ficam abaixo da dobra se a tela rolou).
+diary_top() {
+  adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
+  sleep 1
+}
+
 # Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
-scroll_to() {
+scroll_try() {
   local i
   read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
   for i in 1 2 3 4; do
@@ -139,7 +146,19 @@ scroll_to() {
     adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 7 / 10)) 300
     sleep 1
   done
-  find_node "$1" >/dev/null || fail "\"$1\" não apareceu nem rolando a tela."
+  find_node "$1" >/dev/null || return 1
+}
+scroll_to() { scroll_try "$1" || fail "\"$1\" não apareceu nem rolando a tela."; }
+
+# Rola até o item se ele já estiver na lista; se ainda não existe (o app está terminando de gravar),
+# espera um pouco e tenta de novo. Nunca falha: o tap/wait_for seguinte é quem confere.
+reveal() {
+  local i
+  for i in 1 2 3; do
+    scroll_try "$1" && return 0
+    sleep 2
+  done
+  return 0
 }
 
 # Fecha o teclado virtual, se estiver aberto (BACK sem teclado fecharia a tela).
@@ -187,6 +206,7 @@ shot diario-vazio
 check_alive "abrir"
 
 echo "== 2. Busca e lança 150 g de arroz no café da manhã"
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 adb shell input text "arroz%stipo%s1"   # o campo de busca já abre com o foco
@@ -251,6 +271,7 @@ sleep 1
 [ "$(meals_of_entries)" = "lanche:100 lanche:100" ] || fail "Banco: esperado 2 no lanche, veio '$(meals_of_entries)'."
 
 echo "== 7. Exclui os dois (com confirmação) e desfaz"
+scroll_to "Arroz, tipo 1, cozido · 100 g"   # o cartão Nutrientes empurra o Lanche para baixo
 long_press "Arroz, tipo 1, cozido · 100 g"
 tap "Todos"
 tap "Excluir"
@@ -260,12 +281,17 @@ tap "Excluir"
 tap "Desfazer" 8
 sleep 2
 [ "$(count_entries)" = "2" ] || fail "Banco: esperado 2 lançamentos após desfazer, veio $(count_entries)."
+diary_top   # o resumo fica no topo; a lista foi rolada para achar o item
 wait_for "256 / 2.000 kcal"
 
-echo "== 8. Exclui um item pelo menu ⋯ (sem confirmação)"
+echo "== 8. Exclui um item pelo menu ⋯ (sempre com confirmação)"
+scroll_to "Arroz, tipo 1, cozido · 100 g"
 tap "Arroz, tipo 1, cozido · 100 g"
 tap "Mais ações"
 tap "Excluir"
+wait_for "Excluir 1 item?"
+tap "Excluir"
+diary_top
 wait_for "128 / 2.000 kcal"
 [ "$(count_entries)" = "1" ] || fail "Banco: esperado 1 lançamento, veio $(count_entries)."
 shot excluido
@@ -283,6 +309,7 @@ shot nota
 
 echo "== 10. Aba Tudo na busca (recentes primeiro)"
 adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 8 / 10)) 300
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Tudo"
 wait_for "Arroz, tipo 1, cozido"
@@ -332,8 +359,13 @@ check_alive "base"
 
 # Passos das entregas seguintes: um arquivo por entrega, rodados em ordem.
 # Cada um começa e termina no Diário de hoje, sem painel aberto.
+# E2E_SECTIONS: "all" (padrão) ou prefixos separados por espaço ("03 04"); vazio = só o fluxo principal.
+SECTIONS="${E2E_SECTIONS-all}"
+echo "Seções do e2e: ${SECTIONS:-(só o fluxo principal)}"
 for step in "$(dirname "$0")"/e2e.d/*.sh; do
   [ -e "$step" ] || continue
+  prefix="$(basename "$step" | cut -d- -f1)"
+  if [ "$SECTIONS" != "all" ] && [[ " $SECTIONS " != *" $prefix "* ]]; then echo "-- pulando $(basename "$step")"; continue; fi
   echo "== $(basename "$step")"
   # shellcheck source=/dev/null
   source "$step"

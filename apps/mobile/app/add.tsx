@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { isAborted } from "@/api";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,10 +8,13 @@ import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/sha
 import { useAuth } from "@/auth";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
-import { onFoodAdded } from "@/items";
+import { RECIPE_GROUP_TITLE, onFoodAdded, rankRecipes, type RecipeGroupId } from "@/items";
+import { ResultGroupHeader } from "@/components/ResultGroupHeader";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods } from "@/foodCache";
+import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -23,6 +27,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "recipes", label: "Minhas Receitas" },
 ];
 
+/** Item da lista: uma linha ou o cabeçalho de um grupo de receitas. */
+type ListItem = Row | { header: RecipeGroupId; count: number };
+
 interface SearchResponse {
   foods: Food[];
   total?: number;
@@ -33,6 +40,8 @@ interface SearchResponse {
 interface Row {
   food: Food;
   kind: "food" | "recipe";
+  /** Grupo da busca de receitas (só com texto digitado). */
+  group?: RecipeGroupId;
   /** Última quantidade lançada (só alimentos recentes). */
   last?: QuantityValue;
 }
@@ -99,6 +108,9 @@ export default function AddFoodScreen() {
 
   useEffect(() => {
     const id = ++requestId.current;
+    // Respostas de buscas antigas são ignoradas pelo número do pedido (não cancelamos o pedido na rede:
+    // cancelar derrubava a conexão compartilhada e as buscas seguintes falhavam com "Sem conexão").
+    const opt = {};
     setFewer([]);
     setLoading(true);
     const timer = setTimeout(
@@ -109,23 +121,29 @@ export default function AddFoodScreen() {
           const recipeFilters = filterQuery({ from: filters.from, to: filters.to }, dayStartISO, dayEndISO);
           const wantRecipes = tab !== "mine" && !filters.source; // receitas não têm origem
           const recipesReq = wantRecipes
-            ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${enc}${recipeFilters ? `&${recipeFilters}` : ""}`).then((r) => r.recipes)
+            ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${enc}${recipeFilters ? `&${recipeFilters}` : ""}`, opt).then((r) => r.recipes)
             : Promise.resolve([] as ResolvedRecipe[]);
-          const asRecipe = (r: ResolvedRecipe): Row => ({ food: recipeAsFood(r), kind: "recipe" });
+          const asRecipe = (r: ResolvedRecipe, group?: RecipeGroupId): Row => ({ food: recipeAsFood(r), kind: "recipe", ...(group ? { group } : {}) });
+          // Com texto, as receitas vêm em dois grupos: pelo nome (começo, depois meio) e pelos ingredientes.
+          const asRecipeRows = (list: ResolvedRecipe[]): Row[] => {
+            if (!q) return list.map((r) => asRecipe(r));
+            const g = rankRecipes(list, q);
+            return [...g.byName.map((r) => asRecipe(r, "name")), ...g.byIngredient.map((r) => asRecipe(r, "ingredient"))];
+          };
           let next: Row[];
           if (tab === "recipes") {
-            next = (await recipesReq).map(asRecipe);
+            next = asRecipeRows(await recipesReq);
             rememberFoods(next.map((r) => r.food)); // a tela de quantidade busca o item no cache
           } else if (tab === "mine") {
-            const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`);
+            const res = await call<SearchResponse>(`/api/foods/search?mine=1&q=${enc}${foodFilters}`, opt);
             rememberFoods(res.foods);
             next = res.foods.map((food) => ({ food, kind: "food" as const, ...(res.lastUsed?.[food._id] ? { last: res.lastUsed[food._id] } : {}) }));
           } else {
             // Tudo: recentes, depois meus alimentos e receitas, depois os nativos.
             const bare = !q && !fq;
             const [recent, found, native, recipes] = await Promise.all([
-              call<SearchResponse>("/api/foods/search"),
-              call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`),
+              call<SearchResponse>("/api/foods/search", opt),
+              call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`, opt),
               bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] } as SearchResponse),
               recipesReq,
             ]);
@@ -137,18 +155,19 @@ export default function AddFoodScreen() {
             for (const f of recent.foods) {
               // Com busca, só os recentes que casam com ela.
               const food = bare ? f : pool.get(f._id);
-              if (food) recentRows.push({ food, kind: "food", ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
+              if (food) recentRows.push({ food, kind: "food", ...(bare ? {} : { group: "foods" as const }), ...(recent.lastUsed?.[f._id] ? { last: recent.lastUsed[f._id] } : {}) });
             }
             const rest = [...pool.values()].filter((f) => !recentIds.has(f._id));
             // Última porção usada (lançada ou como ingrediente), também nos itens que não são recentes.
             const lastOf = (id: string) => found.lastUsed?.[id] ?? native.lastUsed?.[id];
-            const asFood = (food: Food) => ({ food, kind: "food" as const, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
-            next = [
-              ...recentRows,
-              ...rest.filter((f) => f.ownerId === user?._id).map(asFood),
-              ...recipes.map(asRecipe),
-              ...rest.filter((f) => f.ownerId !== user?._id).map(asFood),
-            ];
+            // Com busca, os alimentos formam o primeiro grupo recolhível.
+            const foodGroup = bare ? {} : { group: "foods" as const };
+            const asFood = (food: Food) => ({ food, kind: "food" as const, ...foodGroup, ...(lastOf(food._id) ? { last: lastOf(food._id)! } : {}) });
+            // Com texto ou filtro: todos os alimentos primeiro, depois as receitas (pelo nome e, por fim, pelos ingredientes).
+            // Sem busca: as receitas ficam entre os meus alimentos e os nativos, para não sumirem no fim da lista.
+            next = bare
+              ? [...recentRows, ...rest.filter((f) => f.ownerId === user?._id).map(asFood), ...asRecipeRows(recipes), ...rest.filter((f) => f.ownerId !== user?._id).map(asFood)]
+              : [...recentRows, ...rest.filter((f) => f.ownerId === user?._id).map(asFood), ...rest.filter((f) => f.ownerId !== user?._id).map(asFood), ...asRecipeRows(recipes)];
           }
           if (id !== requestId.current) return;
           setRows(next);
@@ -158,7 +177,7 @@ export default function AddFoodScreen() {
           if (tab === "all" && next.length === 0 && terms.length > 1 && !fq) {
             const counts = await Promise.all(
               terms.map((term) =>
-                call<SearchResponse>(`/api/foods/search?q=${encodeURIComponent(term)}&limit=1`)
+                call<SearchResponse>(`/api/foods/search?q=${encodeURIComponent(term)}&limit=1`, opt)
                   .then((r) => ({ term, total: r.total ?? r.foods.length }))
                   .catch(() => ({ term, total: 0 })),
               ),
@@ -166,14 +185,16 @@ export default function AddFoodScreen() {
             if (id === requestId.current) setFewer(counts.filter((x) => x.total > 0));
           }
         } catch (e) {
-          if (id === requestId.current) setError(e instanceof Error ? e.message : String(e));
+          if (id === requestId.current && !isAborted(e)) setError(e instanceof Error ? e.message : String(e));
         } finally {
           if (id === requestId.current) setLoading(false);
         }
       },
       q ? 300 : 0,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [q, tab, call, fq, reload, filters.from, filters.to, filters.source, user?._id]);
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
@@ -204,16 +225,18 @@ export default function AddFoodScreen() {
     async (row: Row, portion: QuantityValue) => {
       if (adding) return;
       setAdding(row.food._id);
+      // Responde na hora: o ✓ aparece já; se o servidor recusar, volta para o + e avisa.
+      setJustAdded(row.food._id);
+      if (addedTimer.current) clearTimeout(addedTimer.current);
       try {
         await add({ date, mealSlotId: meal, refId: row.food._id, type: row.kind, ...portion });
         const slot = user?.settings.mealSlots.find((m) => m.id === meal);
         toast({ message: `${row.food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
         setQuery("");
         setReload((n) => n + 1);
-        setJustAdded(row.food._id);
-        if (addedTimer.current) clearTimeout(addedTimer.current);
         addedTimer.current = setTimeout(() => setJustAdded(null), 1800);
       } catch (e) {
+        setJustAdded(null);
         toast({ message: errorMessage(e) });
       } finally {
         setAdding(null);
@@ -222,10 +245,43 @@ export default function AddFoodScreen() {
     [adding, add, date, meal, user, toast],
   );
 
-  const foods = rows;
+  const favs = useFavorites();
+  // Favoritos primeiro (a ordem de cada grupo se mantém).
+  const foods = useMemo(() => {
+    if (!favs.ids.size) return rows;
+    const isFav = (r: Row) => favs.ids.has(r.food._id) && !r.group; // os grupos de receitas mantêm a ordem
+    return [...rows.filter(isFav), ...rows.filter((r) => !isFav(r))];
+  }, [rows, favs.ids]);
+  // Grupos recolhidos e a lista com os cabeçalhos dos grupos de receitas.
+  const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
+  const listData = useMemo<ListItem[]>(() => {
+    const out: ListItem[] = [];
+    const counts = { foods: 0, name: 0, ingredient: 0 };
+    for (const r of foods) if (r.group) counts[r.group]++;
+    const seen = new Set<RecipeGroupId>();
+    for (const r of foods) {
+      if (r.group && !seen.has(r.group)) {
+        seen.add(r.group);
+        out.push({ header: r.group, count: counts[r.group] });
+      }
+      if (!r.group || !closedGroups[r.group]) out.push(r);
+    }
+    return out;
+  }, [foods, closedGroups]);
   const noResults = tab === "all" && !!q && !fq && !loading && !error && foods.length === 0;
 
-  const renderFood = ({ item: row }: { item: Row }) => {
+  const renderFood = ({ item: entry }: { item: ListItem }) => {
+    if ("header" in entry) {
+      return (
+        <ResultGroupHeader
+          title={RECIPE_GROUP_TITLE[entry.header]}
+          count={entry.count}
+          open={!closedGroups[entry.header]}
+          onToggle={() => setClosedGroups((cur) => ({ ...cur, [entry.header]: !cur[entry.header] }))}
+        />
+      );
+    }
+    const row = entry;
     const item = row.food;
     const portion = row.last ?? defaultQuantity(item.servings);
     const n = scaleNutrients(item.per100g, portion.grams);
@@ -233,12 +289,9 @@ export default function AddFoodScreen() {
     return (
       <View style={s.rowWrap}>
         <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => openRow(row, portion)}>
-          <View style={s.rowTop}>
-            <Text style={s.name} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
-          </View>
+          <Text style={s.name} numberOfLines={1}>
+            {item.name}
+          </Text>
           <View style={s.rowTop}>
             <View style={s.portionLine}>
               <Text style={s.meta} numberOfLines={1}>
@@ -259,15 +312,17 @@ export default function AddFoodScreen() {
                 </Text>
               )}
             </View>
-            <Text style={s.kcalUnit}>kcal</Text>
           </View>
-          <Text style={s.macros}>{macroLine(n)}</Text>
+          <Text style={s.macros}>
+            <Text style={{ fontWeight: "700", color: c.text }}>{fmt(n.kcal, 0)} kcal</Text> · {macroLine(n)}
+          </Text>
           {(item.ownerId != null || item.source === "off") && (
             <Text style={s.created} accessibilityLabel={`Criado em ${createdDate(item.createdAt)}`}>
               Criado em {createdDate(item.createdAt)}
             </Text>
           )}
         </Pressable>
+        <FavoriteStar id={item._id} name={item.name} />
         <Pressable
           onPress={() => void quickAdd(row, portion)}
           disabled={adding != null}
@@ -289,7 +344,7 @@ export default function AddFoodScreen() {
   const emptyText = () => {
     if (nFilters) return "Nenhum item com estes filtros. Toque em Filtros para mudar ou limpar.";
     if (tab === "mine") {
-      return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Toque em Criar alimento.";
+      return q ? `Nenhum alimento seu com "${q}".` : "Você ainda não tem alimentos próprios. Toque em Novo alimento.";
     }
     if (tab === "recipes") {
       return q ? `Nenhuma receita sua com "${q}".` : "Você ainda não tem receitas. Crie uma em Meus itens.";
@@ -384,8 +439,8 @@ export default function AddFoodScreen() {
           />
         ) : (
           <FlatList
-            data={foods}
-            keyExtractor={(r) => `${r.kind}:${r.food._id}`}
+            data={listData}
+            keyExtractor={(r) => ("header" in r ? `h:${r.header}` : `${r.kind}:${r.food._id}`)}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12 }}
             renderItem={renderFood}
@@ -422,7 +477,10 @@ export default function AddFoodScreen() {
 
       <View style={s.bottom}>
         <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={s.bottomText}>Criar alimento</Text>
+          <Text style={s.bottomText}>Novo alimento</Text>
+        </Pressable>
+        <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Text style={s.bottomText}>Nova receita</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
           <Text style={s.bottomText}>Adição rápida</Text>
@@ -538,16 +596,15 @@ const styles = (c: Palette) =>
     tabText: { fontSize: 13, color: c.textMuted },
     rowWrap: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: c.surfaceAlt },
     row: { paddingVertical: 11, gap: 2 },
+    star: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
     plus: { width: 44, height: 44, marginLeft: 4, borderRadius: 22, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
     name: { flex: 1, color: c.text, fontSize: 15 },
-    kcal: { width: 64, textAlign: "right", color: c.text, fontSize: 15, fontWeight: "600" },
     portionLine: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, overflow: "hidden" },
     meta: { color: c.textMuted, fontSize: 12, flexShrink: 1 },
     mine: { color: c.primary, fontWeight: "600" },
     native: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 6, paddingHorizontal: 5 },
     nativeText: { color: c.textMuted, fontSize: 11, fontWeight: "600" },
-    kcalUnit: { width: 64, textAlign: "right", color: c.textMuted, fontSize: 11 },
     macros: { color: c.textMuted, fontSize: 12 },
     created: { color: c.textSubtle, fontSize: 11 },
     badge: { position: "absolute", top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },

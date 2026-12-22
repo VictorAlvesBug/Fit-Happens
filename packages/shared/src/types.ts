@@ -215,6 +215,8 @@ export interface GoalsConfig {
 }
 
 export type CarbDisplay = "total" | "net";
+/** Como os macros aparecem nos resumos: o que resta/excedeu da meta, ou o consumido sobre a meta (40 g / 48 g). */
+export type MacroView = "remaining" | "portion";
 export type ThemePreference = "dark" | "light" | "system";
 export type Locale = "pt-BR" | "en";
 
@@ -248,6 +250,12 @@ export interface GoalBlock {
 
 export interface UserSettings {
   carbDisplay: CarbDisplay;
+  /** Visão dos macros nos resumos do Diário, das refeições e do Progresso. Ausente: "remaining". */
+  macroView?: MacroView;
+  /** Visão das refeições do Diário (vale para todas juntas); sem valor, segue macroView. */
+  mealMacroView?: MacroView;
+  /** Visão da média no Progresso; sem valor, segue macroView. */
+  progressMacroView?: MacroView;
   theme: ThemePreference;
   locale: Locale;
   /**
@@ -262,11 +270,15 @@ export interface UserSettings {
   goalsSince?: string;
   /** Perfil informado no primeiro acesso (opcional). */
   profile?: BodyProfile;
+  /** Medidas do Corpo criadas pelo usuário (até 12). */
+  bodyMetrics?: BodyMetricDef[];
   /**
    * `false` só para usuários criados depois da entrega 5 que ainda não passaram
    * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
    */
   onboardingDone?: boolean;
+  /** Ids de alimentos e receitas favoritos (estrelinha), para achar de novo com facilidade. */
+  favorites?: string[];
 }
 
 export interface User {
@@ -371,6 +383,15 @@ export interface BodyComposition {
   waterPct?: number;
 }
 
+/** Medida criada pelo usuário (ex.: circunferência do abdômen). Vale para qualquer registro. */
+export interface BodyMetricDef {
+  /** Identificador estável; é a chave dos valores em `BodyLog.custom`. */
+  id: string;
+  label: string;
+  /** "cm", "kg", "%"... pode ficar vazia. */
+  unit: string;
+}
+
 /** Registro corporal: um por dia. */
 export interface BodyLog extends BodyComposition {
   _id: Id;
@@ -380,6 +401,8 @@ export interface BodyLog extends BodyComposition {
   weightKg: number;
   exam: BodyExam;
   photos: BodyLogPhoto[];
+  /** Valores das medidas personalizadas, por `BodyMetricDef.id`. */
+  custom?: Record<string, number>;
   note?: string;
   createdAt: string;
   updatedAt: string;
