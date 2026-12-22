@@ -30,6 +30,7 @@ export function QuantityEditor({
   initial,
   onChange,
   aside,
+  autoFocus,
 }: {
   per100g: Nutrients;
   servings: Serving[];
@@ -37,6 +38,8 @@ export function QuantityEditor({
   onChange: (value: QuantityValue | null) => void;
   /** Texto ao lado das calorias (ex.: "Almoço fica 642 / 700"), a partir das kcal da prévia. */
   aside?: (kcal: number | null) => string | null;
+  /** O campo de quantidade já abre com o cursor (painel logo antes de lançar). */
+  autoFocus?: boolean;
 }) {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
@@ -94,6 +97,7 @@ export function QuantityEditor({
           }}
           keyboardType="decimal-pad"
           selectTextOnFocus
+          autoFocus={autoFocus}
           accessibilityLabel="Campo de quantidade"
         />
         <Text style={s.unit} numberOfLines={1}>

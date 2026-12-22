@@ -1,7 +1,7 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   goalsAt,
@@ -154,6 +154,10 @@ export default function DiaryScreen() {
   const selectedSum = sumNutrients(selected.map(entryNutrients));
   const allSelected = (dayEntries?.length ?? 0) > 0 && selected.length === dayEntries!.length;
   const bottomInset = useSafeAreaInsets().bottom;
+
+  // Sair da aba cancela a seleção: o menu de baixo não pode ficar escondido em outras telas.
+  const navigation = useNavigation();
+  useEffect(() => navigation.addListener("blur", () => setSelection(null)), [navigation, setSelection]);
 
   // Voltar do Android durante a seleção só desfaz a seleção (não sai da tela).
   useEffect(() => {

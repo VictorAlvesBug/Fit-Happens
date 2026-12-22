@@ -186,6 +186,16 @@ type_into() {
   sleep 1
 }
 
+# Campo de quantidade: já abre focado, então apaga o valor antes de digitar (tocar de novo não seleciona tudo).
+type_qty() {
+  tap "Campo de quantidade"
+  sleep 1
+  adb shell input keyevent KEYCODE_MOVE_END
+  for _ in 1 2 3 4 5 6 7 8; do adb shell input keyevent KEYCODE_DEL; done
+  adb shell input text "$1"
+  sleep 1
+}
+
 api() { curl -sf -H "Authorization: Bearer $E2E_TOKEN" "$API$1"; }
 entries_json() { api "/api/diary?date=$TODAY"; }
 count_entries() { entries_json | python3 -c "import json,sys; print(len(json.load(sys.stdin)['entries']))"; }
@@ -212,7 +222,7 @@ wait_for "Adicionar ao"
 adb shell input text "arroz%stipo%s1"   # o campo de busca já abre com o foco
 tap "Arroz, tipo 1, cozido" 30
 wait_for "Gramas"
-type_into "Campo de quantidade" "150"
+type_qty "150"
 wait_for "192 kcal"     # 128 kcal/100 g × 1,5
 shot quantidade
 hide_keyboard
@@ -229,7 +239,7 @@ check_alive "lançar"
 echo "== 3. Edita a quantidade para 100 g"
 tap "Arroz, tipo 1, cozido · 150 g"
 wait_for "Salvar"
-type_into "Campo de quantidade" "100"
+type_qty "100"
 hide_keyboard
 tap "Salvar"
 wait_for "128 / 2.000 kcal"

@@ -1,19 +1,18 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt } from "@/format";
-import { RECIPE_GROUP_TITLE, cardPortion, normalizeText, rankRecipes, type RecipeGroupId } from "@/items";
+import { RECIPE_GROUP_TITLE, cardPortion, foodIngredient, normalizeText, rankRecipes, recipeIngredient, setRecipeDraft, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
-import { GroupFoodsSheet } from "@/components/GroupFoodsSheet";
 import { Checkbox } from "@/components/DiarySheets";
 import { SelectionBar } from "@/components/SelectionBar";
 import { setItemsSelecting } from "@/itemsSelection";
@@ -45,7 +44,18 @@ export default function ItensScreen() {
     setItemsSelecting(selected != null);
     return () => setItemsSelecting(false);
   }, [selected != null]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [groupOpen, setGroupOpen] = useState(false);
+  // A seleção nunca sobrevive à saída da aba (senão o menu de baixo ficaria escondido nas outras abas)
+  // e o Voltar do Android só a cancela.
+  const navigation = useNavigation();
+  useEffect(() => navigation.addListener("blur", () => setSelected(null)), [navigation]);
+  useEffect(() => {
+    if (selected == null) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setSelected(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [selected == null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -172,36 +182,17 @@ export default function ItensScreen() {
     router.push(selKind === "foods" ? { pathname: "/food/[id]", params: { id: "new", copyOf: id } } : { pathname: "/recipe/[id]", params: { id: "new", copyOf: id } });
   };
 
-  // Alimentos ou receitas selecionados, com a quantidade inicial de cada um (a porção do card).
-  const groupItems = useMemo(
-    () =>
+  // "Agrupar": abre uma receita nova como rascunho, sem nome e com os itens escolhidos já como ingredientes
+  // (cada um na porção do card); dá para ajustar, incluir ou tirar ingredientes antes de salvar.
+  const group = () => {
+    const ingredients =
       selKind === "recipes"
-        ? selectedRecipes.map((r) => ({ _id: r._id, name: r.name, per100g: r.per100g, grams: r.servingGrams }))
-        : selectedFoods.map((f) => ({ _id: f._id, name: f.name, per100g: f.per100g, grams: cardPortion(f).grams })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selKind, selected, foods, recipes],
-  );
-  const group = async (input: { name: string; servings: number; grams: Record<string, number> }) => {
-    setBusy(true);
-    try {
-      const { recipe } = await call<{ recipe: ResolvedRecipe }>("/api/recipes", {
-        method: "POST",
-        body: {
-          name: input.name,
-          servings: input.servings,
-          ingredients: groupItems.map((f) => ({ type: selKind === "recipes" ? "recipe" : "food", refId: f._id, grams: input.grams[f._id]! })),
-        },
-      });
-      setGroupOpen(false);
-      setSelected(null);
-      await load();
-      toast({ message: `Receita "${recipe.name}" criada` });
-      router.push({ pathname: "/recipe/[id]", params: { id: recipe._id } });
-    } catch (e) {
-      toast({ message: errorMessage(e) });
-    } finally {
-      setBusy(false);
-    }
+        ? selectedRecipes.map((r) => recipeIngredient(r, r.servingGrams))
+        : selectedFoods.map((f) => foodIngredient(f, cardPortion(f).grams));
+    if (!ingredients.length) return;
+    setRecipeDraft({ ingredients });
+    setSelected(null);
+    router.push({ pathname: "/recipe/[id]", params: { id: "new" } });
   };
 
   const open = (kind: Tab, id: string) =>
@@ -398,7 +389,7 @@ export default function ItensScreen() {
               onPress: favoriteSelected,
             },
             { icon: "copy", label: "Criar cópia", onPress: copySelected, disabled: selected.length !== 1 },
-            { icon: "group", label: "Agrupar", onPress: () => setGroupOpen(true), disabled: !selected?.length },
+            { icon: "group", label: "Agrupar", onPress: group, disabled: !selected?.length },
             { icon: "trash", label: "Excluir", onPress: () => setConfirmDelete(true), disabled: busy, danger: true },
           ]}
         />
@@ -412,7 +403,6 @@ export default function ItensScreen() {
       </Pressable>
       )}
 
-      <GroupFoodsSheet visible={groupOpen} foods={groupItems} busy={busy} onClose={() => setGroupOpen(false)} onConfirm={(input) => void group(input)} />
       <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selected?.length ?? 0} ${selKind === "foods" ? ((selected?.length ?? 0) === 1 ? "alimento" : "alimentos") : (selected?.length ?? 0) === 1 ? "receita" : "receitas"}?`}>
         <View style={{ gap: 10 }}>
           <Text style={{ color: c.textMuted, fontSize: 14 }}>

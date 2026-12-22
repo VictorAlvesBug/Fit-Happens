@@ -26,7 +26,7 @@ import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { createdDate, dayName, fmt, parseQuantity, todayISO } from "@/format";
-import { foodServings, ingredientQty, macroLine, NUTRIENT_TABLE, onIngredientPicked } from "@/items";
+import { foodServings, ingredientQty, macroLine, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
 
@@ -61,6 +61,14 @@ export default function RecipeScreen() {
   const [askOthers, setAskOthers] = useState(false);
   // Rascunho a partir de um lançamento: receita idêntica que o usuário já tem (se houver).
   const [existing, setExisting] = useState<{ _id: string; name: string } | null>(null);
+
+  // Receita aberta por "Agrupar" em Meus itens: nasce como rascunho, sem nome e com os ingredientes já colocados.
+  useEffect(() => {
+    if (!isNew || copyOf || fromEntry) return;
+    const d = takeRecipeDraft();
+    if (d) setIngredients(d.ingredients);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!isNew || !fromEntry) return;

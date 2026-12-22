@@ -88,7 +88,7 @@ tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "arroz%stipo%s1"
 tap "Arroz, tipo 1, cozido" 30
-type_into "Campo de quantidade" "200"
+type_qty "200"
 hide_keyboard
 tap "Incluir na receita"
 # A busca de ingredientes continua aberta depois de incluir: volta à receita.
@@ -100,7 +100,7 @@ tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "feijao%scarioca%scozido"
 tap "Feijão, carioca, cozido" 30
-type_into "Campo de quantidade" "100"
+type_qty "100"
 hide_keyboard
 tap "Incluir na receita"
 # A busca de ingredientes continua aberta depois de incluir: volta à receita.
@@ -367,17 +367,15 @@ tap "Selecionar Lote B e2e"
 wait_for "2 selecionados"
 shot meus-alimentos-selecao
 tap "Agrupar"
-wait_for "Nome da receita"
-type_into "Nome da receita agrupada" "Lote%sjunto%se2e"
+wait_for "Salvar receita"   # abre como rascunho: sem nome e com os 2 ingredientes já colocados
+type_into "Nome da receita" "Lote%sjunto%se2e"
 hide_keyboard
-tap "Criar receita"
-wait_for "Receita"
+tap "Salvar receita"
+wait_for "Lote junto e2e salva"
 got="$(api "/api/recipes" | jq_py "' '.join('%s:%s' % (r['name'], ','.join('%g' % i['grams'] for i in r['ingredients'])) for r in d['recipes'] if r['name'] == 'Lote junto e2e')")"
 [ "$got" = "Lote junto e2e:100,100" ] || fail "Banco: receita agrupada esperada com 2 ingredientes de 100 g, veio '$got'."
 rid="$(api "/api/recipes" | jq_py "' '.join(r['_id'] for r in d['recipes'] if r['name'] == 'Lote junto e2e')")"
 api_delete "/api/recipes/$rid" || fail "Não consegui apagar a receita de teste."
-adb shell input keyevent KEYCODE_BACK   # sai da receita aberta
-sleep 1
 tap "Diário"
 wait_for "Hoje ▾"
 tap "Meus itens"

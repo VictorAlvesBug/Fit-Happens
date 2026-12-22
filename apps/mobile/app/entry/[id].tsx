@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { QUICK_ADD_NAME } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, scaleNutrients } from "@fit-happens/shared";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,10 +14,11 @@ import type { Food } from "@fit-happens/shared";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
-import { dayName, quantityLabel } from "@/format";
+import { dayName, entryNutrients, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
 import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
+import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 
 /**
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
@@ -409,6 +410,9 @@ export default function EntryScreen() {
                 onChange={setValue}
               />
             )}
+
+            {/* Puxar o painel para cima mostra todos os nutrientes da quantidade escolhida. */}
+            <ExpandedNutrients n={isQuick ? entryNutrients(entry) : scaleNutrients(entry.snapshot.per100g, value?.grams ?? entry.grams)} expanded={panelExpanded} />
 
             <Text style={s.label}>Refeição e dia</Text>
             <View style={s.placeRow}>
