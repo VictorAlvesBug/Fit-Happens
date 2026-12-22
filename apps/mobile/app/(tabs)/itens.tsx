@@ -487,6 +487,7 @@ function ItemCard({
     >
       <View style={s.cardTop}>
         {selecting && <Checkbox on={!!selected} c={c} />}
+        {!selecting && <FavoriteStar id={id} name={name} style={{ marginLeft: -6, marginRight: -6, alignSelf: "flex-start" }} />}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={s.cardName} numberOfLines={1}>
             {name}
@@ -497,7 +498,6 @@ function ItemCard({
             </Text>
           ))}
         </View>
-        {!selecting && <FavoriteStar id={id} name={name} style={{ marginRight: -4 }} />}
         <View style={{ alignItems: "flex-end", width: 76 }}>
           <Text style={s.cardKcal}>{fmt(n.kcal, 0)}</Text>
           <Text style={s.cardLine}>{unit}</Text>
