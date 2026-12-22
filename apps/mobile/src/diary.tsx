@@ -11,6 +11,7 @@ import {
   afterRefused,
   afterSent,
   newClientId,
+  pendingEntryIds,
   readQueue,
   saveQueue,
   withPending,
@@ -148,6 +149,8 @@ interface DiaryState {
   setSelection: (ids: string[] | null) => void;
   /** Alterações feitas sem conexão: as que esperam envio e as que a API recusou. */
   queue: QueueState;
+  /** Lançamentos com alteração ainda esperando conexão (aparecem acinzentados, com um relógio). */
+  unsyncedIds: ReadonlySet<string>;
   /** Tenta enviar agora as alterações guardadas. */
   flushQueue: () => Promise<void>;
   /** Esquece as alterações que a API recusou. */
@@ -186,6 +189,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
   // Fila de alterações feitas sem conexão (guardada no aparelho, enviada na ordem quando a rede volta).
   const [queue, setQueue] = useState<QueueState>(EMPTY_QUEUE);
+  const unsyncedIds = useMemo(() => pendingEntryIds(queue.pending), [queue.pending]);
   const queueRef = useRef(queue);
   const flushing = useRef(false);
   const flushRef = useRef<() => Promise<void>>(async () => {});
@@ -590,10 +594,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       selection,
       setSelection,
       queue,
+      unsyncedIds,
       flushQueue: flush,
       discardRefused,
     }),
-    [queue, flush, discardRefused, entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, explode, saveLaunchedRecipe, selection],
+    [queue, unsyncedIds, flush, discardRefused, entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, explode, saveLaunchedRecipe, selection],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

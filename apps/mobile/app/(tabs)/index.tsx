@@ -744,6 +744,7 @@ function MealCard({
   s: Styles;
 }) {
   const flashId = useFlashId();
+  const { unsyncedIds } = useDiary();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const toggleExpanded = (id: string) =>
     setExpanded((prev) => {
@@ -803,6 +804,7 @@ function MealCard({
       )}
       {items.map((e) => {
         const on = !!selection?.includes(e._id);
+        const unsynced = unsyncedIds.has(e._id);
         const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
         const open = !!rec && expanded.has(e._id);
         const share = rec && rec.totalWeightG > 0 ? e.grams / rec.totalWeightG : 0;
@@ -852,10 +854,14 @@ function MealCard({
                 )}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.itemName} numberOfLines={2}>
-                  {e.snapshot.name}
-                </Text>
-                <Text style={s.itemQty} numberOfLines={1}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  {/* Alteração ainda sem conexão: relógio pequeno antes do nome e texto mais fraco. */}
+                  {unsynced && <Icon name="clock" size={12} color={c.textSubtle} />}
+                  <Text style={[s.itemName, unsynced && { color: c.textSubtle }]} numberOfLines={2}>
+                    {e.snapshot.name}
+                  </Text>
+                </View>
+                <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>
                   {quantityLabel(e)}
                 </Text>
               </View>

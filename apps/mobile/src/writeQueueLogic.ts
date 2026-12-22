@@ -70,3 +70,16 @@ export function queueNotice(state: QueueState): string {
   if (r) parts.push(r === 1 ? "1 alteração recusada" : `${r} alterações recusadas`);
   return parts.join(" · ");
 }
+
+/** Ids dos lançamentos que ainda têm alteração esperando conexão (aparecem acinzentados com um relógio). */
+export function pendingEntryIds(pending: QueuedWrite[]): Set<string> {
+  const ids = new Set<string>();
+  for (const w of pending) {
+    const body = (w.body ?? {}) as { clientId?: unknown; ids?: unknown };
+    if (w.path === "/api/diary" && typeof body.clientId === "string") ids.add(body.clientId);
+    const m = /^\/api\/diary\/([^/]+)$/.exec(w.path);
+    if (m && m[1] !== "note" && m[1] !== "batch") ids.add(m[1]!);
+    if (w.path === "/api/diary/batch" && Array.isArray(body.ids)) for (const id of body.ids) if (typeof id === "string") ids.add(id);
+  }
+  return ids;
+}

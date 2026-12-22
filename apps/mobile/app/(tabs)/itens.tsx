@@ -93,6 +93,11 @@ export default function ItensScreen() {
   const pager = useRef<ScrollView>(null);
   const [pageW, setPageW] = useState(0);
   const [pageH, setPageH] = useState(0);
+  // A página só vale depois de posicionada na aba escolhida: ao remontar (a lista recarrega) ela nasce
+  // na primeira página, e esse deslize falso não pode trocar a aba selecionada.
+  const tabRef = useRef<Tab>(tab);
+  tabRef.current = tab;
+  const pagerReady = useRef(false);
   const goTab = (t: Tab) => {
     setTab(t); // o destaque muda na hora; a página acompanha sem esperar animação
     pager.current?.scrollTo({ x: t === "foods" ? 0 : pageW, animated: false });
@@ -276,6 +281,7 @@ export default function ItensScreen() {
   );
 
   const loading = foods == null || recipes == null;
+  if (loading) pagerReady.current = false;
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
@@ -353,12 +359,15 @@ export default function ItensScreen() {
           scrollEnabled={!selected}
           showsHorizontalScrollIndicator={false}
           onLayout={(e) => {
-            setPageW(e.nativeEvent.layout.width);
+            const w = e.nativeEvent.layout.width;
+            setPageW(w);
             setPageH(e.nativeEvent.layout.height);
+            pager.current?.scrollTo({ x: tabRef.current === "foods" ? 0 : w, animated: false });
+            setTimeout(() => (pagerReady.current = true), 60);
           }}
           scrollEventThrottle={16}
           // A aba muda assim que a outra página passa da metade, sem esperar o fim do deslize.
-          onScroll={(e) => pageW && setTab(e.nativeEvent.contentOffset.x / pageW > 0.5 ? "recipes" : "foods")}
+          onScroll={(e) => pageW && pagerReady.current && setTab(e.nativeEvent.contentOffset.x / pageW > 0.5 ? "recipes" : "foods")}
           style={{ flex: 1 }}
         >
           {pageW > 0 && (
