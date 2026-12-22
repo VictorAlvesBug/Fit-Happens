@@ -372,6 +372,8 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
   const kcal = summary.avg.kcal ?? 0;
   const g = summary.goals;
   const view = macroViewOf(useAuth().user!.settings, "progressMacroView");
+  // Nem todos os dias do período entram na média (só contam os dias com lançamento).
+  const partial = summary.daysLogged < summary.daysTotal;
   const macros = [
     { letter: "C", value: summary.avg.carbsTotal ?? 0, goal: g.carbs },
     { letter: "G", value: summary.avg.fat ?? 0, goal: g.fat },
@@ -379,13 +381,12 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
   ];
   return (
     <View style={s.card}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Text style={s.kcalBig}>
-          {summary.daysLogged ? fmt(kcal, 0) : "—"} <Text style={s.kcalGoal}>/ {fmt(g.kcal, 0)} kcal</Text>
+          {summary.daysLogged ? fmt(kcal, 0) : "—"}
+          {partial ? "*" : ""} <Text style={s.kcalGoal}>/ {fmt(g.kcal, 0)} kcal</Text>
         </Text>
-        <Text style={s.muted} accessibilityLabel={`Dias na média: ${daysText(summary)}`}>
-          {summary.daysLogged ? (period === "week" ? `média de ${summary.daysLogged} de ${summary.daysTotal} dias` : daysText(summary)) : "sem lançamentos"}
-        </Text>
+        <MacroViewToggle view={view} field="progressMacroView" />
       </View>
       <MeterBar value={kcal} goal={g.kcal} height={8} c={c} />
       <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "flex-start" }}>
@@ -404,9 +405,11 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas\nMédia por dia com lançamento."} />
       </View>
-      <View style={{ marginTop: 8 }}>
-        <MacroViewToggle view={view} field="progressMacroView" />
-      </View>
+      {partial ? (
+        <Text style={[s.muted, { marginTop: 10 }]} accessibilityLabel={`Dias na média: ${daysText(summary)}`}>
+          * {daysText(summary)}: só os dias com lançamento entram na média.
+        </Text>
+      ) : null}
     </View>
   );
 }
