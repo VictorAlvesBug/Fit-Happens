@@ -21,7 +21,10 @@ export default function TabsLayout() {
   const bottomInset = useSafeAreaInsets().bottom;
   // Usuário novo vê o primeiro acesso antes do app (ausência do campo = já concluído).
   // Na seleção de itens do Diário e de Meus itens, a barra de ações ocupa o lugar do menu inferior.
-  const selecting = useDiary().selection != null || useItemsSelecting();
+  // Os dois hooks sempre rodam (um "||" pularia o segundo e quebraria a ordem dos hooks).
+  const diarySelecting = useDiary().selection != null;
+  const itemsSelecting = useItemsSelecting();
+  const selecting = diarySelecting || itemsSelecting;
   const needsOnboarding = useAuth().user?.settings.onboardingDone === false;
   if (needsOnboarding) return <Redirect href="/onboarding" />;
   return (
