@@ -15,6 +15,7 @@ import {
   type ReportNutrient,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { errorMessage } from "@/diaryActions";
 import { addDays, fmt, shortDate, todayISO } from "@/format";
@@ -370,6 +371,7 @@ const daysText = (r: ProgressRow) =>
 function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Period; c: Palette; s: Styles }) {
   const kcal = summary.avg.kcal ?? 0;
   const g = summary.goals;
+  const view = macroViewOf(useAuth().user!.settings, "progressMacroView");
   const macros = [
     { letter: "C", value: summary.avg.carbsTotal ?? 0, goal: g.carbs },
     { letter: "G", value: summary.avg.fat ?? 0, goal: g.fat },
@@ -388,19 +390,22 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
       <MeterBar value={kcal} goal={g.kcal} height={8} c={c} />
       <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "flex-start" }}>
         {macros.map((m) => {
-          const left = m.goal - m.value;
-          const over = left < 0;
+          const t = macroText(view, m.value, m.goal);
+          const over = t.over;
           return (
             <View key={m.letter} style={{ flex: 1, gap: 4 }}>
               <Text style={{ color: over ? c.negative : c.text, fontSize: 14 }}>
-                <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {fmt(Math.abs(left), 0)} g
+                <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {t.main}
               </Text>
-              <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{over ? "excedidos" : "restantes"}</Text>
+              <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{t.sub}</Text>
               <MeterBar value={m.value} goal={m.goal} height={4} c={c} />
             </View>
           );
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas\nMédia por dia com lançamento."} />
+      </View>
+      <View style={{ marginTop: 8 }}>
+        <MacroViewToggle view={view} field="progressMacroView" />
       </View>
     </View>
   );

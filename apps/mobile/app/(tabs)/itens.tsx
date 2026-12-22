@@ -10,6 +10,7 @@ import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt } from "@/format";
 import { RECIPE_GROUP_TITLE, cardPortion, normalizeText, rankRecipes, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
 import { GroupFoodsSheet } from "@/components/GroupFoodsSheet";
 import { Checkbox } from "@/components/DiarySheets";
@@ -32,6 +33,8 @@ export default function ItensScreen() {
   const [recipes, setRecipes] = useState<ResolvedRecipe[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ kind: Tab; id: string; name: string } | null>(null);
+  /** Item do menu ⋯ que espera a confirmação de exclusão. */
+  const [confirmOne, setConfirmOne] = useState<{ kind: Tab; id: string; name: string } | null>(null);
   // Seleção de vários alimentos (para agrupar em receita ou excluir).
   const [selected, setSelected] = useState<string[] | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -91,9 +94,14 @@ export default function ItensScreen() {
   const remove = async (item: NonNullable<typeof menu>) => {
     setMenu(null);
     const base = item.kind === "foods" ? "/api/foods" : "/api/recipes";
+    // Some da lista na hora; se o servidor recusar, volta e avisa.
+    const keepFoods = foods;
+    const keepRecipes = recipes;
+    if (item.kind === "foods") setFoods((cur) => cur?.filter((f) => f._id !== item.id) ?? cur);
+    else setRecipes((cur) => cur?.filter((r) => r._id !== item.id) ?? cur);
     try {
       await call(`${base}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
-      await load();
+      void load();
       toast({
         message: `${item.name} excluído`,
         action: {
@@ -106,6 +114,8 @@ export default function ItensScreen() {
         },
       });
     } catch (e) {
+      setFoods(keepFoods);
+      setRecipes(keepRecipes);
       toast({ message: errorMessage(e) });
     }
   };
@@ -193,6 +203,7 @@ export default function ItensScreen() {
             const p = cardPortion(item);
             return (
               <ItemCard
+                id={item._id}
                 name={item.name}
                 lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
                 n={scaleNutrients(item.per100g, p.grams)}
@@ -233,6 +244,7 @@ export default function ItensScreen() {
               />
             ) : (
             <ItemCard
+              id={entry.recipe._id}
               name={entry.recipe.name}
               lines={[
                 `Rende ${fmt(entry.recipe.servings, 1)} · 1 porção = ${fmt(entry.recipe.servingGrams, 0)} g`,
@@ -375,6 +387,24 @@ export default function ItensScreen() {
         </View>
       </Sheet>
 
+      <Sheet visible={confirmOne != null} onClose={() => setConfirmOne(null)} title={`Excluir ${confirmOne?.kind === "recipes" ? "receita" : "alimento"}?`}>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: c.textMuted, fontSize: 14 }}>
+            {confirmOne?.name}. Os lançamentos já feitos no Diário não mudam. Dá para desfazer logo depois.
+          </Text>
+          <Button
+            label="Excluir"
+            kind="danger"
+            onPress={() => {
+              const item = confirmOne;
+              setConfirmOne(null);
+              if (item) void remove(item);
+            }}
+          />
+          <Button label="Cancelar" kind="link" onPress={() => setConfirmOne(null)} />
+        </View>
+      </Sheet>
+
       <Sheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.name}>
         {menu && (
           <View>
@@ -405,7 +435,7 @@ export default function ItensScreen() {
                   );
                 },
               },
-              { icon: "trash" as const, label: "Excluir", hint: "Dá para desfazer logo depois", danger: true, onPress: () => void remove(menu) },
+              { icon: "trash" as const, label: "Excluir", hint: "Sempre pede confirmação; dá para desfazer logo depois", danger: true, onPress: () => { setConfirmOne(menu); setMenu(null); } },
             ].map((a) => (
               <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.label} style={({ pressed }) => [s.action, pressed && { opacity: 0.6 }]}>
                 <Icon name={a.icon} size={22} color={a.danger ? c.negative : c.text} />
@@ -424,6 +454,7 @@ export default function ItensScreen() {
 
 /** Card de alimento/receita: kcal à direita e C/G/P sempre na mesma posição. */
 function ItemCard({
+  id,
   name,
   lines,
   n,
@@ -434,6 +465,7 @@ function ItemCard({
   selected,
   s,
 }: {
+  id: string;
   name: string;
   lines: string[];
   n: Nutrients;
@@ -455,6 +487,7 @@ function ItemCard({
     >
       <View style={s.cardTop}>
         {selecting && <Checkbox on={!!selected} c={c} />}
+        {!selecting && <FavoriteStar id={id} name={name} style={{ marginLeft: -6, marginRight: -6, alignSelf: "flex-start" }} />}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={s.cardName} numberOfLines={1}>
             {name}

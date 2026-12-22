@@ -79,6 +79,7 @@ tap "Semana"
 p6_top
 wait_for "$(p6_label "$P6_MONDAY")"
 tap "Diário"
+reveal "Café da manhã"
 wait_for "Café da manhã"
 
 echo "-- Nutrientes do dia: potássio do arroz (TACO com micronutrientes)"

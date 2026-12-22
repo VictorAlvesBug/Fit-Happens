@@ -149,7 +149,6 @@ PY
   sleep 2
 done
 if [ -n "$C7_PICKED" ]; then
-  sleep 3
   wait_gone "Enviando foto…"
   shot foto-escolhida
   tap "Salvar registro"

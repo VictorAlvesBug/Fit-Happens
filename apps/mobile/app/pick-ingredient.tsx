@@ -1,3 +1,4 @@
+import { isAborted } from "@/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
@@ -12,6 +13,7 @@ import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/
 import { dayEndISO, dayStartISO, fmt } from "@/format";
 import { RECIPE_GROUP_TITLE, clearIngredientPicker, deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, rankRecipes, recipeIngredient, recipeServing, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
+import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, useToast } from "@/ui";
 
@@ -55,6 +57,9 @@ export default function PickIngredientScreen() {
 
   useEffect(() => {
     const rid = ++requestId.current;
+    // Respostas de buscas antigas são ignoradas pelo número do pedido (não cancelamos o pedido na rede:
+    // cancelar derrubava a conexão compartilhada e as buscas seguintes falhavam com "Sem conexão").
+    const opt = {};
     const q = encodeURIComponent(query.trim());
     const timer = setTimeout(
       async () => {
@@ -63,8 +68,8 @@ export default function PickIngredientScreen() {
           const wantRecipes = (filter === "all" || filter === "recipes") && !filters.source; // receitas não têm origem
           const wantFoods = filter !== "recipes";
           const [r, f] = await Promise.all([
-            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
-            wantFoods ? call<{ foods: Food[]; lastUsed?: Record<string, QuantityValue> }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`) : Promise.resolve({ foods: [] as Food[], lastUsed: {} as Record<string, QuantityValue> }),
+            wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`, opt) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
+            wantFoods ? call<{ foods: Food[]; lastUsed?: Record<string, QuantityValue> }>(`/api/foods/search?q=${q}${filter === "mine" ? "&mine=1" : ""}${foodQ ? `&${foodQ}` : ""}`, opt) : Promise.resolve({ foods: [] as Food[], lastUsed: {} as Record<string, QuantityValue> }),
           ]);
           if (rid !== requestId.current) return;
           rememberFoods(f.foods);
@@ -84,14 +89,16 @@ export default function PickIngredientScreen() {
           ]);
           setError(null);
         } catch (e) {
-          if (rid === requestId.current) setError(errorMessage(e));
+          if (rid === requestId.current && !isAborted(e)) setError(errorMessage(e));
         } finally {
           if (rid === requestId.current) setLoading(false);
         }
       },
       query.trim() ? 300 : 0,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [query, filter, call, exclude, foodQ, recipeQ, filters.source]);
 
   const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
@@ -261,6 +268,7 @@ export default function PickIngredientScreen() {
                 : `${item.food.brand ? `${item.food.brand} · ` : ""}${fmt(item.food.per100g.kcal, 0)} kcal · C ${fmt(item.food.per100g.carbsTotal)} · G ${fmt(item.food.per100g.fat)} · P ${fmt(item.food.per100g.protein)} por 100 g${item.food.ownerId ? " · meu" : ""}`}
             </Text>
           </Pressable>
+          <FavoriteStar id={item.kind === "food" ? item.food._id : item.recipe._id} name={item.kind === "food" ? item.food.name : item.recipe.name} />
           <Pressable
             onPress={() => include(item, startQuantity(item))}
             hitSlop={4}

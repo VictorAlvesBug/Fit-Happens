@@ -224,11 +224,22 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback(
     async (id: string, patch: EntryPatch) => {
-      const { entry } = await call<{ entry: DiaryEntry }>(`/api/diary/${id}`, { method: "PATCH", body: patch });
-      upsertLocal([entry]);
-      return entry;
+      // Muda na tela na hora quando o aparelho sabe o resultado (quantidade, porção, dia, refeição);
+      // o resto (composição, adição rápida) depende da conta do servidor.
+      const before = findEntry(id);
+      const keys = Object.keys(patch);
+      const local = !!before && keys.length > 0 && keys.every((k) => k === "grams" || k === "serving" || k === "date" || k === "mealSlotId");
+      if (local) upsertLocal([{ ...before!, ...patch, serving: patch.serving === undefined ? before!.serving : (patch.serving ?? undefined) } as DiaryEntry]);
+      try {
+        const { entry } = await call<{ entry: DiaryEntry }>(`/api/diary/${id}`, { method: "PATCH", body: patch });
+        upsertLocal([entry]);
+        return entry;
+      } catch (e) {
+        if (local) upsertLocal([before!]); // o servidor recusou: volta ao que era
+        throw e;
+      }
     },
-    [call, upsertLocal],
+    [call, upsertLocal, findEntry],
   );
 
   const dropLocal = useCallback((ids: string[]) => {
@@ -242,19 +253,31 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
   const remove = useCallback(
     async (id: string) => {
-      await call(`/api/diary/${id}`, { method: "DELETE" });
-      dropLocal([id]);
+      const before = findEntry(id);
+      dropLocal([id]); // some da tela na hora
+      try {
+        await call(`/api/diary/${id}`, { method: "DELETE" });
+      } catch (e) {
+        if (before) upsertLocal([before]); // o servidor recusou: volta
+        throw e;
+      }
     },
-    [call, dropLocal],
+    [call, dropLocal, upsertLocal, findEntry],
   );
 
   const removeMany = useCallback(
     async (ids: string[]) => {
-      await call("/api/diary/batch", { body: { action: "delete", ids } });
+      const before = ids.map((id) => findEntry(id)).filter((e): e is DiaryEntry => !!e);
       dropLocal(ids);
+      try {
+        await call("/api/diary/batch", { body: { action: "delete", ids } });
+      } catch (e) {
+        upsertLocal(before);
+        throw e;
+      }
       return ids;
     },
-    [call, dropLocal],
+    [call, dropLocal, upsertLocal, findEntry],
   );
 
   const restore = useCallback(
@@ -267,13 +290,21 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
   const moveMany = useCallback(
     async (ids: string[], target: { date: string; mealSlotId: string }) => {
-      const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", {
-        body: { action: "move", ids, ...target },
-      });
-      upsertLocal(entries);
-      return entries;
+      // Os itens já aparecem na refeição nova; se o servidor recusar, voltam para onde estavam.
+      const before = ids.map((id) => findEntry(id)).filter((e): e is DiaryEntry => !!e);
+      upsertLocal(before.map((e) => ({ ...e, date: target.date, mealSlotId: target.mealSlotId })));
+      try {
+        const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", {
+          body: { action: "move", ids, ...target },
+        });
+        upsertLocal(entries);
+        return entries;
+      } catch (e) {
+        upsertLocal(before);
+        throw e;
+      }
     },
-    [call, upsertLocal],
+    [call, upsertLocal, findEntry],
   );
 
   const copyMeals = useCallback(
@@ -289,8 +320,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
   const saveNote = useCallback(
     async (date: string, text: string) => {
-      const { note } = await call<{ note: string }>("/api/diary/note", { method: "PUT", body: { date, text } });
-      setNotesByDate((prev) => ({ ...prev, [date]: note }));
+      const previous = notesRef.current[date];
+      setNotesByDate((prev) => ({ ...prev, [date]: text.trim() })); // aparece na hora
+      try {
+        const { note } = await call<{ note: string }>("/api/diary/note", { method: "PUT", body: { date, text } });
+        setNotesByDate((prev) => ({ ...prev, [date]: note }));
+      } catch (e) {
+        setNotesByDate((prev) => ({ ...prev, [date]: previous ?? "" }));
+        throw e;
+      }
     },
     [call],
   );

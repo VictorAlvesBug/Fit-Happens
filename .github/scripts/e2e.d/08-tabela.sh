@@ -37,6 +37,7 @@ type_into "Nome do alimento" "Granola%sE2E%sTabela"
 type_into "Quanto vai consumir agora" "60"
 hide_keyboard
 tap "Salvar e adicionar ao diário"
+reveal "Café da manhã"
 wait_for "Café da manhã" 30
 wait_for "Hoje ▾"
 shot tabela-lancado
@@ -68,6 +69,7 @@ found="$(api "/api/foods/barcode/$T8_CODE" | python3 -c "import json,sys; print(
 [ "$found" = "$T8_FOOD" ] || fail "O código $T8_CODE não achou o alimento criado (veio '$found')."
 
 echo "-- tabela: o mesmo código agora abre direto a quantidade"
+scroll_to "Adicionar em Café da manhã"
 tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 hide_keyboard
@@ -90,8 +92,11 @@ wait_for "Hoje ▾"
 
 echo "-- tabela: apaga o lançamento (o alimento fica em Meus itens, com nome único)"
 scroll_to "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
+reveal "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 tap "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 tap "Mais ações"
+tap "Excluir"
+wait_for "Excluir 1 item?"
 tap "Excluir"
 wait_gone "Granola E2E Tabela · 1,5 ½ xícara (60 g)"
 wait_gone "Desfazer"
