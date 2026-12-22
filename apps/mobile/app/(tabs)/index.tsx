@@ -477,12 +477,19 @@ const DayPage = memo(function DayPage({
     });
     const next: { id: string; y1: number; y2: number }[] = [];
     const cards = [...cardRefs.current];
-    cards.forEach(([id, view], i) =>
-      view?.measureInWindow((_x, top, _w, h) => {
+    let pending = cards.length;
+    // As medições terminam fora de ordem: só vale o conjunto quando todas voltaram.
+    for (const [id, view] of cards) {
+      if (!view) {
+        pending -= 1;
+        continue;
+      }
+      view.measureInWindow((_x, top, _w, h) => {
         next.push({ id, y1: top, y2: top + h });
-        if (i === cards.length - 1) rects.current = next;
-      }),
-    );
+        pending -= 1;
+        if (pending === 0) rects.current = next;
+      });
+    }
   };
   const overAt = (pageY: number) => rects.current.find((r) => pageY >= r.y1 && pageY <= r.y2)?.id ?? null;
   const pan = useMemo(

@@ -322,8 +322,13 @@ read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de 
 read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
 shot arrastar
 adb shell input swipe "$hx" "$hy" "$jx" "$jy" 1500
-wait_for "movido para Jantar"
-got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+# O aviso some em poucos segundos; o que vale é o banco (espera até 15 s).
+got=""
+for _ in $(seq 1 15); do
+  got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+  [ "$got" = "jantar" ] && break
+  sleep 1
+done
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
 # Dentro da seleção não há alça de arrastar: vários itens se movem com Mover.
 reveal "Arroz, tipo 1, cozido · 100 g"
