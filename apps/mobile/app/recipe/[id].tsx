@@ -277,7 +277,7 @@ export default function RecipeScreen() {
                     accessibilityLabel={`Remover ${ing.name}`}
                     style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
                   >
-                    <Icon name="trash" size={18} color={c.textSubtle} />
+                    <Icon name="trash" size={18} color={c.negative} />
                   </Pressable>
                 )}
               </Pressable>

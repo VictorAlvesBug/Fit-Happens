@@ -425,10 +425,10 @@ export default function FoodScreen() {
         isDefault={portion?.index != null && servings[portion.index]?.name === defaultServing}
         preview={portionPreview}
         onClose={() => setPortion(null)}
-        onSave={(sv, makeDefault) => {
-          const i = portion?.index;
-          const old = i != null ? servings[i] : null;
-          setServings((list) => (i != null ? list.map((x, j) => (j === i ? sv : x)) : [...list, sv]));
+        onSave={(sv, makeDefault, replaces) => {
+          const i = portion?.index ?? (replaces ? servings.findIndex((x) => x.name === replaces) : -1);
+          const old = i >= 0 ? servings[i] : null;
+          setServings((list) => (i >= 0 ? list.map((x, j) => (j === i ? sv : x)) : [...list, sv]));
           if (makeDefault) setDefaultServing(sv.name);
           else if (old && old.name === defaultServing) setDefaultServing(undefined);
           setPortion(null);
@@ -464,7 +464,7 @@ function PortionSheet({
   isDefault: boolean;
   preview: (grams: number) => Nutrients | null;
   onClose: () => void;
-  onSave: (s: Serving, makeDefault: boolean) => void;
+  onSave: (s: Serving, makeDefault: boolean, replaces?: string) => void;
   onRemove: () => void;
 }) {
   const c = usePalette();
@@ -483,23 +483,49 @@ function PortionSheet({
   const g = parseNum(grams);
   const p = g ? preview(g) : null;
   const others = servings.filter((sv) => sv !== editing);
+  // Nome igual ao de uma porção já cadastrada (ao criar): o peso dela aparece no campo e salvar atualiza essa porção.
+  const same = editing ? undefined : others.find((o) => o.name.toLowerCase() === name.trim().toLowerCase());
+  const sameName = same?.name;
+  useEffect(() => {
+    if (sameName == null) return;
+    const found = servings.find((o) => o.name === sameName);
+    if (found) setGrams(numText(found.grams));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sameName]);
   const submit = () => {
     const n = name.trim();
     if (!n) return setError("Dê um nome à porção.");
     if (!g || g <= 0) return setError("Informe quanto pesa a porção.");
-    if (others.some((o) => o.name.toLowerCase() === n.toLowerCase())) return setError("Já existe uma porção com esse nome.");
-    onSave({ name: n, grams: g }, makeDefault);
+    if (!same && others.some((o) => o.name.toLowerCase() === n.toLowerCase())) return setError("Já existe uma porção com esse nome.");
+    onSave({ name: same?.name ?? n, grams: g }, makeDefault, same?.name);
   };
 
   return (
     <Sheet visible={visible} onClose={onClose} title={editing ? "Editar porção" : "Nova porção"}>
       <View style={{ gap: 10 }}>
         {others.length > 0 && (
-          <Text style={{ fontSize: 12, color: c.textMuted }}>
-            Já cadastradas neste alimento: {others.map((o) => `${o.name} · ${fmt(o.grams)} g`).join(", ")}
-          </Text>
+          <View style={{ gap: 2 }}>
+            <Text style={{ fontSize: 12, color: c.textMuted }}>Já cadastradas neste alimento (toque para ajustar o peso):</Text>
+            {others.map((o) => (
+              <Pressable
+                key={o.name}
+                onPress={() => {
+                  if (!editing) setName(o.name);
+                  setGrams(numText(o.grams));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Porção ${o.name}, ${fmt(o.grams)} g`}
+                style={{ minHeight: 32, justifyContent: "center" }}
+              >
+                <Text style={{ fontSize: 14, color: c.text }}>
+                  {o.name} · {fmt(o.grams)} g
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         )}
         <Field label="Nome da porção" a11y="Nome da porção" value={name} onChangeText={setName} placeholder="Ex.: fatia, colher de sopa, unidade" />
+        {same && <Text style={{ fontSize: 12, color: c.textMuted }}>Essa porção já existe: salvar atualiza o peso dela.</Text>}
         <Text style={{ fontSize: 12, color: c.textMuted }}>Sugestões de nome (toque para preencher, ou digite qualquer outro):</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {SUGGESTIONS.map((sug) => (
