@@ -41,6 +41,9 @@ jobs:
       - name: Tipos
         run: npm run typecheck --workspaces --if-present
 
+      - name: Testes do app
+        run: npm test -w @fit-happens/mobile
+
       - name: Testes da API
         run: npm test -w @fit-happens/api
         env:

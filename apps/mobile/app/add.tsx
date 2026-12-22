@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { useDiary } from "@/diary";
+import { foodPreview, useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { RECIPE_GROUP_TITLE, onFoodAdded, rankRecipes, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
@@ -230,7 +230,7 @@ export default function AddFoodScreen() {
       setJustAdded(row.food._id);
       if (addedTimer.current) clearTimeout(addedTimer.current);
       try {
-        await add({ date, mealSlotId: meal, refId: row.food._id, type: row.kind, ...portion });
+        await add({ date, mealSlotId: meal, refId: row.food._id, type: row.kind, ...portion }, row.kind === "food" ? foodPreview(row.food) : undefined);
         const slot = user?.settings.mealSlots.find((m) => m.id === meal);
         toast({ message: `${row.food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
         setQuery("");

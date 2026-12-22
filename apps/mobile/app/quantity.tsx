@@ -7,7 +7,7 @@ import { useAuth } from "@/auth";
 import { BottomPanel } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
-import { useDiary } from "@/diary";
+import { foodPreview, useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { deliverFoodAdded } from "@/items";
@@ -86,7 +86,10 @@ export default function QuantityScreen() {
     setSaving(true);
     setError(null);
     try {
-      await add({ date, mealSlotId: meal, refId: food._id, type: params.type === "recipe" ? "recipe" : "food", ...value });
+      await add(
+        { date, mealSlotId: meal, refId: food._id, type: params.type === "recipe" ? "recipe" : "food", ...value },
+        params.type === "recipe" ? undefined : foodPreview(food),
+      );
       toast({ message: `${food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
       // Volta para a busca (que limpa o texto) para lançar o próximo; sem busca atrás, vai para o Diário.
       deliverFoodAdded();

@@ -25,6 +25,7 @@ import {
 } from "@/components/DiarySheets";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
+import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
 import { useDiary } from "@/diary";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
@@ -245,6 +246,8 @@ export default function DiaryScreen() {
           </Pressable>
         </View>
       )}
+
+      <OfflineQueueBanner />
 
       <FlatList
         ref={listRef}
