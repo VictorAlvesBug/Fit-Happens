@@ -371,7 +371,7 @@ const daysText = (r: ProgressRow) =>
 function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Period; c: Palette; s: Styles }) {
   const kcal = summary.avg.kcal ?? 0;
   const g = summary.goals;
-  const view = macroViewOf(useAuth().user!.settings);
+  const view = macroViewOf(useAuth().user!.settings, "progressMacroView");
   const macros = [
     { letter: "C", value: summary.avg.carbsTotal ?? 0, goal: g.carbs },
     { letter: "G", value: summary.avg.fat ?? 0, goal: g.fat },
@@ -405,7 +405,7 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas\nMédia por dia com lançamento."} />
       </View>
       <View style={{ marginTop: 8 }}>
-        <MacroViewToggle view={view} />
+        <MacroViewToggle view={view} field="progressMacroView" />
       </View>
     </View>
   );

@@ -5,8 +5,12 @@ import { fmt } from "@/format";
 import { usePalette } from "@/theme";
 import { Icon, useToast } from "@/ui";
 
-/** Visão escolhida pelo usuário (padrão: o que resta ou excedeu). */
-export const macroViewOf = (settings: Pick<UserSettings, "macroView">): MacroView => settings.macroView ?? "remaining";
+/** Onde a visão vale: o resumo do Diário, as refeições (todas juntas) ou a média do Progresso. Cada um é independente. */
+export type MacroViewField = "macroView" | "mealMacroView" | "progressMacroView";
+
+/** Visão escolhida pelo usuário (padrão: o que resta ou excedeu). Refeições e Progresso, enquanto não escolhidos, seguem o resumo. */
+export const macroViewOf = (settings: Pick<UserSettings, MacroViewField>, field: MacroViewField = "macroView"): MacroView =>
+  settings[field] ?? settings.macroView ?? "remaining";
 
 /**
  * Texto de um macro nos resumos.
@@ -21,15 +25,15 @@ export function macroText(view: MacroView, consumed: number, goal: number) {
     : { main: `${fmt(Math.abs(left), 0)} g`, sub: over ? "excedidos" : "restantes", over };
 }
 
-/** Botão (só o ícone, em azul) que alterna a visão dos macros; vale para o Diário, as refeições e o Progresso. */
-export function MacroViewToggle({ view }: { view: MacroView }) {
+/** Botão (só o ícone, em azul) que alterna a visão dos macros do lugar indicado em `field`. */
+export function MacroViewToggle({ view, field = "macroView" }: { view: MacroView; field?: MacroViewField }) {
   const c = usePalette();
   const update = useUpdateSettings();
   const toast = useToast();
   const next: MacroView = view === "remaining" ? "portion" : "remaining";
   return (
     <Pressable
-      onPress={() => update({ macroView: next }).catch(() => toast({ message: "Não foi possível salvar a visão. Tente de novo." }))}
+      onPress={() => update({ [field]: next }).catch(() => toast({ message: "Não foi possível salvar a visão. Tente de novo." }))}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={view === "remaining" ? "Mostrar consumido sobre a meta" : "Mostrar o que resta da meta"}
