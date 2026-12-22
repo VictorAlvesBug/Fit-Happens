@@ -157,8 +157,12 @@ function ExpandedNutrients({ per100g, grams }: { per100g: Nutrients; grams: numb
   return (
     <View style={{ gap: 6 }}>
       {rows.filter(([, v]) => v != null).map(([label, v, unit]) => (
-        <View key={label} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <View key={label} style={{ flexDirection: "row", alignItems: "flex-end" }}>
           <Text style={{ color: c.textMuted, fontSize: 14 }}>{label}</Text>
+          {/* Linha pontilhada entre o nome e o valor, para a leitura acompanhar a linha. */}
+          <View style={{ flex: 1, height: 1, overflow: "hidden", marginHorizontal: 8, alignSelf: "flex-end", marginBottom: 5 }}>
+            <View style={{ height: 3, borderWidth: 1, borderStyle: "dotted", borderColor: c.textSubtle, borderRadius: 1 }} />
+          </View>
           <Text style={{ color: c.text, fontSize: 14, fontWeight: "600" }}>{fmt(v!, 1)} {unit}</Text>
         </View>
       ))}

@@ -101,11 +101,14 @@ export default function AddFoodScreen() {
   useEffect(() => {
     onFoodAdded(() => {
       setQuery("");
+      recentCache.current = null; // o item recém-lançado passa a ser o mais recente
       setReload((n) => n + 1);
     });
     return () => onFoodAdded(null);
   }, []);
 
+  // "Recentes" não depende do texto: busca uma vez e reaproveita a cada letra digitada (um pedido a menos por busca).
+  const recentCache = useRef<SearchResponse | null>(null);
   useEffect(() => {
     const id = ++requestId.current;
     // Respostas de buscas antigas são ignoradas pelo número do pedido (não cancelamos o pedido na rede:
@@ -142,7 +145,9 @@ export default function AddFoodScreen() {
             // Tudo: recentes, depois meus alimentos e receitas, depois os nativos.
             const bare = !q && !fq;
             const [recent, found, native, recipes] = await Promise.all([
-              call<SearchResponse>("/api/foods/search", opt),
+              recentCache.current
+                ? Promise.resolve(recentCache.current)
+                : call<SearchResponse>("/api/foods/search", opt).then((r) => (recentCache.current = r)),
               call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`, opt),
               bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] } as SearchResponse),
               recipesReq,
