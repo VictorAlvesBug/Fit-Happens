@@ -281,7 +281,7 @@ export default function DiaryScreen() {
         <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
-          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick")} c={c} s={s} />
+          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted")} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
