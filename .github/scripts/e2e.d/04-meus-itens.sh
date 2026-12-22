@@ -314,27 +314,24 @@ tap "Meus itens"
 tap "Diário"
 wait_for "Hoje ▾"
 
-echo "-- 4.10 Seleção: arrasta os itens selecionados para outra refeição"
+echo "-- 4.10 Alça da linha: arrasta um item para outra refeição (fora da seleção)"
 aid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entries'] if e['snapshot']['name'] == 'Arroz, tipo 1, cozido')")"
 [ -n "$aid" ] || fail "Banco: esperado o arroz de hoje."
 reveal "Arroz, tipo 1, cozido · 100 g"
-long_press "Arroz, tipo 1, cozido · 100 g"
-wait_for "1 selecionado"
-wait_for "Arraste itens para cá"
-read -r hx hy < <(find_node "Arrastar selecionados") || fail "Alça de arrastar não apareceu."
-read -r jx jy < <(find_node "Jantar") || fail "Refeição Jantar não apareceu na seleção."
+read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
+read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
 shot arrastar
 adb shell input swipe "$hx" "$hy" "$jx" "$jy" 1500
-# Depois de arrastar a seleção continua (dá para mover e depois agrupar).
-wait_for "1 selecionado"
+wait_for "movido para Jantar"
 got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
-# Desmarcar o último item mantém o modo de seleção; "Sair da seleção" cancela.
+# Dentro da seleção não há alça de arrastar: vários itens se movem com Mover.
 reveal "Arroz, tipo 1, cozido · 100 g"
-tap "Arroz, tipo 1, cozido · 100 g"
-wait_for "0 selecionados"
+long_press "Arroz, tipo 1, cozido · 100 g"
+wait_for "1 selecionado"
+if find_node "Arrastar Arroz, tipo 1, cozido" >/dev/null 2>&1; then fail "A alça de arrastar não deveria aparecer na seleção."; fi
 tap "Sair da seleção"
-wait_gone "0 selecionados"
+wait_gone "1 selecionado"
 # Devolve para o lanche (estado esperado pelos próximos passos).
 api_patch "/api/diary/$aid" '{"mealSlotId":"lanche"}' >/dev/null || fail "Não consegui devolver o arroz."
 tap "Meus itens"
