@@ -97,7 +97,7 @@ assert any(e['refId'] == 'taco:3' and e['snapshot']['per100g'].get('potassiumMg'
 f = lambda v: '{:,}'.format(int(Decimal(str(v)).quantize(Decimal(1), ROUND_HALF_UP))).replace(',', '.')
 value = f(sum(known)) + ' mg' if known else '—'
 partial = ', parcial' if known and len(known) < len(es) else ''
-print(f'Potássio: {value}{partial}, meta 3.500 mg')")" || fail "Hoje não tem arroz com potássio no banco."
+print(f'Potássio: {value}{partial}, meta 3.500 mg. Toque para ver o que mais contribuiu')")" || fail "Hoje não tem arroz com potássio no banco."
 scroll_to "$P6_POTASSIO"
 shot nutrientes-do-dia
 tap "Voltar"
