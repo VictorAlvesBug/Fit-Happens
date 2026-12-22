@@ -128,6 +128,8 @@ export default function EntryScreen() {
   const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
   const divergedRecipe = recipeOutdated || recipeAdjusted;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
+  // Receita lançada que difere da salva ou alimento já excluído: não há o que abrir em "Detalhes".
+  const noDetails = foodDeleted || divergedRecipe;
   const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
 
   const run = async (action: () => Promise<unknown>, close = true) => {
@@ -280,26 +282,25 @@ export default function EntryScreen() {
           <View style={s.grabber} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
             <View style={s.titleRow}>
+              {/* Lupa com papel à esquerda do nome (como nos outros painéis): abre valores, porções e qualidade do item.
+                  Sem efeito quando o alimento original foi excluído ou a receita lançada difere da salva. */}
+              {!isQuick && !recipeDeleted && (
+                <Pressable
+                  onPress={noDetails ? undefined : () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
+                  disabled={noDetails}
+                  hitSlop={8}
+                  style={[s.details, noDetails && { opacity: 0.35 }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: noDetails }}
+                  accessibilityLabel={`Detalhes de ${entry.snapshot.name}`}
+                >
+                  <Icon name="details" size={22} color={c.primary} />
+                </Pressable>
+              )}
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{entry.snapshot.name}</Text>
                 <Text style={s.source}>{source}</Text>
               </View>
-              {/* Detalhes: valores, porções e qualidade; lá dá para editar (se é meu) ou criar uma cópia. */}
-              {!isQuick && !recipeDeleted && (
-                // Receita lançada que difere da salva: "Detalhes" ficaria mostrando a receita atual, não o que foi
-                // lançado. O acesso à receita original é só pelo botão "Ver receita original".
-                <Pressable
-                  onPress={divergedRecipe ? undefined : () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
-                  disabled={divergedRecipe}
-                  hitSlop={8}
-                  style={[s.details, divergedRecipe && { opacity: 0.35 }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: divergedRecipe }}
-                  accessibilityLabel="Detalhes"
-                >
-                  <Text style={s.detailsText}>Detalhes</Text>
-                </Pressable>
-              )}
               <Pressable
                 onPress={() => setSheet("actions")}
                 hitSlop={10}
@@ -525,8 +526,7 @@ const styles = (c: Palette) =>
     label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
     placeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
-    details: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-    detailsText: { color: c.primary, fontSize: 15, fontWeight: "600" },
+    details: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
     outdatedTitle: { color: c.warning, fontSize: 14, fontWeight: "700" },
     outdatedText: { color: c.text, fontSize: 13, lineHeight: 19 },
