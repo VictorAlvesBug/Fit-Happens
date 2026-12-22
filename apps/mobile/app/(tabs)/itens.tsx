@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect } from "expo-router";
@@ -14,13 +14,16 @@ import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
 import { GroupFoodsSheet } from "@/components/GroupFoodsSheet";
 import { Checkbox } from "@/components/DiarySheets";
+import { SelectionBar } from "@/components/SelectionBar";
+import { setItemsSelecting } from "@/itemsSelection";
+import { useUpdateSettings } from "@/settings";
 import { Button, Icon, Sheet, useToast } from "@/ui";
 
 type Tab = "foods" | "recipes";
 
 /**
  * Meus itens: "Meus Alimentos" e "Minhas Receitas", com busca. Tocar abre a
- * edição; segurar oferece Criar cópia e Excluir (com Desfazer).
+ * edição; segurar seleciona (Favoritar, Criar cópia, Agrupar e Excluir na barra de ações, com Desfazer).
  */
 export default function ItensScreen() {
   const c = usePalette();
@@ -32,11 +35,15 @@ export default function ItensScreen() {
   const [foods, setFoods] = useState<Food[] | null>(null);
   const [recipes, setRecipes] = useState<ResolvedRecipe[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ kind: Tab; id: string; name: string } | null>(null);
-  /** Item do menu ⋯ que espera a confirmação de exclusão. */
-  const [confirmOne, setConfirmOne] = useState<{ kind: Tab; id: string; name: string } | null>(null);
-  // Seleção de vários alimentos (para agrupar em receita ou excluir).
+  // Seleção (segurar um card): só de alimentos ou só de receitas; a barra de ações cobre o menu de baixo.
   const [selected, setSelected] = useState<string[] | null>(null);
+  const [selKind, setSelKind] = useState<Tab>("foods");
+  const updateSettings = useUpdateSettings();
+  const { user } = useAuth();
+  useEffect(() => {
+    setItemsSelecting(selected != null);
+    return () => setItemsSelecting(false);
+  }, [selected != null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [groupOpen, setGroupOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -91,36 +98,12 @@ export default function ItensScreen() {
     pager.current?.scrollTo({ x: t === "foods" ? 0 : pageW, animated: false });
   };
 
-  const remove = async (item: NonNullable<typeof menu>) => {
-    setMenu(null);
-    const base = item.kind === "foods" ? "/api/foods" : "/api/recipes";
-    // Some da lista na hora; se o servidor recusar, volta e avisa.
-    const keepFoods = foods;
-    const keepRecipes = recipes;
-    if (item.kind === "foods") setFoods((cur) => cur?.filter((f) => f._id !== item.id) ?? cur);
-    else setRecipes((cur) => cur?.filter((r) => r._id !== item.id) ?? cur);
-    try {
-      await call(`${base}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
-      void load();
-      toast({
-        message: `${item.name} excluído`,
-        action: {
-          label: "Desfazer",
-          onPress: () => {
-            call(`${base}/${encodeURIComponent(item.id)}/restore`, { method: "POST", body: {} })
-              .then(load)
-              .catch((e: unknown) => toast({ message: errorMessage(e) }));
-          },
-        },
-      });
-    } catch (e) {
-      setFoods(keepFoods);
-      setRecipes(keepRecipes);
-      toast({ message: errorMessage(e) });
-    }
+  const selectedFoods = selKind === "foods" ? (foods ?? []).filter((f) => selected?.includes(f._id)) : [];
+  const selectedRecipes = selKind === "recipes" ? (recipes ?? []).filter((r) => selected?.includes(r._id)) : [];
+  const startSelect = (kind: Tab, id: string) => {
+    setSelKind(kind);
+    setSelected([id]);
   };
-
-  const selectedFoods = (foods ?? []).filter((f) => selected?.includes(f._id));
   const toggle = (id: string) =>
     setSelected((cur) => {
       if (!cur) return cur;
@@ -130,25 +113,28 @@ export default function ItensScreen() {
 
   const removeSelected = async () => {
     setConfirmDelete(false);
-    const items = selectedFoods;
+    const isFoods = selKind === "foods";
+    const items: { _id: string; name: string }[] = isFoods ? selectedFoods : selectedRecipes;
+    const base = isFoods ? "/api/foods" : "/api/recipes";
     setBusy(true);
-    const results = await Promise.allSettled(items.map((f) => call(`/api/foods/${encodeURIComponent(f._id)}`, { method: "DELETE" })));
+    const results = await Promise.allSettled(items.map((f) => call(`${base}/${encodeURIComponent(f._id)}`, { method: "DELETE" })));
     setBusy(false);
     const done = items.filter((_, i) => results[i]!.status === "fulfilled");
     const failed = results.flatMap((r, i) => (r.status === "rejected" ? [`${items[i]!.name}: ${errorMessage(r.reason)}`] : []));
     setSelected(null);
     await load();
+    const noun = isFoods ? (done.length === 1 ? "alimento" : "alimentos") : done.length === 1 ? "receita" : "receitas";
     toast({
       message: failed.length
         ? `${done.length} excluído${done.length === 1 ? "" : "s"}. Não foi possível excluir ${failed[0]}${failed.length > 1 ? ` (e mais ${failed.length - 1})` : ""}`
-        : `${done.length} ${done.length === 1 ? "alimento excluído" : "alimentos excluídos"}`,
+        : `${done.length} ${noun} ${done.length === 1 ? "excluído" : "excluídos"}`,
       duration: failed.length ? 10000 : 15000,
       ...(done.length
         ? {
             action: {
               label: "Desfazer",
               onPress: () => {
-                Promise.allSettled(done.map((f) => call(`/api/foods/${encodeURIComponent(f._id)}/restore`, { method: "POST", body: {} })))
+                Promise.allSettled(done.map((f) => call(`${base}/${encodeURIComponent(f._id)}/restore`, { method: "POST", body: {} })))
                   .then(load)
                   .catch((e: unknown) => toast({ message: errorMessage(e) }));
               },
@@ -156,6 +142,28 @@ export default function ItensScreen() {
           }
         : {}),
     });
+  };
+
+  /** Favoritar (ou desfavoritar, se todos já são favoritos) os itens marcados, em uma só alteração. */
+  const favoriteSelected = () => {
+    const ids = selected ?? [];
+    const favs = new Set(user?.settings.favorites ?? []);
+    const allFav = ids.length > 0 && ids.every((id) => favs.has(id));
+    for (const id of ids) {
+      if (allFav) favs.delete(id);
+      else favs.add(id);
+    }
+    setSelected(null);
+    updateSettings({ favorites: [...favs] })
+      .then(() => toast({ message: allFav ? "Removido dos favoritos" : ids.length === 1 ? "Adicionado aos favoritos" : `${ids.length} itens nos favoritos` }))
+      .catch((e: unknown) => toast({ message: errorMessage(e) }));
+  };
+
+  const copySelected = () => {
+    const id = selected?.[0];
+    if (!id || selected!.length !== 1) return;
+    setSelected(null);
+    router.push(selKind === "foods" ? { pathname: "/food/[id]", params: { id: "new", copyOf: id } } : { pathname: "/recipe/[id]", params: { id: "new", copyOf: id } });
   };
 
   const group = async (input: { name: string; servings: number; grams: Record<string, number> }) => {
@@ -209,9 +217,9 @@ export default function ItensScreen() {
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
                 onPress={() => (selected ? toggle(item._id) : open("foods", item._id))}
-                onLongPress={() => (selected ? toggle(item._id) : setMenu({ kind: "foods", id: item._id, name: item.name }))}
-                selecting={selected != null}
-                selected={selected?.includes(item._id) ?? false}
+                onLongPress={() => (selected ? toggle(item._id) : startSelect("foods", item._id))}
+                selecting={selected != null && selKind === "foods"}
+                selected={(selKind === "foods" && selected?.includes(item._id)) ?? false}
                 s={s}
               />
             );
@@ -233,7 +241,7 @@ export default function ItensScreen() {
           ListEmptyComponent={
             <Text style={s.empty}>{q ? "Nenhuma receita encontrada." : "Crie receitas com alimentos e outras receitas, ou agrupe itens do Diário."}</Text>
           }
-          ListFooterComponent={shownRecipes.length ? <Text style={s.footnote}>Valores sempre por porção. Segure um card para Criar cópia ou Excluir.</Text> : null}
+          ListFooterComponent={shownRecipes.length ? <Text style={s.footnote}>Valores sempre por porção. Segure um card para selecionar.</Text> : null}
           renderItem={({ item: entry }) =>
             "header" in entry ? (
               <ResultGroupHeader
@@ -253,8 +261,10 @@ export default function ItensScreen() {
               ]}
               n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
               unit="kcal/porção"
-              onPress={() => open("recipes", entry.recipe._id)}
-              onLongPress={() => setMenu({ kind: "recipes", id: entry.recipe._id, name: entry.recipe.name })}
+              onPress={() => (selected ? toggle(entry.recipe._id) : open("recipes", entry.recipe._id))}
+              onLongPress={() => (selected ? toggle(entry.recipe._id) : startSelect("recipes", entry.recipe._id))}
+              selecting={selected != null && selKind === "recipes"}
+              selected={(selKind === "recipes" && selected?.includes(entry.recipe._id)) ?? false}
               s={s}
             />
             )
@@ -274,7 +284,7 @@ export default function ItensScreen() {
           <Text style={s.selectionCount} accessibilityRole="header">
             {selected.length} {selected.length === 1 ? "selecionado" : "selecionados"}
           </Text>
-          <Pressable onPress={() => setSelected(shownFoods.map((f) => f._id))} accessibilityRole="button" hitSlop={8}>
+          <Pressable onPress={() => setSelected((selKind === "foods" ? shownFoods.map((f) => f._id) : shownRecipes.map((r) => r._id)))} accessibilityRole="button" hitSlop={8}>
             <Text style={{ color: c.primary, fontWeight: "600" }}>Todos</Text>
           </Pressable>
           <Pressable onPress={() => setSelected(null)} accessibilityRole="button" hitSlop={8}>
@@ -361,10 +371,18 @@ export default function ItensScreen() {
       )}
 
       {selected ? (
-        <View style={s.selectionBar}>
-          <Button label="Agrupar como receita" kind="secondary" onPress={() => setGroupOpen(true)} style={{ flex: 1 }} />
-          <Button label="Excluir" kind="danger" onPress={() => setConfirmDelete(true)} style={{ flex: 1 }} />
-        </View>
+        <SelectionBar
+          actions={[
+            {
+              icon: "star",
+              label: selected.every((id) => user?.settings.favorites?.includes(id)) ? "Desfavoritar" : "Favoritar",
+              onPress: favoriteSelected,
+            },
+            { icon: "copy", label: "Criar cópia", onPress: copySelected, disabled: selected.length !== 1 },
+            { icon: "group", label: "Agrupar", onPress: () => setGroupOpen(true), disabled: selKind !== "foods" },
+            { icon: "trash", label: "Excluir", onPress: () => setConfirmDelete(true), disabled: busy, danger: true },
+          ]}
+        />
       ) : (
       <Pressable
         onPress={() => router.push(tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } })}
@@ -376,77 +394,16 @@ export default function ItensScreen() {
       )}
 
       <GroupFoodsSheet visible={groupOpen} foods={selectedFoods} busy={busy} onClose={() => setGroupOpen(false)} onConfirm={(input) => void group(input)} />
-      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selectedFoods.length} ${selectedFoods.length === 1 ? "alimento" : "alimentos"}?`}>
+      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selected?.length ?? 0} ${selKind === "foods" ? ((selected?.length ?? 0) === 1 ? "alimento" : "alimentos") : (selected?.length ?? 0) === 1 ? "receita" : "receitas"}?`}>
         <View style={{ gap: 10 }}>
           <Text style={{ color: c.textMuted, fontSize: 14 }}>
-            {selectedFoods.length <= 3 ? selectedFoods.map((f) => f.name).join(", ") : `${selectedFoods.slice(0, 3).map((f) => f.name).join(", ")} e mais ${selectedFoods.length - 3}`}. Os lançamentos
-            já feitos no Diário não mudam. Alimento que é ingrediente de uma receita não é excluído. Dá para desfazer logo depois.
+            {(selKind === "foods" ? selectedFoods : selectedRecipes).slice(0, 3).map((f) => f.name).join(", ")}
+            {(selected?.length ?? 0) > 3 ? ` e mais ${(selected?.length ?? 0) - 3}` : ""}. Os lançamentos já feitos no Diário não mudam.
+            {selKind === "foods" ? " Alimento que é ingrediente de uma receita não é excluído." : ""} Dá para desfazer logo depois.
           </Text>
           <Button label="Excluir" kind="danger" onPress={() => void removeSelected()} busy={busy} />
           <Button label="Cancelar" kind="link" onPress={() => setConfirmDelete(false)} />
         </View>
-      </Sheet>
-
-      <Sheet visible={confirmOne != null} onClose={() => setConfirmOne(null)} title={`Excluir ${confirmOne?.kind === "recipes" ? "receita" : "alimento"}?`}>
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: c.textMuted, fontSize: 14 }}>
-            {confirmOne?.name}. Os lançamentos já feitos no Diário não mudam. Dá para desfazer logo depois.
-          </Text>
-          <Button
-            label="Excluir"
-            kind="danger"
-            onPress={() => {
-              const item = confirmOne;
-              setConfirmOne(null);
-              if (item) void remove(item);
-            }}
-          />
-          <Button label="Cancelar" kind="link" onPress={() => setConfirmOne(null)} />
-        </View>
-      </Sheet>
-
-      <Sheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.name}>
-        {menu && (
-          <View>
-            {[
-              ...(menu.kind === "foods"
-                ? [
-                    {
-                      icon: "list" as const,
-                      label: "Selecionar vários",
-                      hint: "Para agrupar em receita ou excluir de uma vez",
-                      onPress: () => {
-                        setMenu(null);
-                        setSelected([menu.id]);
-                      },
-                    },
-                  ]
-                : []),
-              {
-                icon: "copy" as const,
-                label: "Criar cópia",
-                hint: menu.kind === "foods" ? "Abre um novo alimento com estes valores" : "Abre uma nova receita com estes ingredientes",
-                onPress: () => {
-                  setMenu(null);
-                  router.push(
-                    menu.kind === "foods"
-                      ? { pathname: "/food/[id]", params: { id: "new", copyOf: menu.id } }
-                      : { pathname: "/recipe/[id]", params: { id: "new", copyOf: menu.id } },
-                  );
-                },
-              },
-              { icon: "trash" as const, label: "Excluir", hint: "Sempre pede confirmação; dá para desfazer logo depois", danger: true, onPress: () => { setConfirmOne(menu); setMenu(null); } },
-            ].map((a) => (
-              <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.label} style={({ pressed }) => [s.action, pressed && { opacity: 0.6 }]}>
-                <Icon name={a.icon} size={22} color={a.danger ? c.negative : c.text} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.actionLabel, a.danger && { color: c.negative }]}>{a.label}</Text>
-                  <Text style={s.actionHint}>{a.hint}</Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        )}
       </Sheet>
     </SafeAreaView>
   );
