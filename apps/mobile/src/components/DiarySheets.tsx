@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmDiscard } from "@/useDiscardGuard";
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { useOnBackground } from "@/useOnBackground";
 import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
@@ -22,7 +22,7 @@ const MONTHS = [
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Atalhos Ontem/Hoje/Amanhã + grade do mês. Sem modal: é encaixado nos painéis. */
-export function CalendarPicker({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
+export function CalendarPicker({ value, onChange, weekEndsOnValue }: { value: string; onChange: (iso: string) => void; weekEndsOnValue?: boolean }) {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const today = todayISO();
@@ -44,20 +44,35 @@ export function CalendarPicker({ value, onChange }: { value: string; onChange: (
     setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
   };
 
-  // Deslizar de lado troca de mês (esquerda = próximo), como no calendário do Google.
+  // Deslizar de lado troca de mês (esquerda = próximo), com a grade acompanhando o dedo.
   const shiftRef = useRef(shift);
   shiftRef.current = shift;
+  const slide = useRef(new Animated.Value(0)).current;
+  const widthRef = useRef(320);
   const swipe = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderMove: (_, g) => slide.setValue(g.dx),
         onPanResponderRelease: (_, g) => {
-          if (g.dx < -50) shiftRef.current(1);
-          else if (g.dx > 50) shiftRef.current(-1);
+          const dir = g.dx < -50 ? 1 : g.dx > 50 ? -1 : 0;
+          if (!dir) {
+            Animated.spring(slide, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+            return;
+          }
+          const w = widthRef.current;
+          // sai para o lado do gesto, troca o mês e o novo entra pelo lado oposto
+          Animated.timing(slide, { toValue: -dir * w, duration: 140, useNativeDriver: true }).start(() => {
+            shiftRef.current(dir);
+            slide.setValue(dir * w);
+            Animated.timing(slide, { toValue: 0, duration: 160, useNativeDriver: true }).start();
+          });
         },
+        onPanResponderTerminate: () => Animated.spring(slide, { toValue: 0, useNativeDriver: true }).start(),
       }),
-    [],
+    [slide],
   );
+  const weekFrom = weekEndsOnValue ? addDays(value, -6) : null;
 
   return (
     <View style={{ gap: 10 }}>
@@ -81,7 +96,7 @@ export function CalendarPicker({ value, onChange }: { value: string; onChange: (
           <Icon name="chevronRight" size={20} color={c.text} />
         </Pressable>
       </View>
-      <View style={s.grid} {...swipe.panHandlers}>
+      <Animated.View style={[s.grid, { transform: [{ translateX: slide }], opacity: slide.interpolate({ inputRange: [-200, 0, 200], outputRange: [0.35, 1, 0.35], extrapolate: "clamp" }) }]} onLayout={(e) => (widthRef.current = e.nativeEvent.layout.width)} {...swipe.panHandlers}>
         {WEEK.map((w, i) => (
           <Text key={`w${i}`} style={s.weekday}>
             {w}
@@ -94,14 +109,14 @@ export function CalendarPicker({ value, onChange }: { value: string; onChange: (
                 onPress={() => onChange(iso)}
                 accessibilityLabel={brDate(iso)}
                 accessibilityState={{ selected: iso === value }}
-                style={[s.day, iso === today && s.dayToday, iso === value && s.daySelected]}
+                style={[s.day, weekFrom && iso >= weekFrom && iso <= value && s.dayInWeek, iso === today && s.dayToday, iso === value && s.daySelected]}
               >
                 <Text style={[s.dayText, iso === value && { color: c.onPrimary, fontWeight: "700" }]}>{Number(iso.slice(8))}</Text>
               </Pressable>
             )}
           </View>
         ))}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -113,6 +128,7 @@ export function CalendarSheet({
   onPick,
   title = "Escolher dia",
   confirmLabel = "Ir para o dia",
+  weekEndsOnValue,
 }: {
   visible: boolean;
   value: string;
@@ -120,6 +136,8 @@ export function CalendarSheet({
   onPick: (iso: string) => void;
   title?: string;
   confirmLabel?: string;
+  /** Marca os 7 dias que terminam no dia escolhido (tela de Progresso). */
+  weekEndsOnValue?: boolean;
 }) {
   const c = usePalette();
   const [picked, setPicked] = useState(value);
@@ -128,9 +146,9 @@ export function CalendarSheet({
   }, [visible, value]);
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
-      <CalendarPicker value={picked} onChange={setPicked} />
+      <CalendarPicker value={picked} onChange={setPicked} weekEndsOnValue={weekEndsOnValue} />
       <Text style={{ color: c.textMuted, marginVertical: 8 }}>
-        Selecionado: <Text style={{ fontWeight: "700", color: c.text }}>{brDate(picked)}</Text>
+        {weekEndsOnValue ? "Semana: " + brDate(addDays(picked, -6)) + " a " + brDate(picked) + "\n" : ""}Selecionado: <Text style={{ fontWeight: "700", color: c.text }}>{brDate(picked)}</Text>
       </Text>
       <Button label={confirmLabel} onPress={() => onPick(picked)} />
     </Sheet>
@@ -454,6 +472,7 @@ const styles = (c: Palette) =>
     day: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
     dayToday: { borderWidth: 1, borderColor: c.primary },
     daySelected: { backgroundColor: c.primary },
+    dayInWeek: { backgroundColor: c.primarySoft },
     dayText: { color: c.text, fontSize: 14 },
     checkRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
   });

@@ -323,15 +323,16 @@ export default function ProgressoScreen() {
       </Sheet>
       <CalendarSheet
         visible={calendarOpen}
-        value={anchor}
+        value={end}
         title="Ir para a semana"
         confirmLabel="Ver a semana"
+        weekEndsOnValue
         onClose={() => setCalendarOpen(false)}
         onPick={(d) => {
           setCalendarOpen(false);
           setPeriod("week");
-          setAnchor(d);
-          setEnd(addDays(d, 6)); // o dia escolhido é o primeiro dos 7 dias mostrados
+          setAnchor(addDays(d, -6));
+          setEnd(d); // o dia escolhido é o ÚLTIMO dos 7 dias mostrados
         }}
       />
     </SafeAreaView>
