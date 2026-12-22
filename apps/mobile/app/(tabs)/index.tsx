@@ -200,9 +200,9 @@ export default function DiaryScreen() {
   };
 
   // Arrastar a alça de uma linha move só aquele item (vários itens: selecionar e usar Mover).
-  const moveOne = (id: string, target: { date: string; mealSlotId: string }) =>
+  const moveOne = (id: string, target: { date: string; mealSlotId: string }, beforeId: string | null) =>
     void run(
-      () => diary.moveMany([id], target),
+      () => diary.moveMany([id], target, beforeId),
       () => toast({ message: `1 item movido para ${meals.find((m) => m.id === target.mealSlotId)?.name ?? ""} de ${dayName(target.date)}` }),
     );
 
@@ -270,7 +270,7 @@ export default function DiaryScreen() {
             onRetry={() => load(d, true)}
             onToggle={toggle}
             onLongPress={(id) => setSelection([id])}
-            onDropTo={(id, mealSlotId) => moveOne(id, { date: d, mealSlotId })}
+            onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
           />
@@ -434,7 +434,8 @@ const DayPage = memo(function DayPage({
   onToggle: (id: string) => void;
   onLongPress: (id: string) => void;
   /** Soltou um item (arrastado pela alça da linha) sobre uma refeição. */
-  onDropTo: (entryId: string, mealSlotId: string) => void;
+  /** `beforeId`: o item foi solto antes deste (nulo = no fim da refeição). */
+  onDropTo: (entryId: string, mealSlotId: string, beforeId: string | null) => void;
   onOpenNote: () => void;
   onCopyFrom: (from: string) => void;
 }) {
@@ -445,7 +446,9 @@ const DayPage = memo(function DayPage({
   const cardRefs = useRef(new Map<string, View | null>());
   const rects = useRef<{ id: string; y1: number; y2: number }[]>([]);
   const rootY = useRef(0);
-  const [drag, setDrag] = useState<{ y: number; over: string | null } | null>(null);
+  const rowRefs = useRef(new Map<string, View | null>());
+  const rowRects = useRef<{ id: string; mealId: string; y1: number; y2: number }[]>([]);
+  const [drag, setDrag] = useState<{ y: number; over: string | null; before: string | null } | null>(null);
   const dragId = useRef<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const scrollY = useRef(0);
@@ -462,6 +465,17 @@ const DayPage = memo(function DayPage({
     const cards = [...cardRefs.current];
     let pending = cards.length;
     // As medições terminam fora de ordem: só vale o conjunto quando todas voltaram.
+    const mealOf = new Map(list.map((e) => [e._id, e.mealSlotId]));
+    const rows = [...rowRefs.current].filter(([, v]) => !!v);
+    const nextRows: { id: string; mealId: string; y1: number; y2: number }[] = [];
+    let pendingRows = rows.length;
+    for (const [id, view] of rows) {
+      view!.measureInWindow((_x, top, _w, h) => {
+        nextRows.push({ id, mealId: mealOf.get(id) ?? "", y1: top, y2: top + h });
+        pendingRows -= 1;
+        if (pendingRows === 0) rowRects.current = nextRows;
+      });
+    }
     for (const [id, view] of cards) {
       if (!view) {
         pending -= 1;
@@ -475,6 +489,12 @@ const DayPage = memo(function DayPage({
     }
   };
   const overAt = (pageY: number) => rects.current.find((r) => pageY >= r.y1 && pageY <= r.y2)?.id ?? null;
+  // Posição dentro da refeição: antes do primeiro item cuja metade de baixo ainda está abaixo do dedo (nulo = no fim).
+  const beforeAt = (pageY: number, mealId: string | null) => {
+    if (!mealId) return null;
+    const rows = rowRects.current.filter((r) => r.mealId === mealId && r.id !== dragId.current).sort((a, b) => a.y1 - b.y1);
+    return rows.find((r) => pageY < (r.y1 + r.y2) / 2)?.id ?? null;
+  };
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -484,20 +504,22 @@ const DayPage = memo(function DayPage({
         onPanResponderGrant: (e) => {
           const y = e.nativeEvent.pageY;
           dragYRef.current = y;
-          setDrag({ y, over: null });
+          setDrag({ y, over: null, before: null });
           measureCards();
         },
         onPanResponderMove: (e) => {
           const y = e.nativeEvent.pageY;
           dragYRef.current = y;
-          setDrag({ y, over: overAt(y) });
+          const over = overAt(y);
+          setDrag({ y, over, before: beforeAt(y, over) });
         },
         onPanResponderRelease: (e) => {
           const over = overAt(e.nativeEvent.pageY);
           const id = dragId.current;
+          const before = beforeAt(e.nativeEvent.pageY, over);
           dragId.current = null;
           setDrag(null);
-          if (over && id) dropRef.current(id, over);
+          if (over && id) dropRef.current(id, over, before);
         },
         onPanResponderTerminate: () => {
           dragId.current = null;
@@ -525,6 +547,7 @@ const DayPage = memo(function DayPage({
     return () => clearInterval(t);
   }, [dragging]);
 
+  const ghostEntry = drag ? list.find((e) => e._id === dragId.current) : undefined;
   const consumed = sumNutrients(list.map(entryNutrients));
   // Metas que valiam naquele dia: dias antigos usam a meta da época, não a de hoje.
   const goalsOnDate = useMemo(() => goalsAt(settings, date), [settings, date]);
@@ -601,6 +624,12 @@ const DayPage = memo(function DayPage({
           dragHandlers={pan.panHandlers}
           onDragStart={(id) => (dragId.current = id)}
           dropTarget={drag?.over === meal.id}
+          lineBefore={drag?.over === meal.id ? drag.before : undefined}
+          draggingId={drag ? dragId.current : null}
+          rowRef={(id, v) => {
+            if (v) rowRefs.current.set(id, v);
+            else rowRefs.current.delete(id);
+          }}
           cardRef={(v) => {
             if (v) cardRefs.current.set(meal.id, v);
             else cardRefs.current.delete(meal.id);
@@ -624,9 +653,9 @@ const DayPage = memo(function DayPage({
       {drag && (
         <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - 24 }]}>
           <Icon name="move" size={18} color={c.onPrimary} />
-          <Text style={s.ghostText}>
-            Mover 1 item
-            {drag.over ? ` para ${meals.find((m) => m.id === drag.over)?.name ?? ""}` : ""}
+          <Text style={s.ghostText} numberOfLines={1}>
+            {ghostEntry ? `${ghostEntry.snapshot.name} · ${quantityLabel(ghostEntry)}` : "Mover 1 item"}
+            {drag.over ? `  →  ${meals.find((m) => m.id === drag.over)?.name ?? ""}` : ""}
           </Text>
         </View>
       )}
@@ -715,6 +744,9 @@ function MealCard({
   dragHandlers,
   onDragStart,
   dropTarget,
+  lineBefore,
+  draggingId,
+  rowRef,
   cardRef,
   c,
   s,
@@ -729,6 +761,10 @@ function MealCard({
   dragHandlers: GestureResponderHandlers;
   onDragStart: (entryId: string) => void;
   dropTarget: boolean;
+  /** Linha azul: antes deste item (nulo = no fim da refeição); indefinido = sem linha. */
+  lineBefore?: string | null;
+  draggingId: string | null;
+  rowRef: (id: string, v: View | null) => void;
   cardRef: (v: View | null) => void;
   c: Palette;
   s: Styles;
@@ -802,7 +838,8 @@ function MealCard({
         const press = () => router.push({ pathname: "/entry/[id]", params: { id: e._id } });
         const longPress = () => (selection ? onToggle(e._id) : onLongPress(e._id));
         const row = (
-          <View key={e._id}>
+          <View key={e._id} ref={(v) => rowRef(e._id, v)} collapsable={false} style={draggingId === e._id ? { opacity: 0.35 } : undefined}>
+            {lineBefore === e._id && <View style={s.dropLine} />}
             <Pressable
               style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
               onPress={press}
@@ -890,6 +927,7 @@ function MealCard({
           row
         );
       })}
+      {lineBefore === null && <View style={s.dropLine} />}
       {!selection && (
         <Pressable
           hitSlop={8}
@@ -945,6 +983,7 @@ const styles = (c: Palette) =>
     itemKcal: { color: c.text, fontWeight: "600", width: 44, textAlign: "right" },
     dragHandle: { width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },
+    dropLine: { height: 3, borderRadius: 2, backgroundColor: c.primary, marginVertical: 1 },
     dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
     ghost: {
       position: "absolute",

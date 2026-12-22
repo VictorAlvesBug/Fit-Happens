@@ -440,6 +440,20 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await batch({ action: "move", ids: [a._id], date: "2026-12-11", mealSlotId: "cafe" }, other.token)).status, 404);
     assert.equal((await batch({ action: "voar", ids: [a._id] })).status, 400);
 
+    // Reordenar: soltar antes de um item, e no fim da refeição.
+    const order = async () => (await day("2026-12-11")).entries.filter((e) => e.mealSlotId === "jantar").map((e) => e._id);
+    assert.deepEqual(await order(), [a._id, b._id]);
+    r = await batch({ action: "move", ids: [c._id], date: "2026-12-11", mealSlotId: "jantar", beforeId: a._id });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual(await order(), [c._id, a._id, b._id]);
+    await batch({ action: "move", ids: [c._id], date: "2026-12-11", mealSlotId: "jantar", beforeId: b._id });
+    assert.deepEqual(await order(), [a._id, c._id, b._id]);
+    await batch({ action: "move", ids: [a._id], date: "2026-12-11", mealSlotId: "jantar", beforeId: null });
+    assert.deepEqual(await order(), [c._id, b._id, a._id]);
+    // Volta o c para onde estava (o resto do teste espera isso).
+    await batch({ action: "move", ids: [c._id], date: "2026-12-10", mealSlotId: "almoco" });
+    assert.deepEqual((await day("2026-12-10")).entries.map((e) => e._id), [c._id]);
+
     // Excluir vários e desfazer.
     assert.equal((await batch({ action: "delete", ids: [a._id] }, other.token)).status, 404);
     r = await batch({ action: "delete", ids: [a._id, b._id] });

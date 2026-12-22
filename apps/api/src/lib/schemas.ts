@@ -163,7 +163,7 @@ export const copyEntries = z
 const ids = z.array(id).min(1).max(100);
 
 export const batchAction = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("move"), ids, date: isoDate, mealSlotId: id }).strict(),
+  z.object({ action: z.literal("move"), ids, date: isoDate, mealSlotId: id, beforeId: id.nullish() }).strict(),
   z.object({ action: z.literal("delete"), ids }).strict(),
 ]);
 

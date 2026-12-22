@@ -328,6 +328,8 @@ export interface DiaryEntry {
   recipeStatus?: "outdated" | "deleted";
   /** Idem para alimentos do próprio usuário: valores mudaram depois do lançamento, ou o alimento foi excluído. */
   foodStatus?: "outdated" | "deleted";
+  /** Posição escolhida dentro da refeição (arrastar para reordenar); sem ela vale a hora do lançamento. */
+  sortKey?: number;
   createdAt: string;
 }
 

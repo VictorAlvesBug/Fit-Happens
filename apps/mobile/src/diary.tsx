@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { QUICK_ADD_NAME, quickNutrients, type DiaryEntry, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, byEntryOrder, placeKeys, quickNutrients, type DiaryEntry, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
 import { ApiError } from "./api";
 import { useAuth } from "./auth";
 import { cacheWindow, clearDiaryCache, readDiaryCache, writeDiaryCache } from "./diaryCache";
@@ -130,7 +130,8 @@ interface DiaryState {
   /** Nota do dia (texto vazio = sem nota). */
   notesByDate: Record<string, string | undefined>;
   saveNote: (date: string, text: string) => Promise<void>;
-  moveMany: (ids: string[], target: { date: string; mealSlotId: string }) => Promise<DiaryEntry[]>;
+  /** `beforeId`: os itens entram antes deste lançamento da refeição de destino (sem ele, vão para o fim). */
+  moveMany: (ids: string[], target: { date: string; mealSlotId: string }, beforeId?: string | null) => Promise<DiaryEntry[]>;
   /** Exclui e devolve os ids removidos, para o "Desfazer". */
   removeMany: (ids: string[]) => Promise<string[]>;
   restore: (ids: string[]) => Promise<void>;
@@ -165,7 +166,6 @@ export function useDiary(): DiaryState {
   return ctx;
 }
 
-const byCreation = (a: DiaryEntry, b: DiaryEntry) => a.createdAt.localeCompare(b.createdAt);
 
 export function DiaryProvider({ children }: { children: ReactNode }) {
   const { call, user } = useAuth();
@@ -350,7 +350,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       for (const [date, list] of Object.entries(prev)) next[date] = list?.filter((e) => !ids.has(e._id));
       for (const e of entries) {
         // Só entra no cache de datas já carregadas; as outras carregam da API ao abrir.
-        if (next[e.date]) next[e.date] = [...next[e.date]!, e].sort(byCreation);
+        if (next[e.date]) next[e.date] = [...next[e.date]!, e].sort(byEntryOrder);
       }
       return next;
     });
@@ -458,20 +458,23 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   );
 
   const moveMany = useCallback(
-    async (ids: string[], target: { date: string; mealSlotId: string }) => {
-      // Os itens já aparecem na refeição nova; se o servidor recusar, voltam para onde estavam.
+    async (ids: string[], target: { date: string; mealSlotId: string }, beforeId?: string | null) => {
+      // Os itens já aparecem na posição nova; se o servidor recusar, voltam para onde estavam.
       const before = ids.map((id) => findEntry(id)).filter((e): e is DiaryEntry => !!e);
-      upsertLocal(before.map((e) => ({ ...e, date: target.date, mealSlotId: target.mealSlotId })));
+      const moving = new Set(ids);
+      const siblings = (entriesRef.current[target.date] ?? []).filter((e) => e.mealSlotId === target.mealSlotId && !moving.has(e._id));
+      const keys = placeKeys(siblings, before.length, beforeId);
+      const placed = before.map((e, i) => ({ ...e, date: target.date, mealSlotId: target.mealSlotId, sortKey: keys[i]! }));
+      upsertLocal(placed);
+      const body = { action: "move", ids, ...target, ...(beforeId ? { beforeId } : {}) };
       try {
-        const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", {
-          body: { action: "move", ids, ...target },
-        });
+        const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", { body });
         upsertLocal(entries);
         return entries;
       } catch (e) {
         if (isOffline(e)) {
-          enqueue({ method: "POST", path: "/api/diary/batch", body: { action: "move", ids, ...target }, label: ids.length === 1 ? (before[0]?.snapshot.name ?? "Lançamento") : `${ids.length} lançamentos` });
-          return before.map((x) => ({ ...x, date: target.date, mealSlotId: target.mealSlotId }));
+          enqueue({ method: "POST", path: "/api/diary/batch", body, label: ids.length === 1 ? (before[0]?.snapshot.name ?? "Lançamento") : `${ids.length} lançamentos` });
+          return placed;
         }
         upsertLocal(before);
         throw e;
