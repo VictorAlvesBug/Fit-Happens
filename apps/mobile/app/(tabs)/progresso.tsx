@@ -51,7 +51,7 @@ type Period = "week" | "3m" | "6m" | "1y" | "all";
 type Tab = "macros" | "micro";
 
 const PERIODS: { value: Period; label: string; hint: string }[] = [
-  { value: "week", label: "Semana", hint: "« » troca a semana (seg a dom) · ‹ › anda um dia" },
+  { value: "week", label: "Semana", hint: "« » anda 7 dias · ‹ › anda um dia" },
   { value: "3m", label: "Últimos 3 meses", hint: "Cada linha é a média de uma semana · « » volta 3 meses · ‹ › anda uma semana" },
   { value: "6m", label: "Últimos 6 meses", hint: "Cada linha é a média de uma semana · « » volta 6 meses · ‹ › anda uma semana" },
   { value: "1y", label: "Último ano", hint: "Cada linha é a média de um mês · « » volta um ano · ‹ › anda um mês" },
@@ -70,8 +70,8 @@ interface Range {
 function rangeFor(period: Period, anchor: string, end: string): Range {
   switch (period) {
     case "week": {
-      const from = mondayOf(anchor);
-      return { from, to: addDays(from, 6), group: "day" };
+      // Janela corrida de 7 dias que termina em `end`: ‹ › andam um dia, « » andam sete.
+      return { from: addDays(end, -6), to: end, group: "day" };
     }
     case "3m":
     case "6m": {
@@ -173,6 +173,7 @@ export default function ProgressoScreen() {
 
   const moveAnchor = (n: number) => {
     const next = step(period, anchor, n);
+    if (period === "week") setEnd(step(period, end, n)); // a janela de 7 dias anda junto
     if (period !== "week" && period !== "all") {
       // Saiu da janela: a janela anda junto.
       if (next < from) setEnd(step(period, end, -1));
@@ -187,7 +188,11 @@ export default function ProgressoScreen() {
   };
   const choosePeriod = (p: Period) => {
     setPeriodOpen(false);
-    if (p !== "week") setEnd(p === "all" ? todayISO() : anchor);
+    if (p === "week") {
+      const t = todayISO();
+      const e = addDays(anchor, 6);
+      setEnd(e < t ? e : t); // a janela de 7 dias que contém o dia escolhido
+    } else setEnd(p === "all" ? todayISO() : anchor);
     if (p === "all") setAnchor(todayISO());
     setPeriod(p);
   };
@@ -326,6 +331,7 @@ export default function ProgressoScreen() {
           setCalendarOpen(false);
           setPeriod("week");
           setAnchor(d);
+          setEnd(addDays(d, 6)); // o dia escolhido é o primeiro dos 7 dias mostrados
         }}
       />
     </SafeAreaView>
@@ -579,7 +585,7 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
 
 function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period: Period; onPick: (key: ReportNutrient) => void; c: Palette; s: Styles }) {
   const { summary, rows } = data;
-  const chartTitle = period === "week" ? "Seg–Dom" : period === "1y" || period === "all" ? "Meses" : "Semanas";
+  const chartTitle = period === "week" ? "7 dias" : period === "1y" || period === "all" ? "Meses" : "Semanas";
   return (
     <>
       <View style={[s.card, { paddingTop: 4, paddingBottom: 8 }]}>
