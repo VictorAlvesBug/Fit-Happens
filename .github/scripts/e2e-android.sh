@@ -163,10 +163,16 @@ reveal() {
 
 # Fecha o teclado virtual, se estiver aberto (BACK sem teclado fecharia a tela).
 hide_keyboard() {
-  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then
-    adb shell input keyevent KEYCODE_BACK
+  local i
+  # O painel de quantidade abre com o campo focado: o teclado pode demorar a subir, então espera um pouco por ele.
+  for i in 1 2 3; do
+    if adb shell dumpsys input_method | grep -q "mInputShown=true"; then
+      adb shell input keyevent KEYCODE_BACK
+      sleep 1
+      return 0
+    fi
     sleep 1
-  fi
+  done
 }
 
 # Segura o dedo sobre $1 (abre a seleção de vários no Diário).
