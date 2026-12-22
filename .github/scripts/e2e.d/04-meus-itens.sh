@@ -182,9 +182,10 @@ wait_for "Adicionar ao"
 hide_keyboard
 tap "Minhas Receitas"
 tap "Arroz com feijao e2e"
-wait_for "Adicionar"
+wait_for "Campo de quantidade"
 shot receita-na-busca
 hide_keyboard
+scroll_try "Adicionar" || true   # com o teclado aberto o botão pode ter ficado abaixo da dobra do painel
 tap "Adicionar"
 tap "Voltar"   # a busca continua aberta depois de lançar
 wait_for "Hoje ▾"

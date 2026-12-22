@@ -106,6 +106,7 @@ tap() {
     fi
     sleep 1
   done
+  grep -o "<node[^>]*text=\"$1\"[^>]*>" "$OUT/tela.xml" 2>/dev/null | grep -o 'bounds="[^"]*"\|visible-to-user="[^"]*"' | tr '\n' ' ' | sed 's/^/nó encontrado mas descartado: /' || true
   fail "\"$1\" não apareceu na tela."
 }
 
