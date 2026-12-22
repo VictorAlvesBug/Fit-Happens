@@ -9,7 +9,8 @@ import {
 import type { User } from "@fit-happens/shared";
 import { api, ApiError, isNetworkError } from "./api";
 import { clearReads, isCacheable, readRead, writeRead } from "./readCache";
-import { clearKnownFoods, loadKnownFoods } from "./foodCache";
+import { cachedFood, clearKnownFoods, loadKnownFoods } from "./foodCache";
+import type { Food, ResolvedRecipe } from "@fit-happens/shared";
 import { E2E_TOKEN, GOOGLE_WEB_CLIENT_ID } from "./config";
 
 /**
@@ -109,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await clearSession(); // sessão expirada ou revogada
         } else if (!hasCachedUser) {
           // Sem dados salvos para mostrar: a tela de login oferece "Tentar de novo".
-          setError(isNetworkError(e) ? (e as ApiError).message : "Sem conexão com o servidor. Tente de novo em instantes.");
+          setError(isNetworkError(e) ? (e as ApiError).message : "Você está sem internet. Tente de novo quando a conexão voltar.");
           setStatus("signedOut");
         }
         // Com dados salvos, falha de rede ou do servidor não desconecta: segue com eles.
@@ -191,6 +192,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cacheUser && isNetworkError(e)) {
           const saved = await readRead<T>(cacheUser, path);
           if (saved) return saved.data;
+          // Detalhe nunca aberto: monta a partir das listas guardadas (Meus alimentos / Minhas receitas).
+          const one = /^\/api\/(foods|recipes)\/([^/?]+)(\?|$)/.exec(path);
+          if (one) {
+            const id = decodeURIComponent(one[2]!);
+            if (one[1] === "foods") {
+              const list = await readRead<{ foods: Food[] }>(cacheUser, "/api/foods");
+              const hit = list?.data.foods.find((f) => f._id === id) ?? cachedFood(id);
+              if (hit) return { food: hit, mine: hit.ownerId === cacheUser } as T;
+            } else {
+              const list = await readRead<{ recipes: ResolvedRecipe[] }>(cacheUser, "/api/recipes");
+              const hit = list?.data.recipes.find((r) => r._id === id);
+              if (hit) return { recipe: hit } as T;
+            }
+          }
         }
         throw e;
       }

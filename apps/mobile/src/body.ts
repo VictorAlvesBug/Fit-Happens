@@ -111,7 +111,7 @@ export async function uploadPhoto(uri: string, token: string | null): Promise<st
       body: form,
     });
   } catch {
-    throw new ApiError(0, "Sem conexão com o servidor. Verifique a internet e tente de novo.");
+    throw new ApiError(0, "Você está sem internet. Ligue o Wi-Fi ou os dados e tente de novo.");
   }
   const data = (await res.json().catch(() => null)) as { error?: string; photo?: { _id: string } } | null;
   if (!res.ok || !data?.photo) throw new ApiError(res.status, data?.error ?? `Erro ${res.status} ao enviar a foto`);

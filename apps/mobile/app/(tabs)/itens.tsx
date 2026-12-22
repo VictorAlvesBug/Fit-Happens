@@ -172,6 +172,15 @@ export default function ItensScreen() {
     router.push(selKind === "foods" ? { pathname: "/food/[id]", params: { id: "new", copyOf: id } } : { pathname: "/recipe/[id]", params: { id: "new", copyOf: id } });
   };
 
+  // Alimentos ou receitas selecionados, com a quantidade inicial de cada um (a porção do card).
+  const groupItems = useMemo(
+    () =>
+      selKind === "recipes"
+        ? selectedRecipes.map((r) => ({ _id: r._id, name: r.name, per100g: r.per100g, grams: r.servingGrams }))
+        : selectedFoods.map((f) => ({ _id: f._id, name: f.name, per100g: f.per100g, grams: cardPortion(f).grams })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selKind, selected, foods, recipes],
+  );
   const group = async (input: { name: string; servings: number; grams: Record<string, number> }) => {
     setBusy(true);
     try {
@@ -180,7 +189,7 @@ export default function ItensScreen() {
         body: {
           name: input.name,
           servings: input.servings,
-          ingredients: selectedFoods.map((f) => ({ type: "food", refId: f._id, grams: input.grams[f._id]! })),
+          ingredients: groupItems.map((f) => ({ type: selKind === "recipes" ? "recipe" : "food", refId: f._id, grams: input.grams[f._id]! })),
         },
       });
       setGroupOpen(false);
@@ -389,7 +398,7 @@ export default function ItensScreen() {
               onPress: favoriteSelected,
             },
             { icon: "copy", label: "Criar cópia", onPress: copySelected, disabled: selected.length !== 1 },
-            { icon: "group", label: "Agrupar", onPress: () => setGroupOpen(true), disabled: selKind !== "foods" },
+            { icon: "group", label: "Agrupar", onPress: () => setGroupOpen(true), disabled: !selected?.length },
             { icon: "trash", label: "Excluir", onPress: () => setConfirmDelete(true), disabled: busy, danger: true },
           ]}
         />
@@ -403,7 +412,7 @@ export default function ItensScreen() {
       </Pressable>
       )}
 
-      <GroupFoodsSheet visible={groupOpen} foods={selectedFoods} busy={busy} onClose={() => setGroupOpen(false)} onConfirm={(input) => void group(input)} />
+      <GroupFoodsSheet visible={groupOpen} foods={groupItems} busy={busy} onClose={() => setGroupOpen(false)} onConfirm={(input) => void group(input)} />
       <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selected?.length ?? 0} ${selKind === "foods" ? ((selected?.length ?? 0) === 1 ? "alimento" : "alimentos") : (selected?.length ?? 0) === 1 ? "receita" : "receitas"}?`}>
         <View style={{ gap: 10 }}>
           <Text style={{ color: c.textMuted, fontSize: 14 }}>

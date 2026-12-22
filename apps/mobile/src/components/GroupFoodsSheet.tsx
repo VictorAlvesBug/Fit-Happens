@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
-import { scaleNutrients, sumNutrients, type Food } from "@fit-happens/shared";
+import { scaleNutrients, sumNutrients, type Nutrients } from "@fit-happens/shared";
 import { fmt } from "@/format";
-import { cardPortion } from "@/items";
 import { usePalette } from "@/theme";
 import { Button, Sheet } from "@/ui";
 
@@ -12,10 +11,18 @@ const parseGrams = (t: string) => {
   return t.trim() !== "" && Number.isFinite(n) && n > 0 && n <= 100000 ? n : null;
 };
 
+/** Alimento ou receita escolhido para virar ingrediente; `grams` é a quantidade inicial (a porção do card). */
+export interface GroupItem {
+  _id: string;
+  name: string;
+  per100g: Nutrients;
+  grams: number;
+}
+
 /**
- * "Agrupar como receita" a partir de Meus Alimentos: os alimentos selecionados
- * viram os ingredientes de uma receita nova. A quantidade de cada um começa na
- * porção do card e pode ser trocada.
+ * "Agrupar como receita" a partir de Meus Alimentos ou Minhas Receitas: os itens selecionados
+ * viram os ingredientes de uma receita nova (uma torta pode juntar a massa, o recheio e a cobertura,
+ * cada um uma receita). A quantidade de cada um começa na porção do card e pode ser trocada.
  */
 export function GroupFoodsSheet({
   visible,
@@ -25,7 +32,7 @@ export function GroupFoodsSheet({
   onConfirm,
 }: {
   visible: boolean;
-  foods: Food[];
+  foods: GroupItem[];
   busy?: boolean;
   onClose: () => void;
   onConfirm: (input: { name: string; servings: number; grams: Record<string, number> }) => void;
@@ -38,7 +45,7 @@ export function GroupFoodsSheet({
     if (!visible) return;
     setName("");
     setServings(1);
-    setTexts(Object.fromEntries(foods.map((f) => [f._id, fmt(cardPortion(f).grams)])));
+    setTexts(Object.fromEntries(foods.map((f) => [f._id, fmt(f.grams)])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
@@ -52,7 +59,7 @@ export function GroupFoodsSheet({
     <Sheet visible={visible} onClose={onClose} title="Agrupar como receita">
       <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: c.textMuted, fontSize: 13 }}>
-          {foods.length} {foods.length === 1 ? "alimento" : "alimentos"} viram os ingredientes da receita. Ajuste a quantidade de cada um.
+          {foods.length} {foods.length === 1 ? "item vira" : "itens viram"} ingrediente{foods.length === 1 ? "" : "s"} da receita. Ajuste a quantidade de cada um.
         </Text>
         <View style={{ backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 10, gap: 8 }}>
           {foods.map((f) => (
@@ -121,7 +128,7 @@ export function GroupFoodsSheet({
           disabled={!name.trim() || !valid}
         />
         <Button label="Cancelar" kind="link" onPress={onClose} />
-        <Text style={{ color: c.textSubtle, fontSize: 12, textAlign: "center" }}>Fica salva em Minhas Receitas. Os alimentos continuam como estão.</Text>
+        <Text style={{ color: c.textSubtle, fontSize: 12, textAlign: "center" }}>Fica salva em Minhas Receitas. Os itens escolhidos continuam como estão.</Text>
       </ScrollView>
     </Sheet>
   );
