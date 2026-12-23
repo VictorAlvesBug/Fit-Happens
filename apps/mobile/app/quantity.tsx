@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { goalsAt, scaleNutrients, type Nutrients } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { QualityTags } from "@/components/QualityTags";
 import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 import { BottomPanel } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
@@ -121,6 +122,8 @@ export default function QuantityScreen() {
           <Text style={[s.origin, owner.mine && { color: c.primary, fontWeight: "600" }]}>{origin}</Text>
         </View>
       </View>
+
+      {params.type !== "recipe" && <QualityTags quality={food.quality} per100g={food.per100g} name={food.name} />}
 
       <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} aside={mealAfter} autoFocus />
 
