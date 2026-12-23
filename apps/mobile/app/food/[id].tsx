@@ -12,7 +12,8 @@ import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Sheet, Tag, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, Tag, useToast } from "@/ui";
+import { MACRO_COLORS, MacroRing } from "@/components/MacroRing";
 import { Checkbox } from "@/components/DiarySheets";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { useFormDraft } from "@/useFormDraft";
@@ -126,9 +127,9 @@ export default function FoodScreen() {
           setBarcode("");
         } else {
           setMine(own);
-          const editing = own && view !== "1";
-          setReadOnly(!editing);
-          fill(food, editing);
+          // Todo alimento abre só para ver; "Editar" (nos que são meus) libera os campos.
+          setReadOnly(true);
+          fill(food, false);
         }
       })
       .catch((e: unknown) => alive && setError(errorMessage(e)))
@@ -248,17 +249,29 @@ export default function FoodScreen() {
 
   const copy = () => router.replace({ pathname: "/food/[id]", params: { id: "new", copyOf: original?._id ?? id } });
 
-  const title = isNew ? "Novo alimento" : readOnly ? "Alimento" : "Editar alimento";
+  const viewing = !isNew && readOnly;
+  const editingExisting = !isNew && !readOnly;
   const header = (
     <Stack.Screen
       options={{
-        title,
+        title: isNew ? "Novo alimento" : (original?.name ?? "Alimento"),
+        headerTitle: !isNew && original ? () => (
+          <View>
+            <Text numberOfLines={1} style={{ color: c.text, fontSize: 17, fontWeight: "700" }}>{original.name}</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>{viewing ? "Visualizando..." : "Editando"}</Text>
+          </View>
+        ) : undefined,
         headerRight:
           !isNew && original
             ? () => (
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <FavoriteStar id={original._id} name={original.name} />
-                  {(mine ? !readOnly : true) && <Button label="Criar cópia" kind="link" onPress={copy} />}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  {viewing && <FavoriteStar id={original._id} name={original.name} />}
+                  {viewing && (
+                    <Pressable onPress={copy} hitSlop={8} accessibilityRole="button" accessibilityLabel="Criar cópia" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+                      <Icon name="copy" size={22} color={c.textMuted} />
+                    </Pressable>
+                  )}
+                  {editingExisting && <Button label="Salvar" kind="link" onPress={save} busy={busy} />}
                 </View>
               )
             : undefined,
@@ -290,7 +303,25 @@ export default function FoodScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       {header}
+      {editingExisting && (
+        <View style={s.editBand}>
+          <Text style={s.editBandText}>✎ Modo de edição · alterações ainda não salvas</Text>
+        </View>
+      )}
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        {viewing && original && (
+          <FormCard>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <MacroRing kcal={original.per100g.kcal} carbs={original.per100g.carbsTotal} protein={original.per100g.protein} fat={original.per100g.fat} />
+              <View style={{ gap: 4 }}>
+                <Text style={{ color: c.text, fontSize: 14 }}><Text style={{ color: MACRO_COLORS.carbs, fontWeight: "800" }}>C</Text> {fmt(original.per100g.carbsTotal)} g</Text>
+                <Text style={{ color: c.text, fontSize: 14 }}><Text style={{ color: MACRO_COLORS.protein, fontWeight: "800" }}>P</Text> {fmt(original.per100g.protein)} g</Text>
+                <Text style={{ color: c.text, fontSize: 14 }}><Text style={{ color: MACRO_COLORS.fat, fontWeight: "800" }}>G</Text> {fmt(original.per100g.fat)} g</Text>
+                <Text style={{ color: c.textMuted, fontSize: 12 }}>por 100 g</Text>
+              </View>
+            </View>
+          </FormCard>
+        )}
         <FormCard>
           {sourceLabel && (
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -420,13 +451,21 @@ export default function FoodScreen() {
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
 
-      <View style={[s.footer, { paddingBottom: 10 + insets.bottom }]}>
-        {readOnly ? (
-          mine ? <Button label="Editar alimento" onPress={startEditing} /> : <Button label="Criar cópia" onPress={copy} />
-        ) : (
+      {!readOnly && (
+        <View style={[s.footer, { paddingBottom: 10 + insets.bottom }]}>
           <Button label={isNew ? "Salvar alimento" : "Salvar alterações"} onPress={save} busy={busy} />
-        )}
-      </View>
+        </View>
+      )}
+      {viewing && mine && (
+        <Pressable
+          onPress={startEditing}
+          accessibilityRole="button"
+          accessibilityLabel="Editar alimento"
+          style={{ position: "absolute", right: 16, bottom: 20 + insets.bottom, backgroundColor: c.primary, borderRadius: 28, paddingHorizontal: 20, paddingVertical: 14, elevation: 6 }}
+        >
+          <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>✎ Editar</Text>
+        </Pressable>
+      )}
 
       {original && (
         <OutdatedEntriesSheet
@@ -595,5 +634,7 @@ const styles = (c: Palette) =>
     link: { color: c.primary, fontWeight: "600", fontSize: 13 },
     hint: { color: c.textMuted, fontSize: 12 },
     error: { color: c.negative, textAlign: "center" },
+    editBand: { backgroundColor: c.warningSoft, paddingHorizontal: 14, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: c.border },
+    editBandText: { color: c.warning, fontSize: 12, fontWeight: "600" },
     footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border },
   });
