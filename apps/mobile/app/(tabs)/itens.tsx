@@ -452,7 +452,7 @@ function ItemCard({
   const c = usePalette();
   return (
     <Pressable
-      onPress={onPress}
+      onPress={selecting ? onToggle : onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
       accessibilityState={selecting ? { checked: !!selected } : undefined}

@@ -841,8 +841,8 @@ function MealCard({
         const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
         const open = !!rec && expanded.has(e._id);
         const share = rec && rec.totalWeightG > 0 ? e.grams / rec.totalWeightG : 0;
-        // Na seleção, tocar na caixa marca/desmarca; tocar no resto da linha abre o item (a seleção continua).
-        const press = () => router.push({ pathname: "/entry/[id]", params: { id: e._id } });
+        // Na seleção, tocar na linha marca/desmarca (não abre o item).
+        const press = () => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }));
         const longPress = () => (selection ? onToggle(e._id) : onLongPress(e._id));
         const row = (
           <View key={e._id} ref={(v) => rowRef(e._id, v)} collapsable={false} style={draggingId === e._id ? { opacity: 0.35 } : undefined}>
