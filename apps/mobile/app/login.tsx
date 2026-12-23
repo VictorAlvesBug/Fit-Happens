@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
+import { Logo } from "@/components/Logo";
 import { usePalette, type Palette } from "@/theme";
 
 export default function LoginScreen() {
@@ -12,6 +13,7 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={s.container}>
       <View style={s.hero}>
+        <Logo size={96} color={c.primary} />
         <Text style={s.title}>Fit Happens</Text>
         <Text style={s.subtitle}>Seu diário de calorias e macros.</Text>
       </View>
@@ -44,7 +46,7 @@ export default function LoginScreen() {
 const styles = (c: Palette) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background, padding: 24, justifyContent: "space-between" },
-    hero: { flex: 1, justifyContent: "center", alignItems: "center", gap: 8 },
+    hero: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12 },
     title: { color: c.text, fontSize: 34, fontWeight: "800" },
     subtitle: { color: c.textMuted, fontSize: 16 },
     actions: { gap: 16, paddingBottom: 24 },
