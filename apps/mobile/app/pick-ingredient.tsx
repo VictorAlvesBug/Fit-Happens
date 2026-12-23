@@ -1,9 +1,11 @@
 import { isAborted } from "@/api";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
 import type { Food, ResolvedRecipe, Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
@@ -15,7 +17,7 @@ import { RECIPE_GROUP_TITLE, clearIngredientPicker, deliverPickedIngredient, foo
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, useToast } from "@/ui";
+import { Button, Chip, Icon, KeyboardSpacer, useToast } from "@/ui";
 
 type Item = { kind: "food"; food: Food; group?: RecipeGroupId } | { kind: "recipe"; recipe: ResolvedRecipe; group?: RecipeGroupId };
 type ListItem = Item | { header: RecipeGroupId; count: number };
@@ -32,7 +34,36 @@ const FILTERS: { id: Filter; label: string }[] = [
  * Escolhe um ingrediente (alimento ou outra receita) e a quantidade.
  * Quem abriu registra o retorno com onIngredientPicked (src/items.ts).
  */
-export default function PickIngredientScreen() {
+/** Painel que sobe de baixo (arrastar a alça para baixo fecha), com a tela anterior escurecida ao fundo. */
+export default function PickIngredientPanel() {
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const { translateY, handleProps } = usePanelGesture(() => router.back());
+  return (
+    <View style={{ flex: 1, backgroundColor: c.overlay }}>
+      <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
+      {/* Mesma altura máxima dos outros painéis (600); com o teclado aberto o painel encolhe e sobe. */}
+      <Animated.View
+        style={{
+          height: Math.min(600, windowHeight - insets.top - 80),
+          flexShrink: 1,
+          transform: [{ translateY }],
+          backgroundColor: c.background,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          overflow: "hidden",
+        }}
+      >
+        <PanelHandle handleProps={handleProps} />
+        <PickIngredientScreen />
+      </Animated.View>
+      <KeyboardSpacer minus={insets.bottom} />
+    </View>
+  );
+}
+
+function PickIngredientScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const { call } = useAuth();
@@ -149,7 +180,7 @@ export default function PickIngredientScreen() {
     include(picked, value);
   };
 
-  const header = <Stack.Screen options={{ title: title ?? "Adicionar ingrediente" }} />;
+  const header = <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingHorizontal: 16, paddingBottom: 6 }}>{title ?? "Adicionar ingrediente"}</Text>;
 
   if (picked) {
     const name = picked.kind === "food" ? picked.food.name : picked.recipe.name;
@@ -193,7 +224,7 @@ export default function PickIngredientScreen() {
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
       <View style={{ flex: 1, justifyContent: "center" }}>
         <TextInput
-          style={[s.input, { paddingRight: 40 }]}
+          style={[s.input, { paddingRight: loading ? 72 : 40 }]}
           value={query}
           onChangeText={setQuery}
           placeholder="Buscar alimento ou receita"
@@ -203,6 +234,7 @@ export default function PickIngredientScreen() {
           autoCorrect={false}
           returnKeyType="search"
         />
+        {loading && <ActivityIndicator size="small" color={c.primary} accessibilityLabel="Buscando" style={{ position: "absolute", right: query ? 44 : 12 }} />}
         {!!query && (
           <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca" style={{ position: "absolute", right: 8, width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
             <Icon name="close" size={16} color={c.textMuted} />

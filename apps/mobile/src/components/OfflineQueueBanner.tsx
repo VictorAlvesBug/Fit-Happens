@@ -1,0 +1,53 @@
+import { Alert, Pressable, Text, View } from "react-native";
+import { useDiary } from "@/diary";
+import { usePalette } from "@/theme";
+import { queueNotice } from "@/writeQueue";
+
+/**
+ * Aviso no Diário sobre alterações feitas sem conexão: quantas esperam envio (elas vão sozinhas
+ * quando a rede volta) e quantas a API recusou (dá para ver o motivo e descartar).
+ */
+export function OfflineQueueBanner() {
+  const c = usePalette();
+  const { queue, flushQueue, discardRefused } = useDiary();
+  const text = queueNotice(queue);
+  if (!text) return null;
+  const refused = queue.refused;
+  const showRefused = () =>
+    Alert.alert(
+      "Alterações recusadas",
+      refused.map((w) => `• ${w.label}: ${w.error}`).join("\n"),
+      [
+        { text: "Descartar", style: "destructive", onPress: discardRefused },
+        { text: "Fechar", style: "cancel" },
+      ],
+    );
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{
+        marginHorizontal: 16,
+        marginBottom: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        backgroundColor: c.surfaceAlt,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      <Text style={{ flex: 1, color: refused.length ? c.negative : c.textMuted, fontSize: 13 }}>{text}</Text>
+      {queue.pending.length > 0 && (
+        <Pressable onPress={() => void flushQueue()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Enviar alterações agora">
+          <Text style={{ color: c.primary, fontSize: 13, fontWeight: "700" }}>Enviar agora</Text>
+        </Pressable>
+      )}
+      {refused.length > 0 && (
+        <Pressable onPress={showRefused} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ver alterações recusadas">
+          <Text style={{ color: c.primary, fontSize: 13, fontWeight: "700" }}>Ver</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}

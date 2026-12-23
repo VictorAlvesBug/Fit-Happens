@@ -84,6 +84,7 @@ tap "Buscar"
 wait_for "Granola E2E Tabela" 30
 wait_for "½ xícara (40 g)"
 shot tabela-quantidade
+hide_keyboard   # o campo de quantidade abre focado: o primeiro BACK só fecha o teclado
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 find_node "Adicionar ao" >/dev/null && { hide_keyboard; tap "Voltar"; }

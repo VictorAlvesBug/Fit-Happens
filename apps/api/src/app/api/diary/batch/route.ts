@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/diary/batch
- * { action: "move", ids, date, mealSlotId } → { entries } (já movidos)
+ * { action: "move", ids, date, mealSlotId, beforeId? } → { entries } (já movidos)
  * { action: "delete", ids } → { entries } (removidos; use /restore para desfazer)
  */
 export const POST = handle(async (req: Request) => {
@@ -17,7 +17,7 @@ export const POST = handle(async (req: Request) => {
   const db = await getDb();
   const entries =
     input.action === "move"
-      ? await moveEntries(db, userId, input.ids, { date: input.date, mealSlotId: input.mealSlotId })
+      ? await moveEntries(db, userId, input.ids, { date: input.date, mealSlotId: input.mealSlotId }, input.beforeId)
       : await deleteEntries(db, userId, input.ids);
   return Response.json({ entries });
 });

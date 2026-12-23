@@ -1,6 +1,7 @@
+import { SelectionHeader } from "@/components/SelectionHeader";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   goalsAt,
@@ -25,6 +26,7 @@ import {
 } from "@/components/DiarySheets";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
+import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
 import { useDiary } from "@/diary";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
@@ -153,6 +155,10 @@ export default function DiaryScreen() {
   const allSelected = (dayEntries?.length ?? 0) > 0 && selected.length === dayEntries!.length;
   const bottomInset = useSafeAreaInsets().bottom;
 
+  // Sair da aba cancela a seleção: o menu de baixo não pode ficar escondido em outras telas.
+  const navigation = useNavigation();
+  useEffect(() => navigation.addListener("blur", () => setSelection(null)), [navigation, setSelection]);
+
   // Voltar do Android durante a seleção só desfaz a seleção (não sai da tela).
   useEffect(() => {
     if (!selection) return;
@@ -197,37 +203,26 @@ export default function DiaryScreen() {
     );
   };
 
+  // Arrastar a alça de uma linha move só aquele item (vários itens: selecionar e usar Mover).
+  const moveOne = (id: string, target: { date: string; mealSlotId: string }, beforeId: string | null) =>
+    void run(
+      () => diary.moveMany([id], target, beforeId),
+      () => toast({ message: `1 item movido para ${meals.find((m) => m.id === target.mealSlotId)?.name ?? ""} de ${dayName(target.date)}` }),
+    );
+
   // Excluir sempre pede confirmação, também com um só item selecionado.
   const onDelete = () => setConfirmDelete(true);
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       {selection ? (
-        <View style={s.header}>
-          <Pressable onPress={() => setSelection(null)} hitSlop={10} accessibilityLabel="Sair da seleção" style={s.headerBtn}>
-            <Icon name="close" size={22} color={c.text} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={s.headerTitle}>
-              {selected.length} {selected.length === 1 ? "selecionado" : "selecionados"}
-            </Text>
-            <Text style={s.headerSub} numberOfLines={1}>
-              Soma: {fmt(selectedSum.kcal, 0)} kcal · C {fmt(selectedSum.carbsTotal, 0)} g · G {fmt(selectedSum.fat, 0)} g · P{" "}
-              {fmt(selectedSum.protein, 0)} g
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => setSelection(allSelected ? [] : (dayEntries ?? []).map((e) => e._id))}
-            hitSlop={8}
-            accessibilityRole="checkbox"
-            accessibilityLabel="Todos"
-            accessibilityState={{ checked: allSelected }}
-            style={[s.headerBtn, { flexDirection: "row", gap: 8 }]}
-          >
-            <Checkbox on={allSelected} c={c} />
-            <Text style={{ color: c.text, fontWeight: "600" }}>Todos</Text>
-          </Pressable>
-        </View>
+        <SelectionHeader
+          count={selected.length}
+          info={`Soma: ${fmt(selectedSum.kcal, 0)} kcal · C ${fmt(selectedSum.carbsTotal, 0)} g · G ${fmt(selectedSum.fat, 0)} g · P ${fmt(selectedSum.protein, 0)} g`}
+          allSelected={allSelected}
+          onToggleAll={() => setSelection(allSelected ? [] : (dayEntries ?? []).map((e) => e._id))}
+          onCancel={() => setSelection(null)}
+        />
       ) : (
         <View style={s.header}>
           <Pressable onPress={() => goTo(addDays(date, -1))} hitSlop={10} accessibilityLabel="Dia anterior" style={s.headerBtn}>
@@ -242,6 +237,8 @@ export default function DiaryScreen() {
           </Pressable>
         </View>
       )}
+
+      <OfflineQueueBanner />
 
       <FlatList
         ref={listRef}
@@ -277,7 +274,7 @@ export default function DiaryScreen() {
             onRetry={() => load(d, true)}
             onToggle={toggle}
             onLongPress={(id) => setSelection([id])}
-            onDropTo={(mealSlotId) => onDestination("move", { date: d, mealSlotId }, true)}
+            onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
           />
@@ -288,7 +285,7 @@ export default function DiaryScreen() {
         <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
-          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick")} c={c} s={s} />
+          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted")} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
@@ -440,22 +437,71 @@ const DayPage = memo(function DayPage({
   onRetry: () => void;
   onToggle: (id: string) => void;
   onLongPress: (id: string) => void;
-  /** Soltou os itens selecionados (arrastados pela alça) sobre uma refeição. */
-  onDropTo: (mealSlotId: string) => void;
+  /** Soltou um item (arrastado pela alça da linha) sobre uma refeição. */
+  /** `beforeId`: o item foi solto antes deste (nulo = no fim da refeição). */
+  onDropTo: (entryId: string, mealSlotId: string, beforeId: string | null) => void;
   onOpenNote: () => void;
   onCopyFrom: (from: string) => void;
 }) {
   const list = entries ?? [];
 
-  // ----- Arrastar os selecionados para outra refeição -----
+  // ----- Arrastar um item (pela alça da linha) para outra refeição -----
   const rootRef = useRef<View>(null);
   const cardRefs = useRef(new Map<string, View | null>());
   const rects = useRef<{ id: string; y1: number; y2: number }[]>([]);
   const rootY = useRef(0);
-  const [drag, setDrag] = useState<{ y: number; over: string | null } | null>(null);
+  const rowRefs = useRef(new Map<string, View | null>());
+  const rowRects = useRef<{ id: string; mealId: string; y1: number; y2: number }[]>([]);
+  const [drag, setDrag] = useState<{ y: number; over: string | null; before: string | null } | null>(null);
+  const dragId = useRef<string | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollY = useRef(0);
+  const rootH = useRef(0);
+  const dragYRef = useRef(0);
   const dropRef = useRef(onDropTo);
   dropRef.current = onDropTo;
+  // O PanResponder é criado uma vez: a lista atual vem por ref (senão a refeição de cada linha ficava desconhecida).
+  const listRef = useRef(list);
+  listRef.current = list;
+  const measureCards = () => {
+    rootRef.current?.measureInWindow((_x, top, _w, h) => {
+      rootY.current = top;
+      rootH.current = h;
+    });
+    const next: { id: string; y1: number; y2: number }[] = [];
+    const cards = [...cardRefs.current];
+    let pending = cards.length;
+    // As medições terminam fora de ordem: só vale o conjunto quando todas voltaram.
+    const mealOf = new Map(listRef.current.map((e) => [e._id, e.mealSlotId]));
+    const rows = [...rowRefs.current].filter(([, v]) => !!v);
+    const nextRows: { id: string; mealId: string; y1: number; y2: number }[] = [];
+    let pendingRows = rows.length;
+    for (const [id, view] of rows) {
+      view!.measureInWindow((_x, top, _w, h) => {
+        nextRows.push({ id, mealId: mealOf.get(id) ?? "", y1: top, y2: top + h });
+        pendingRows -= 1;
+        if (pendingRows === 0) rowRects.current = nextRows;
+      });
+    }
+    for (const [id, view] of cards) {
+      if (!view) {
+        pending -= 1;
+        continue;
+      }
+      view.measureInWindow((_x, top, _w, h) => {
+        next.push({ id, y1: top, y2: top + h });
+        pending -= 1;
+        if (pending === 0) rects.current = next;
+      });
+    }
+  };
   const overAt = (pageY: number) => rects.current.find((r) => pageY >= r.y1 && pageY <= r.y2)?.id ?? null;
+  // Posição dentro da refeição: antes do primeiro item cuja metade de baixo ainda está abaixo do dedo (nulo = no fim).
+  const beforeAt = (pageY: number, mealId: string | null) => {
+    if (!mealId) return null;
+    const rows = rowRects.current.filter((r) => r.mealId === mealId && r.id !== dragId.current).sort((a, b) => a.y1 - b.y1);
+    return rows.find((r) => pageY < (r.y1 + r.y2) / 2)?.id ?? null;
+  };
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -464,28 +510,51 @@ const DayPage = memo(function DayPage({
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (e) => {
           const y = e.nativeEvent.pageY;
-          setDrag({ y, over: null });
-          rootRef.current?.measureInWindow((_x, top) => (rootY.current = top));
-          rects.current = [];
-          for (const [id, view] of cardRefs.current) {
-            view?.measureInWindow((_x, top, _w, h) => rects.current.push({ id, y1: top, y2: top + h }));
-          }
+          dragYRef.current = y;
+          setDrag({ y, over: null, before: null });
+          measureCards();
         },
         onPanResponderMove: (e) => {
           const y = e.nativeEvent.pageY;
-          setDrag({ y, over: overAt(y) });
+          dragYRef.current = y;
+          const over = overAt(y);
+          setDrag({ y, over, before: beforeAt(y, over) });
         },
         onPanResponderRelease: (e) => {
           const over = overAt(e.nativeEvent.pageY);
+          const id = dragId.current;
+          const before = beforeAt(e.nativeEvent.pageY, over);
+          dragId.current = null;
           setDrag(null);
-          if (over) dropRef.current(over);
+          if (over && id) dropRef.current(id, over, before);
         },
-        onPanResponderTerminate: () => setDrag(null),
+        onPanResponderTerminate: () => {
+          dragId.current = null;
+          setDrag(null);
+        },
       }),
     [],
   );
-  const selectedCount = selection?.length ?? 0;
+  // Perto da borda de cima/baixo, a lista rola sozinha para alcançar refeições fora da tela.
+  const dragging = drag != null;
+  useEffect(() => {
+    if (!dragging) return;
+    const t = setInterval(() => {
+      const y = dragYRef.current - rootY.current;
+      const edge = 90;
+      let delta = 0;
+      if (y < edge) delta = -Math.round(((edge - y) / edge) * 18 + 4);
+      else if (rootH.current > 0 && y > rootH.current - edge) delta = Math.round(((y - (rootH.current - edge)) / edge) * 18 + 4);
+      if (delta) {
+        scrollY.current = Math.max(0, scrollY.current + delta);
+        scrollRef.current?.scrollTo({ y: scrollY.current, animated: false });
+        measureCards();
+      }
+    }, 40);
+    return () => clearInterval(t);
+  }, [dragging]);
 
+  const ghostEntry = drag ? list.find((e) => e._id === dragId.current) : undefined;
   const consumed = sumNutrients(list.map(entryNutrients));
   // Metas que valiam naquele dia: dias antigos usam a meta da época, não a de hoje.
   const goalsOnDate = useMemo(() => goalsAt(settings, date), [settings, date]);
@@ -504,7 +573,14 @@ const DayPage = memo(function DayPage({
 
   return (
     <View ref={rootRef} style={{ width }} collapsable={false}>
-    <ScrollView style={{ width }} contentContainerStyle={s.page} scrollEnabled={!drag}>
+    <ScrollView
+      ref={scrollRef}
+      style={{ width }}
+      contentContainerStyle={s.page}
+      scrollEnabled={!drag}
+      scrollEventThrottle={16}
+      onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
+    >
       <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />
       <Pressable
         onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
@@ -553,7 +629,14 @@ const DayPage = memo(function DayPage({
           onToggle={onToggle}
           onLongPress={onLongPress}
           dragHandlers={pan.panHandlers}
+          onDragStart={(id) => (dragId.current = id)}
           dropTarget={drag?.over === meal.id}
+          lineBefore={drag?.over === meal.id ? drag.before : undefined}
+          draggingId={drag ? dragId.current : null}
+          rowRef={(id, v) => {
+            if (v) rowRefs.current.set(id, v);
+            else rowRefs.current.delete(id);
+          }}
           cardRef={(v) => {
             if (v) cardRefs.current.set(meal.id, v);
             else cardRefs.current.delete(meal.id);
@@ -577,9 +660,9 @@ const DayPage = memo(function DayPage({
       {drag && (
         <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - 24 }]}>
           <Icon name="move" size={18} color={c.onPrimary} />
-          <Text style={s.ghostText}>
-            Mover {selectedCount === 1 ? "1 item" : `${selectedCount} itens`}
-            {drag.over ? ` para ${meals.find((m) => m.id === drag.over)?.name ?? ""}` : ""}
+          <Text style={s.ghostText} numberOfLines={1}>
+            {ghostEntry ? `${ghostEntry.snapshot.name} · ${quantityLabel(ghostEntry)}` : "Mover 1 item"}
+            {drag.over ? `  →  ${meals.find((m) => m.id === drag.over)?.name ?? ""}` : ""}
           </Text>
         </View>
       )}
@@ -666,7 +749,11 @@ function MealCard({
   onToggle,
   onLongPress,
   dragHandlers,
+  onDragStart,
   dropTarget,
+  lineBefore,
+  draggingId,
+  rowRef,
   cardRef,
   c,
   s,
@@ -679,12 +766,18 @@ function MealCard({
   onToggle: (id: string) => void;
   onLongPress: (id: string) => void;
   dragHandlers: GestureResponderHandlers;
+  onDragStart: (entryId: string) => void;
   dropTarget: boolean;
+  /** Linha azul: antes deste item (nulo = no fim da refeição); indefinido = sem linha. */
+  lineBefore?: string | null;
+  draggingId: string | null;
+  rowRef: (id: string, v: View | null) => void;
   cardRef: (v: View | null) => void;
   c: Palette;
   s: Styles;
 }) {
   const flashId = useFlashId();
+  const { unsyncedIds } = useDiary();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const toggleExpanded = (id: string) =>
     setExpanded((prev) => {
@@ -744,23 +837,48 @@ function MealCard({
       )}
       {items.map((e) => {
         const on = !!selection?.includes(e._id);
+        const unsynced = unsyncedIds.has(e._id);
         const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
         const open = !!rec && expanded.has(e._id);
         const share = rec && rec.totalWeightG > 0 ? e.grams / rec.totalWeightG : 0;
-        const press = () => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }));
+        // Na seleção, tocar na caixa marca/desmarca; tocar no resto da linha abre o item (a seleção continua).
+        const press = () => router.push({ pathname: "/entry/[id]", params: { id: e._id } });
         const longPress = () => (selection ? onToggle(e._id) : onLongPress(e._id));
         const row = (
-          <View key={e._id}>
+          <View key={e._id} ref={(v) => rowRef(e._id, v)} collapsable={false} style={draggingId === e._id ? { opacity: 0.35 } : undefined}>
+            {lineBefore === e._id && <View style={s.dropLine} />}
             <Pressable
               style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
               onPress={press}
               onLongPress={longPress}
               delayLongPress={350}
-              accessibilityRole={selection ? "checkbox" : "button"}
+              accessibilityRole="button"
               accessibilityLabel={`${e.snapshot.name} · ${quantityLabel(e)}`}
-              accessibilityState={selection ? { checked: on } : undefined}
             >
-              {selection && <Checkbox on={on} c={c} />}
+              {selection ? (
+                <Pressable
+                  onPress={() => onToggle(e._id)}
+                  hitSlop={10}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`Selecionar ${e.snapshot.name}`}
+                  accessibilityState={{ checked: on }}
+                  style={{ minWidth: 36, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Checkbox on={on} c={c} />
+                </Pressable>
+              ) : (
+                // Alça à esquerda de toda linha: arrastar move só este item para outra refeição.
+                <View
+                  {...dragHandlers}
+                  onTouchStart={() => onDragStart(e._id)}
+                  style={s.dragHandle}
+                  accessible
+                  accessibilityLabel={`Arrastar ${e.snapshot.name}`}
+                  hitSlop={8}
+                >
+                  <Icon name="menu" size={18} color={c.textSubtle} />
+                </View>
+              )}
               {/* Todos os itens reservam o espaço da seta, para os nomes ficarem alinhados. */}
               <View style={s.expandSlot}>
                 {rec && (
@@ -779,19 +897,18 @@ function MealCard({
                 )}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.itemName} numberOfLines={2}>
-                  {e.snapshot.name}
-                </Text>
-                <Text style={s.itemQty} numberOfLines={1}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  {/* Alteração ainda sem conexão: relógio pequeno antes do nome e texto mais fraco. */}
+                  {unsynced && <Icon name="clock" size={12} color={c.textSubtle} />}
+                  <Text style={[s.itemName, unsynced && { color: c.textSubtle }]} numberOfLines={2}>
+                    {e.snapshot.name}
+                  </Text>
+                </View>
+                <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>
                   {quantityLabel(e)}
                 </Text>
               </View>
               <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
-              {on && (
-                <View {...dragHandlers} style={s.dragHandle} accessible accessibilityLabel="Arrastar selecionados" hitSlop={8}>
-                  <Icon name="menu" size={20} color={c.textMuted} />
-                </View>
-              )}
             </Pressable>
             {open && (
               // O conteúdo é da receita: tocar ou segurar age como na linha dela.
@@ -817,6 +934,7 @@ function MealCard({
           row
         );
       })}
+      {lineBefore === null && <View style={s.dropLine} />}
       {!selection && (
         <Pressable
           hitSlop={8}
@@ -870,8 +988,9 @@ const styles = (c: Palette) =>
     ingredientGrams: { width: 64, color: c.textMuted, fontSize: 13, textAlign: "right" },
     ingredientName: { flex: 1, color: c.textMuted, fontSize: 13 },
     itemKcal: { color: c.text, fontWeight: "600", width: 44, textAlign: "right" },
-    dragHandle: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 },
+    dragHandle: { width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },
+    dropLine: { height: 3, borderRadius: 2, backgroundColor: c.primary, marginVertical: 1 },
     dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
     ghost: {
       position: "absolute",

@@ -89,6 +89,17 @@ export function ingredientQty(i: { grams: number; serving?: { name: string; quan
 
 // ----- Escolha de ingrediente (tela /pick-ingredient devolve por callback) -----
 
+/** Rascunho de receita montado em Meus itens ("Agrupar"): a tela de receita nova o recolhe ao abrir. */
+let recipeDraft: { ingredients: ResolvedIngredient[] } | null = null;
+export const setRecipeDraft = (d: { ingredients: ResolvedIngredient[] }) => {
+  recipeDraft = d;
+};
+export const takeRecipeDraft = () => {
+  const d = recipeDraft;
+  recipeDraft = null;
+  return d;
+};
+
 type PickHandler = (ingredient: ResolvedIngredient) => void;
 let pickHandler: PickHandler | null = null;
 

@@ -47,7 +47,7 @@ tap "Diário"
 wait_for "Hoje ▾"
 reveal "Arroz, tipo 1, cozido · 100 g"
 tap "Arroz, tipo 1, cozido · 100 g"
-tap "Detalhes"
+tap "Detalhes de Arroz, tipo 1, cozido"
 wait_for "Alimento"
 tap "Criar cópia"
 wait_for "Novo alimento"
@@ -88,7 +88,7 @@ tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "arroz%stipo%s1"
 tap "Arroz, tipo 1, cozido" 30
-type_into "Campo de quantidade" "200"
+type_qty "200"
 hide_keyboard
 tap "Incluir na receita"
 # A busca de ingredientes continua aberta depois de incluir: volta à receita.
@@ -100,7 +100,7 @@ tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "feijao%scarioca%scozido"
 tap "Feijão, carioca, cozido" 30
-type_into "Campo de quantidade" "100"
+type_qty "100"
 hide_keyboard
 tap "Incluir na receita"
 # A busca de ingredientes continua aberta depois de incluir: volta à receita.
@@ -182,9 +182,10 @@ wait_for "Adicionar ao"
 hide_keyboard
 tap "Minhas Receitas"
 tap "Arroz com feijao e2e"
-wait_for "Adicionar"
+wait_for "Campo de quantidade"
 shot receita-na-busca
 hide_keyboard
+scroll_try "Adicionar" || true   # com o teclado aberto o botão pode ter ficado abaixo da dobra do painel
 tap "Adicionar"
 tap "Voltar"   # a busca continua aberta depois de lançar
 wait_for "Hoje ▾"
@@ -314,27 +315,29 @@ tap "Meus itens"
 tap "Diário"
 wait_for "Hoje ▾"
 
-echo "-- 4.10 Seleção: arrasta os itens selecionados para outra refeição"
+echo "-- 4.10 Alça da linha: arrasta um item para outra refeição (fora da seleção)"
 aid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entries'] if e['snapshot']['name'] == 'Arroz, tipo 1, cozido')")"
 [ -n "$aid" ] || fail "Banco: esperado o arroz de hoje."
 reveal "Arroz, tipo 1, cozido · 100 g"
-long_press "Arroz, tipo 1, cozido · 100 g"
-wait_for "1 selecionado"
-wait_for "Arraste itens para cá"
-read -r hx hy < <(find_node "Arrastar selecionados") || fail "Alça de arrastar não apareceu."
-read -r jx jy < <(find_node "Jantar") || fail "Refeição Jantar não apareceu na seleção."
+read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
+read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
 shot arrastar
 adb shell input swipe "$hx" "$hy" "$jx" "$jy" 1500
-# Depois de arrastar a seleção continua (dá para mover e depois agrupar).
-wait_for "1 selecionado"
-got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+# O aviso some em poucos segundos; o que vale é o banco (espera até 15 s).
+got=""
+for _ in $(seq 1 15); do
+  got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+  [ "$got" = "jantar" ] && break
+  sleep 1
+done
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
-# Desmarcar o último item mantém o modo de seleção; "Sair da seleção" cancela.
+# Dentro da seleção não há alça de arrastar: vários itens se movem com Mover.
 reveal "Arroz, tipo 1, cozido · 100 g"
-tap "Arroz, tipo 1, cozido · 100 g"
-wait_for "0 selecionados"
-tap "Sair da seleção"
-wait_gone "0 selecionados"
+long_press "Arroz, tipo 1, cozido · 100 g"
+wait_for "1 selecionado"
+if find_node "Arrastar Arroz, tipo 1, cozido" >/dev/null 2>&1; then fail "A alça de arrastar não deveria aparecer na seleção."; fi
+tap "Cancelar"
+wait_gone "1 selecionado"
 # Devolve para o lanche (estado esperado pelos próximos passos).
 api_patch "/api/diary/$aid" '{"mealSlotId":"lanche"}' >/dev/null || fail "Não consegui devolver o arroz."
 tap "Meus itens"
@@ -354,32 +357,34 @@ tap "Meus Alimentos ($nfoods)"
 type_into "Buscar nos meus itens" "Lote"
 hide_keyboard
 long_press "Lote A e2e"
-wait_for "Selecionar vários"
-tap "Selecionar vários"
 wait_for "1 selecionado"
-tap "Lote B e2e"
+tap "Favoritar"
+wait_for "Adicionado aos favoritos"
+wait_gone "1 selecionado"
+tap "Desfavoritar Lote A e2e"   # volta ao que era (o teste de favoritos conta as estrelas)
+long_press "Lote A e2e"
+wait_for "1 selecionado"
+tap "Selecionar Lote B e2e"
 wait_for "2 selecionados"
 shot meus-alimentos-selecao
-tap "Agrupar como receita"
-wait_for "Nome da receita"
-type_into "Nome da receita agrupada" "Lote%sjunto%se2e"
+tap "Agrupar"
+wait_for "Salvar receita"   # abre como rascunho: sem nome e com os 2 ingredientes já colocados
+type_into "Nome da receita" "Lote%sjunto%se2e"
 hide_keyboard
-tap "Criar receita"
-wait_for "Receita"
+tap "Salvar receita"
+wait_for "Lote junto e2e salva"
 got="$(api "/api/recipes" | jq_py "' '.join('%s:%s' % (r['name'], ','.join('%g' % i['grams'] for i in r['ingredients'])) for r in d['recipes'] if r['name'] == 'Lote junto e2e')")"
 [ "$got" = "Lote junto e2e:100,100" ] || fail "Banco: receita agrupada esperada com 2 ingredientes de 100 g, veio '$got'."
 rid="$(api "/api/recipes" | jq_py "' '.join(r['_id'] for r in d['recipes'] if r['name'] == 'Lote junto e2e')")"
 api_delete "/api/recipes/$rid" || fail "Não consegui apagar a receita de teste."
-adb shell input keyevent KEYCODE_BACK   # sai da receita aberta
-sleep 1
 tap "Diário"
 wait_for "Hoje ▾"
 tap "Meus itens"
 nfoods="$(api "/api/foods" | jq_py "len(d['foods'])")"
 tap "Meus Alimentos ($nfoods)"
 long_press "Lote A e2e"
-tap "Selecionar vários"
-tap "Lote B e2e"
+wait_for "1 selecionado"
+tap "Selecionar Lote B e2e"
 wait_for "2 selecionados"
 tap "Excluir"
 wait_for "Excluir 2 alimentos?"

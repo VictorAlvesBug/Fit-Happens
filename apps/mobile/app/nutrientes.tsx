@@ -18,7 +18,7 @@ import { useDiary } from "@/diary";
 import { brDate, dayName, todayISO } from "@/format";
 import { fmtNutrient } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
-import { Chip, Icon, Segmented } from "@/ui";
+import { Chip, Icon, Segmented, Sheet } from "@/ui";
 
 /**
  * Nutrientes do dia (aberto pelo resumo do Diário): os 15 nutrientes
@@ -47,11 +47,38 @@ export default function NutrientesScreen() {
     void load(date);
   }, [date, load]);
 
+  // Toque numa linha: o que mais contribuiu com aquele nutriente (receitas lançadas entram pelos ingredientes).
+  const [contribKey, setContribKey] = useState<ReportNutrient | null>(null);
   const entries = entriesByDate[date];
   const visible = (entries ?? []).filter((e) => mode === "day" || e.mealSlotId === meal);
   const totals = totalNutrients(visible.map((e) => ({ grams: e.grams, per100g: e.snapshot.per100g })));
   const dayGoals = goalsForDate(goalsAt(settings, date).goals, date);
   const mealGoals = goalsAt(settings, date).mealGoals[meal];
+  const contributors = useMemo(() => {
+    if (!contribKey) return [];
+    const byName = new Map<string, number>();
+    const add = (name: string, per100g: Record<string, unknown>, grams: number) => {
+      const v = per100g[contribKey];
+      if (typeof v !== "number" || !(grams > 0)) return;
+      byName.set(name, (byName.get(name) ?? 0) + (v * grams) / 100);
+    };
+    for (const e of visible) {
+      const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
+      if (rec && rec.totalWeightG > 0) {
+        const share = e.grams / rec.totalWeightG;
+        for (const i of rec.ingredients) add(i.name, i.per100g as unknown as Record<string, unknown>, i.grams * share);
+      } else {
+        add(e.snapshot.name, e.snapshot.per100g as unknown as Record<string, unknown>, e.grams);
+      }
+    }
+    const total = [...byName.values()].reduce((t, v) => t + v, 0);
+    return [...byName]
+      .map(([name, value]) => ({ name, value, share: total > 0 ? value / total : 0 }))
+      .filter((x) => x.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 15);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contribKey, entries, mode, meal]);
   /** Dia: metas do usuário e referências. Refeição: só as metas de macro dela, se tiver. */
   const goalFor = (key: ReportNutrient) => {
     if (mode === "day") return nutrientGoal(key, dayGoals);
@@ -119,11 +146,12 @@ export default function NutrientesScreen() {
             const valueText = fmtNutrient(key, value);
             const sub = SUB_NUTRIENTS.includes(key);
             return (
-              <View
+              <Pressable
                 key={key}
+                onPress={() => setContribKey(key)}
                 style={[s.item, sub && { paddingLeft: 16 }]}
-                accessible
-                accessibilityLabel={`${info.name}: ${valueText}${partial ? ", parcial" : ""}${goal ? `, meta ${fmtNutrient(key, goal.goal)}` : ""}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${info.name}: ${valueText}${partial ? ", parcial" : ""}${goal ? `, meta ${fmtNutrient(key, goal.goal)}` : ""}. Toque para ver o que mais contribuiu`}
               >
                 <View style={{ flexDirection: "row" }}>
                   <Text style={{ flex: 1, fontSize: sub ? 13 : 14, color: sub ? c.textMuted : c.text }}>
@@ -138,7 +166,7 @@ export default function NutrientesScreen() {
                     <View style={{ width: `${Math.min(100, pct * 100)}%`, height: 4, borderRadius: 2, backgroundColor: over ? c.negative : c.textMuted }} />
                   )}
                 </View>
-              </View>
+              </Pressable>
             );
           })}
           <View style={{ paddingVertical: 12, gap: 6 }}>
@@ -155,6 +183,24 @@ export default function NutrientesScreen() {
           </View>
         </ScrollView>
       )}
+      <Sheet visible={contribKey != null} onClose={() => setContribKey(null)} title={contribKey ? `O que mais contribuiu: ${NUTRIENT_INFO[contribKey].name}` : undefined}>
+        <View style={{ gap: 8 }}>
+          <Text style={s.note}>{mode === "day" ? "Dia inteiro" : (meals.find((m) => m.id === meal)?.name ?? "")} · inclui os ingredientes das receitas lançadas</Text>
+          {contributors.length === 0 && <Text style={s.note}>Nenhum lançamento informa este nutriente.</Text>}
+          <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 6 }}>
+            {contributors.map((it) => (
+              <View key={it.name} style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}>
+                <Text style={{ color: c.textMuted, fontSize: 14 }}>•</Text>
+                <Text style={{ flex: 1, color: c.text, fontSize: 14 }} numberOfLines={2}>
+                  {it.name}
+                </Text>
+                <Text style={{ color: c.text, fontSize: 14, fontWeight: "600" }}>{contribKey ? fmtNutrient(contribKey, it.value) : ""}</Text>
+                <Text style={{ width: 44, textAlign: "right", color: c.textMuted, fontSize: 13 }}>{Math.round(it.share * 100)}%</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }

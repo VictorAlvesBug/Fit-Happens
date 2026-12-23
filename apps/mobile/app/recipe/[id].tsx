@@ -1,6 +1,7 @@
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { useEffect, useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
+import { useFormDraft } from "@/useFormDraft";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -25,7 +26,7 @@ import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { createdDate, dayName, fmt, parseQuantity, todayISO } from "@/format";
-import { foodServings, ingredientQty, macroLine, NUTRIENT_TABLE, onIngredientPicked } from "@/items";
+import { foodServings, ingredientQty, macroLine, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
 
@@ -60,6 +61,14 @@ export default function RecipeScreen() {
   const [askOthers, setAskOthers] = useState(false);
   // Rascunho a partir de um lançamento: receita idêntica que o usuário já tem (se houver).
   const [existing, setExisting] = useState<{ _id: string; name: string } | null>(null);
+
+  // Receita aberta por "Agrupar" em Meus itens: nasce como rascunho, sem nome e com os ingredientes já colocados.
+  useEffect(() => {
+    if (!isNew || copyOf || fromEntry) return;
+    const d = takeRecipeDraft();
+    if (d) setIngredients(d.ingredients);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!isNew || !fromEntry) return;
@@ -122,7 +131,22 @@ export default function RecipeScreen() {
 
   // Alterações ainda não salvas (receita nova com algum conteúdo, ou receita salva editada).
   const unsaved = !readOnly && (original && !isNew ? dirty : !!name.trim() || !!description.trim() || ingredients.length > 0);
-  const allowLeaving = useDiscardGuard(unsaved);
+  // Rascunho no aparelho: se o app for para segundo plano com alterações, elas voltam ao reabrir esta tela.
+  const clearDraft = useFormDraft({
+    screenKey: `recipe:${isNew ? "new" : id}`,
+    ready: !loading && !readOnly,
+    dirty: !!unsaved,
+    get: () => ({ name, description, ingredients, servingsText, cookedText }),
+    apply: (d) => {
+      setName(d.name);
+      setDescription(d.description);
+      setIngredients(d.ingredients);
+      setServingsText(d.servingsText);
+      setCookedText(d.cookedText);
+    },
+    onRestored: () => toast({ message: "Rascunho recuperado" }),
+  });
+  const allowLeaving = useDiscardGuard(unsaved, clearDraft);
 
   const addIngredient = () => {
     onIngredientPicked((ing) => setIngredients((list) => [...list, ing]));
@@ -149,6 +173,7 @@ export default function RecipeScreen() {
         ? await call<{ recipe: ResolvedRecipe }>("/api/recipes", { body })
         : await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body });
       allowLeaving();
+      clearDraft();
       toast({ message: `${recipe.name} salva` });
       // Mudou ingredientes ou rendimento de uma receita já lançada: pergunta pelos outros lançamentos dela.
       const valuesChanged =
@@ -277,7 +302,7 @@ export default function RecipeScreen() {
                     accessibilityLabel={`Remover ${ing.name}`}
                     style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
                   >
-                    <Icon name="trash" size={18} color={c.textSubtle} />
+                    <Icon name="trash" size={18} color={c.negative} />
                   </Pressable>
                 )}
               </Pressable>
@@ -371,6 +396,7 @@ export default function RecipeScreen() {
                     await call(`/api/diary/${encodeURIComponent(fromEntry)}/relink`, { method: "POST", body: { recipeId: existing._id } });
                     toast({ message: "Lançamento ligado à receita existente" });
                     allowLeaving();
+                    clearDraft();
                     router.back();
                   } catch (e) {
                     setError(errorMessage(e));

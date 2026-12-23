@@ -17,18 +17,23 @@ export function confirmDiscard(onDiscard: () => void) {
  * Devolve `allowLeaving()`: chame logo depois de salvar (ou ao sair de propósito)
  * para a próxima saída não perguntar.
  */
-export function useDiscardGuard(unsaved: boolean | (() => boolean)): () => void {
+export function useDiscardGuard(unsaved: boolean | (() => boolean), onDiscard?: () => void): () => void {
   const navigation = useNavigation();
   const allow = useRef(false);
   const latest = useRef(unsaved);
   latest.current = unsaved;
+  const discarded = useRef(onDiscard);
+  discarded.current = onDiscard;
   useEffect(
     () =>
       navigation.addListener("beforeRemove", (e) => {
         const dirty = typeof latest.current === "function" ? latest.current() : latest.current;
         if (allow.current || !dirty) return;
         e.preventDefault();
-        confirmDiscard(() => navigation.dispatch(e.data.action));
+        confirmDiscard(() => {
+          discarded.current?.();
+          navigation.dispatch(e.data.action);
+        });
       }),
     [navigation],
   );

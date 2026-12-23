@@ -51,7 +51,7 @@ type Period = "week" | "3m" | "6m" | "1y" | "all";
 type Tab = "macros" | "micro";
 
 const PERIODS: { value: Period; label: string; hint: string }[] = [
-  { value: "week", label: "Semana", hint: "« » troca a semana (seg a dom) · ‹ › anda um dia" },
+  { value: "week", label: "Semana", hint: "« » anda 7 dias · ‹ › anda um dia" },
   { value: "3m", label: "Últimos 3 meses", hint: "Cada linha é a média de uma semana · « » volta 3 meses · ‹ › anda uma semana" },
   { value: "6m", label: "Últimos 6 meses", hint: "Cada linha é a média de uma semana · « » volta 6 meses · ‹ › anda uma semana" },
   { value: "1y", label: "Último ano", hint: "Cada linha é a média de um mês · « » volta um ano · ‹ › anda um mês" },
@@ -70,8 +70,8 @@ interface Range {
 function rangeFor(period: Period, anchor: string, end: string): Range {
   switch (period) {
     case "week": {
-      const from = mondayOf(anchor);
-      return { from, to: addDays(from, 6), group: "day" };
+      // Janela corrida de 7 dias que termina em `end`: ‹ › andam um dia, « » andam sete.
+      return { from: addDays(end, -6), to: end, group: "day" };
     }
     case "3m":
     case "6m": {
@@ -173,6 +173,7 @@ export default function ProgressoScreen() {
 
   const moveAnchor = (n: number) => {
     const next = step(period, anchor, n);
+    if (period === "week") setEnd(step(period, end, n)); // a janela de 7 dias anda junto
     if (period !== "week" && period !== "all") {
       // Saiu da janela: a janela anda junto.
       if (next < from) setEnd(step(period, end, -1));
@@ -187,7 +188,11 @@ export default function ProgressoScreen() {
   };
   const choosePeriod = (p: Period) => {
     setPeriodOpen(false);
-    if (p !== "week") setEnd(p === "all" ? todayISO() : anchor);
+    if (p === "week") {
+      const t = todayISO();
+      const e = addDays(anchor, 6);
+      setEnd(e < t ? e : t); // a janela de 7 dias que contém o dia escolhido
+    } else setEnd(p === "all" ? todayISO() : anchor);
     if (p === "all") setAnchor(todayISO());
     setPeriod(p);
   };
@@ -318,14 +323,16 @@ export default function ProgressoScreen() {
       </Sheet>
       <CalendarSheet
         visible={calendarOpen}
-        value={anchor}
+        value={end}
         title="Ir para a semana"
         confirmLabel="Ver a semana"
+        weekEndsOnValue
         onClose={() => setCalendarOpen(false)}
         onPick={(d) => {
           setCalendarOpen(false);
           setPeriod("week");
-          setAnchor(d);
+          setAnchor(addDays(d, -6));
+          setEnd(d); // o dia escolhido é o ÚLTIMO dos 7 dias mostrados
         }}
       />
     </SafeAreaView>
@@ -372,6 +379,8 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
   const kcal = summary.avg.kcal ?? 0;
   const g = summary.goals;
   const view = macroViewOf(useAuth().user!.settings, "progressMacroView");
+  // Nem todos os dias do período entram na média (só contam os dias com lançamento).
+  const partial = summary.daysLogged < summary.daysTotal;
   const macros = [
     { letter: "C", value: summary.avg.carbsTotal ?? 0, goal: g.carbs },
     { letter: "G", value: summary.avg.fat ?? 0, goal: g.fat },
@@ -379,13 +388,12 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
   ];
   return (
     <View style={s.card}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Text style={s.kcalBig}>
-          {summary.daysLogged ? fmt(kcal, 0) : "—"} <Text style={s.kcalGoal}>/ {fmt(g.kcal, 0)} kcal</Text>
+          {summary.daysLogged ? fmt(kcal, 0) : "—"}
+          {partial ? "*" : ""} <Text style={s.kcalGoal}>/ {fmt(g.kcal, 0)} kcal</Text>
         </Text>
-        <Text style={s.muted} accessibilityLabel={`Dias na média: ${daysText(summary)}`}>
-          {summary.daysLogged ? (period === "week" ? `média de ${summary.daysLogged} de ${summary.daysTotal} dias` : daysText(summary)) : "sem lançamentos"}
-        </Text>
+        <MacroViewToggle view={view} field="progressMacroView" />
       </View>
       <MeterBar value={kcal} goal={g.kcal} height={8} c={c} />
       <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "flex-start" }}>
@@ -404,9 +412,11 @@ function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Per
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas\nMédia por dia com lançamento."} />
       </View>
-      <View style={{ marginTop: 8 }}>
-        <MacroViewToggle view={view} field="progressMacroView" />
-      </View>
+      {partial ? (
+        <Text style={[s.muted, { marginTop: 10 }]} accessibilityLabel={`Dias na média: ${daysText(summary)}`}>
+          * {daysText(summary)}: só os dias com lançamento entram na média.
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -576,7 +586,7 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
 
 function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period: Period; onPick: (key: ReportNutrient) => void; c: Palette; s: Styles }) {
   const { summary, rows } = data;
-  const chartTitle = period === "week" ? "Seg–Dom" : period === "1y" || period === "all" ? "Meses" : "Semanas";
+  const chartTitle = period === "week" ? "7 dias" : period === "1y" || period === "all" ? "Meses" : "Semanas";
   return (
     <>
       <View style={[s.card, { paddingTop: 4, paddingBottom: 8 }]}>

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { goalsAt } from "@fit-happens/shared";
+import { goalsAt, scaleNutrients, type Nutrients } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 import { BottomPanel } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
-import { useDiary } from "@/diary";
+import { foodPreview, useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { deliverFoodAdded } from "@/items";
@@ -86,7 +87,10 @@ export default function QuantityScreen() {
     setSaving(true);
     setError(null);
     try {
-      await add({ date, mealSlotId: meal, refId: food._id, type: params.type === "recipe" ? "recipe" : "food", ...value });
+      await add(
+        { date, mealSlotId: meal, refId: food._id, type: params.type === "recipe" ? "recipe" : "food", ...value },
+        params.type === "recipe" ? undefined : foodPreview(food),
+      );
       toast({ message: `${food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
       // Volta para a busca (que limpa o texto) para lançar o próximo; sem busca atrás, vai para o Diário.
       deliverFoodAdded();
@@ -118,7 +122,9 @@ export default function QuantityScreen() {
         </View>
       </View>
 
-      <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} aside={mealAfter} />
+      <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} aside={mealAfter} autoFocus />
+
+      {value && <ExpandedNutrients n={scaleNutrients(food.per100g, value.grams)} />}
 
       <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
 

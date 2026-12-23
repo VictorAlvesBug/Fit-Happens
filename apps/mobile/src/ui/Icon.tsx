@@ -21,6 +21,7 @@ export type IconName =
   | "note"
   | "more"
   | "menu"
+  | "clock"
   | "star"
   | "starFilled"
   | "barcode"
@@ -126,6 +127,12 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
         </>
       )}
       {name === "swap" && <Path d="M7 7h12l-3-3M17 17H5l3 3" {...p} />}
+      {name === "clock" && (
+        <>
+          <Circle cx="12" cy="12" r="9" {...p} />
+          <Path d="M12 7v5l3 2" {...p} />
+        </>
+      )}
       {name === "menu" && <Path d="M4 7h16M4 12h16M4 17h16" {...p} />}
       {name === "star" && <Path d="M12 3.5l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.9l6-.9z" {...p} />}
       {name === "starFilled" && <Path d="M12 3.5l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.9l6-.9z" {...p} fill={color} />}

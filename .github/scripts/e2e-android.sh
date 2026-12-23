@@ -69,6 +69,19 @@ wait_for() {
     find_node "$1" >/dev/null && return 0
     sleep 1
   done
+  echo "--- textos visíveis na tela:"
+  python3 - "$OUT/tela.xml" <<'PY' || true
+import sys
+import xml.etree.ElementTree as ET
+try:
+    for n in ET.parse(sys.argv[1]).iter("node"):
+        t = n.get("text", "") or n.get("content-desc", "")
+        if t:
+            print("  ", t[:120])
+except ET.ParseError:
+    print("   (tela ilegível)")
+PY
+  adb logcat -d -s ReactNativeJS:V 2>/dev/null | tail -15 || true
   fail "\"$1\" não apareceu na tela."
 }
 
@@ -93,6 +106,7 @@ tap() {
     fi
     sleep 1
   done
+  grep -o "<node[^>]*text=\"$1\"[^>]*>" "$OUT/tela.xml" 2>/dev/null | grep -o 'bounds="[^"]*"\|visible-to-user="[^"]*"' | tr '\n' ' ' | sed 's/^/nó encontrado mas descartado: /' || true
   fail "\"$1\" não apareceu na tela."
 }
 
@@ -150,10 +164,16 @@ reveal() {
 
 # Fecha o teclado virtual, se estiver aberto (BACK sem teclado fecharia a tela).
 hide_keyboard() {
-  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then
-    adb shell input keyevent KEYCODE_BACK
+  local i
+  # O painel de quantidade abre com o campo focado: o teclado pode demorar a subir, então espera um pouco por ele.
+  for i in 1 2 3; do
+    if adb shell dumpsys input_method | grep -q "mInputShown=true"; then
+      adb shell input keyevent KEYCODE_BACK
+      sleep 1
+      return 0
+    fi
     sleep 1
-  fi
+  done
 }
 
 # Segura o dedo sobre $1 (abre a seleção de vários no Diário).
@@ -170,6 +190,16 @@ type_into() {
   tap "$1"
   sleep 1
   adb shell input text "$2"
+  sleep 1
+}
+
+# Campo de quantidade: já abre focado, então apaga o valor antes de digitar (tocar de novo não seleciona tudo).
+type_qty() {
+  tap "Campo de quantidade"
+  sleep 1
+  adb shell input keyevent KEYCODE_MOVE_END
+  for _ in 1 2 3 4 5 6 7 8; do adb shell input keyevent KEYCODE_DEL; done
+  adb shell input text "$1"
   sleep 1
 }
 
@@ -199,7 +229,7 @@ wait_for "Adicionar ao"
 adb shell input text "arroz%stipo%s1"   # o campo de busca já abre com o foco
 tap "Arroz, tipo 1, cozido" 30
 wait_for "Gramas"
-type_into "Campo de quantidade" "150"
+type_qty "150"
 wait_for "192 kcal"     # 128 kcal/100 g × 1,5
 shot quantidade
 hide_keyboard
@@ -216,7 +246,7 @@ check_alive "lançar"
 echo "== 3. Edita a quantidade para 100 g"
 tap "Arroz, tipo 1, cozido · 150 g"
 wait_for "Salvar"
-type_into "Campo de quantidade" "100"
+type_qty "100"
 hide_keyboard
 tap "Salvar"
 wait_for "128 / 2.000 kcal"

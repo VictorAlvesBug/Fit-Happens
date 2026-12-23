@@ -130,7 +130,7 @@ jobs:
   e2e:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     services:
       mongo:
         image: mongo:7

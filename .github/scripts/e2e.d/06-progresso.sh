@@ -31,13 +31,14 @@ p6_top() {
 
 P6_YESTERDAY="$(p6_date -1)"
 P6_MONDAY="$(p6_monday)"
+P6_START="$(p6_date -6)"   # a semana é uma janela corrida de 7 dias que termina hoje
 P6_SUNDAY="$(python3 -c "import datetime as d; print(d.date.fromisoformat('$P6_MONDAY') + d.timedelta(days=6))")"
 
-echo "-- Progresso: linhas da semana (seg a dom) e card de hoje"
+echo "-- Progresso: linhas dos últimos 7 dias e card de hoje"
 tap "Progresso"
 wait_for "Calorias e macros"
-wait_for "$(p6_label "$P6_MONDAY")" 30
-scroll_to "$(p6_label "$P6_SUNDAY")"
+wait_for "$(p6_label "$P6_START")" 30
+scroll_to "$(p6_label "$TODAY")"
 scroll_to "$(p6_label "$TODAY" ano)"
 scroll_to "$(p6_card "$TODAY")"
 shot progresso-semana
@@ -49,18 +50,18 @@ scroll_to "$(p6_card "$P6_YESTERDAY")"
 tap "Próximo dia"
 scroll_to "$(p6_label "$TODAY" ano)"
 
-echo "-- Toca na segunda-feira e vê o card do dia"
+echo "-- Toca no primeiro dia da janela e vê o card do dia"
 p6_top
 sleep 2   # deixa a rolagem parar: o 1º toque numa lista ainda rolando só a para
-tap "$(p6_label "$P6_MONDAY")"
-scroll_to "$(p6_label "$P6_MONDAY" ano)"
-scroll_to "$(p6_card "$P6_MONDAY")"
+tap "$(p6_label "$P6_START")"
+scroll_to "$(p6_label "$P6_START" ano)"
+scroll_to "$(p6_card "$P6_START")"
 shot progresso-dia
 
 echo "-- Micronutrientes"
 tap "Micronutrientes"
 p6_top
-wait_for "Seg–Dom"
+wait_for "7 dias"
 wait_for "Média"
 shot progresso-micro
 
@@ -70,14 +71,15 @@ wait_for "Período"
 tap "Últimos 3 meses"
 wait_for "Semanas"
 tap "Calorias e macros"
-scroll_to "Semana de $(python3 -c "import datetime as d; print(d.date.fromisoformat('$P6_MONDAY').strftime('%d/%m'))")"
+# O período de 3 meses termina na semana do dia escolhido (o primeiro dos 7 dias, tocado acima).
+scroll_to "Semana de $(python3 -c "import datetime as d; s=d.date.fromisoformat('$P6_START'); print((s - d.timedelta(days=s.weekday())).strftime('%d/%m'))")"
 shot progresso-3-meses
 
 echo "-- Volta para a semana e para o Diário"
 tap "Escolher período"
 tap "Semana"
 p6_top
-wait_for "$(p6_label "$P6_MONDAY")"
+wait_for "$(p6_label "$P6_START")"
 tap "Diário"
 reveal "Café da manhã"
 wait_for "Café da manhã"
@@ -95,7 +97,7 @@ assert any(e['refId'] == 'taco:3' and e['snapshot']['per100g'].get('potassiumMg'
 f = lambda v: '{:,}'.format(int(Decimal(str(v)).quantize(Decimal(1), ROUND_HALF_UP))).replace(',', '.')
 value = f(sum(known)) + ' mg' if known else '—'
 partial = ', parcial' if known and len(known) < len(es) else ''
-print(f'Potássio: {value}{partial}, meta 3.500 mg')")" || fail "Hoje não tem arroz com potássio no banco."
+print(f'Potássio: {value}{partial}, meta 3.500 mg. Toque para ver o que mais contribuiu')")" || fail "Hoje não tem arroz com potássio no banco."
 scroll_to "$P6_POTASSIO"
 shot nutrientes-do-dia
 tap "Voltar"

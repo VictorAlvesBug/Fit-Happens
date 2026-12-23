@@ -38,11 +38,11 @@ export async function api<T>(
       });
     } catch {
       if (options.signal?.aborted) throw new ApiError(-1, "Pedido cancelado");
-      if (attempt === attempts) throw new ApiError(0, "Sem conexão com o servidor. Verifique a internet e tente de novo.");
+      if (attempt === attempts) throw new ApiError(0, "Você está sem internet. Ligue o Wi-Fi ou os dados e tente de novo.");
       await new Promise((r) => setTimeout(r, 400 * attempt));
     }
   }
-  if (!res) throw new ApiError(0, "Sem conexão com o servidor. Verifique a internet e tente de novo.");
+  if (!res) throw new ApiError(0, "Você está sem internet. Ligue o Wi-Fi ou os dados e tente de novo.");
   const data = (await res.json().catch(() => null)) as ({ error?: string } & T) | null;
   if (!res.ok) throw new ApiError(res.status, data?.error ?? `Erro ${res.status} no servidor`);
   return data as T;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
-import { QUICK_ADD_NAME, quickNutrients, type DayNote, type DiaryEntry, type QuickMacros } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, byEntryOrder, placeKeys, quickNutrients, type DayNote, type DiaryEntry, type QuickMacros } from "@fit-happens/shared";
 import { getVisibleFood } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
@@ -17,12 +17,15 @@ async function assertMealSlot(db: Db, userId: string, mealSlotId: string) {
 }
 
 export async function listEntries(db: Db, userId: string, date: string): Promise<DiaryEntry[]> {
-  return collections(db).diaryEntries.find({ ownerId: userId, date }).sort({ createdAt: 1 }).toArray();
+  const list = await collections(db).diaryEntries.find({ ownerId: userId, date }).sort({ createdAt: 1 }).toArray();
+  return list.sort(byEntryOrder);
 }
 
 type PlateIngredient = { type: "food" | "recipe"; refId: string; grams: number };
 
 export interface NewFoodEntry {
+  /** Id gerado no aparelho (uuid), para lançar sem conexão e reenviar sem duplicar. */
+  clientId?: string;
   date: string;
   mealSlotId: string;
   type: "food" | "recipe";
@@ -34,6 +37,7 @@ export interface NewFoodEntry {
 }
 
 export interface NewQuickEntry {
+  clientId?: string;
   date: string;
   mealSlotId: string;
   type: "quick";
@@ -72,11 +76,19 @@ async function snapshotFor(db: Db, userId: string, input: NewFoodEntry): Promise
 
 /** Lança um alimento, uma receita ou uma adição rápida. Nome e nutrientes são congelados no snapshot. */
 export async function createEntry(db: Db, userId: string, input: NewEntry): Promise<DiaryEntry> {
+  // Reenvio de um lançamento feito sem conexão: o id veio do aparelho; se já existe, devolve o mesmo.
+  if (input.clientId) {
+    const existing = await collections(db).diaryEntries.findOne({ _id: input.clientId });
+    if (existing) {
+      if (existing.ownerId !== userId) throw new HttpError(409, "Id já usado");
+      return existing;
+    }
+  }
   await assertMealSlot(db, userId, input.mealSlotId);
   if (input.type === "quick") {
     const macros = { carbs: input.carbs, fat: input.fat, protein: input.protein, alcohol: input.alcohol ?? 0 };
     const entry: DiaryEntry = {
-      _id: randomUUID(),
+      _id: input.clientId ?? randomUUID(),
       ownerId: userId,
       date: input.date,
       mealSlotId: input.mealSlotId,
@@ -90,7 +102,7 @@ export async function createEntry(db: Db, userId: string, input: NewEntry): Prom
   // Receita com a composição ajustada: o lançamento é o prato (1 porção do peso dele).
   const plate = snapshot.recipe?.customized ? snapshot.recipe.totalWeightG : null;
   const entry: DiaryEntry = {
-    _id: randomUUID(),
+    _id: input.clientId ?? randomUUID(),
     ownerId: userId,
     date: input.date,
     mealSlotId: input.mealSlotId,
@@ -287,13 +299,19 @@ export async function moveEntries(
   userId: string,
   ids: string[],
   target: { date: string; mealSlotId: string },
+  /** Os itens entram antes deste; sem ele (ou nulo) vão para o fim da refeição. */
+  beforeId?: string | null,
 ): Promise<DiaryEntry[]> {
   await assertMealSlot(db, userId, target.mealSlotId);
   const c = collections(db).diaryEntries;
   const n = await c.countDocuments({ _id: { $in: ids }, ownerId: userId });
   if (n !== new Set(ids).size) throw new HttpError(404, "Lançamento não encontrado");
-  await c.updateMany({ _id: { $in: ids }, ownerId: userId }, { $set: target });
-  return c.find({ _id: { $in: ids }, ownerId: userId }).sort({ createdAt: 1 }).toArray();
+  const moving = new Set(ids);
+  const siblings = (await c.find({ ownerId: userId, date: target.date, mealSlotId: target.mealSlotId }).toArray()).filter((e) => !moving.has(e._id));
+  const keys = placeKeys(siblings, ids.length, beforeId);
+  // Cada item recebe a sua posição, na ordem em que foram enviados.
+  await Promise.all(ids.map((id, i) => c.updateOne({ _id: id, ownerId: userId }, { $set: { ...target, sortKey: keys[i]! } })));
+  return (await c.find({ _id: { $in: ids }, ownerId: userId }).toArray()).sort(byEntryOrder);
 }
 
 /** Copia lançamentos (com o snapshot original) para outro dia/refeição. */
@@ -311,7 +329,7 @@ export async function copyEntries(
   const order = new Map(ids.map((id, i) => [id, i]));
   const copies = originals
     .sort((a, b) => order.get(a._id)! - order.get(b._id)!)
-    .map((e) => ({ ...e, _id: randomUUID(), date: target.date, mealSlotId: target.mealSlotId, createdAt: now }));
+    .map(({ sortKey: _k, ...e }, i) => ({ ...e, _id: randomUUID(), date: target.date, mealSlotId: target.mealSlotId, createdAt: now, sortKey: Date.parse(now) + i }));
   await c.insertMany(copies);
   return copies;
 }
@@ -332,7 +350,7 @@ export async function copyMeals(
     .toArray();
   if (originals.length === 0) return [];
   const now = new Date().toISOString();
-  const copies = originals.map((e) => ({ ...e, _id: randomUUID(), date: input.to, createdAt: now }));
+  const copies = originals.sort(byEntryOrder).map(({ sortKey: _k, ...e }, i) => ({ ...e, _id: randomUUID(), date: input.to, createdAt: now, sortKey: Date.parse(now) + i }));
   await c.insertMany(copies);
   return copies;
 }

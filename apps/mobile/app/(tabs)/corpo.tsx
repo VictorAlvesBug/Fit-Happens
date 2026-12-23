@@ -130,6 +130,10 @@ export default function CorpoScreen() {
           <Text style={s.caption}>Cada ponto é um registro, na data real. Dias sem registro não têm ponto.</Text>
         </Card>
 
+        {logs && logs.some((l) => l.photos.length) && (
+          <Button kind="secondary" label="Comparar fotos lado a lado" onPress={() => router.push("/body/compare")} />
+        )}
+
         <View>
           <SectionLabel>Registros</SectionLabel>
           {logs == null ? (
@@ -153,9 +157,6 @@ export default function CorpoScreen() {
             </View>
           )}
         </View>
-        {logs && logs.some((l) => l.photos.length) && (
-          <Button kind="secondary" label="Comparar fotos lado a lado" onPress={() => router.push("/body/compare")} />
-        )}
       </Screen>
   );
 }

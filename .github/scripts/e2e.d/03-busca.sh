@@ -109,7 +109,7 @@ tap "Desfavoritar Arroz, tipo 1, cozido"
 wait_for "Favoritar Arroz, tipo 1, cozido"
 tap "Arroz, tipo 1, cozido" 30
 wait_for "Gramas"
-type_into "Campo de quantidade" "50"
+type_qty "50"
 hide_keyboard
 wait_for "64 kcal"
 tap "Adicionar"

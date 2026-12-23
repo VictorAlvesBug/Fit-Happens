@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { QUICK_ADD_NAME } from "@fit-happens/shared";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { QUICK_ADD_NAME, scaleNutrients } from "@fit-happens/shared";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
@@ -14,9 +14,11 @@ import type { Food } from "@fit-happens/shared";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
-import { dayName, quantityLabel } from "@/format";
+import { dayName, entryNutrients, quantityLabel } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
+import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
+import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 
 /**
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
@@ -27,6 +29,8 @@ export default function EntryScreen() {
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  // Arrastar a alça: para baixo fecha, para cima amplia (igual aos outros painéis).
+  const { translateY: panelY, expanded: panelExpanded, handleProps } = usePanelGesture(() => router.back());
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, call } = useAuth();
   const { findEntry, update, copy, setSelection, entriesByDate, refreshRecipe, refreshFood, explode, removeMany, restore } = useDiary();
@@ -128,6 +132,8 @@ export default function EntryScreen() {
   const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
   const divergedRecipe = recipeOutdated || recipeAdjusted;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
+  // Receita lançada que difere da salva ou alimento já excluído: não há o que abrir em "Detalhes".
+  const noDetails = foodDeleted || divergedRecipe;
   const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
 
   const run = async (action: () => Promise<unknown>, close = true) => {
@@ -276,30 +282,29 @@ export default function EntryScreen() {
   return (
     <View style={s.backdrop}>
       <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
-      <View style={[s.panel, { paddingBottom: 16 + insets.bottom, maxHeight: windowHeight - insets.top - 24 }]}>
-          <View style={s.grabber} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
+      <Animated.View style={[s.panel, { transform: [{ translateY: panelY }], paddingBottom: 16 + insets.bottom, maxHeight: windowHeight - insets.top - 24 }]}>
+          <PanelHandle handleProps={handleProps} />
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: panelExpanded ? windowHeight - insets.top - 80 : Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
             <View style={s.titleRow}>
+              {/* Lupa com papel à esquerda do nome (como nos outros painéis): abre valores, porções e qualidade do item.
+                  Sem efeito quando o alimento original foi excluído ou a receita lançada difere da salva. */}
+              {!isQuick && !recipeDeleted && (
+                <Pressable
+                  onPress={noDetails ? undefined : () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
+                  disabled={noDetails}
+                  hitSlop={8}
+                  style={[s.details, noDetails && { opacity: 0.35 }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: noDetails }}
+                  accessibilityLabel={`Detalhes de ${entry.snapshot.name}`}
+                >
+                  <Icon name="details" size={22} color={c.primary} />
+                </Pressable>
+              )}
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{entry.snapshot.name}</Text>
                 <Text style={s.source}>{source}</Text>
               </View>
-              {/* Detalhes: valores, porções e qualidade; lá dá para editar (se é meu) ou criar uma cópia. */}
-              {!isQuick && !recipeDeleted && (
-                // Receita lançada que difere da salva: "Detalhes" ficaria mostrando a receita atual, não o que foi
-                // lançado. O acesso à receita original é só pelo botão "Ver receita original".
-                <Pressable
-                  onPress={divergedRecipe ? undefined : () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
-                  disabled={divergedRecipe}
-                  hitSlop={8}
-                  style={[s.details, divergedRecipe && { opacity: 0.35 }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: divergedRecipe }}
-                  accessibilityLabel="Detalhes"
-                >
-                  <Text style={s.detailsText}>Detalhes</Text>
-                </Pressable>
-              )}
               <Pressable
                 onPress={() => setSheet("actions")}
                 hitSlop={10}
@@ -406,6 +411,9 @@ export default function EntryScreen() {
               />
             )}
 
+            {/* Puxar o painel para cima mostra todos os nutrientes da quantidade escolhida. */}
+            <ExpandedNutrients n={isQuick ? entryNutrients(entry) : scaleNutrients(entry.snapshot.per100g, value?.grams ?? entry.grams)} expanded={panelExpanded} />
+
             <Text style={s.label}>Refeição e dia</Text>
             <View style={s.placeRow}>
               <Chip label={`${mealName(meal)} ▾`} onPress={() => setSheet("meal")} selected={meal !== entry.mealSlotId} />
@@ -424,7 +432,7 @@ export default function EntryScreen() {
           </ScrollView>
           {/* Teclado aberto: o painel sobe acima dele. */}
           <KeyboardSpacer minus={4 + insets.bottom} />
-      </View>
+      </Animated.View>
 
       {(isRecipe || entry.type === "food") && (
         <OutdatedEntriesSheet
@@ -525,8 +533,7 @@ const styles = (c: Palette) =>
     label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
     placeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
-    details: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-    detailsText: { color: c.primary, fontSize: 15, fontWeight: "600" },
+    details: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
     outdatedTitle: { color: c.warning, fontSize: 14, fontWeight: "700" },
     outdatedText: { color: c.text, fontSize: 13, lineHeight: 19 },

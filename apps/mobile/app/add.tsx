@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { isAborted } from "@/api";
+import { ApiError, isAborted } from "@/api";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
+import { useHasDraft } from "@/useFormDraft";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { useDiary } from "@/diary";
+import { foodPreview, useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { RECIPE_GROUP_TITLE, onFoodAdded, rankRecipes, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
-import { rememberFoods } from "@/foodCache";
+import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
@@ -88,6 +89,8 @@ export default function AddFoodScreen() {
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
   const [loading, setLoading] = useState(true);
+  // Sem conexão: a lista vem dos alimentos já vistos neste aparelho.
+  const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fewer, setFewer] = useState<{ term: string; total: number }[]>([]);
   const requestId = useRef(0);
@@ -101,11 +104,14 @@ export default function AddFoodScreen() {
   useEffect(() => {
     onFoodAdded(() => {
       setQuery("");
+      recentCache.current = null; // o item recém-lançado passa a ser o mais recente
       setReload((n) => n + 1);
     });
     return () => onFoodAdded(null);
   }, []);
 
+  // "Recentes" não depende do texto: busca uma vez e reaproveita a cada letra digitada (um pedido a menos por busca).
+  const recentCache = useRef<SearchResponse | null>(null);
   useEffect(() => {
     const id = ++requestId.current;
     // Respostas de buscas antigas são ignoradas pelo número do pedido (não cancelamos o pedido na rede:
@@ -142,7 +148,9 @@ export default function AddFoodScreen() {
             // Tudo: recentes, depois meus alimentos e receitas, depois os nativos.
             const bare = !q && !fq;
             const [recent, found, native, recipes] = await Promise.all([
-              call<SearchResponse>("/api/foods/search", opt),
+              recentCache.current
+                ? Promise.resolve(recentCache.current)
+                : call<SearchResponse>("/api/foods/search", opt).then((r) => (recentCache.current = r)),
               call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`, opt),
               bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] } as SearchResponse),
               recipesReq,
@@ -172,6 +180,7 @@ export default function AddFoodScreen() {
           if (id !== requestId.current) return;
           setRows(next);
           setError(null);
+          setOffline(false);
           // Nada encontrado com várias palavras: quantos acharia cada uma sozinha.
           const terms = termsOf(q);
           if (tab === "all" && next.length === 0 && terms.length > 1 && !fq) {
@@ -185,7 +194,13 @@ export default function AddFoodScreen() {
             if (id === requestId.current) setFewer(counts.filter((x) => x.total > 0));
           }
         } catch (e) {
-          if (id === requestId.current && !isAborted(e)) setError(e instanceof Error ? e.message : String(e));
+          if (id === requestId.current && e instanceof ApiError && e.status === 0 && tab !== "recipes") {
+            // Sem conexão: procura nos alimentos já vistos neste aparelho.
+            const local = searchKnownFoods(q, { userId: user?._id, mineOnly: tab === "mine", limit: 40 });
+            setRows(local.map((food) => ({ food, kind: "food" as const, ...(q ? { group: "foods" as const } : {}) })));
+            setOffline(true);
+            setError(null);
+          } else if (id === requestId.current && !isAborted(e)) setError(e instanceof Error ? e.message : String(e));
         } finally {
           if (id === requestId.current) setLoading(false);
         }
@@ -200,6 +215,9 @@ export default function AddFoodScreen() {
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
   const goLabel = () => router.push({ pathname: "/scan", params: { date, meal, mode: "label" } });
+  // Rascunho esperando: os botões avisam (outro nome e outra cor) que o formulário volta como foi deixado.
+  const foodDraft = useHasDraft("food:new");
+  const recipeDraft = useHasDraft("recipe:new");
   const goNewFood = () => router.push({ pathname: "/food/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
   const goNewRecipe = () => router.push({ pathname: "/recipe/[id]", params: { id: "new", ...(q ? { name: q } : {}) } });
 
@@ -229,7 +247,7 @@ export default function AddFoodScreen() {
       setJustAdded(row.food._id);
       if (addedTimer.current) clearTimeout(addedTimer.current);
       try {
-        await add({ date, mealSlotId: meal, refId: row.food._id, type: row.kind, ...portion });
+        await add({ date, mealSlotId: meal, refId: row.food._id, type: row.kind, ...portion }, row.kind === "food" ? foodPreview(row.food) : undefined);
         const slot = user?.settings.mealSlots.find((m) => m.id === meal);
         toast({ message: `${row.food.name} adicionado em ${slot?.name ?? "refeição"}${date !== todayISO() ? ` de ${dayName(date)}` : ""}` });
         setQuery("");
@@ -378,6 +396,8 @@ export default function AddFoodScreen() {
             returnKeyType="search"
             accessibilityLabel="Buscar alimento"
           />
+          {/* Buscando: o círculo aparece no campo mesmo quando a lista antiga ainda está na tela. */}
+          {loading && <ActivityIndicator size="small" color={c.primary} accessibilityLabel="Buscando" />}
           {!!query && (
             <Pressable onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca">
               <Icon name="close" size={18} color={c.textSubtle} />
@@ -447,6 +467,7 @@ export default function AddFoodScreen() {
             ListHeaderComponent={
               <>
                 {loading && foods.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+                {offline && <Text style={s.hint}>Sem conexão: mostrando só os alimentos já vistos neste aparelho.</Text>}
                 {error && <Text style={s.error}>{error}</Text>}
                 {!loading && !error && foods.length === 0 && <Text style={[s.hint, { textAlign: "center", marginTop: 24 }]}>{emptyText()}</Text>}
               </>
@@ -476,11 +497,11 @@ export default function AddFoodScreen() {
       />
 
       <View style={s.bottom}>
-        <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={s.bottomText}>Novo alimento</Text>
+        <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, foodDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Text style={[s.bottomText, foodDraft && s.bottomDraftText]}>{foodDraft ? "Continuar alimento" : "Novo alimento"}</Text>
         </Pressable>
-        <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={s.bottomText}>Nova receita</Text>
+        <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, recipeDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Text style={[s.bottomText, recipeDraft && s.bottomDraftText]}>{recipeDraft ? "Continuar receita" : "Nova receita"}</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
           <Text style={s.bottomText}>Adição rápida</Text>
@@ -621,6 +642,8 @@ const styles = (c: Palette) =>
     optionHint: { color: c.textMuted, fontSize: 12 },
     bottom: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: c.border },
     bottomBtn: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    bottomDraft: { backgroundColor: c.warningSoft, borderColor: c.warning, borderWidth: 2 },
+    bottomDraftText: { color: c.warning },
     bottomText: { color: c.text, fontSize: 14, fontWeight: "600" },
     bottomHint: { color: c.textMuted, fontSize: 11 },
   });
