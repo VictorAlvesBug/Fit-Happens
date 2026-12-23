@@ -212,6 +212,18 @@ export default function DiaryScreen() {
 
   // Excluir sempre pede confirmação, também com um só item selecionado.
   const onDelete = () => setConfirmDelete(true);
+  // Agrupar nunca fica apagado: se algum item selecionado não pode virar ingrediente, o aviso diz qual e por quê.
+  const onGroup = () => {
+    const blocked = selected.find((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted");
+    if (!blocked) return setGroupOpen(true);
+    const name = blocked.snapshot?.name ?? "Item";
+    toast({
+      message:
+        blocked.type === "quick"
+          ? `"${name}" é uma adição rápida e não vira ingrediente. Desmarque-a para agrupar.`
+          : `${blocked.type === "recipe" ? "A receita" : "O alimento"} original de "${name}" foi excluído. Desmarque o item para agrupar.`,
+    });
+  };
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
@@ -285,7 +297,7 @@ export default function DiaryScreen() {
         <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
-          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted")} c={c} s={s} />
+          <BarButton icon="group" label="Agrupar" onPress={onGroup} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
