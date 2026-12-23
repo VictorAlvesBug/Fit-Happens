@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -54,13 +54,36 @@ export default function NutrientesScreen() {
   const [contribKey, setContribKey] = useState<ReportNutrient | null>(null);
   const dateRef = useRef(date);
   dateRef.current = date;
+  // Troca de dia com animação: o conteúdo sai para o lado do gesto e o do novo dia entra pelo lado oposto.
+  const slideX = useRef(new Animated.Value(0)).current;
+  const slideOpacity = useRef(new Animated.Value(1)).current;
+  const sliding = useRef(false);
+  const goDay = (delta: 1 | -1) => {
+    if (sliding.current) return;
+    sliding.current = true;
+    Animated.parallel([
+      Animated.timing(slideX, { toValue: -delta * 70, duration: 110, useNativeDriver: true }),
+      Animated.timing(slideOpacity, { toValue: 0, duration: 110, useNativeDriver: true }),
+    ]).start(() => {
+      setDate(addDays(dateRef.current, delta));
+      slideX.setValue(delta * 70);
+      Animated.parallel([
+        Animated.timing(slideX, { toValue: 0, duration: 170, useNativeDriver: true }),
+        Animated.timing(slideOpacity, { toValue: 1, duration: 170, useNativeDriver: true }),
+      ]).start(() => {
+        sliding.current = false;
+      });
+    });
+  };
+  const goDayRef = useRef(goDay);
+  goDayRef.current = goDay;
   const swipe = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
         onPanResponderRelease: (_e, g) => {
           if (Math.abs(g.dx) < 60) return;
-          setDate(addDays(dateRef.current, g.dx < 0 ? 1 : -1));
+          goDayRef.current(g.dx < 0 ? 1 : -1);
         },
       }),
     [],
@@ -136,6 +159,7 @@ export default function NutrientesScreen() {
         )}
       </View>
 
+      <Animated.View style={{ flex: 1, opacity: slideOpacity, transform: [{ translateX: slideX }] }}>
       {!entries ? (
         errorByDate[date] ? (
           <Pressable onPress={() => load(date, true)} style={{ padding: 16 }}>
@@ -199,6 +223,7 @@ export default function NutrientesScreen() {
           </View>
         </ScrollView>
       )}
+      </Animated.View>
       <CalendarSheet visible={calendarOpen} value={date} onClose={() => setCalendarOpen(false)} onPick={(d) => { setDate(d); setCalendarOpen(false); }} />
       <Sheet visible={contribKey != null} onClose={() => setContribKey(null)} title={contribKey ? `O que mais contribuiu: ${NUTRIENT_INFO[contribKey].name}` : undefined}>
         <View style={{ gap: 8 }}>
