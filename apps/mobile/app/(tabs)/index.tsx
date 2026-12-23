@@ -706,7 +706,7 @@ function Summary({
   ] as const;
   return (
     // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
-    <Pressable onPress={() => router.push("/metas")} accessible={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
+    <Pressable onPress={() => router.push("/metas")} accessible={false} focusable={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
