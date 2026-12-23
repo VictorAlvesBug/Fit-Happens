@@ -498,10 +498,10 @@ export default function AddFoodScreen() {
 
       <View style={s.bottom}>
         <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, foodDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={[s.bottomText, foodDraft && s.bottomDraftText]}>{foodDraft ? "Continuar alimento" : "Novo alimento"}</Text>
+          <Text style={[s.bottomText, foodDraft && s.bottomDraftText]} numberOfLines={1} adjustsFontSizeToFit>{foodDraft ? "Rascunho alimento" : "Novo alimento"}</Text>
         </Pressable>
         <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, recipeDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-          <Text style={[s.bottomText, recipeDraft && s.bottomDraftText]}>{recipeDraft ? "Continuar receita" : "Nova receita"}</Text>
+          <Text style={[s.bottomText, recipeDraft && s.bottomDraftText]} numberOfLines={1} adjustsFontSizeToFit>{recipeDraft ? "Rascunho receita" : "Nova receita"}</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
           <Text style={s.bottomText}>Adição rápida</Text>
