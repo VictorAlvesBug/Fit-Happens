@@ -210,7 +210,7 @@ function PickIngredientScreen() {
               <Text style={s.meta}>{picked.kind === "recipe" ? "Receita (pronta)" : picked.food.ownerId ? "Meu alimento" : "Nativo"}</Text>
             </View>
           </View>
-          <QuantityEditor per100g={per100g} servings={servingsOf(picked)} initial={value ?? { grams: 100 }} onChange={setValue} />
+          <QuantityEditor per100g={per100g} servings={servingsOf(picked)} initial={value ?? { grams: 100 }} onChange={setValue} autoFocus />
           <Button label={title === "Ingrediente extra" ? "Incluir no prato" : "Incluir na receita"} onPress={confirm} disabled={!value} />
           <Button label="Escolher outro" kind="link" onPress={() => setPicked(null)} />
         </ScrollView>

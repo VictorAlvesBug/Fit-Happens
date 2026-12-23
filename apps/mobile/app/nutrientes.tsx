@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -15,7 +15,8 @@ import {
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useDiary } from "@/diary";
-import { brDate, dayName, todayISO } from "@/format";
+import { addDays, brDate, dayName, todayISO } from "@/format";
+import { CalendarSheet } from "@/components/DiarySheets";
 import { fmtNutrient } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
 import { Chip, Icon, Segmented, Sheet } from "@/ui";
@@ -36,7 +37,9 @@ export default function NutrientesScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const params = useLocalSearchParams<{ date?: string }>();
-  const date = params.date ?? todayISO();
+  // O dia começa no que veio do Diário, mas dá para trocar aqui: campo de data no topo e deslizar para os lados.
+  const [date, setDate] = useState(params.date ?? todayISO());
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const settings = useAuth().user!.settings;
   const { entriesByDate, errorByDate, load } = useDiary();
   const meals = useMemo(() => [...settings.mealSlots].sort((a, b) => a.order - b.order), [settings.mealSlots]);
@@ -49,6 +52,19 @@ export default function NutrientesScreen() {
 
   // Toque numa linha: o que mais contribuiu com aquele nutriente (receitas lançadas entram pelos ingredientes).
   const [contribKey, setContribKey] = useState<ReportNutrient | null>(null);
+  const dateRef = useRef(date);
+  dateRef.current = date;
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
+        onPanResponderRelease: (_e, g) => {
+          if (Math.abs(g.dx) < 60) return;
+          setDate(addDays(dateRef.current, g.dx < 0 ? 1 : -1));
+        },
+      }),
+    [],
+  );
   const entries = entriesByDate[date];
   const visible = (entries ?? []).filter((e) => mode === "day" || e.mealSlotId === meal);
   const totals = totalNutrients(visible.map((e) => ({ grams: e.grams, per100g: e.snapshot.per100g })));
@@ -88,19 +104,19 @@ export default function NutrientesScreen() {
   };
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: c.surface }}>
+    <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: c.surface }} {...swipe.panHandlers}>
       <View style={s.header}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" style={s.back}>
           <Icon name="chevronLeft" size={24} color={c.textMuted} />
         </Pressable>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={s.title} accessibilityRole="header">
             Nutrientes
           </Text>
-          <Text style={s.sub}>
-            {dayName(date) === brDate(date) ? brDate(date) : `${dayName(date)} · ${brDate(date)}`}
-          </Text>
         </View>
+        <Pressable onPress={() => setCalendarOpen(true)} accessibilityRole="button" accessibilityLabel="Escolher dia" style={s.dateBtn}>
+          <Text style={s.dateText}>{dayName(date) === brDate(date) ? brDate(date) : `${dayName(date)} · ${brDate(date)}`} ▾</Text>
+        </Pressable>
       </View>
       <View style={{ paddingHorizontal: 16, gap: 8, paddingBottom: 8 }}>
         <Segmented
@@ -183,6 +199,7 @@ export default function NutrientesScreen() {
           </View>
         </ScrollView>
       )}
+      <CalendarSheet visible={calendarOpen} value={date} onClose={() => setCalendarOpen(false)} onPick={(d) => { setDate(d); setCalendarOpen(false); }} />
       <Sheet visible={contribKey != null} onClose={() => setContribKey(null)} title={contribKey ? `O que mais contribuiu: ${NUTRIENT_INFO[contribKey].name}` : undefined}>
         <View style={{ gap: 8 }}>
           <Text style={s.note}>{mode === "day" ? "Dia inteiro" : (meals.find((m) => m.id === meal)?.name ?? "")} · inclui os ingredientes das receitas lançadas</Text>
@@ -211,6 +228,8 @@ const styles = (c: Palette) =>
     back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     title: { fontSize: 17, fontWeight: "700", color: c.text },
     sub: { fontSize: 12, color: c.textMuted },
+    dateBtn: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.surfaceAlt, justifyContent: "center" },
+    dateText: { fontSize: 14, fontWeight: "600", color: c.text },
     row: { flexDirection: "row", paddingVertical: 8, borderBottomWidth: 1 },
     head: { fontSize: 11, color: c.textMuted },
     col: { width: 84, textAlign: "right" },

@@ -60,23 +60,23 @@ function Routes() {
           <Stack.Screen name="add" options={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }} />
           <Stack.Screen
             name="quantity"
-            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}
+            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen
             name="quick"
-            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}
+            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen name="scan" options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen
             name="entry/[id]"
-            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}
+            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen name="conta" options={{ title: "Conta" }} />
           <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
           <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />
           <Stack.Screen
             name="pick-ingredient"
-            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false }}
+            options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen name="metas" options={{ title: "Metas do dia" }} />
           <Stack.Screen name="refeicoes" options={{ title: "Refeições" }} />

@@ -212,6 +212,18 @@ export default function DiaryScreen() {
 
   // Excluir sempre pede confirmação, também com um só item selecionado.
   const onDelete = () => setConfirmDelete(true);
+  // Agrupar nunca fica apagado: se algum item selecionado não pode virar ingrediente, o aviso diz qual e por quê.
+  const onGroup = () => {
+    const blocked = selected.find((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted");
+    if (!blocked) return setGroupOpen(true);
+    const name = blocked.snapshot?.name ?? "Item";
+    toast({
+      message:
+        blocked.type === "quick"
+          ? `"${name}" é uma adição rápida e não vira ingrediente. Desmarque-a para agrupar.`
+          : `${blocked.type === "recipe" ? "A receita" : "O alimento"} original de "${name}" foi excluído. Desmarque o item para agrupar.`,
+    });
+  };
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
@@ -285,7 +297,7 @@ export default function DiaryScreen() {
         <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
-          <BarButton icon="group" label="Agrupar" onPress={() => setGroupOpen(true)} disabled={!selected.length || selected.some((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted")} c={c} s={s} />
+          <BarButton icon="group" label="Agrupar" onPress={onGroup} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
@@ -694,7 +706,7 @@ function Summary({
   ] as const;
   return (
     // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
-    <Pressable onPress={() => router.push("/metas")} accessible={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
+    <Pressable onPress={() => router.push("/metas")} accessible={false} focusable={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
@@ -841,8 +853,8 @@ function MealCard({
         const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
         const open = !!rec && expanded.has(e._id);
         const share = rec && rec.totalWeightG > 0 ? e.grams / rec.totalWeightG : 0;
-        // Na seleção, tocar na caixa marca/desmarca; tocar no resto da linha abre o item (a seleção continua).
-        const press = () => router.push({ pathname: "/entry/[id]", params: { id: e._id } });
+        // Na seleção, tocar na linha marca/desmarca (não abre o item).
+        const press = () => (selection ? onToggle(e._id) : router.push({ pathname: "/entry/[id]", params: { id: e._id } }));
         const longPress = () => (selection ? onToggle(e._id) : onLongPress(e._id));
         const row = (
           <View key={e._id} ref={(v) => rowRef(e._id, v)} collapsable={false} style={draggingId === e._id ? { opacity: 0.35 } : undefined}>

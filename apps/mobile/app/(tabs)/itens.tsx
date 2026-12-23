@@ -401,8 +401,8 @@ export default function ItensScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [s.fab, hasDraft && s.fabDraft, pressed && { opacity: 0.8 }]}
       >
-        <Text style={[s.fabText, hasDraft && s.fabDraftText]}>
-          {tab === "foods" ? (hasDraft ? "Continuar rascunho do alimento" : "+ Novo alimento") : hasDraft ? "Continuar rascunho da receita" : "+ Nova receita"}
+        <Text style={[s.fabText, hasDraft && s.fabDraftText]} numberOfLines={1}>
+          {tab === "foods" ? (hasDraft ? "Continuar rascunho" : "+ Novo alimento") : hasDraft ? "Continuar rascunho" : "+ Nova receita"}
         </Text>
       </Pressable>
       )}
@@ -452,7 +452,7 @@ function ItemCard({
   const c = usePalette();
   return (
     <Pressable
-      onPress={onPress}
+      onPress={selecting ? onToggle : onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
       accessibilityState={selecting ? { checked: !!selected } : undefined}

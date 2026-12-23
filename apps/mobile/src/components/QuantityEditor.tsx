@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, Text, TextInput as RNTextInput, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { scaleNutrients, type Nutrients, type Serving } from "@fit-happens/shared";
 import { fmt, parseQuantity } from "@/format";
@@ -50,6 +50,13 @@ export function QuantityEditor({
   }
   const [unit, setUnit] = useState(initial.serving?.name ?? GRAMS);
   const [text, setText] = useState(fmt(initial.serving?.quantity ?? initial.grams, 2));
+  // Foco só depois que o painel termina de subir: abrir o teclado no meio da animação apagava o Diário atrás do painel.
+  const inputRef = useRef<RNTextInput>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    const t = setTimeout(() => inputRef.current?.focus(), 450);
+    return () => clearTimeout(t);
+  }, [autoFocus]);
 
   const quantity = parseQuantity(text);
   const option = options.find((o) => o.name === unit);
@@ -97,7 +104,7 @@ export function QuantityEditor({
           }}
           keyboardType="decimal-pad"
           selectTextOnFocus
-          autoFocus={autoFocus}
+          ref={inputRef}
           accessibilityLabel="Campo de quantidade"
         />
         <Text style={s.unit} numberOfLines={1}>
