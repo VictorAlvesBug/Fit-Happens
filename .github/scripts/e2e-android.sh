@@ -374,6 +374,13 @@ tap "Diário"
 wait_for "Café da manhã"
 check_alive "base"
 
+# Fecha e reabre o app (as seções 05, 07 e 12 usam; fica aqui porque cada seção pode rodar sozinha).
+restart_app() {
+  adb shell am force-stop "$PKG"
+  sleep 1
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+}
+
 # Passos das entregas seguintes: um arquivo por entrega, rodados em ordem.
 # Cada um começa e termina no Diário de hoje, sem painel aberto.
 # E2E_SECTIONS: "all" (padrão) ou prefixos separados por espaço ("03 04"); vazio = só o fluxo principal.

@@ -9,11 +9,6 @@ settings_patch() {
 }
 # Avalia uma expressão Python sobre as configurações (variável s).
 setting() { api /api/me | python3 -c "import json,sys; s=json.load(sys.stdin)['user']['settings']; print(eval(sys.argv[1]))" "$1"; }
-restart_app() {
-  adb shell am force-stop "$PKG"
-  sleep 1
-  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
-}
 # Rola o conteúdo para cima (mostra o fim de telas curtas, acima da barra de baixo).
 swipe_up() {
   adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 7 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) 300
