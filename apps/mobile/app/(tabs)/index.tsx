@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type GestureResponderHandlers } from "react-native";
+import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -514,33 +514,63 @@ const DayPage = memo(function DayPage({
     const rows = rowRects.current.filter((r) => r.mealId === mealId && r.id !== dragId.current).sort((a, b) => a.y1 - b.y1);
     return rows.find((r) => pageY < (r.y1 + r.y2) / 2)?.id ?? null;
   };
+  // O arrasto só começa depois de segurar a alça por um instante (mexer antes disso cancela e deixa a lista rolar).
+  const armed = useRef(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdStartY = useRef(0);
+  const clearHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
   const pan = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
+        onPanResponderTerminationRequest: () => !armed.current,
         onPanResponderGrant: (e) => {
           const y = e.nativeEvent.pageY;
           dragYRef.current = y;
-          setDrag({ y, over: null, before: null });
-          measureCards();
+          holdStartY.current = y;
+          armed.current = false;
+          clearHold();
+          holdTimer.current = setTimeout(() => {
+            holdTimer.current = null;
+            armed.current = true;
+            Vibration.vibrate(15);
+            setDrag({ y: dragYRef.current, over: null, before: null });
+            measureCards();
+          }, HOLD_TO_DRAG_MS);
         },
         onPanResponderMove: (e) => {
           const y = e.nativeEvent.pageY;
           dragYRef.current = y;
+          if (!armed.current) {
+            // Mexeu antes da hora: não é um arrasto, cancela (a lista pode rolar).
+            if (Math.abs(y - holdStartY.current) > 10) {
+              clearHold();
+              dragId.current = null;
+            }
+            return;
+          }
           const over = overAt(y);
           setDrag({ y, over, before: beforeAt(y, over) });
         },
         onPanResponderRelease: (e) => {
-          const over = overAt(e.nativeEvent.pageY);
+          clearHold();
+          const wasArmed = armed.current;
+          armed.current = false;
           const id = dragId.current;
-          const before = beforeAt(e.nativeEvent.pageY, over);
           dragId.current = null;
+          if (!wasArmed) return;
+          const over = overAt(e.nativeEvent.pageY);
+          const before = beforeAt(e.nativeEvent.pageY, over);
           setDrag(null);
           if (over && id) dropRef.current(id, over, before);
         },
         onPanResponderTerminate: () => {
+          clearHold();
+          armed.current = false;
           dragId.current = null;
           setDrag(null);
         },
@@ -670,8 +700,8 @@ const DayPage = memo(function DayPage({
       )}
     </ScrollView>
       {drag && (
-        <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - 24 }]}>
-          <Icon name="move" size={18} color={c.onPrimary} />
+        <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - 78, transform: [{ scale: 1.03 }] }]}>
+          <Icon name="move" size={18} color={c.primary} />
           <Text style={s.ghostText} numberOfLines={1}>
             {ghostEntry ? `${ghostEntry.snapshot.name} · ${quantityLabel(ghostEntry)}` : "Mover 1 item"}
             {drag.over ? `  →  ${meals.find((m) => m.id === drag.over)?.name ?? ""}` : ""}
@@ -749,6 +779,19 @@ function Bar({ value, goal, c, height }: { value: number; goal: number; c: Palet
         }}
       />
     </View>
+  );
+}
+
+/** Tempo segurando a alça antes de o arrasto começar. */
+const HOLD_TO_DRAG_MS = 350;
+
+/** Espaço que se abre na lista no ponto onde o item vai cair (contorno tracejado discreto, como uma vaga). */
+function DropLine({ c }: { c: Palette }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{ height: 46, marginVertical: 3, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: c.primary, backgroundColor: c.primarySoft, opacity: 0.55 }}
+    />
   );
 }
 
@@ -858,7 +901,7 @@ function MealCard({
         const longPress = () => (selection ? onToggle(e._id) : onLongPress(e._id));
         const row = (
           <View key={e._id} ref={(v) => rowRef(e._id, v)} collapsable={false} style={draggingId === e._id ? { opacity: 0.35 } : undefined}>
-            {lineBefore === e._id && <View style={s.dropLine} />}
+            {lineBefore === e._id && <DropLine c={c} />}
             <Pressable
               style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
               onPress={press}
@@ -946,7 +989,7 @@ function MealCard({
           row
         );
       })}
-      {lineBefore === null && <View style={s.dropLine} />}
+      {lineBefore === null && <DropLine c={c} />}
       {!selection && (
         <Pressable
           hitSlop={8}
@@ -1002,22 +1045,27 @@ const styles = (c: Palette) =>
     itemKcal: { color: c.text, fontWeight: "600", width: 44, textAlign: "right" },
     dragHandle: { width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },
-    dropLine: { height: 3, borderRadius: 2, backgroundColor: c.primary, marginVertical: 1 },
     dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
     ghost: {
       position: "absolute",
-      left: 24,
-      right: 24,
+      left: 20,
+      right: 20,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      backgroundColor: c.primary,
+      backgroundColor: c.surface,
+      borderWidth: 1.5,
+      borderColor: c.primary,
       borderRadius: 12,
       paddingHorizontal: 14,
-      paddingVertical: 12,
-      elevation: 6,
+      paddingVertical: 11,
+      elevation: 10,
+      shadowColor: "#000",
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
     },
-    ghostText: { color: c.onPrimary, fontWeight: "700", fontSize: 14 },
+    ghostText: { flex: 1, color: c.text, fontWeight: "600", fontSize: 14 },
     add: { color: c.primary, marginTop: 10, fontWeight: "600" },
     link: { color: c.primary, fontWeight: "600" },
     emptyCard: { borderRadius: 16, padding: 16, borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong, gap: 6 },

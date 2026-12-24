@@ -108,6 +108,14 @@ hide_keyboard
 adb shell input keyevent KEYCODE_BACK
 reveal "Feijão, carioca, cozido · 100 g"
 wait_for "Feijão, carioca, cozido · 100 g"
+# Reordenar: segurar a alça do feijão e soltar acima do arroz (a ordem sai no banco depois de salvar).
+read -r fx fy < <(find_node "Arrastar Feijão, carioca, cozido") || fail "Alça do feijão não apareceu."
+read -r ax ay < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça do arroz não apareceu."
+drag_hold "$fx" "$fy" "$ax" $((ay - 25))
+sleep 1
+read -r fx2 fy2 < <(find_node "Arrastar Feijão, carioca, cozido") || fail "Alça do feijão sumiu depois de arrastar."
+read -r ax2 ay2 < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça do arroz sumiu depois de arrastar."
+[ "$fy2" -lt "$ay2" ] || fail "Reordenar: o feijão deveria ficar acima do arroz (feijão y=$fy2, arroz y=$ay2)."
 # Arrastar a tela começando em cima de um campo de texto (nome e descrição) tem que rolar a tela.
 swipe_up_from "Nome da receita"
 read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
@@ -125,6 +133,8 @@ wait_for "Rende 2 · 1 porção = 200 g"
 shot minhas-receitas
 got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%s:%g:%g:%d:%.0f' % (r['name'], r['totalWeightG'], r['servingGrams'], len(r['ingredients']), r['per100g']['kcal']) for r in d['recipes'])")"
 [ "$got" = "Arroz com feijao e2e:400:200:2:83" ] || fail "Banco: receita esperada (400 g, porção 200 g, 83 kcal/100 g), veio '$got'."
+got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%g' % i['grams'] for r in d['recipes'] for i in r['ingredients'])")"
+[ "$got" = "100 200" ] || fail "Banco: a ordem dos ingredientes deveria ser feijão (100 g) e arroz (200 g), veio '$got'."
 got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' || '.join(' | '.join(r.get('description', '').split(chr(10))) for r in d['recipes'])")"
 [ "$got" = "Preparo 1: cozinhar o arroz e o feijao separados | Preparo 2: misturar e servir quente com salada | Obs: guardar na geladeira por ate 3 dias" ] || fail "Banco: descrição de 3 linhas esperada inteira, veio '$got'."
 
@@ -322,7 +332,7 @@ reveal "Arroz, tipo 1, cozido · 100 g"
 read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
 read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
 shot arrastar
-adb shell input swipe "$hx" "$hy" "$jx" "$jy" 1500
+drag_hold "$hx" "$hy" "$jx" "$jy"
 # O aviso some em poucos segundos; o que vale é o banco (espera até 15 s).
 got=""
 for _ in $(seq 1 15); do

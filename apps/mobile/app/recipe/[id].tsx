@@ -1,10 +1,11 @@
 import { FavoriteStar } from "@/components/FavoriteStar";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { useFormDraft } from "@/useFormDraft";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useHoldReorder } from "@/useHoldReorder";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -53,6 +54,18 @@ export default function RecipeScreen() {
   const [name, setName] = useState(isNew && !copyOf ? (params.name ?? "") : "");
   const [description, setDescription] = useState("");
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
+  const rootRef = useRef<View>(null);
+  const reorder = useHoldReorder({
+    count: ingredients.length,
+    rootRef,
+    onMove: (from, to) =>
+      setIngredients((list) => {
+        const next = [...list];
+        const [item] = next.splice(from, 1);
+        next.splice(to, 0, item!);
+        return next;
+      }),
+  });
   const [servingsText, setServingsText] = useState("1");
   const [cookedText, setCookedText] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
@@ -240,9 +253,9 @@ export default function RecipeScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+    <KeyboardAvoidingView ref={rootRef} style={{ flex: 1 }} behavior="padding">
       {header}
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" scrollEnabled={!reorder.drag}>
         <FormCard>
           {original && !isNew && (
             <Text style={{ color: c.textMuted, fontSize: 12 }} accessibilityLabel={`Criada em ${createdDate(original.createdAt)}`}>
@@ -267,12 +280,18 @@ export default function RecipeScreen() {
           {ingredients.map((ing, i) => {
             const n = scaleNutrients(ing.per100g, ing.grams);
             return (
+              <View key={`${ing.type}:${ing.refId}:${i}`} ref={reorder.rowRef(i)} collapsable={false} style={reorder.drag?.from === i ? { opacity: 0.35 } : undefined}>
+              {reorder.drag?.gapBefore === i && <View pointerEvents="none" style={s.gap} />}
               <Pressable
-                key={`${ing.type}:${ing.refId}:${i}`}
                 onPress={readOnly ? undefined : () => setEditing(i)}
                 style={({ pressed }) => [s.ingRow, pressed && { opacity: 0.6 }]}
                 accessibilityRole={readOnly ? undefined : "button"}
               >
+                {!readOnly && ingredients.length > 1 && (
+                  <View {...reorder.handleProps(i)} accessible accessibilityLabel={`Arrastar ${ing.name}`} hitSlop={8} style={{ width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 }}>
+                    <Icon name="menu" size={18} color={c.textSubtle} />
+                  </View>
+                )}
                 <Pressable
                   onPress={() => router.push({ pathname: ing.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: ing.refId, view: "1" } } as never)}
                   hitSlop={8}
@@ -306,8 +325,10 @@ export default function RecipeScreen() {
                   </Pressable>
                 )}
               </Pressable>
+              </View>
             );
           })}
+          {reorder.drag?.gapBefore === ingredients.length && <View pointerEvents="none" style={s.gap} />}
           {!readOnly && (
             <Pressable onPress={addIngredient} accessibilityRole="button" accessibilityLabel="Adicionar ingrediente" style={{ minHeight: 44, justifyContent: "center" }}>
               <Text style={s.link}>+ Adicionar</Text>
@@ -453,6 +474,14 @@ export default function RecipeScreen() {
         />
       )}
       {original && <LogRecipeSheet visible={logOpen} recipe={original} onClose={() => setLogOpen(false)} />}
+      {reorder.drag && ingredients[reorder.drag.from] && (
+        <View pointerEvents="none" style={[s.ghost, { top: reorder.drag.y - 78, transform: [{ scale: 1.03 }] }]}>
+          <Icon name="move" size={18} color={c.primary} />
+          <Text style={{ flex: 1, color: c.text, fontWeight: "600", fontSize: 14 }} numberOfLines={1}>
+            {ingredients[reorder.drag.from]!.name} · {ingredientQty(ingredients[reorder.drag.from]!)}
+          </Text>
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -548,6 +577,26 @@ const styles = (c: Palette) =>
     body: { padding: 12, gap: 10, paddingBottom: 24 },
     muted: { color: c.textMuted, fontSize: 13 },
     small: { color: c.textMuted, fontSize: 12 },
+    gap: { height: 46, marginVertical: 3, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: c.primary, backgroundColor: c.primarySoft, opacity: 0.55 },
+    ghost: {
+      position: "absolute",
+      left: 20,
+      right: 20,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: c.surface,
+      borderWidth: 1.5,
+      borderColor: c.primary,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      elevation: 10,
+      shadowColor: "#000",
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+    },
     link: { color: c.primary, fontWeight: "600", fontSize: 13 },
     error: { color: c.negative, textAlign: "center" },
     ingRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
