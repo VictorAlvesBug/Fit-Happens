@@ -119,6 +119,7 @@ read -r fx2 fy2 < <(find_node "Arrastar Feijão, carioca, cozido") || fail "Alç
 read -r ax2 ay2 < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça do arroz sumiu depois de arrastar."
 [ "$fy2" -lt "$ay2" ] || fail "Reordenar: o feijão deveria ficar acima do arroz (feijão y=$fy2, arroz y=$ay2)."
 # Arrastar a tela começando em cima de um campo de texto (nome e descrição) tem que rolar a tela.
+scroll_to "Nome da receita"  # com o cartão do topo e os ingredientes, o nome fica acima da dobra
 swipe_up_from "Nome da receita"
 read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
 adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 8 / 10)) 300; sleep 1 # volta ao topo
