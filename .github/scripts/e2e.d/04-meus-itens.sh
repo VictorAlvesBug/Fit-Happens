@@ -84,6 +84,7 @@ sleep 1
 hide_keyboard
 tap "Concluir"
 wait_gone "Concluir"
+scroll_to "Adicionar ingrediente"
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "arroz%stipo%s1"
@@ -96,6 +97,7 @@ hide_keyboard
 adb shell input keyevent KEYCODE_BACK
 reveal "Arroz, tipo 1, cozido · 200 g"
 wait_for "Arroz, tipo 1, cozido · 200 g"
+scroll_to "Adicionar ingrediente"
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "feijao%scarioca%scozido"
