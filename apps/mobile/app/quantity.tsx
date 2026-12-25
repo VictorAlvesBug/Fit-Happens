@@ -123,9 +123,9 @@ export default function QuantityScreen() {
         </View>
       </View>
 
-      {params.type !== "recipe" && <QualityTags quality={food.quality} per100g={food.per100g} name={food.name} />}
-
       <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} aside={mealAfter} autoFocus />
+
+      {params.type !== "recipe" && <QualityTags quality={food.quality} per100g={food.per100g} name={food.name} />}
 
       {value && <ExpandedNutrients n={scaleNutrients(food.per100g, value.grams)} />}
 
