@@ -59,9 +59,15 @@ export default function RecipeScreen() {
   const [description, setDescription] = useState("");
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
   const rootRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollY = useRef(0);
   const reorder = useHoldReorder({
     count: ingredients.length,
     rootRef,
+    scrollBy: (dy) => {
+      scrollY.current = Math.max(0, scrollY.current + dy);
+      scrollRef.current?.scrollTo({ y: scrollY.current, animated: false });
+    },
     onMove: (from, to) =>
       setIngredients((list) => {
         const next = [...list];
@@ -289,7 +295,7 @@ export default function RecipeScreen() {
   return (
     <KeyboardAvoidingView ref={rootRef} style={{ flex: 1 }} behavior="padding">
       {header}
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" scrollEnabled={!reorder.drag} {...doubleTap}>
+      <ScrollView ref={scrollRef} onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={16} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" scrollEnabled={!reorder.drag} {...doubleTap}>
         <FormCard>
           {original && !isNew && (
             <Text style={{ color: c.textMuted, fontSize: 12 }} accessibilityLabel={`Criada em ${createdDate(original.createdAt)}`}>
@@ -328,7 +334,7 @@ export default function RecipeScreen() {
             const n = scaleNutrients(ing.per100g, ing.grams);
             return (
               <View key={`${ing.type}:${ing.refId}:${i}`} ref={reorder.rowRef(i)} collapsable={false} style={reorder.drag?.from === i ? { opacity: 0.35 } : undefined}>
-              {reorder.drag?.gapBefore === i && <View pointerEvents="none" style={s.gap} />}
+              {reorder.drag?.gapBefore === i && <DropLine c={c} />}
               <Pressable
                 onPress={readOnly ? undefined : () => setEditing(i)}
                 style={({ pressed }) => [s.ingRow, pressed && { opacity: 0.6 }]}
@@ -378,7 +384,7 @@ export default function RecipeScreen() {
               </View>
             );
           })}
-          {reorder.drag?.gapBefore === ingredients.length && <View pointerEvents="none" style={s.gap} />}
+          {reorder.drag?.gapBefore === ingredients.length && <DropLine c={c} />}
           {!readOnly && (
             <Pressable onPress={addIngredient} accessibilityRole="button" accessibilityLabel="Adicionar ingrediente" style={{ minHeight: 44, justifyContent: "center" }}>
               <Text style={s.link}>+ Adicionar</Text>
@@ -525,7 +531,7 @@ export default function RecipeScreen() {
       )}
       {original && <LogRecipeSheet visible={logOpen} recipe={original} onClose={() => setLogOpen(false)} />}
       {reorder.drag && ingredients[reorder.drag.from] && (
-        <View pointerEvents="none" style={[s.ghost, { top: reorder.drag.y - 78, transform: [{ scale: 1.03 }] }]}>
+        <View pointerEvents="none" style={[s.ghost, { top: reorder.drag.y - 26, transform: [{ scale: 1.03 }] }]}>
           <Icon name="move" size={18} color={c.primary} />
           <Text style={{ flex: 1, color: c.text, fontWeight: "600", fontSize: 14 }} numberOfLines={1}>
             {ingredients[reorder.drag.from]!.name} · {ingredientQty(ingredients[reorder.drag.from]!)}
@@ -537,6 +543,18 @@ export default function RecipeScreen() {
 }
 
 /** Porções de um ingrediente: as do alimento (se estiver no cache) ou a porção da receita. */
+/** Marcador de onde o ingrediente vai cair: bolinha e linha fina, sem ocupar espaço na lista. */
+function DropLine({ c }: { c: ReturnType<typeof usePalette> }) {
+  return (
+    <View pointerEvents="none" style={{ height: 0, zIndex: 20 }}>
+      <View style={{ position: "absolute", left: 0, right: 0, top: -6, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.primary }} />
+        <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: c.primary, marginLeft: -2 }} />
+      </View>
+    </View>
+  );
+}
+
 function ingredientServings(ing: ResolvedIngredient, parent: ResolvedRecipe | null) {
   if (ing.type === "food") {
     const food = cachedFood(ing.refId);
@@ -627,7 +645,6 @@ const styles = (c: Palette) =>
     body: { padding: 12, gap: 10, paddingBottom: 24 },
     muted: { color: c.textMuted, fontSize: 13 },
     small: { color: c.textMuted, fontSize: 12 },
-    gap: { height: 46, marginVertical: 3, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: c.primary, backgroundColor: c.primarySoft, opacity: 0.55 },
     ghost: {
       position: "absolute",
       left: 20,

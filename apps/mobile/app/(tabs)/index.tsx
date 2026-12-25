@@ -700,7 +700,7 @@ const DayPage = memo(function DayPage({
       )}
     </ScrollView>
       {drag && (
-        <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - 78, transform: [{ scale: 1.03 }] }]}>
+        <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - 26, transform: [{ scale: 1.03 }] }]}>
           <Icon name="move" size={18} color={c.primary} />
           <Text style={s.ghostText} numberOfLines={1}>
             {ghostEntry ? `${ghostEntry.snapshot.name} · ${quantityLabel(ghostEntry)}` : "Mover 1 item"}
@@ -785,13 +785,18 @@ function Bar({ value, goal, c, height }: { value: number; goal: number; c: Palet
 /** Tempo segurando a alça antes de o arrasto começar. */
 const HOLD_TO_DRAG_MS = 350;
 
-/** Espaço que se abre na lista no ponto onde o item vai cair (contorno tracejado discreto, como uma vaga). */
+/**
+ * Marcador de onde o item vai cair: bolinha e linha fina sobre o limite entre as linhas.
+ * Não ocupa espaço (a lista não "pula"), então a posição do marcador bate com a do dedo.
+ */
 function DropLine({ c }: { c: Palette }) {
   return (
-    <View
-      pointerEvents="none"
-      style={{ height: 46, marginVertical: 3, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: c.primary, backgroundColor: c.primarySoft, opacity: 0.55 }}
-    />
+    <View pointerEvents="none" style={{ height: 0, zIndex: 20 }}>
+      <View style={{ position: "absolute", left: 0, right: 0, top: -6, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.primary }} />
+        <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: c.primary, marginLeft: -2 }} />
+      </View>
+    </View>
   );
 }
 

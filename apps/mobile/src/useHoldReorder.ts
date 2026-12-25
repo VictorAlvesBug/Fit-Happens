@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { PanResponder, Vibration, type View } from "react-native";
 
 /** Tempo segurando a alça antes de o arrasto começar. */
@@ -20,10 +20,13 @@ export type ReorderDrag = {
  * - `drag`: estado enquanto arrasta (nulo fora do arrasto).
  * Mexer antes do tempo cancela, e a tela pode rolar normalmente.
  */
-export function useHoldReorder({ count, rootRef, onMove }: { count: number; rootRef: RefObject<View | null>; onMove: (from: number, to: number) => void }) {
+export function useHoldReorder({ count, rootRef, onMove, scrollBy }: { count: number; rootRef: RefObject<View | null>; onMove: (from: number, to: number) => void; scrollBy?: (dy: number) => void }) {
   const rows = useRef(new Map<number, View | null>());
   const rects = useRef<{ i: number; y1: number; y2: number }[]>([]);
   const rootTop = useRef(0);
+  const rootH = useRef(0);
+  const scrollRef = useRef(scrollBy);
+  scrollRef.current = scrollBy;
   const fromRef = useRef<number | null>(null);
   const armed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -36,8 +39,9 @@ export function useHoldReorder({ count, rootRef, onMove }: { count: number; root
   const [drag, setDrag] = useState<ReorderDrag | null>(null);
 
   const measure = () => {
-    rootRef.current?.measureInWindow((_x, top) => {
+    rootRef.current?.measureInWindow((_x, top, _w, h) => {
       rootTop.current = top;
+      rootH.current = h;
     });
     const next: { i: number; y1: number; y2: number }[] = [];
     const entries = [...rows.current].filter(([, v]) => !!v);
@@ -60,6 +64,26 @@ export function useHoldReorder({ count, rootRef, onMove }: { count: number; root
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
+
+  // Perto da borda de cima/baixo, a tela rola sozinha para alcançar os itens fora da vista.
+  const dragging = drag != null;
+  useEffect(() => {
+    if (!dragging) return;
+    const t = setInterval(() => {
+      const y = yRef.current - rootTop.current;
+      const edge = 90;
+      let delta = 0;
+      if (y < edge) delta = -Math.round(((edge - y) / edge) * 18 + 4);
+      else if (rootH.current > 0 && y > rootH.current - edge) delta = Math.round(((y - (rootH.current - edge)) / edge) * 18 + 4);
+      if (delta && scrollRef.current) {
+        scrollRef.current(delta);
+        measure();
+        if (fromRef.current != null) setDrag({ from: fromRef.current, y, gapBefore: slotAt(yRef.current).gapBefore });
+      }
+    }, 40);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragging]);
 
   const pan = useMemo(
     () =>
