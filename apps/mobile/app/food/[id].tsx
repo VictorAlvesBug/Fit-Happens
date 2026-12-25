@@ -300,7 +300,9 @@ export default function FoodScreen() {
   const extraFields = NUTRIENT_TABLE.filter((f) => !f.main);
   const num = (k: keyof Nutrients) => parseNum(values[k]) ?? 0;
   const ring = { kcal: num("kcal"), carbs: num("carbsTotal"), protein: num("protein"), fat: num("fat") };
-  const macroRows = NUTRIENT_TABLE.filter((f) => f.main).map((f) => ({
+  // Ordem dos campos compactos: calorias, carboidratos, gorduras, proteínas (como no desenho).
+  const MACRO_ORDER = ["kcal", "carbsTotal", "fat", "protein"];
+  const macroRows = MACRO_ORDER.map((k) => NUTRIENT_FIELDS.find((x) => x.key === k)!).map((f) => ({
     key: f.key as "kcal" | "carbsTotal" | "fat" | "protein",
     label: f.label,
     unit: f.unit,

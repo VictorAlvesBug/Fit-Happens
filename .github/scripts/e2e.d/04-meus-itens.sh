@@ -23,9 +23,13 @@ tap "+ Novo alimento"
 wait_for "Novo alimento"
 type_into "Nome do alimento" "Pasta%sde%samendoim%se2e"
 type_into "Gramas da porção de referência" "30"
+hide_keyboard
 type_into "Calorias da porção" "188"
+hide_keyboard
 type_into "Carboidratos da porção" "6"
+hide_keyboard
 type_into "Gorduras da porção" "16"
+hide_keyboard
 type_into "Proteínas da porção" "8"
 hide_keyboard
 # Arrastar a tela começando num campo numérico (nutrientes) tem que rolar a tela.
