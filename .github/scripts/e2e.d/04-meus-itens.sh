@@ -244,7 +244,8 @@ sid="$(api_post /api/recipes '{"name":"Sopa e2e","servings":1,"ingredients":[{"t
 eid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"recipe\",\"refId\":\"$sid\",\"grams\":100,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
 # Só o nome muda: o lançamento acompanha e não fica desatualizado.
 api_patch "/api/recipes/$sid" '{"name":"Sopa leve e2e"}' >/dev/null || fail "Não consegui renomear a receita."
-api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":200}]}' >/dev/null || fail "Não consegui alterar a receita."
+# Só a quantidade do mesmo alimento não muda a composição por 100 g (não desatualiza); somar o feijão muda.
+api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":100},{"type":"food","refId":"taco:561","grams":100}]}' >/dev/null || fail "Não consegui alterar a receita."
 status_of() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['snapshot']['name'], e.get('recipeStatus'), e['refId'] == '$sid') for e in d['entries'] if e['_id'] == '$eid')"; }
 [ "$(status_of)" = "Sopa leve e2e:outdated:True" ] || fail "Banco: esperado lançamento renomeado e desatualizado, veio '$(status_of)'."
 # Sai e volta para a aba: o Diário recarrega o dia.
@@ -259,7 +260,7 @@ tap "Atualizar lançamento com a receita"
 wait_for "Hoje ▾"
 [ "$(status_of)" = "Sopa leve e2e:None:True" ] || fail "Banco: esperado lançamento atualizado, veio '$(status_of)'."
 grams="$(api "/api/diary?date=$TODAY" | jq_py "' '.join('%g' % i['grams'] for e in d['entries'] if e['_id'] == '$eid' for i in e['snapshot']['recipe']['ingredients'])")"
-[ "$grams" = "200" ] || fail "Banco: composição atualizada esperada (200 g), veio '$grams'."
+[ "$grams" = "100 100" ] || fail "Banco: composição atualizada esperada (100 g e 100 g), veio '$grams'."
 
 api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":300}]}' >/dev/null || fail "Não consegui alterar a receita."
 tap "Meus itens"
@@ -275,7 +276,7 @@ tap "Salvar receita"
 wait_for "Hoje ▾"
 want="[${TODAY:8:2}/${TODAY:5:2}/${TODAY:0:4}] Sopa leve e2e"
 saved="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join('%s:%g' % (r['name'].replace(' ', '_'), r['ingredients'][0]['grams']) for r in d['recipes'] if r['_id'] != '$sid')")"
-[ "$saved" = "${want// /_}:200" ] || fail "Banco: receita nova esperada '$want' com 200 g, veio '$saved'."
+[ "$saved" = "${want// /_}:100" ] || fail "Banco: receita nova esperada '$want' com 100 g no primeiro ingrediente, veio '$saved'."
 newid="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join(r['_id'] for r in d['recipes'] if r['_id'] != '$sid')")"
 linked="$(api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['snapshot']['name'].replace(' ', '_'), e.get('recipeStatus'), e['refId'] == '$newid') for e in d['entries'] if e['_id'] == '$eid')")"
 [ "$linked" = "${want// /_}:None:True" ] || fail "Banco: lançamento deveria apontar para a receita nova, veio '$linked'."
