@@ -49,6 +49,8 @@ export default function RecipeScreen() {
   const isNew = id === "new";
 
   const [original, setOriginal] = useState<ResolvedRecipe | null>(null);
+  // Versão de quando a tela abriu: o aviso "outros lançamentos" compara com ela, mesmo depois de salvamentos automáticos.
+  const firstOriginal = useRef<ResolvedRecipe | null>(null);
   const [loading, setLoading] = useState(!isNew || !!copyOf || !!fromEntry);
   const [readOnly, setReadOnly] = useState(!isNew && view === "1");
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +116,7 @@ export default function RecipeScreen() {
       .then(({ recipe }) => {
         if (!alive) return;
         setOriginal(recipe);
+        if (!firstOriginal.current) firstOriginal.current = recipe;
         setName(isNew ? `${recipe.name} (cópia)` : recipe.name);
         setDescription(recipe.description ?? "");
         setIngredients(recipe.ingredients.filter((i) => !i.missing));
@@ -164,7 +167,35 @@ export default function RecipeScreen() {
   });
   const allowLeaving = useDiscardGuard(unsaved, clearDraft);
 
-  const addIngredient = () => {
+  /**
+   * Salva sozinho antes de a tela perder o foco (abrir os detalhes de um ingrediente, por exemplo):
+   * só receita já existente, em edição, com alterações e dados válidos. Receita nova não é criada,
+   * fica como rascunho; se não der para salvar, nada se perde.
+   */
+  const autoSave = async () => {
+    if (isNew || readOnly || !dirty || busy) return;
+    if (!name.trim() || ingredients.length === 0 || !servings) return;
+    try {
+      const { recipe } = await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: {
+          name: name.trim(),
+          description: description.trim() || null,
+          ingredients: ingredients.map(({ type, refId, grams, serving }) => ({ type, refId, grams, ...(serving ? { serving } : {}) })),
+          servings,
+          cookedWeightG: cooked ?? null,
+        },
+      });
+      setOriginal(recipe);
+      clearDraft();
+      toast({ message: "Receita salva" });
+    } catch {
+      /* continua como rascunho */
+    }
+  };
+
+  const addIngredient = async () => {
+    await autoSave();
     onIngredientPicked((ing) => setIngredients((list) => [...list, ing]));
     router.push({ pathname: "/pick-ingredient", params: isNew ? {} : { exclude: id } });
   };
@@ -194,11 +225,11 @@ export default function RecipeScreen() {
       // Mudou ingredientes ou rendimento de uma receita já lançada: pergunta pelos outros lançamentos dela.
       const valuesChanged =
         !isNew &&
-        !!original &&
-        (servings !== original.servings ||
-          (cooked ?? null) !== (original.cookedWeightG ?? null) ||
+        !!(firstOriginal.current ?? original) &&
+        (servings !== (firstOriginal.current ?? original)!.servings ||
+          (cooked ?? null) !== ((firstOriginal.current ?? original)!.cookedWeightG ?? null) ||
           JSON.stringify(ingredients.map((i) => [i.type, i.refId, i.grams])) !==
-            JSON.stringify(original.ingredients.filter((i) => !i.missing).map((i) => [i.type, i.refId, i.grams])));
+            JSON.stringify((firstOriginal.current ?? original)!.ingredients.filter((i) => !i.missing).map((i) => [i.type, i.refId, i.grams])));
       if (valuesChanged) setAskOthers(true);
       else router.back();
     } catch (e) {
@@ -309,7 +340,10 @@ export default function RecipeScreen() {
                   </View>
                 )}
                 <Pressable
-                  onPress={() => router.push({ pathname: ing.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: ing.refId, view: "1" } } as never)}
+                  onPress={async () => {
+                    await autoSave();
+                    router.push({ pathname: ing.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: ing.refId, view: "1" } } as never);
+                  }}
                   hitSlop={8}
                   accessibilityRole="button"
                   accessibilityLabel={`Detalhes de ${ing.name}`}
