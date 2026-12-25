@@ -252,6 +252,8 @@ export default function FoodScreen() {
 
   const viewing = !isNew && readOnly;
   const editingExisting = !isNew && !readOnly;
+  // Hook antes de qualquer retorno antecipado (senão: "Rendered more hooks than during the previous render").
+  const doubleTap = useDoubleTap(startEditing, viewing && !!mine);
   const header = (
     <Stack.Screen
       options={{
@@ -300,7 +302,6 @@ export default function FoodScreen() {
   const sourceLabel = original && !isNew ? (original.ownerId === user?._id ? `@${user?.email.split("@")[0]}` : original.source === "taco" ? "Nativo · TACO" : "Nativo") : null;
   const extraFields = NUTRIENT_TABLE.filter((f) => !f.main);
   const ringData = per100g ?? original?.per100g ?? null;
-  const doubleTap = useDoubleTap(startEditing, viewing && !!mine);
   const portionPreview = (grams: number) => (per100g ? scaleNutrients(per100g, grams) : null);
 
   return (
