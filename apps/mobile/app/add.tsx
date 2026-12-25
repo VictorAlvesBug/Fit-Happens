@@ -313,7 +313,7 @@ export default function AddFoodScreen() {
           </Text>
           <Text style={s.meta} numberOfLines={1}>
             <Text style={{ color: c.primary, fontWeight: "600" }}>{row.kind === "recipe" ? "Receita" : owner.label}</Text>
-            {row.kind !== "recipe" && item.brand ? ` | ${item.brand}` : ""}
+            {row.kind !== "recipe" && item.brand ? ` · ${item.brand}` : ""}
           </Text>
           <Text style={s.macros}>
             100 g · {fmt(item.per100g.kcal, 0)} kcal · {macroLineShort(item.per100g)}

@@ -117,7 +117,7 @@ export function originParts(
   if (type !== "food" || !origin?.source) return null;
   return { label: foodOwner({ source: origin.source, ownerId: origin.ownerId ?? null }, user).label, ...(origin.brand ? { brand: origin.brand } : {}) };
 }
-export const originText = (parts: { label: string; brand?: string } | null) => (parts ? (parts.brand ? `${parts.label} | ${parts.brand}` : parts.label) : null);
+export const originText = (parts: { label: string; brand?: string } | null) => (parts ? (parts.brand ? `${parts.label} · ${parts.brand}` : parts.label) : null);
 
 /** O nome vem com a marca entre parênteses ("Aveia (Carref Viver)"); na linha 1 fica só o nome, a marca vai na linha 2. */
 export const nameWithoutBrand = (name: string, brand?: string) => (brand && name.endsWith(` (${brand})`) ? name.slice(0, -(brand.length + 3)) : name);

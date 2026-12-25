@@ -22,7 +22,7 @@ export function nutrientsHash(per100g: Nutrients): string {
 export async function withFoodStatus(db: Db, userId: string, entries: DiaryEntry[]): Promise<DiaryEntry[]> {
   const ids = [...new Set(entries.filter((e) => e.type === "food").map((e) => e.refId))];
   if (!ids.length) return entries;
-  // Alimentos já lançados: valores (só dos próprios, para o status) e origem/marca (para a linha "origem | marca").
+  // Alimentos já lançados: valores (só dos próprios, para o status) e origem/marca (para a linha "origem · marca").
   const found = await collections(db)
     .foods.find({ _id: { $in: ids } })
     .project<{ _id: string; per100g: Nutrients; ownerId: string | null; source: Food["source"]; brand?: string }>({ per100g: 1, ownerId: 1, source: 1, brand: 1 })

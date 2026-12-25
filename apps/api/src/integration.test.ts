@@ -1215,7 +1215,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     [e] = await day();
     assert.equal(e!.recipeStatus, undefined);
     await patchRecipe({ servings: 2, ingredients: ings });
-    // Os alimentos lançados e os ingredientes trazem origem e marca (a linha "origem | marca" das listas).
+    // Os alimentos lançados e os ingredientes trazem origem e marca (a linha "origem · marca" das listas).
     r = await routes.diary.POST(json({ date: "2026-12-21", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 100 }, token));
     assert.equal(r.status, 201, await r.clone().text());
     const foodEntry = ((await r.json()) as { entry: { _id: string } }).entry;
