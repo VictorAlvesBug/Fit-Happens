@@ -129,6 +129,8 @@ read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | t
 adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 8 / 10)) 300; sleep 1 # volta ao topo
 swipe_up_from "Descrição da receita" "Nome da receita"
 scroll_to "Peso da receita inteira pronta"
+# O botão flutuante Salvar cobre o canto de baixo à direita: rola mais um pouco para o campo ficar livre dele.
+adb shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H * 4 / 10)) 300; sleep 1
 type_into "Porções que a receita rende" "2"
 type_into "Peso da receita inteira pronta" "400"
 hide_keyboard
