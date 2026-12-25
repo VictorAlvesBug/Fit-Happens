@@ -6,6 +6,8 @@ import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useHoldReorder } from "@/useHoldReorder";
+import { useDoubleTap } from "@/useDoubleTap";
+import { MacroRing } from "@/components/MacroRing";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -130,6 +132,7 @@ export default function RecipeScreen() {
   const totals = recipeTotals(ingredients, servings ?? 1, cooked);
   const quality = recipeQuality(ingredients, totals.per100g);
   const portion = scaleNutrients(totals.per100g, totals.servingGrams);
+  const doubleTap = useDoubleTap(() => setReadOnly(false), readOnly && !isNew);
 
   // Mudanças ainda não salvas: o botão de lançar só existe na receita salva, para o lançamento
   // nunca sair com uma versão diferente da que está na tela.
@@ -255,7 +258,7 @@ export default function RecipeScreen() {
   return (
     <KeyboardAvoidingView ref={rootRef} style={{ flex: 1 }} behavior="padding">
       {header}
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" scrollEnabled={!reorder.drag}>
+      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" scrollEnabled={!reorder.drag} {...doubleTap}>
         <FormCard>
           {original && !isNew && (
             <Text style={{ color: c.textMuted, fontSize: 12 }} accessibilityLabel={`Criada em ${createdDate(original.createdAt)}`}>
@@ -263,6 +266,19 @@ export default function RecipeScreen() {
             </Text>
           )}
           <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Marmita frango, arroz e feijão" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
+          {ingredients.length > 0 && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={{ color: c.text, fontSize: 14 }}>Rende <Text style={{ fontWeight: "700" }}>{fmt(servings ?? 1, 0)}</Text> {(servings ?? 1) === 1 ? "porção" : "porções"}</Text>
+                <Text style={{ color: c.text, fontSize: 14 }}>Porção: <Text style={{ fontWeight: "700" }}>{fmt(totals.servingGrams, 0)} g</Text></Text>
+                <Text style={{ color: c.textMuted, fontSize: 12 }}>Peso total: {fmt(totals.totalWeightG, 0)} g</Text>
+              </View>
+              <View style={{ alignItems: "center", gap: 4 }}>
+                <MacroRing kcal={totals.per100g.kcal} carbs={totals.per100g.carbsTotal} protein={totals.per100g.protein} fat={totals.per100g.fat} />
+                <Text style={{ color: c.textMuted, fontSize: 11 }}>por 100 g</Text>
+              </View>
+            </View>
+          )}
           <Field
             label="Descrição (opcional)"
             a11y="Descrição da receita"

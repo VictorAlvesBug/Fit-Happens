@@ -13,7 +13,8 @@ import { createdDate, fmt } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, Tag, useToast } from "@/ui";
-import { MACRO_COLORS, MacroRing } from "@/components/MacroRing";
+import { MacroRing } from "@/components/MacroRing";
+import { useDoubleTap } from "@/useDoubleTap";
 import { Checkbox } from "@/components/DiarySheets";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { useFormDraft } from "@/useFormDraft";
@@ -298,6 +299,8 @@ export default function FoodScreen() {
 
   const sourceLabel = original && !isNew ? (original.ownerId === user?._id ? `@${user?.email.split("@")[0]}` : original.source === "taco" ? "Nativo · TACO" : "Nativo") : null;
   const extraFields = NUTRIENT_TABLE.filter((f) => !f.main);
+  const ringData = per100g ?? original?.per100g ?? null;
+  const doubleTap = useDoubleTap(startEditing, viewing && !!mine);
   const portionPreview = (grams: number) => (per100g ? scaleNutrients(per100g, grams) : null);
 
   return (
@@ -308,20 +311,7 @@ export default function FoodScreen() {
           <Text style={s.editBandText}>✎ Modo de edição · alterações ainda não salvas</Text>
         </View>
       )}
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        {viewing && original && (
-          <FormCard>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-              <MacroRing kcal={original.per100g.kcal} carbs={original.per100g.carbsTotal} protein={original.per100g.protein} fat={original.per100g.fat} />
-              <View style={{ gap: 4 }}>
-                <Text style={{ color: c.text, fontSize: 14 }}><Text style={{ color: MACRO_COLORS.carbs, fontWeight: "800" }}>C</Text> {fmt(original.per100g.carbsTotal)} g</Text>
-                <Text style={{ color: c.text, fontSize: 14 }}><Text style={{ color: MACRO_COLORS.protein, fontWeight: "800" }}>P</Text> {fmt(original.per100g.protein)} g</Text>
-                <Text style={{ color: c.text, fontSize: 14 }}><Text style={{ color: MACRO_COLORS.fat, fontWeight: "800" }}>G</Text> {fmt(original.per100g.fat)} g</Text>
-                <Text style={{ color: c.textMuted, fontSize: 12 }}>por 100 g</Text>
-              </View>
-            </View>
-          </FormCard>
-        )}
+      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" {...doubleTap}>
         <FormCard>
           {sourceLabel && (
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -333,18 +323,25 @@ export default function FoodScreen() {
             </View>
           )}
           <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Field label="Marca (opcional)" a11y="Marca" value={brand} onChangeText={setBrand} editable={!readOnly} style={{ flex: 1 }} />
-            <Field
-              label="Código de barras"
-              a11y="Código de barras"
-              value={barcode}
-              onChangeText={(t) => setBarcode(t.replace(/\D/g, ""))}
-              keyboardType="number-pad"
-              editable={!readOnly}
-              placeholder="Opcional"
-              style={{ flex: 1 }}
-            />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1, gap: 8 }}>
+              <Field label="Marca (opcional)" a11y="Marca" value={brand} onChangeText={setBrand} editable={!readOnly} />
+              <Field
+                label="Código de barras"
+                a11y="Código de barras"
+                value={barcode}
+                onChangeText={(t) => setBarcode(t.replace(/\D/g, ""))}
+                keyboardType="number-pad"
+                editable={!readOnly}
+                placeholder="Opcional"
+              />
+            </View>
+            {ringData && (
+              <View style={{ alignItems: "center", gap: 4 }}>
+                <MacroRing kcal={ringData.kcal} carbs={ringData.carbsTotal} protein={ringData.protein} fat={ringData.fat} />
+                <Text style={{ color: c.textMuted, fontSize: 11 }}>por 100 g</Text>
+              </View>
+            )}
           </View>
         </FormCard>
 
