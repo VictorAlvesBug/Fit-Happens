@@ -129,7 +129,7 @@ scroll_to "1 porção = 200 g"
 shot receita
 tap "Salvar receita"
 wait_for "Arroz com feijao e2e"
-wait_for "Rende 2 · 1 porção = 200 g"
+wait_for "Rende 2 porções de 200 g"
 shot minhas-receitas
 got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%s:%g:%g:%d:%.0f' % (r['name'], r['totalWeightG'], r['servingGrams'], len(r['ingredients']), r['per100g']['kcal']) for r in d['recipes'])")"
 [ "$got" = "Arroz com feijao e2e:400:200:2:83" ] || fail "Banco: receita esperada (400 g, porção 200 g, 83 kcal/100 g), veio '$got'."

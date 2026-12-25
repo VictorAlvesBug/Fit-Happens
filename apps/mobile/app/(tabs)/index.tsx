@@ -31,7 +31,7 @@ import { useDiary } from "@/diary";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
-import { addDays, dayName, entryNutrients, fmt, quantityLabel, shortDate, todayISO } from "@/format";
+import { addDays, dayName, entryNutrients, fmt, macroLine, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, InfoTip, useToast } from "@/ui";
 
@@ -964,11 +964,16 @@ function MealCard({
                     {e.snapshot.name}
                   </Text>
                 </View>
+                {/* 2ª linha: peso selecionado; 3ª: calorias, C, G e P desse peso. Adição rápida só tem a 3ª. */}
+                {!e.quick && (
+                  <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>
+                    {quantityLabel(e)}
+                  </Text>
+                )}
                 <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>
-                  {quantityLabel(e)}
+                  {fmt(entryNutrients(e).kcal, 0)} kcal · {e.quick ? quantityLabel(e) : macroLine(entryNutrients(e))}
                 </Text>
               </View>
-              <Text style={s.itemKcal}>{fmt(entryNutrients(e).kcal, 0)}</Text>
             </Pressable>
             {open && (
               // O conteúdo é da receita: tocar ou segurar age como na linha dela.
@@ -1047,7 +1052,6 @@ const styles = (c: Palette) =>
     ingredientRow: { flexDirection: "row", gap: 10, alignItems: "baseline" },
     ingredientGrams: { width: 64, color: c.textMuted, fontSize: 13, textAlign: "right" },
     ingredientName: { flex: 1, color: c.textMuted, fontSize: 13 },
-    itemKcal: { color: c.text, fontWeight: "600", width: 44, textAlign: "right" },
     dragHandle: { width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },
     dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },

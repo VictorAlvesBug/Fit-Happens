@@ -339,6 +339,7 @@ export default function RecipeScreen() {
                 onPress={readOnly ? undefined : () => setEditing(i)}
                 style={({ pressed }) => [s.ingRow, pressed && { opacity: 0.6 }]}
                 accessibilityRole={readOnly ? undefined : "button"}
+                accessibilityLabel={`${ing.name} · ${ingredientQty(ing)}`}
               >
                 {!readOnly && ingredients.length > 1 && (
                   <View {...reorder.handleProps(i)} accessible accessibilityLabel={`Arrastar ${ing.name}`} hitSlop={8} style={{ width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 }}>
@@ -357,18 +358,17 @@ export default function RecipeScreen() {
                 >
                   <Icon name="details" size={19} color={c.textSubtle} />
                 </Pressable>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.ingName}>
-                    {ing.name}
-                    <Text style={s.muted}>
-                      {" "}
-                      · {ing.type === "recipe" ? "receita · " : ""}
-                      {ingredientQty(ing)}
-                    </Text>
+                {/* 1ª linha: nome · 2ª: peso selecionado · 3ª: calorias, C, G e P desse peso. */}
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text style={s.ingName}>{ing.name}</Text>
+                  <Text style={s.ingQty}>
+                    {ing.type === "recipe" ? "Receita · " : ""}
+                    {ingredientQty(ing)}
                   </Text>
-                  <Text style={s.small}>{macroLine(n)}</Text>
+                  <Text style={s.small}>
+                    {fmt(n.kcal, 0)} kcal · {macroLine(n)}
+                  </Text>
                 </View>
-                <Text style={s.kcal}>{fmt(n.kcal, 0)}</Text>
                 {!readOnly && (
                   <Pressable
                     onPress={() => removeIngredient(i)}
@@ -645,6 +645,7 @@ const styles = (c: Palette) =>
     body: { padding: 12, gap: 10, paddingBottom: 24 },
     muted: { color: c.textMuted, fontSize: 13 },
     small: { color: c.textMuted, fontSize: 12 },
+    ingQty: { color: c.textMuted, fontSize: 13 },
     ghost: {
       position: "absolute",
       left: 20,

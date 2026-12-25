@@ -307,38 +307,33 @@ export default function AddFoodScreen() {
     return (
       <View style={s.rowWrap}>
         <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => openRow(row, portion)}>
+          {/* 1ª linha: nome · 2ª: marca (ou "Receita") · 3ª: sempre por 100 g, para comparar alimentos parecidos · 4ª: a porção que será lançada. */}
           <Text style={s.name} numberOfLines={1}>
             {item.name}
           </Text>
-          <View style={s.rowTop}>
-            <View style={s.portionLine}>
-              <Text style={s.meta} numberOfLines={1}>
-                {quantityLabel(portion)}
-                {item.brand ? ` · ${item.brand}` : ""} ·
-              </Text>
-              {row.kind === "recipe" ? (
-                <Text style={[s.meta, s.mine]} numberOfLines={1}>
-                  Receita
-                </Text>
-              ) : owner.label === "Nativo" ? (
-                <View style={s.native}>
-                  <Text style={s.nativeText}>Nativo</Text>
-                </View>
-              ) : (
-                <Text style={[s.meta, owner.mine && s.mine]} numberOfLines={1}>
-                  {owner.label}
-                </Text>
-              )}
+          {row.kind === "recipe" ? (
+            <Text style={[s.meta, s.mine]} numberOfLines={1}>
+              Receita
+            </Text>
+          ) : item.brand ? (
+            <Text style={s.meta} numberOfLines={1}>
+              {item.brand}
+            </Text>
+          ) : owner.label === "Nativo" ? (
+            <View style={[s.native, { alignSelf: "flex-start" }]}>
+              <Text style={s.nativeText}>Nativo</Text>
             </View>
-          </View>
-          <Text style={s.macros}>
-            <Text style={{ fontWeight: "700", color: c.text }}>{fmt(n.kcal, 0)} kcal</Text> · {macroLine(n)}
-          </Text>
-          {(item.ownerId != null || item.source === "off") && (
-            <Text style={s.created} accessibilityLabel={`Criado em ${createdDate(item.createdAt)}`}>
-              Criado em {createdDate(item.createdAt)}
+          ) : (
+            <Text style={[s.meta, owner.mine && s.mine]} numberOfLines={1}>
+              {owner.label}
             </Text>
           )}
+          <Text style={s.macros}>
+            100 g · {fmt(item.per100g.kcal, 0)} kcal · {macroLine(item.per100g)}
+          </Text>
+          <Text style={[s.meta, { color: c.primary }]} numberOfLines={1}>
+            Lançar: {quantityLabel(portion)}
+          </Text>
         </Pressable>
         <FavoriteStar id={item._id} name={item.name} />
         <Pressable
