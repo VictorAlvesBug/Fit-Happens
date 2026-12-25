@@ -1222,6 +1222,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const foodRow = (await day()).find((x) => x._id === foodEntry._id) as unknown as { origin?: { source?: string; ownerId?: string | null } };
     assert.equal(foodRow.origin?.source, "taco");
     assert.equal(foodRow.origin?.ownerId ?? null, null);
+    assert.equal((await routes.entry.DELETE(del(token), idParams(foodEntry._id))).status, 204);
     // Valores mudaram: desatualizado, e os valores do lançamento não mudam.
     await patchRecipe({ ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] });
     [e] = await day();
