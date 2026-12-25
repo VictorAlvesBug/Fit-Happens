@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Db } from "mongodb";
-import type { DiaryEntry, Nutrients } from "@fit-happens/shared";
+import type { DiaryEntry, Food, Nutrients } from "@fit-happens/shared";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
 
@@ -22,19 +22,23 @@ export function nutrientsHash(per100g: Nutrients): string {
 export async function withFoodStatus(db: Db, userId: string, entries: DiaryEntry[]): Promise<DiaryEntry[]> {
   const ids = [...new Set(entries.filter((e) => e.type === "food").map((e) => e.refId))];
   if (!ids.length) return entries;
-  const mine = await collections(db)
-    .foods.find({ _id: { $in: ids }, ownerId: userId })
-    .project<{ _id: string; per100g: Nutrients }>({ per100g: 1 })
+  // Alimentos já lançados: valores (só dos próprios, para o status) e origem/marca (para a linha "origem | marca").
+  const found = await collections(db)
+    .foods.find({ _id: { $in: ids } })
+    .project<{ _id: string; per100g: Nutrients; ownerId: string | null; source: Food["source"]; brand?: string }>({ per100g: 1, ownerId: 1, source: 1, brand: 1 })
     .toArray();
-  const byId = new Map(mine.map((f) => [f._id, nutrientsHash(f.per100g)]));
+  const byFood = new Map(found.map((f) => [f._id, f]));
   return entries.map((e) => {
     if (e.type !== "food") return e;
-    const current = byId.get(e.refId);
-    if (current === undefined) {
+    const food = byFood.get(e.refId);
+    const withOrigin: DiaryEntry = food
+      ? { ...e, origin: { source: food.source, ownerId: food.ownerId, ...(food.brand ? { brand: food.brand } : {}) } }
+      : e;
+    if (!food || food.ownerId !== userId) {
       // Id próprio (sem prefixo "taco:"/"off:") que não existe mais.
-      return e.refId.includes(":") ? e : { ...e, foodStatus: "deleted" };
+      return !food && !e.refId.includes(":") ? { ...e, foodStatus: "deleted" } : withOrigin;
     }
-    return nutrientsHash(e.snapshot.per100g) === current ? e : { ...e, foodStatus: "outdated" };
+    return nutrientsHash(e.snapshot.per100g) === nutrientsHash(food.per100g) ? withOrigin : { ...withOrigin, foodStatus: "outdated" };
   });
 }
 

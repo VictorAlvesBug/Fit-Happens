@@ -13,7 +13,7 @@ import { createdDate, fmt } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, Tag, useToast } from "@/ui";
-import { MacroRing } from "@/components/MacroRing";
+import { MacroPanel } from "@/components/MacroPanel";
 import { useDoubleTap } from "@/useDoubleTap";
 import { Checkbox } from "@/components/DiarySheets";
 import { useDiscardGuard } from "@/useDiscardGuard";
@@ -82,9 +82,9 @@ export default function FoodScreen() {
   const [quality, setQuality] = useState<FoodQuality>({});
   const [portion, setPortion] = useState<{ index: number | null } | null>(null);
 
-  /** Preenche o formulário; `asRef` mostra os valores na porção de referência guardada. */
-  const fill = (food: Food, asRef: boolean) => {
-    const ref = asRef && food.referenceGrams ? food.referenceGrams : 100;
+  /** Preenche o formulário: os valores aparecem para a porção padrão do alimento (sem porção padrão, para 100 g). */
+  const fill = (food: Food) => {
+    const ref = food.servings.find((sv) => sv.name === food.defaultServing)?.grams ?? 100;
     setName(food.name);
     setBrand(food.brand ?? "");
     setBarcode(food.barcode ?? "");
@@ -102,7 +102,7 @@ export default function FoodScreen() {
     call<{ draft: Food; existing: { _id: string; name: string } | null }>(`/api/foods/draft?entryId=${encodeURIComponent(fromEntry)}`)
       .then(({ draft, existing: same }) => {
         if (!alive) return;
-        fill(draft, true);
+        fill(draft);
         setBarcode("");
         setExisting(same);
       })
@@ -124,13 +124,13 @@ export default function FoodScreen() {
         rememberFoods([food]);
         setOriginal(food);
         if (isNew) {
-          fill(food, true);
+          fill(food);
           setBarcode("");
         } else {
           setMine(own);
           // Todo alimento abre só para ver; "Editar" (nos que são meus) libera os campos.
           setReadOnly(true);
-          fill(food, false);
+          fill(food);
         }
       })
       .catch((e: unknown) => alive && setError(errorMessage(e)))
@@ -197,7 +197,7 @@ export default function FoodScreen() {
   const allowLeaving = useDiscardGuard(foodDirty, clearDraft);
 
   const startEditing = () => {
-    if (original) fill(original, true);
+    if (original) fill(original);
     setReadOnly(false);
   };
 
@@ -268,13 +268,10 @@ export default function FoodScreen() {
           !isNew && original
             ? () => (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  {viewing && <FavoriteStar id={original._id} name={original.name} />}
-                  {viewing && (
-                    <Pressable onPress={copy} hitSlop={8} accessibilityRole="button" accessibilityLabel="Criar cópia" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-                      <Icon name="copy" size={22} color={c.textMuted} />
-                    </Pressable>
-                  )}
-                  {editingExisting && <Button label="Salvar" kind="link" onPress={save} busy={busy} />}
+                  <FavoriteStar id={original._id} name={original.name} />
+                  <Pressable onPress={copy} hitSlop={8} accessibilityRole="button" accessibilityLabel="Criar cópia" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+                    <Icon name="copy" size={22} color={c.textMuted} />
+                  </Pressable>
                 </View>
               )
             : undefined,
@@ -301,7 +298,15 @@ export default function FoodScreen() {
 
   const sourceLabel = original && !isNew ? (original.ownerId === user?._id ? `@${user?.email.split("@")[0]}` : original.source === "taco" ? "Nativo · TACO" : "Nativo") : null;
   const extraFields = NUTRIENT_TABLE.filter((f) => !f.main);
-  const ringData = per100g ?? original?.per100g ?? null;
+  const num = (k: keyof Nutrients) => parseNum(values[k]) ?? 0;
+  const ring = { kcal: num("kcal"), carbs: num("carbsTotal"), protein: num("protein"), fat: num("fat") };
+  const macroRows = NUTRIENT_TABLE.filter((f) => f.main).map((f) => ({
+    key: f.key as "kcal" | "carbsTotal" | "fat" | "protein",
+    label: f.label,
+    unit: f.unit,
+    value: values[f.key] ?? "",
+    onChange: readOnly ? undefined : (t: string) => setValues((v) => ({ ...v, [f.key]: t })),
+  }));
   const portionPreview = (grams: number) => (per100g ? scaleNutrients(per100g, grams) : null);
 
   return (
@@ -317,32 +322,24 @@ export default function FoodScreen() {
           {sourceLabel && (
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               {original?.ownerId === user?._id ? <Text style={{ color: c.primary, fontWeight: "600", fontSize: 12 }}>{sourceLabel}</Text> : <Tag label={sourceLabel} />}
-              {readOnly && <Text style={{ color: c.textMuted, fontSize: 12 }}>Valores por 100 g</Text>}
               {original && (original.ownerId != null || original.source === "off") && (
                 <Text style={{ color: c.textMuted, fontSize: 12 }}>· Criado em {createdDate(original.createdAt)}</Text>
               )}
             </View>
           )}
           <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ flex: 1, gap: 8 }}>
-              <Field label="Marca (opcional)" a11y="Marca" value={brand} onChangeText={setBrand} editable={!readOnly} />
-              <Field
-                label="Código de barras"
-                a11y="Código de barras"
-                value={barcode}
-                onChangeText={(t) => setBarcode(t.replace(/\D/g, ""))}
-                keyboardType="number-pad"
-                editable={!readOnly}
-                placeholder="Opcional"
-              />
-            </View>
-            {ringData && (
-              <View style={{ alignItems: "center", gap: 4 }}>
-                <MacroRing kcal={ringData.kcal} carbs={ringData.carbsTotal} protein={ringData.protein} fat={ringData.fat} />
-                <Text style={{ color: c.textMuted, fontSize: 11 }}>por 100 g</Text>
-              </View>
-            )}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Field label="Marca (opcional)" a11y="Marca" value={brand} onChangeText={setBrand} editable={!readOnly} style={{ flex: 1 }} />
+            <Field
+              label="Código de barras"
+              a11y="Código de barras"
+              value={barcode}
+              onChangeText={(t) => setBarcode(t.replace(/\D/g, ""))}
+              keyboardType="number-pad"
+              editable={!readOnly}
+              placeholder="Opcional"
+              style={{ flex: 1 }}
+            />
           </View>
         </FormCard>
 
@@ -357,21 +354,7 @@ export default function FoodScreen() {
               </Pressable>
             )}
           </View>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {NUTRIENT_TABLE.filter((f) => f.main).map((f) => (
-              <Field
-                key={f.key}
-                label={f.short}
-                a11y={`${f.label} da porção`}
-                value={values[f.key] ?? ""}
-                onChangeText={(t) => setValues((v) => ({ ...v, [f.key]: t }))}
-                keyboardType="decimal-pad"
-                editable={!readOnly}
-                style={{ flex: 1 }}
-                center
-              />
-            ))}
-          </View>
+          <MacroPanel rows={macroRows} ring={ring} />
           <Pressable onPress={() => setShowMore((m) => !m)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: "center" }}>
             <Text style={s.link}>
               {showMore ? "− Outros nutrientes" : `+ Outros nutrientes (${extraFields.length})`}
@@ -450,18 +433,21 @@ export default function FoodScreen() {
       </ScrollView>
 
       {!readOnly && (
-        <View style={[s.footer, { paddingBottom: 10 + insets.bottom }]}>
-          <Button label={isNew ? "Salvar alimento" : "Salvar alterações"} onPress={save} busy={busy} />
-        </View>
+        <Pressable
+          onPress={save}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={isNew ? "Salvar alimento" : "Salvar alterações"}
+          style={[s.fab, { bottom: 20 + insets.bottom }, busy && { opacity: 0.6 }]}
+        >
+          {busy ? <ActivityIndicator color="#fff" /> : <Icon name="save" size={20} color="#fff" />}
+          <Text style={s.fabText}>Salvar</Text>
+        </Pressable>
       )}
       {viewing && mine && (
-        <Pressable
-          onPress={startEditing}
-          accessibilityRole="button"
-          accessibilityLabel="Editar alimento"
-          style={{ position: "absolute", right: 16, bottom: 20 + insets.bottom, backgroundColor: c.primary, borderRadius: 28, paddingHorizontal: 20, paddingVertical: 14, elevation: 6 }}
-        >
-          <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>✎ Editar</Text>
+        <Pressable onPress={startEditing} accessibilityRole="button" accessibilityLabel="Editar alimento" style={[s.fab, { bottom: 20 + insets.bottom }]}>
+          <Icon name="edit" size={20} color="#fff" />
+          <Text style={s.fabText}>Editar</Text>
         </Pressable>
       )}
 
@@ -627,12 +613,13 @@ function PortionSheet({
 const styles = (c: Palette) =>
   StyleSheet.create({
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, backgroundColor: c.background },
-    body: { padding: 12, gap: 10, paddingBottom: 24 },
+    body: { padding: 12, gap: 10, paddingBottom: 100 },
     cardTitle: { fontSize: 15, fontWeight: "600", color: c.text },
     link: { color: c.primary, fontWeight: "600", fontSize: 13 },
     hint: { color: c.textMuted, fontSize: 12 },
     error: { color: c.negative, textAlign: "center" },
     editBand: { backgroundColor: c.warningSoft, paddingHorizontal: 14, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: c.border },
     editBandText: { color: c.warning, fontSize: 12, fontWeight: "600" },
-    footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border },
+    fab: { position: "absolute", right: 16, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.primary, borderRadius: 28, paddingHorizontal: 20, paddingVertical: 14, elevation: 6 },
+    fabText: { color: "#fff", fontWeight: "700", fontSize: 15 },
   });

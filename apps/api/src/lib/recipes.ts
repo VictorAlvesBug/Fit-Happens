@@ -15,7 +15,7 @@ import {
   type ResolvedRecipe,
 } from "@fit-happens/shared";
 import { createEntry, deleteEntries } from "./diary.ts";
-import { refreshEntryFood, withFoodStatus } from "./foodStatus.ts";
+import { nutrientsHash, refreshEntryFood, withFoodStatus } from "./foodStatus.ts";
 import { termRegex, visibleTo } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { recipesUsing, syncLaunchedNames } from "./myFoods.ts";
@@ -65,6 +65,7 @@ function resolveIngredient(graph: Graph, ing: RecipeIngredient, memo: Map<string
     return {
       ...ing,
       name: foodName(food),
+      origin: { source: food.source, ownerId: food.ownerId, ...(food.brand ? { brand: food.brand } : {}) },
       per100g: food.per100g,
       proteinScore: foodProteinScore(food),
       ...(food.quality?.category ? { category: food.quality.category } : {}),
@@ -240,6 +241,7 @@ function snapshotOf(r: ResolvedRecipe): { name: string; per100g: ResolvedRecipe[
       ingredients: r.ingredients,
       ...(r.description ? { description: r.description } : {}),
       sourceHash: recipeHash(r),
+      compositionHash: nutrientsHash(r.per100g),
     },
   };
 }
@@ -278,7 +280,7 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
   const hashOf = (id: string) => {
     if (!hashes.has(id)) {
       const recipe = graph.recipes.get(id);
-      hashes.set(id, recipe ? recipeHash(resolve(graph, recipe, memo)) : null);
+      hashes.set(id, recipe ? nutrientsHash(resolve(graph, recipe, memo).per100g) : null);
     }
     return hashes.get(id)!;
   };
@@ -286,8 +288,9 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
     if (e.type !== "recipe" || !e.snapshot.recipe) return e;
     const current = hashOf(e.refId);
     if (current === null) return { ...e, recipeStatus: "deleted" };
-    // Lançamentos antigos (sem sourceHash): compara com a composição guardada.
-    const launched = e.snapshot.recipe.sourceHash ?? recipeHash({ ...e.snapshot.recipe, per100g: e.snapshot.per100g });
+    // Só a composição por 100 g conta (macros e micronutrientes). Lançamentos antigos, sem o selo,
+    // usam os valores guardados; um já ajustado "só neste lançamento" e sem selo não é marcado.
+    const launched = e.snapshot.recipe.compositionHash ?? (e.snapshot.recipe.customized ? current : nutrientsHash(e.snapshot.per100g));
     return launched === current ? e : { ...e, recipeStatus: "outdated" };
   });
   return withFoodStatus(db, userId, mapped);

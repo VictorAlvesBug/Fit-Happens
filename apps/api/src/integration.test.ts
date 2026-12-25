@@ -1209,6 +1209,19 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(e!.snapshot.name, "Feijoada leve");
     assert.equal(e!.snapshot.recipe!.description, "Nova");
     assert.equal(e!.recipeStatus, undefined);
+    // Só o rendimento e a ordem dos ingredientes mudam: a composição por 100 g é a mesma, continua sem aviso.
+    await patchRecipe({ servings: 3 });
+    await patchRecipe({ ingredients: [...ings].reverse() });
+    [e] = await day();
+    assert.equal(e!.recipeStatus, undefined);
+    await patchRecipe({ servings: 2, ingredients: ings });
+    // Os alimentos lançados e os ingredientes trazem origem e marca (a linha "origem | marca" das listas).
+    r = await routes.diary.POST(json({ date: "2026-12-21", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 100 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const foodEntry = ((await r.json()) as { entry: { _id: string } }).entry;
+    const foodRow = (await day()).find((x) => x._id === foodEntry._id) as unknown as { origin?: { source?: string; ownerId?: string | null } };
+    assert.equal(foodRow.origin?.source, "taco");
+    assert.equal(foodRow.origin?.ownerId ?? null, null);
     // Valores mudaram: desatualizado, e os valores do lançamento não mudam.
     await patchRecipe({ ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] });
     [e] = await day();

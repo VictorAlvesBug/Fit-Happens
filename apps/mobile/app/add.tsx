@@ -17,7 +17,7 @@ import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor
 import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
-import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
+import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, useToast } from "@/ui";
 
@@ -307,29 +307,16 @@ export default function AddFoodScreen() {
     return (
       <View style={s.rowWrap}>
         <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => openRow(row, portion)}>
-          {/* 1ª linha: nome · 2ª: marca (ou "Receita") · 3ª: sempre por 100 g, para comparar alimentos parecidos · 4ª: a porção que será lançada. */}
+          {/* 1ª linha: nome · 2ª: origem (azul) | marca · 3ª: sempre por 100 g, para comparar alimentos parecidos · 4ª: a porção que será lançada. */}
           <Text style={s.name} numberOfLines={1}>
             {item.name}
           </Text>
-          {row.kind === "recipe" ? (
-            <Text style={[s.meta, s.mine]} numberOfLines={1}>
-              Receita
-            </Text>
-          ) : item.brand ? (
-            <Text style={s.meta} numberOfLines={1}>
-              {item.brand}
-            </Text>
-          ) : owner.label === "Nativo" ? (
-            <View style={[s.native, { alignSelf: "flex-start" }]}>
-              <Text style={s.nativeText}>Nativo</Text>
-            </View>
-          ) : (
-            <Text style={[s.meta, owner.mine && s.mine]} numberOfLines={1}>
-              {owner.label}
-            </Text>
-          )}
+          <Text style={s.meta} numberOfLines={1}>
+            <Text style={{ color: c.primary, fontWeight: "600" }}>{row.kind === "recipe" ? "Receita" : owner.label}</Text>
+            {row.kind !== "recipe" && item.brand ? ` | ${item.brand}` : ""}
+          </Text>
           <Text style={s.macros}>
-            100 g · {fmt(item.per100g.kcal, 0)} kcal · {macroLine(item.per100g)}
+            100 g · {fmt(item.per100g.kcal, 0)} kcal · {macroLineShort(item.per100g)}
           </Text>
           <Text style={[s.meta, { color: c.primary }]} numberOfLines={1}>
             Lançar: {quantityLabel(portion)}

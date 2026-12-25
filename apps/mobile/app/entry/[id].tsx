@@ -420,7 +420,6 @@ export default function EntryScreen() {
               <Text style={{ color: c.textMuted }}>de</Text>
               <Chip label={`${dayName(date)} ▾`} onPress={() => setSheet("day")} selected={date !== entry.date} />
             </View>
-            <Text style={s.hint}>Trocar aqui edita o lançamento. Para copiar, use o ⋯.</Text>
 
             {error && <Text style={s.error}>{error}</Text>}
             <Button

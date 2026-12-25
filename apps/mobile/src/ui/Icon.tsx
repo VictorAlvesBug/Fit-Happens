@@ -29,7 +29,9 @@ export type IconName =
   | "plus"
   | "search"
   | "details"
-  | "swap";
+  | "swap"
+  | "save"
+  | "edit";
 
 export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
@@ -143,6 +145,13 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
           <Circle cx={19} cy={12} r={1.6} fill={color} />
         </>
       )}
+      {name === "save" && (
+        <>
+          <Path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" {...p} />
+          <Path d="M17 21v-8H7v8M7 3v5h8" {...p} />
+        </>
+      )}
+      {name === "edit" && <Path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" {...p} />}
     </Svg>
   );
 }

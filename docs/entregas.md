@@ -93,3 +93,13 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 **12c, Corpo e uso dos itens**
 - Métricas personalizadas no registro de corpo (nome, valor decimal, unidade informada no primeiro registro), preenchíveis em qualquer registro e escolhíveis como gráfico, como peso e BF.
 - "Onde usei este item": no painel do alimento ou receita, os dias em que foi lançado, direto ou dentro de uma receita lançada, sinalizando receita desatualizada; abre o Diário no dia; carrega os dias mais próximos primeiro, com botões para buscar mais antigos e mais novos.
+
+## Entrega 45: layouts de alimento, receita e listas (desenhados nos wireframes 10i a 10p)
+
+- **Alimento e receita (visualização e edição):** estrela e copiar na barra do topo nos dois modos; sem "Salvar" no topo nem botão largo no rodapé: **Salvar** (disquete) e **Editar** (lápis) flutuantes no canto de baixo à direita; faixa "Modo de edição" nos dois.
+- **Alimento:** card 1 com nome e, na mesma linha, marca e código de barras. "Valores para" mostra sempre a **porção padrão** (sem porção padrão, 100 g), na visualização e na edição; "Normalizar para 100 g" continua só na edição. Calorias, Carboidratos, Gorduras e Proteínas empilhados (valor à esquerda, unidade à direita, borda na cor do gráfico) e o gráfico maior ao lado, acompanhando os números.
+- **Receita:** ordem dos cards: nome e descrição, "Por porção" (mesmos campos compactos e gráfico; as tags de qualidade ficam na base), "Rendimento", Ingredientes, Nutrientes.
+- **Linhas em 4 linhas** no Diário e nos ingredientes (nome; origem | marca; quantidade; calorias e macros) e **origem em azul + marca** nos resultados da busca (nome; origem | marca; "100 g · kcal · C · G · P" sem unidades; "Lançar: porção"). A API passa a devolver `origin` (fonte, dono, marca) nos lançamentos de alimento e nos ingredientes.
+- **Lançamento desatualizado só quando a composição muda:** vale a composição por 100 g (macros e micronutrientes arredondados). Mudar só a ordem dos ingredientes, o rendimento ou trocar por um ingrediente igual não marca nada nem pergunta "Atualizar outros lançamentos?".
+- **Arrastar (Diário e ingredientes):** o item arrastado some da lista; um vão cinza do tamanho do card marca onde ele cai (logo abaixo do card flutuante); o card flutuante é o mesmo componente da linha, com o tamanho medido ao segurar. Rolagem automática nas bordas.
+- Saiu o aviso "Trocar aqui edita o lançamento. Para copiar, use o ⋯." do painel do lançamento.
