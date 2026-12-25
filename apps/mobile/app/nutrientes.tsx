@@ -80,9 +80,15 @@ export default function NutrientesScreen() {
   const swipe = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
+        // Pelo ângulo: até 45° da horizontal conta como deslizar para o lado (antes só valia perto de 30°, e a rolagem vertical ganhava quase sempre).
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy),
+        onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.15,
         onPanResponderRelease: (_e, g) => {
-          if (Math.abs(g.dx) < 60) return;
+          // Trocar de dia: arrasto longo o bastante, ou um gesto rápido (flick), sempre mais horizontal que vertical.
+          const horizontal = Math.abs(g.dx) > Math.abs(g.dy);
+          const far = Math.abs(g.dx) >= 56;
+          const flick = Math.abs(g.dx) >= 32 && Math.abs(g.vx) > 0.4;
+          if (!horizontal || !(far || flick)) return;
           goDayRef.current(g.dx < 0 ? 1 : -1);
         },
       }),
