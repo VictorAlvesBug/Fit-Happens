@@ -103,3 +103,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Lançamento desatualizado só quando a composição muda:** vale a composição por 100 g (macros e micronutrientes arredondados). Mudar só a ordem dos ingredientes, o rendimento ou trocar por um ingrediente igual não marca nada nem pergunta "Atualizar outros lançamentos?".
 - **Arrastar (Diário e ingredientes):** o item arrastado some da lista; um vão cinza do tamanho do card marca onde ele cai (logo abaixo do card flutuante); o card flutuante é o mesmo componente da linha, com o tamanho medido ao segurar. Rolagem automática nas bordas.
 - Saiu o aviso "Trocar aqui edita o lançamento. Para copiar, use o ⋯." do painel do lançamento.
+
+## Entrega 46 — separador e painel de macros compacto
+- Origem e marca passam a usar o pontinho: "Nativo · Do Bem" (busca, Diário e ingredientes).
+- Alimento e receita (visualização e edição): rótulo "Carbos", campos de calorias e macros mais curtos (cabem 4 dígitos), anel do gráfico mais grosso (mesmo tamanho) e centralizado na área à direita.

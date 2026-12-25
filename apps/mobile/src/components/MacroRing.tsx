@@ -6,7 +6,7 @@ import { usePalette } from "@/theme";
 export const MACRO_COLORS = { carbs: "#2563eb", protein: "#16a34a", fat: "#f59e0b" } as const;
 
 /** Anel com as calorias no centro e o peso de cada macro (em kcal) nos arcos. */
-export function MacroRing({ kcal, carbs, protein, fat, size = 92 }: { kcal: number; carbs: number; protein: number; fat: number; size?: number }) {
+export function MacroRing({ kcal, carbs, protein, fat, size = 92, stroke = 13 }: { kcal: number; carbs: number; protein: number; fat: number; size?: number; stroke?: number }) {
   const c = usePalette();
   const parts = [
     { color: MACRO_COLORS.carbs, v: carbs * 4 },
@@ -14,7 +14,6 @@ export function MacroRing({ kcal, carbs, protein, fat, size = 92 }: { kcal: numb
     { color: MACRO_COLORS.fat, v: fat * 9 },
   ];
   const total = parts.reduce((a, p) => a + p.v, 0);
-  const stroke = 13;
   const r = (size - stroke) / 2;
   const len = 2 * Math.PI * r;
   let offset = 0;

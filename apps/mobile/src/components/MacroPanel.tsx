@@ -28,13 +28,13 @@ export function MacroPanel({ rows, ring }: { rows: MacroRow[]; ring: { kcal: num
   const c = usePalette();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <View style={{ width: 196, gap: 6 }}>
+      <View style={{ width: 164, gap: 6 }}>
         {rows.map((r) => (
           <Row key={r.key} row={r} borderColor={BORDER_OF[r.key] ?? c.borderStrong} />
         ))}
       </View>
       <View style={{ flex: 1, alignItems: "center" }}>
-        <MacroRing kcal={ring.kcal} carbs={ring.carbs} protein={ring.protein} fat={ring.fat} size={128} />
+        <MacroRing kcal={ring.kcal} carbs={ring.carbs} protein={ring.protein} fat={ring.fat} size={128} stroke={26} />
       </View>
     </View>
   );
@@ -46,10 +46,10 @@ function Row({ row, borderColor }: { row: MacroRow; borderColor: string }) {
   const editable = !!row.onChange;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <Text style={{ width: 82, color: c.textMuted, fontSize: 12, fontWeight: "600" }} numberOfLines={1}>
-        {row.label}
+      <Text style={{ width: 64, color: c.textMuted, fontSize: 12, fontWeight: "600" }} numberOfLines={1}>
+        {row.key === "carbsTotal" ? "Carbos" : row.label}
       </Text>
-      <View style={{ flex: 1 }}>
+      <View style={{ width: 94 }}>
         <View
           style={{
             flexDirection: "row",
