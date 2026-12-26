@@ -242,7 +242,7 @@ tap "Adicionar em Café da manhã"
 wait_for "Adicionar ao"
 adb shell input text "arroz%stipo%s1"   # o campo de busca já abre com o foco
 tap "Arroz, tipo 1, cozido" 30
-wait_for "Gramas"
+wait_for "Campo de quantidade"
 type_qty "150"
 wait_for "192 kcal"     # 128 kcal/100 g × 1,5
 shot quantidade
