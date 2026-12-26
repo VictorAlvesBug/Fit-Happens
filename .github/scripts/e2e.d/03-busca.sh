@@ -107,7 +107,7 @@ fav="$(api /api/me | python3 -c "import json,sys; print(','.join(json.load(sys.s
 tap "Desfavoritar Arroz, tipo 1, cozido"
 wait_for "Favoritar Arroz, tipo 1, cozido"
 tap "Arroz, tipo 1, cozido" 30
-wait_for "Gramas"
+wait_for "Campo de quantidade"
 type_qty "50"
 hide_keyboard
 wait_for "64 kcal"
