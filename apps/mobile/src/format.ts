@@ -37,6 +37,30 @@ export function dayLabel(iso: string): string {
 export const fmt = (n: number, decimals = 1) =>
   n.toLocaleString("pt-BR", { maximumFractionDigits: decimals, minimumFractionDigits: 0 });
 
+/**
+ * Valor para os campos coloridos (calorias e macros): no máximo 4 caracteres, contando a vírgula.
+ * Casas decimais saem primeiro nos valores altos (1234,5 → 1235; 123,45 → 123; 12,345 → 12,3);
+ * os pequenos mantêm (1,23; 0,12). Só muda o que é mostrado, nunca o valor guardado.
+ * Aceita número ou texto com vírgula/ponto decimal, sem separador de milhar; texto que não é número volta igual.
+ */
+export function fit4(v: number | string | null | undefined): string {
+  if (v == null) return "";
+  const text = typeof v === "number" ? String(v) : v;
+  const plain = text.replace(".", ",");
+  // Curto (ou ainda sendo digitado, como "12,"): fica como está.
+  if (plain.length <= 4) return plain;
+  const n = Number(text.trim().replace(",", "."));
+  if (!Number.isFinite(n)) return plain;
+  const abs = Math.abs(n);
+  const intDigits = Math.max(1, String(Math.floor(abs)).length);
+  for (let decimals = Math.max(0, 3 - intDigits); decimals >= 0; decimals--) {
+    const f = 10 ** decimals;
+    const out = String(Math.round(n * f) / f).replace(".", ",");
+    if (out.length <= 4) return out;
+  }
+  return String(Math.round(n));
+}
+
 /** Lê "1,5" ou "1.5"; devolve null se não for um número positivo. */
 export function parseQuantity(text: string): number | null {
   const n = Number(text.trim().replace(",", "."));

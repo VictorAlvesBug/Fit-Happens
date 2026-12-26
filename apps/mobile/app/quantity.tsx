@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { scaleNutrients } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { QualityTags } from "@/components/QualityTags";
+import { QualityCard } from "@/components/ItemForm";
 import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 import { BottomPanel } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
@@ -120,7 +120,7 @@ export default function QuantityScreen() {
       {value && (
         <ExpandedNutrients
           n={scaleNutrients(food.per100g, value.grams)}
-          tags={params.type !== "recipe" ? <QualityTags quality={food.quality} per100g={food.per100g} name={food.name} /> : undefined}
+          tags={params.type !== "recipe" ? <QualityCard readOnly quality={food.quality ?? {}} per100g={food.per100g} name={food.name} /> : undefined}
         />
       )}
 

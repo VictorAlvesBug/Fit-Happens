@@ -148,3 +148,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Painel de porção: lista todas as porções, também ao editar; a que está aberta fica marcada "editando" e as outras só informam (ao adicionar, tocar numa preenche nome e peso).
 - Tema: frase de introdução, mini-tela de prévia por opção (Automático metade claro/metade escuro), segunda linha ("Segue o celular", "Sempre claro", "Sempre escuro"), selo azul e fundo azul claro no selecionado.
 - Receita: o campo passa a dizer "Peso de toda a receita pronta (g)".
+
+## Entrega 54 (B) — painéis: unidade em dropdown, Qualidade, adição rápida e limite de 4 caracteres
+- Quantidade: os chips de porção saem; a unidade é um seletor dentro do campo, à direita ("Gramas" primeiro, depois as porções do alimento, com a quantidade/peso de cada uma). Trocar de unidade sugere uma quantidade que faça sentido.
+- Painéis ampliados (alimento, lançamento): as tags soltas dão lugar ao card "Qualidade" (o mesmo do cadastro, só leitura).
+- Adição rápida (nova e editar): à esquerda Calorias (calculadas), Carbos, Gorduras e Proteínas nos campos coloridos; à direita como a refeição fica, com "/ meta". Sem gráfico. As calorias seguem calculadas pelos macros (4/9/4); editar as calorias à mão exige mudar o modelo e a API e ficou de fora.
+- Campos coloridos (alimento, receita, quantidade, adição rápida): no máximo 4 caracteres contando a vírgula; valores altos perdem casas decimais primeiro (1234,5 → 1235; 123,45 → 123; 12,345 → 12,3), os pequenos mantêm (1,23; 0,12). A digitação não aceita o 5º caractere e a letra diminui se ainda ficar apertado. Só muda o que aparece, nunca o valor salvo.

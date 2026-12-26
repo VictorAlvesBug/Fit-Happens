@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput as RNTextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput as RNTextInput, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { scaleNutrients, type MacroGoals, type Nutrients, type Serving } from "@fit-happens/shared";
-import { fmt, parseQuantity } from "@/format";
+import { fit4, fmt, parseQuantity } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Chip } from "@/ui";
 import { MacroPanel } from "@/components/MacroPanel";
 import { MACRO_COLORS } from "@/components/MacroRing";
 
@@ -54,6 +53,7 @@ export function QuantityEditor({
     options.unshift({ name: initial.serving.name, grams: initial.grams / initial.serving.quantity });
   }
   const [unit, setUnit] = useState(initial.serving?.name ?? GRAMS);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [text, setText] = useState(fmt(initial.serving?.quantity ?? initial.grams, 2));
   // Foco só depois que o painel termina de subir: abrir o teclado no meio da animação apagava o Diário atrás do painel.
   const inputRef = useRef<RNTextInput>(null);
@@ -76,6 +76,7 @@ export function QuantityEditor({
   };
 
   const selectUnit = (next: string) => {
+    setMenuOpen(false);
     // Trocar de unidade sugere uma quantidade que faça sentido nela.
     const nextText = next === GRAMS ? fmt(grams ?? 100, 1) : "1";
     setUnit(next);
@@ -83,22 +84,16 @@ export function QuantityEditor({
     emit(next, nextText);
   };
 
+  /** "Gramas" ou "fatia (30 g)". */
+  const unitLabel = (name: string) => {
+    if (name === GRAMS) return "Gramas";
+    const o = options.find((x) => x.name === name);
+    return o ? `${o.name} (${fmt(o.grams)} g)` : name;
+  };
   const value = (n: number) => (grams == null ? "–" : `${fmt(n)} g`);
 
   return (
     <View style={s.container}>
-      <View style={s.chips}>
-        {[{ name: GRAMS, grams: 1 }, ...options].map((o) => (
-          <Chip
-            key={o.name}
-            label={o.name === GRAMS ? "Gramas" : `${o.name} (${fmt(o.grams)} g)`}
-            selected={o.name === unit}
-            compact
-            onPress={() => selectUnit(o.name)}
-          />
-        ))}
-      </View>
-
       <View style={s.field}>
         <TextInput
           style={s.input}
@@ -112,20 +107,56 @@ export function QuantityEditor({
           ref={inputRef}
           accessibilityLabel="Campo de quantidade"
         />
-        <Text style={s.unit} numberOfLines={1}>
-          {option ? option.name : "g"}
-        </Text>
+        {options.length === 0 ? (
+          <Text style={s.unit}>g</Text>
+        ) : (
+          // A unidade (gramas ou uma porção do alimento) é um seletor dentro do campo, à direita.
+          <Pressable
+            onPress={() => setMenuOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityLabel={unitLabel(unit)}
+            accessibilityState={{ expanded: menuOpen }}
+            style={s.select}
+          >
+            <Text style={s.selectText} numberOfLines={1}>
+              {unitLabel(unit)}
+            </Text>
+            <Text style={s.selectCaret}>{menuOpen ? "▴" : "▾"}</Text>
+          </Pressable>
+        )}
       </View>
+      {menuOpen && (
+        <View style={s.menu}>
+          {[{ name: GRAMS, grams: 1 }, ...options].map((o) => {
+            const on = o.name === unit;
+            return (
+              <Pressable
+                key={o.name}
+                onPress={() => selectUnit(o.name)}
+                accessibilityRole="button"
+                accessibilityLabel={unitLabel(o.name)}
+                accessibilityState={{ selected: on }}
+                style={[s.menuItem, on && { backgroundColor: c.primarySoft }]}
+              >
+                <Text style={{ color: on ? c.primary : c.text, fontSize: 15, fontWeight: on ? "700" : "400", flexShrink: 1 }} numberOfLines={1}>
+                  {o.name === GRAMS ? "Gramas" : o.name}
+                </Text>
+                {o.name !== GRAMS && <Text style={{ color: c.textMuted, fontSize: 14 }}>{fmt(o.grams)} g</Text>}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       {meal ? (
         <MealTable preview={preview} grams={grams} meal={meal} s={s} />
       ) : (
         <MacroPanel
           rows={[
-            { key: "kcal", label: "Calorias", unit: "kcal", value: grams == null ? "–" : fmt(preview.kcal, 0) },
-            { key: "carbsTotal", label: "Carboidratos", unit: "g", value: grams == null ? "–" : fmt(preview.carbsTotal) },
-            { key: "fat", label: "Gorduras", unit: "g", value: grams == null ? "–" : fmt(preview.fat) },
-            { key: "protein", label: "Proteínas", unit: "g", value: grams == null ? "–" : fmt(preview.protein) },
+            { key: "kcal", label: "Calorias", unit: "kcal", value: grams == null ? "–" : fit4(preview.kcal) },
+            { key: "carbsTotal", label: "Carboidratos", unit: "g", value: grams == null ? "–" : fit4(preview.carbsTotal) },
+            { key: "fat", label: "Gorduras", unit: "g", value: grams == null ? "–" : fit4(preview.fat) },
+            { key: "protein", label: "Proteínas", unit: "g", value: grams == null ? "–" : fit4(preview.protein) },
           ]}
           ring={{ kcal: preview.kcal, carbs: preview.carbsTotal, protein: preview.protein, fat: preview.fat }}
         />
@@ -183,7 +214,22 @@ function MealTable({
 const styles = (c: Palette) =>
   StyleSheet.create({
     container: { gap: 12 },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    select: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      maxWidth: "62%",
+      minHeight: 40,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surfaceAlt,
+    },
+    selectText: { color: c.text, fontSize: 15, flexShrink: 1 },
+    selectCaret: { color: c.textMuted, fontSize: 12 },
+    menu: { borderWidth: 1, borderColor: c.border, borderRadius: 12, overflow: "hidden", marginTop: -6 },
+    menuItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, paddingHorizontal: 14, minHeight: 44 },
     field: {
       flexDirection: "row",
       alignItems: "center",
@@ -193,6 +239,7 @@ const styles = (c: Palette) =>
       paddingHorizontal: 14,
       minHeight: 52,
       gap: 8,
+      paddingRight: 8,
     },
     input: { flex: 1, color: c.text, fontSize: 22, fontWeight: "700", paddingVertical: 8 },
     unit: { color: c.textMuted, fontSize: 15, maxWidth: "50%" },

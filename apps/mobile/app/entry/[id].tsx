@@ -16,7 +16,7 @@ import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
 import { dayName, entryNutrients, quantityLabel } from "@/format";
 import { useMealContext } from "@/mealContext";
-import { QualityTags } from "@/components/QualityTags";
+import { QualityCard } from "@/components/ItemForm";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
 import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
@@ -401,7 +401,7 @@ export default function EntryScreen() {
               />
             )}
             {isQuick ? (
-              <QuickEditor initial={quickInitial ?? undefined} onChange={setQuick} />
+              <QuickEditor initial={quickInitial ?? undefined} onChange={setQuick} meal={mealContext} />
             ) : tab === "composition" && composition ? (
               <RecipeComposition state={composition} onChange={setComposition} />
             ) : (
@@ -418,7 +418,7 @@ export default function EntryScreen() {
             {/* Puxar o painel para cima mostra todos os nutrientes da quantidade escolhida. */}
             <ExpandedNutrients
               n={isQuick ? entryNutrients(entry) : scaleNutrients(entry.snapshot.per100g, value?.grams ?? entry.grams)} expanded={panelExpanded}
-              tags={!isQuick && !isRecipe ? <QualityTags quality={cachedFood(entry.refId)?.quality} per100g={entry.snapshot.per100g} name={entry.snapshot.name} /> : undefined}
+              tags={!isQuick && !isRecipe ? <QualityCard readOnly quality={cachedFood(entry.refId)?.quality ?? {}} per100g={entry.snapshot.per100g} name={entry.snapshot.name} /> : undefined}
             />
 
             <Text style={s.label}>Refeição e dia</Text>

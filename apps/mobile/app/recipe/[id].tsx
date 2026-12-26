@@ -30,7 +30,7 @@ import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor"
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { createdDate, dayName, fmt, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
+import { createdDate, dayName, fit4, fmt, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, SkeletonCard, useToast } from "@/ui";
@@ -327,7 +327,7 @@ export default function RecipeScreen() {
   const editingIng = editing != null ? ingredients[editing] : null;
   const portionRows = (["kcal", "carbsTotal", "fat", "protein"] as const).map((k) => {
     const f = NUTRIENT_FIELDS.find((x) => x.key === k)!;
-    return { key: k, label: f.label, unit: f.unit, value: fmt(portion[k] as number, 0) };
+    return { key: k, label: f.label, unit: f.unit, value: fit4(portion[k] as number) };
   });
 
   /** Tira o ingrediente da lista, com "Desfazer" para pôr de volta no mesmo lugar. */

@@ -1,5 +1,6 @@
 import { useContext, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { fit4 } from "@/format";
 import { usePalette } from "@/theme";
 import { MACRO_COLORS, MacroRing } from "@/components/MacroRing";
 import { ReadOnlyNoticeContext } from "@/components/ItemForm";
@@ -43,8 +44,6 @@ export function MacroPanel({ rows, ring }: { rows: MacroRow[]; ring: { kcal: num
 
 function Row({ row, borderColor }: { row: MacroRow; borderColor: string }) {
   const c = usePalette();
-  const ref = useRef<TextInput>(null);
-  const editable = !!row.onChange;
   const notice = useContext(ReadOnlyNoticeContext);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -52,42 +51,71 @@ function Row({ row, borderColor }: { row: MacroRow; borderColor: string }) {
         {row.key === "carbsTotal" ? "Carbos" : row.label}
       </Text>
       <View style={{ width: 94 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            borderWidth: 1.5,
-            borderColor,
-            borderRadius: 10,
-            minHeight: 40,
-            paddingHorizontal: 10,
-            backgroundColor: editable ? c.surface : c.surfaceAlt,
-          }}
-        >
-          {/* Como nos outros campos numéricos: o dedo não cai direto no campo nativo (segura o gesto de rolar). */}
-          <View pointerEvents="none" style={{ flex: 1 }}>
-            <TextInput
-              ref={ref}
-              value={row.value}
-              editable={editable}
-              onChangeText={row.onChange}
-              keyboardType="decimal-pad"
-              selectTextOnFocus
-              style={{ color: c.text, fontSize: 15, padding: 0, textAlign: "left" }}
-            />
-          </View>
-          <Text style={{ color: c.textMuted, fontSize: 13, marginLeft: 6 }}>{row.unit}</Text>
-          {!editable && notice && <Pressable onPress={notice} accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} />}
-        </View>
-        {editable && (
-          <Pressable
-            onPress={() => ref.current?.focus()}
-            accessibilityRole="button"
-            accessibilityLabel={`${row.label} da porção`}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
+        <MacroBox value={row.value} unit={row.unit} borderColor={borderColor} onChange={row.onChange} notice={notice} a11yLabel={`${row.label} da porção`} />
       </View>
+    </View>
+  );
+}
+
+/**
+ * Campo colorido de calorias/macros: valor à esquerda, unidade à direita, borda na cor do gráfico.
+ * Mostra no máximo 4 caracteres (ver `fit4`) e não aceita digitar mais que isso; se ainda assim
+ * ficar apertado, a letra diminui um pouco. Sem `onChange` é só leitura.
+ */
+export function MacroBox({
+  value,
+  unit,
+  borderColor,
+  onChange,
+  notice,
+  invalid,
+  a11yLabel,
+}: {
+  value: string;
+  unit: string;
+  borderColor: string;
+  onChange?: (t: string) => void;
+  notice?: (() => void) | null;
+  invalid?: boolean;
+  a11yLabel: string;
+}) {
+  const c = usePalette();
+  const ref = useRef<TextInput>(null);
+  const editable = !!onChange;
+  const shown = fit4(value);
+  return (
+    <View accessible={!editable} accessibilityLabel={editable ? undefined : `${shown} ${unit}`}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          borderWidth: 1.5,
+          borderColor: invalid ? c.negative : borderColor,
+          borderRadius: 10,
+          minHeight: 40,
+          paddingHorizontal: 10,
+          backgroundColor: editable ? c.surface : c.surfaceAlt,
+        }}
+      >
+        {/* Como nos outros campos numéricos: o dedo não cai direto no campo nativo (segura o gesto de rolar). */}
+        <View pointerEvents="none" style={{ flex: 1 }}>
+          <TextInput
+            ref={ref}
+            value={shown}
+            editable={editable}
+            onChangeText={(t) => onChange?.(t.length <= 4 ? t : fit4(t))}
+            maxLength={editable ? 4 : undefined}
+            keyboardType="decimal-pad"
+            selectTextOnFocus
+            style={{ color: c.text, fontSize: shown.length > 4 ? 12 : 15, padding: 0, textAlign: "left" }}
+          />
+        </View>
+        <Text style={{ color: c.textMuted, fontSize: 13, marginLeft: 6 }}>{unit}</Text>
+        {!editable && notice && <Pressable onPress={notice} accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} />}
+      </View>
+      {editable && (
+        <Pressable onPress={() => ref.current?.focus()} accessibilityRole="button" accessibilityLabel={a11yLabel} style={StyleSheet.absoluteFill} />
+      )}
     </View>
   );
 }
