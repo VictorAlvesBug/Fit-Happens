@@ -38,6 +38,7 @@ export function PlaceSelector({
       style={({ pressed }) => ({
         minHeight: compact ? 36 : 44,
         flex: compact ? undefined : 1,
+        minWidth: 0,
         paddingHorizontal: 10,
         borderRadius: compact ? 10 : 12,
         borderWidth: 1,
@@ -56,7 +57,7 @@ export function PlaceSelector({
 
   return (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: compact ? 6 : 8, flexShrink: 1 }}>
+      <View style={[{ flexDirection: "row", alignItems: "center", gap: compact ? 6 : 8, flexShrink: 1 }, !compact && { alignSelf: "stretch", width: "100%" }]}>
         {button(`${mealName} ▾`, () => setSheet("meal"), "Escolher a refeição")}
         <Text style={{ color: compact ? c.text : c.textMuted, fontSize: compact ? 15 : 14, fontWeight: compact ? "700" : "400" }}>de</Text>
         {button(`${dayName(date)} ▾`, () => setSheet("day"), "Escolher o dia")}

@@ -1,13 +1,19 @@
 import { useState } from "react";
+import { isValidHandle } from "@fit-happens/shared";
 import { ScrollView, Text, View } from "react-native";
 import { useAuth } from "@/auth";
 import { DeleteAccountSheet, ExportSheet } from "@/components/DataSheets";
 import { usePalette } from "@/theme";
-import { Avatar, Button, Card, ListGroup, ListRow, SectionLabel } from "@/ui";
+import { TextInput } from "@/components/TextInput";
+import { Avatar, Button, Card, ListGroup, ListRow, SectionLabel, Sheet } from "@/ui";
 
 export default function ContaScreen() {
   const c = usePalette();
-  const { user, signOut } = useAuth();
+  const { user, signOut, call, setUser } = useAuth();
+  const [handleOpen, setHandleOpen] = useState(false);
+  const [handleText, setHandleText] = useState("");
+  const [handleError, setHandleError] = useState<string | null>(null);
+  const [handleBusy, setHandleBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   if (!user) return null; // conta excluída ou sessão encerrada: o app volta para o login
@@ -21,6 +27,23 @@ export default function ContaScreen() {
         <Text style={{ fontSize: 13, color: c.textMuted }}>{user.email} · Conta Google</Text>
         <Text style={{ fontSize: 12, color: c.textSubtle }}>Usando desde {since}</Text>
       </Card>
+
+      <View>
+        <SectionLabel>Perfil</SectionLabel>
+        <ListGroup>
+          <ListRow
+            label="Seu nome de usuário"
+            value={user.handle ? `@${user.handle}` : "—"}
+            hint="Aparece nos seus alimentos e receitas"
+            onPress={() => {
+              setHandleText(user.handle ?? "");
+              setHandleError(null);
+              setHandleOpen(true);
+            }}
+            last
+          />
+        </ListGroup>
+      </View>
 
       <View>
         <SectionLabel>Seus dados</SectionLabel>
@@ -37,6 +60,42 @@ export default function ContaScreen() {
           Apaga para sempre seus lançamentos, alimentos, receitas, fotos e registros. Pede para digitar EXCLUIR. Exporte antes se quiser guardar.
         </Text>
       </View>
+
+      <Sheet visible={handleOpen} onClose={() => setHandleOpen(false)} title="Seu nome de usuário">
+        <View style={{ gap: 12 }}>
+          <TextInput
+            value={handleText}
+            onChangeText={(t) => {
+              setHandleText(t.replace(/\s/g, ""));
+              setHandleError(null);
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={20}
+            accessibilityLabel="Nome de usuário"
+            style={{ borderWidth: 1, borderColor: c.borderStrong, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, fontSize: 18, color: c.text }}
+          />
+          <Text style={{ fontSize: 12, color: c.textMuted }}>De 3 a 20 letras (maiúsculas ou minúsculas), números ou _. Sem espaços. Cada nome é de uma pessoa só; trocar libera o antigo na hora.</Text>
+          {handleError && <Text style={{ color: c.negative, fontSize: 13 }}>{handleError}</Text>}
+          <Button
+            label="Salvar"
+            busy={handleBusy}
+            disabled={!isValidHandle(handleText) || handleText === user.handle}
+            onPress={async () => {
+              setHandleBusy(true);
+              try {
+                const res = await call<{ user: typeof user }>("/api/me/handle", { method: "PATCH", body: { handle: handleText } });
+                setUser(res.user);
+                setHandleOpen(false);
+              } catch (e) {
+                setHandleError(e instanceof Error ? e.message : "Não foi possível salvar.");
+              } finally {
+                setHandleBusy(false);
+              }
+            }}
+          />
+        </View>
+      </Sheet>
 
       <ExportSheet visible={exportOpen} onClose={() => setExportOpen(false)} />
       <DeleteAccountSheet visible={deleteOpen} onClose={() => setDeleteOpen(false)} />

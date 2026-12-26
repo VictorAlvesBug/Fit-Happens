@@ -35,6 +35,7 @@ import { noteId, quickFields } from "./diary.ts";
 import { normalize, searchFoods, visibleTo } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
+import { freeName } from "./names.ts";
 import { createRecipe, listRecipes } from "./recipes.ts";
 import { newFood } from "./schemas.ts";
 import { updateSettings } from "./settings.ts";
@@ -230,7 +231,11 @@ async function analyzeFoods(db: Db, userId: string, lines: Line[], header: strin
     decisions: [],
     summary: `Vai criar ${plural(foods.length, "alimento seu", "alimentos seus")}.`,
     commit: async () => {
-      if (foods.length) await collections(db).foods.insertMany(foods.map((f) => f.food));
+      // Nome já usado por outro item seu: ganha "(cópia)" em vez de falhar.
+      for (const f of foods) {
+        f.food.name = await freeName(db, userId, f.food.name);
+        await collections(db).foods.insertOne(f.food);
+      }
       return { summary: `${plural(foods.length, "alimento importado", "alimentos importados")}.`, created: { foods: foods.length } };
     },
   };
@@ -504,7 +509,7 @@ async function analyzeRecipes(db: Db, userId: string, lines: Line[]): Promise<An
           cookedWeightG: r.cookedWeightG,
           ...(r.description ? { description: r.description } : {}),
           ingredients,
-        });
+        }, {}, true);
         created.set(r.key, recipe._id);
       }
       return { summary: `${plural(order.length, "receita importada", "receitas importadas")}.`, created: { recipes: order.length } };

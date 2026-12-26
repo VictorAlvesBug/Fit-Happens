@@ -17,9 +17,9 @@ import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor
 import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
-import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLine, quantityLabel, todayISO } from "@/format";
+import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, useToast } from "@/ui";
+import { Icon, useToast, SkeletonRows } from "@/ui";
 
 type Tab = "all" | "mine" | "recipes";
 const TABS: { id: Tab; label: string }[] = [
@@ -307,38 +307,20 @@ export default function AddFoodScreen() {
     return (
       <View style={s.rowWrap}>
         <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => openRow(row, portion)}>
+          {/* 1ª linha: nome · 2ª: origem (azul) | marca · 3ª: sempre por 100 g, para comparar alimentos parecidos · 4ª: a porção que será lançada. */}
           <Text style={s.name} numberOfLines={1}>
             {item.name}
           </Text>
-          <View style={s.rowTop}>
-            <View style={s.portionLine}>
-              <Text style={s.meta} numberOfLines={1}>
-                {quantityLabel(portion)}
-                {item.brand ? ` · ${item.brand}` : ""} ·
-              </Text>
-              {row.kind === "recipe" ? (
-                <Text style={[s.meta, s.mine]} numberOfLines={1}>
-                  Receita
-                </Text>
-              ) : owner.label === "Nativo" ? (
-                <View style={s.native}>
-                  <Text style={s.nativeText}>Nativo</Text>
-                </View>
-              ) : (
-                <Text style={[s.meta, owner.mine && s.mine]} numberOfLines={1}>
-                  {owner.label}
-                </Text>
-              )}
-            </View>
-          </View>
-          <Text style={s.macros}>
-            <Text style={{ fontWeight: "700", color: c.text }}>{fmt(n.kcal, 0)} kcal</Text> · {macroLine(n)}
+          <Text style={s.meta} numberOfLines={1}>
+            <Text style={{ color: c.primary, fontWeight: "600" }}>{row.kind === "recipe" ? "Receita" : owner.label}</Text>
+            {row.kind !== "recipe" && item.brand ? ` · ${item.brand}` : ""}
           </Text>
-          {(item.ownerId != null || item.source === "off") && (
-            <Text style={s.created} accessibilityLabel={`Criado em ${createdDate(item.createdAt)}`}>
-              Criado em {createdDate(item.createdAt)}
-            </Text>
-          )}
+          <Text style={s.macros}>
+            100 g · {fmt(item.per100g.kcal, 0)} kcal · {macroLineShort(item.per100g)}
+          </Text>
+          <Text style={[s.meta, { color: c.primary }]} numberOfLines={1}>
+            Lançar: {quantityLabel(portion)}
+          </Text>
         </Pressable>
         <FavoriteStar id={item._id} name={item.name} />
         <Pressable
@@ -466,7 +448,7 @@ export default function AddFoodScreen() {
             renderItem={renderFood}
             ListHeaderComponent={
               <>
-                {loading && foods.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+                {loading && foods.length === 0 && <SkeletonRows count={5} />}
                 {offline && <Text style={s.hint}>Sem conexão: mostrando só os alimentos já vistos neste aparelho.</Text>}
                 {error && <Text style={s.error}>{error}</Text>}
                 {!loading && !error && foods.length === 0 && <Text style={[s.hint, { textAlign: "center", marginTop: 24 }]}>{emptyText()}</Text>}
@@ -498,12 +480,15 @@ export default function AddFoodScreen() {
 
       <View style={s.bottom}>
         <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, foodDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Icon name="food" size={22} color={foodDraft ? c.warning : c.primary} />
           <Text style={[s.bottomText, foodDraft && s.bottomDraftText]} numberOfLines={1} adjustsFontSizeToFit>{foodDraft ? "Rascunho alimento" : "Novo alimento"}</Text>
         </Pressable>
         <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, recipeDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Icon name="recipe" size={22} color={recipeDraft ? c.warning : c.primary} />
           <Text style={[s.bottomText, recipeDraft && s.bottomDraftText]} numberOfLines={1} adjustsFontSizeToFit>{recipeDraft ? "Rascunho receita" : "Nova receita"}</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Icon name="bolt" size={22} color={c.primary} />
           <Text style={s.bottomText}>Adição rápida</Text>
         </Pressable>
       </View>
@@ -641,7 +626,7 @@ const styles = (c: Palette) =>
     optionLabel: { color: c.text, fontSize: 14, fontWeight: "600" },
     optionHint: { color: c.textMuted, fontSize: 12 },
     bottom: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: c.border },
-    bottomBtn: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    bottomBtn: { flex: 1, minHeight: 60, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 4 },
     bottomDraft: { backgroundColor: c.warningSoft, borderColor: c.warning, borderWidth: 2 },
     bottomDraftText: { color: c.warning },
     bottomText: { color: c.text, fontSize: 14, fontWeight: "600" },

@@ -4,6 +4,7 @@ import type { Food, FoodQuality, Nutrients, Serving } from "@fit-happens/shared"
 import { nutrientsHash } from "./foodStatus.ts";
 import { getVisibleFood, termRegex } from "./foods.ts";
 import { HttpError } from "./http.ts";
+import { assertNameFree, freeName } from "./names.ts";
 import { collections } from "./mongodb.ts";
 
 /** Alimentos próprios do usuário ("Meus Alimentos"): criar, editar, excluir e desfazer. */
@@ -63,13 +64,16 @@ export async function createFood(db: Db, userId: string, raw: FoodInput): Promis
   if (input.copiedFrom && !(await getVisibleFood(db, userId, input.copiedFrom))) {
     throw new HttpError(404, "Alimento de origem não encontrado");
   }
+  // Cópia ajusta o nome sozinha ("Arroz (cópia 2)"); criar do zero com nome repetido é recusado.
+  const name = input.copiedFrom ? await freeName(db, userId, input.name) : input.name;
+  if (!input.copiedFrom) await assertNameFree(db, userId, name);
   const now = new Date().toISOString();
   const food: Food = {
     _id: raw.clientId ?? randomUUID(),
     ownerId: userId,
     visibility: "private",
     source: "user",
-    name: input.name,
+    name,
     servings: input.servings,
     per100g: input.per100g,
     verified: false,
@@ -96,6 +100,7 @@ export async function updateFood(db: Db, userId: string, id: string, raw: FoodPa
   const patch = clean(raw);
   if (Object.keys(patch).length === 0) throw new HttpError(400, "Nada para alterar");
   const current = await ownFood(db, userId, id);
+  if (patch.name !== undefined && patch.name !== current.name) await assertNameFree(db, userId, patch.name, id);
   const servings = patch.servings ?? current.servings;
   const defaultServing = patch.defaultServing === undefined ? current.defaultServing : patch.defaultServing;
   // Porção padrão removida da lista deixa de ser padrão.

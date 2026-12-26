@@ -1,4 +1,4 @@
-import { scaleNutrients, type DiaryEntry, type Food, type Nutrients } from "@fit-happens/shared";
+import { scaleNutrients, type DiaryEntry, type Food, type ItemOrigin, type Nutrients } from "@fit-happens/shared";
 
 export function toISODate(d: Date): string {
   const y = d.getFullYear();
@@ -80,7 +80,8 @@ export function dayName(iso: string): string {
 }
 
 /** "@NomeSemEspacos": como os alimentos do usuário aparecem na busca. */
-export function userHandle(name: string): string {
+export function userHandle(name: string, chosen?: string): string {
+  if (chosen) return `@${chosen}`;
   const handle = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -92,10 +93,32 @@ export function userHandle(name: string): string {
 export const macroLine = (n: { carbsTotal: number; fat: number; protein: number }) =>
   `C ${fmt(n.carbsTotal)} g · G ${fmt(n.fat)} g · P ${fmt(n.protein)} g`;
 
+/** Macros sem unidade, para caber numa linha na busca: "C 42 · G 0,3 · P 3,8". */
+export const macroLineShort = (n: { carbsTotal: number; fat: number; protein: number }) =>
+  `C ${fmt(n.carbsTotal)} · G ${fmt(n.fat)} · P ${fmt(n.protein)}`;
+
 /** Origem do alimento na busca: "Nativo" (TACO), "@usuário" (do próprio usuário) etc. */
-export function foodOwner(food: Pick<Food, "source" | "ownerId">, user?: { _id: string; name: string } | null): { label: string; mine: boolean } {
-  if (food.ownerId && food.ownerId === user?._id) return { label: userHandle(user.name), mine: true };
+export function foodOwner(food: Pick<Food, "source" | "ownerId">, user?: { _id: string; name: string; handle?: string } | null): { label: string; mine: boolean } {
+  if (food.ownerId && food.ownerId === user?._id) return { label: userHandle(user.name, user.handle), mine: true };
   if (food.source === "taco" || food.source === "tbca") return { label: "Nativo", mine: false };
   if (food.source === "off") return { label: "Open Food Facts", mine: false };
   return { label: "Comunidade", mine: false };
 }
+
+/**
+ * Linha 2 das listas: origem e marca ("@usuário | Marca", "Nativo", "Receita").
+ * `label` vai em destaque (azul) na busca; `brand` vem depois da barra, quando existe.
+ */
+export function originParts(
+  type: string,
+  origin: ItemOrigin | undefined,
+  user?: { _id: string; name: string; handle?: string } | null,
+): { label: string; brand?: string } | null {
+  if (type === "recipe") return { label: "Receita" };
+  if (type !== "food" || !origin?.source) return null;
+  return { label: foodOwner({ source: origin.source, ownerId: origin.ownerId ?? null }, user).label, ...(origin.brand ? { brand: origin.brand } : {}) };
+}
+export const originText = (parts: { label: string; brand?: string } | null) => (parts ? (parts.brand ? `${parts.label} · ${parts.brand}` : parts.label) : null);
+
+/** O nome vem com a marca entre parênteses ("Aveia (Carref Viver)"); na linha 1 fica só o nome, a marca vai na linha 2. */
+export const nameWithoutBrand = (name: string, brand?: string) => (brand && name.endsWith(` (${brand})`) ? name.slice(0, -(brand.length + 3)) : name);

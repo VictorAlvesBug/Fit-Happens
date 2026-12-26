@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { goalsAt, scaleNutrients, type Nutrients } from "@fit-happens/shared";
+import { scaleNutrients } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { QualityTags } from "@/components/QualityTags";
 import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 import { BottomPanel } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
@@ -12,7 +13,8 @@ import { foodPreview, useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
 import { deliverFoodAdded } from "@/items";
-import { dayName, entryNutrients, fmt, foodOwner, todayISO } from "@/format";
+import { dayName, foodOwner, todayISO } from "@/format";
+import { useMealContext } from "@/mealContext";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Icon, useToast } from "@/ui";
 
@@ -35,7 +37,7 @@ export default function QuantityScreen() {
     type?: string;
   }>();
   const { user } = useAuth();
-  const { add, entriesByDate, load } = useDiary();
+  const { add } = useDiary();
   const toast = useToast();
   const food = cachedFood(params.foodId);
   const [initial] = useState<QuantityValue | null>(() => {
@@ -56,9 +58,7 @@ export default function QuantityScreen() {
     () => !!value && !!initial && (value.grams !== initial.grams || JSON.stringify(value.serving) !== JSON.stringify(initial.serving)),
   );
 
-  useEffect(() => {
-    void load(date);
-  }, [date, load]);
+  const mealContext = useMealContext(date, meal);
 
   if (!food || !initial) {
     return (
@@ -72,15 +72,6 @@ export default function QuantityScreen() {
   const slot = user?.settings.mealSlots.find((m) => m.id === meal);
   const owner = foodOwner(food, user);
   const origin = [owner.label, food.source === "taco" ? "TACO" : food.brand].filter(Boolean).join(" · ");
-
-  /** "Almoço fica 642 / 700", quando a refeição tem meta de calorias. */
-  const mealAfter = (kcal: number | null) => {
-    const goal = user ? goalsAt(user.settings, date).mealGoals[meal]?.kcal : undefined;
-    const entries = entriesByDate[date];
-    if (!slot || goal == null || !entries || kcal == null) return null;
-    const consumed = entries.filter((e) => e.mealSlotId === meal).reduce((sum, e) => sum + entryNutrients(e).kcal, 0);
-    return `${slot.name} fica ${fmt(consumed + kcal, 0)} / ${fmt(goal, 0)}`;
-  };
 
   const save = async () => {
     if (!value) return;
@@ -122,11 +113,16 @@ export default function QuantityScreen() {
         </View>
       </View>
 
-      <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} aside={mealAfter} autoFocus />
-
-      {value && <ExpandedNutrients n={scaleNutrients(food.per100g, value.grams)} />}
+      <QuantityEditor per100g={food.per100g} servings={food.servings} initial={initial} onChange={setValue} meal={mealContext} autoFocus />
 
       <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
+
+      {value && (
+        <ExpandedNutrients
+          n={scaleNutrients(food.per100g, value.grams)}
+          tags={params.type !== "recipe" ? <QualityTags quality={food.quality} per100g={food.per100g} name={food.name} /> : undefined}
+        />
+      )}
 
       {error && <Text style={s.error}>{error}</Text>}
       <Button label="Adicionar" onPress={save} disabled={!value} busy={saving} />

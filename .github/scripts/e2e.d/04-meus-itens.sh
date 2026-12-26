@@ -23,9 +23,13 @@ tap "+ Novo alimento"
 wait_for "Novo alimento"
 type_into "Nome do alimento" "Pasta%sde%samendoim%se2e"
 type_into "Gramas da porção de referência" "30"
+hide_keyboard
 type_into "Calorias da porção" "188"
+hide_keyboard
 type_into "Carboidratos da porção" "6"
+hide_keyboard
 type_into "Gorduras da porção" "16"
+hide_keyboard
 type_into "Proteínas da porção" "8"
 hide_keyboard
 # Arrastar a tela começando num campo numérico (nutrientes) tem que rolar a tela.
@@ -48,7 +52,7 @@ wait_for "Hoje ▾"
 reveal "Arroz, tipo 1, cozido · 100 g"
 tap "Arroz, tipo 1, cozido · 100 g"
 tap "Detalhes de Arroz, tipo 1, cozido"
-wait_for "Alimento"
+wait_for "Visualizando..."
 tap "Criar cópia"
 wait_for "Novo alimento"
 wait_for "128"
@@ -84,6 +88,7 @@ sleep 1
 hide_keyboard
 tap "Concluir"
 wait_gone "Concluir"
+scroll_to "Adicionar ingrediente"
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "arroz%stipo%s1"
@@ -96,6 +101,7 @@ hide_keyboard
 adb shell input keyevent KEYCODE_BACK
 reveal "Arroz, tipo 1, cozido · 200 g"
 wait_for "Arroz, tipo 1, cozido · 200 g"
+scroll_to "Adicionar ingrediente"
 tap "Adicionar ingrediente"
 wait_for "Buscar ingrediente"
 adb shell input text "feijao%scarioca%scozido"
@@ -108,12 +114,23 @@ hide_keyboard
 adb shell input keyevent KEYCODE_BACK
 reveal "Feijão, carioca, cozido · 100 g"
 wait_for "Feijão, carioca, cozido · 100 g"
+# Reordenar: segurar a alça do feijão e soltar acima do arroz (a ordem sai no banco depois de salvar).
+read -r fx fy < <(find_node "Arrastar Feijão, carioca, cozido") || fail "Alça do feijão não apareceu."
+read -r ax ay < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça do arroz não apareceu."
+drag_hold "$fx" "$fy" "$ax" $((ay - 25))
+sleep 1
+read -r fx2 fy2 < <(find_node "Arrastar Feijão, carioca, cozido") || fail "Alça do feijão sumiu depois de arrastar."
+read -r ax2 ay2 < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça do arroz sumiu depois de arrastar."
+[ "$fy2" -lt "$ay2" ] || fail "Reordenar: o feijão deveria ficar acima do arroz (feijão y=$fy2, arroz y=$ay2)."
 # Arrastar a tela começando em cima de um campo de texto (nome e descrição) tem que rolar a tela.
+scroll_to "Nome da receita"  # com o cartão do topo e os ingredientes, o nome fica acima da dobra
 swipe_up_from "Nome da receita"
 read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
 adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 8 / 10)) 300; sleep 1 # volta ao topo
 swipe_up_from "Descrição da receita" "Nome da receita"
 scroll_to "Peso da receita inteira pronta"
+# O botão flutuante Salvar cobre o canto de baixo à direita: rola mais um pouco para o campo ficar livre dele.
+adb shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H * 4 / 10)) 300; sleep 1
 type_into "Porções que a receita rende" "2"
 type_into "Peso da receita inteira pronta" "400"
 hide_keyboard
@@ -121,10 +138,12 @@ scroll_to "1 porção = 200 g"
 shot receita
 tap "Salvar receita"
 wait_for "Arroz com feijao e2e"
-wait_for "Rende 2 · 1 porção = 200 g"
+wait_for "Rende 2 porções de 200 g"
 shot minhas-receitas
 got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%s:%g:%g:%d:%.0f' % (r['name'], r['totalWeightG'], r['servingGrams'], len(r['ingredients']), r['per100g']['kcal']) for r in d['recipes'])")"
 [ "$got" = "Arroz com feijao e2e:400:200:2:83" ] || fail "Banco: receita esperada (400 g, porção 200 g, 83 kcal/100 g), veio '$got'."
+got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%g' % i['grams'] for r in d['recipes'] for i in r['ingredients'])")"
+[ "$got" = "100 200" ] || fail "Banco: a ordem dos ingredientes deveria ser feijão (100 g) e arroz (200 g), veio '$got'."
 got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' || '.join(' | '.join(r.get('description', '').split(chr(10))) for r in d['recipes'])")"
 [ "$got" = "Preparo 1: cozinhar o arroz e o feijao separados | Preparo 2: misturar e servir quente com salada | Obs: guardar na geladeira por ate 3 dias" ] || fail "Banco: descrição de 3 linhas esperada inteira, veio '$got'."
 
@@ -136,11 +155,15 @@ wait_for "Escolher dia do lançamento"
 tap "Almoço"
 tap "Escolher dia do lançamento"
 pick_d2
+scroll_to "Lançar"   # com o gráfico no painel, o botão fica abaixo da dobra
 tap "Lançar"
 wait_gone "Escolher dia do lançamento"
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%s:%g' % (e['type'], e['mealSlotId'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"
 [ "$got" = "recipe:almoco:Arroz com feijao e2e:200" ] || fail "Banco: receita lançada esperada em $D2, veio '$got'."
 adb shell input keyevent KEYCODE_BACK
+# A receita abre em edição: o primeiro Voltar (sem alterações) só volta à visualização; o segundo sai para a lista.
+sleep 1
+find_node "Minhas Receitas" >/dev/null || adb shell input keyevent KEYCODE_BACK
 wait_for "Minhas Receitas"
 
 echo "-- 4.5 Agrupa 2 itens do Diário como receita"
@@ -225,7 +248,8 @@ sid="$(api_post /api/recipes '{"name":"Sopa e2e","servings":1,"ingredients":[{"t
 eid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"recipe\",\"refId\":\"$sid\",\"grams\":100,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
 # Só o nome muda: o lançamento acompanha e não fica desatualizado.
 api_patch "/api/recipes/$sid" '{"name":"Sopa leve e2e"}' >/dev/null || fail "Não consegui renomear a receita."
-api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":200}]}' >/dev/null || fail "Não consegui alterar a receita."
+# Só a quantidade do mesmo alimento não muda a composição por 100 g (não desatualiza); somar o feijão muda.
+api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":100},{"type":"food","refId":"taco:561","grams":100}]}' >/dev/null || fail "Não consegui alterar a receita."
 status_of() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['snapshot']['name'], e.get('recipeStatus'), e['refId'] == '$sid') for e in d['entries'] if e['_id'] == '$eid')"; }
 [ "$(status_of)" = "Sopa leve e2e:outdated:True" ] || fail "Banco: esperado lançamento renomeado e desatualizado, veio '$(status_of)'."
 # Sai e volta para a aba: o Diário recarrega o dia.
@@ -240,7 +264,7 @@ tap "Atualizar lançamento com a receita"
 wait_for "Hoje ▾"
 [ "$(status_of)" = "Sopa leve e2e:None:True" ] || fail "Banco: esperado lançamento atualizado, veio '$(status_of)'."
 grams="$(api "/api/diary?date=$TODAY" | jq_py "' '.join('%g' % i['grams'] for e in d['entries'] if e['_id'] == '$eid' for i in e['snapshot']['recipe']['ingredients'])")"
-[ "$grams" = "200" ] || fail "Banco: composição atualizada esperada (200 g), veio '$grams'."
+[ "$grams" = "100 100" ] || fail "Banco: composição atualizada esperada (100 g e 100 g), veio '$grams'."
 
 api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":300}]}' >/dev/null || fail "Não consegui alterar a receita."
 tap "Meus itens"
@@ -256,7 +280,7 @@ tap "Salvar receita"
 wait_for "Hoje ▾"
 want="[${TODAY:8:2}/${TODAY:5:2}/${TODAY:0:4}] Sopa leve e2e"
 saved="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join('%s:%g' % (r['name'].replace(' ', '_'), r['ingredients'][0]['grams']) for r in d['recipes'] if r['_id'] != '$sid')")"
-[ "$saved" = "${want// /_}:200" ] || fail "Banco: receita nova esperada '$want' com 200 g, veio '$saved'."
+[ "$saved" = "${want// /_}:100" ] || fail "Banco: receita nova esperada '$want' com 100 g no primeiro ingrediente, veio '$saved'."
 newid="$(api "/api/recipes?q=sopa%20leve" | jq_py "' '.join(r['_id'] for r in d['recipes'] if r['_id'] != '$sid')")"
 linked="$(api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['snapshot']['name'].replace(' ', '_'), e.get('recipeStatus'), e['refId'] == '$newid') for e in d['entries'] if e['_id'] == '$eid')")"
 [ "$linked" = "${want// /_}:None:True" ] || fail "Banco: lançamento deveria apontar para a receita nova, veio '$linked'."
@@ -318,17 +342,22 @@ wait_for "Hoje ▾"
 echo "-- 4.10 Alça da linha: arrasta um item para outra refeição (fora da seleção)"
 aid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entries'] if e['snapshot']['name'] == 'Arroz, tipo 1, cozido')")"
 [ -n "$aid" ] || fail "Banco: esperado o arroz de hoje."
-reveal "Arroz, tipo 1, cozido · 100 g"
-read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
-read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
-shot arrastar
-adb shell input swipe "$hx" "$hy" "$jx" "$jy" 1500
-# O aviso some em poucos segundos; o que vale é o banco (espera até 15 s).
+# O arrasto por toque simulado às vezes não pega na primeira vez no emulador: tenta até 3 vezes.
 got=""
-for _ in $(seq 1 15); do
-  got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+for attempt in 1 2 3; do
+  reveal "Arroz, tipo 1, cozido · 100 g"
+  read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
+  read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
+  [ "$attempt" = 1 ] && shot arrastar
+  drag_hold "$hx" "$hy" "$jx" "$jy"
+  # O aviso some em poucos segundos; o que vale é o banco (espera até 8 s).
+  for _ in $(seq 1 8); do
+    got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+    [ "$got" = "jantar" ] && break
+    sleep 1
+  done
   [ "$got" = "jantar" ] && break
-  sleep 1
+  sleep 2
 done
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
 # Dentro da seleção não há alça de arrastar: vários itens se movem com Mover.

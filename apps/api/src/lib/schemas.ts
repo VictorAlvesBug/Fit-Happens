@@ -60,6 +60,7 @@ export const settingsPatch = z
       .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Medida repetida")
       .refine((l) => new Set(l.map((m) => m.label.toLowerCase())).size === l.length, "Já existe uma medida com esse nome"),
     onboardingDone: z.boolean(),
+    showItemMacros: z.boolean(),
     favorites: z.array(z.string().min(1).max(100)).max(2000),
     /** Dia (do aparelho) em que as novas metas passam a valer. */
     goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -372,6 +373,8 @@ export const dataImport = z
   .strict();
 
 /** DELETE /api/me: exige digitar EXCLUIR. */
+export const handlePatch = z.object({ handle: z.string().trim().min(1).max(40) }).strict();
+
 export const accountDelete = z.object({ confirm: z.string() }).strict();
 
 /** Ligar um lançamento a outra receita do usuário (ex.: "usar a existente"). */

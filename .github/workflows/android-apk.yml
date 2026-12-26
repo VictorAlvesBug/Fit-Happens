@@ -126,9 +126,44 @@ jobs:
           path: smoke
           if-no-files-found: ignore
 
-  # Fluxo completo do diário contra uma API local (MongoDB em container + TACO).
+  # Escolhe quais seções do e2e rodam e as reparte em grupos; cada grupo roda em um emulador próprio, ao mesmo tempo.
+  # Na main, a pedido ou com [e2e-full] no commit roda tudo; nas branches, só o fluxo principal e as seções
+  # das telas que mudaram (mapa em .github/scripts/e2e-sections.sh).
+  e2e-plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # precisa do histórico para ver o que mudou em relação à main
+      - id: plan
+        run: |
+          git fetch -q origin main || true
+          sel="$(.github/scripts/e2e-sections.sh origin/main)"
+          echo "Seções escolhidas: ${sel:-(só o fluxo principal)}"
+          # Grupos pelo tempo de cada seção. 09 vem antes de 11 (a seção 11 usa o alimento que a 09 importa).
+          matrix="$(SEL="$sel" python3 - <<'PY'
+          import json, os
+          groups = ["03", "04", "05 06 07", "08 09 10 11 12"]
+          sel = os.environ["SEL"].split()
+          out = []
+          for i, g in enumerate(groups):
+              mine = g.split() if sel == ["all"] else [p for p in g.split() if p in sel]
+              if mine or i == 0:   # o primeiro grupo sempre roda: o fluxo principal roda em todos
+                  out.append({"name": "g%d" % (i + 1), "sections": " ".join(mine)})
+          print(json.dumps({"include": out}))
+          PY
+          )"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  # Fluxo do diário contra uma API local (MongoDB em container + TACO), um grupo de seções por emulador.
   e2e:
-    needs: build
+    needs: [build, e2e-plan]
+    name: e2e ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.e2e-plan.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     services:
@@ -151,12 +186,8 @@ jobs:
         with:
           fetch-depth: 0   # precisa do histórico para ver o que mudou em relação à main
 
-      - name: Escolher as seções do e2e
-        # Na main, a pedido ou com [e2e-full] no commit roda tudo; nas branches, só o fluxo
-        # principal e as seções das telas que mudaram (mapa em .github/scripts/e2e-sections.sh).
-        run: |
-          git fetch -q origin main || true
-          echo "E2E_SECTIONS=$(.github/scripts/e2e-sections.sh origin/main)" >> "$GITHUB_ENV"
+      - name: Seções deste grupo
+        run: echo "E2E_SECTIONS=${{ matrix.sections }}" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v5
         with:
@@ -206,6 +237,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: e2e-test
+          name: e2e-test-${{ matrix.name }}
           path: e2e
           if-no-files-found: ignore

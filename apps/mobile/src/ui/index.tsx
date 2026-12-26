@@ -205,6 +205,62 @@ export function Chip({ label, selected, onPress, compact }: { label: string; sel
 }
 
 /** Etiqueta só informativa (fundo cinza, sem borda). */
+/** Forma cinza com um pulso suave, no lugar do conteúdo que ainda está carregando (mesmo tamanho do conteúdo real). */
+export function Skeleton({ w = "100%", h = 12, r = 6, style }: { w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
+  const c = usePalette();
+  const pulse = useRef(new Animated.Value(0.55)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.55, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return <Animated.View accessible={false} style={[{ width: w, height: h, borderRadius: r, backgroundColor: c.border, opacity: pulse }, style]} />;
+}
+
+/** Linhas de lista carregando: nome, origem e calorias, como uma linha de item. */
+export function SkeletonRows({ count = 4 }: { count?: number }) {
+  return (
+    <View accessibilityLabel="Carregando" accessibilityRole="progressbar" style={{ gap: 14, paddingVertical: 8 }}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={{ gap: 6 }}>
+          <Skeleton w="62%" h={14} />
+          <Skeleton w="40%" h={10} />
+          <Skeleton w="78%" h={10} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Cartão com números carregando (resumos e médias). */
+export function SkeletonCard({ lines = 3 }: { lines?: number }) {
+  const c = usePalette();
+  return (
+    <View accessibilityLabel="Carregando" accessibilityRole="progressbar" style={{ borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 16, gap: 10 }}>
+      <Skeleton w="42%" h={26} r={8} />
+      {Array.from({ length: lines }, (_, i) => (
+        <Skeleton key={i} w={i % 2 ? "70%" : "100%"} h={10} />
+      ))}
+    </View>
+  );
+}
+
+/** Colunas de gráfico carregando. */
+export function SkeletonChart({ h = 110 }: { h?: number }) {
+  return (
+    <View accessibilityLabel="Carregando" accessibilityRole="progressbar" style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, height: h }}>
+      {[0.4, 0.7, 0.55, 0.85, 0.6, 0.75, 0.45].map((f, i) => (
+        <Skeleton key={i} w="11%" h={h * f} r={6} />
+      ))}
+    </View>
+  );
+}
+
 export function Tag({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "positive" | "negative" | "warning" }) {
   const c = usePalette();
   const bg = { neutral: c.surfaceAlt, positive: c.positiveSoft, negative: c.negativeSoft, warning: c.warningSoft }[tone];

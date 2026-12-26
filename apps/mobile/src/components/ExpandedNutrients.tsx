@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { Nutrients } from "@fit-happens/shared";
 import { fmt } from "@/format";
@@ -5,7 +6,8 @@ import { usePalette } from "@/theme";
 import { usePanelExpanded } from "@/ui/panelGesture";
 
 /** Aparece quando o painel é puxado para cima: todos os nutrientes da quantidade escolhida. */
-export function ExpandedNutrients({ n, expanded }: { n: Nutrients; expanded?: boolean }) {
+/** `tags`: etiquetas de qualidade, mostradas só no painel ampliado, logo abaixo dos nutrientes. */
+export function ExpandedNutrients({ n, expanded, tags }: { n: Nutrients; expanded?: boolean; tags?: ReactNode }) {
   const c = usePalette();
   const fromPanel = usePanelExpanded();
   if (!(expanded ?? fromPanel)) {
@@ -29,6 +31,7 @@ export function ExpandedNutrients({ n, expanded }: { n: Nutrients; expanded?: bo
           <Text style={{ color: c.text, fontSize: 14, fontWeight: "600" }}>{fmt(v!, 1)} {unit}</Text>
         </View>
       ))}
+      {tags}
     </View>
   );
 }

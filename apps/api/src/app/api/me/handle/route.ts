@@ -1,0 +1,14 @@
+import { requireUser } from "@/lib/auth";
+import { handle, readJson } from "@/lib/http";
+import { getDb } from "@/lib/mongodb";
+import { handlePatch } from "@/lib/schemas";
+import { setHandle } from "@/lib/users";
+
+export const dynamic = "force-dynamic";
+
+/** PATCH /api/me/handle { handle }: troca "Seu nome de usuário" (3 a 20 letras, números ou _, único). Devolve o usuário atualizado. */
+export const PATCH = handle(async (req: Request) => {
+  const userId = await requireUser(req);
+  const { handle: next } = await readJson(req, handlePatch);
+  return Response.json({ user: await setHandle(await getDb(), userId, next) });
+});

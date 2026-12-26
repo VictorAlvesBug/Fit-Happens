@@ -9,11 +9,6 @@ settings_patch() {
 }
 # Avalia uma expressão Python sobre as configurações (variável s).
 setting() { api /api/me | python3 -c "import json,sys; s=json.load(sys.stdin)['user']['settings']; print(eval(sys.argv[1]))" "$1"; }
-restart_app() {
-  adb shell am force-stop "$PKG"
-  sleep 1
-  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
-}
 # Rola o conteúdo para cima (mostra o fim de telas curtas, acima da barra de baixo).
 swipe_up() {
   adb shell input swipe $((SCREEN_W / 2)) $((SCREEN_H * 7 / 10)) $((SCREEN_W / 2)) $((SCREEN_H * 3 / 10)) 300
@@ -105,7 +100,7 @@ got="$(setting "[s['goals']['daily'][k] for k in ('kcal','carbs','fat')]")"
 [ "$got" = "[2400, $EXPECTED_C, $EXPECTED_F]" ] || fail "Banco: esperado [2400, $EXPECTED_C, $EXPECTED_F], veio $got."
 wait_for "2.400 kcal"
 
-echo "-- 5.4 Liga metas por refeição e confere \"faltam\" no Diário"
+echo "-- 5.4 Liga metas por refeição e confere o saldo no Diário"
 tap "Metas do dia"
 wait_for "Salvar metas"
 sleep 2   # espera a animação de abertura da tela
@@ -129,8 +124,7 @@ carbs = sum(e['snapshot']['per100g']['carbsTotal'] * e['grams'] / 100 for e in e
 r = lambda x, d=0: Decimal(str(x)).quantize(Decimal(1) if d == 0 else Decimal('0.1'), ROUND_HALF_UP)
 fmt = lambda x: f'{int(r(x)):,}'.replace(',', '.')
 left = r(g['carbs'] - carbs, 1)
-word = 'faltam' if left >= 0 else 'passou'
-print(f\"{fmt(kcal)}%/%{fmt(g['kcal'])}%kcal C%{word}%{fmt(abs(left))}%g\")
+print(f\"{fmt(kcal)}%/%{fmt(g['kcal'])}%kcal C%{fmt(abs(left))}%g\")
 " "$(api /api/me | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['user']['settings']['mealSlots']))")"
 )
 tap_last "Diário" lowest   # a aba, no pé da tela (Ajustes também tem a seção "Diário")

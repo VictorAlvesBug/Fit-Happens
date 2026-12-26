@@ -29,13 +29,18 @@ export type IconName =
   | "plus"
   | "search"
   | "details"
-  | "swap";
+  | "swap"
+  | "save"
+  | "edit"
+  | "bolt"
+  | "recipe"
+  | "food";
 
 export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      {name === "diario" && (
+      {(name === "diario" || name === "food") && (
         <>
           <Circle cx={13} cy={12} r={7} {...p} />
           <Circle cx={13} cy={12} r={3.5} {...p} />
@@ -143,6 +148,20 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
           <Circle cx={19} cy={12} r={1.6} fill={color} />
         </>
       )}
+      {name === "save" && (
+        <>
+          <Path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" {...p} />
+          <Path d="M17 21v-8H7v8M7 3v5h8" {...p} />
+        </>
+      )}
+      {name === "bolt" && <Path d="M13 3L5 14h6l-1 7 8-11h-6z" {...p} />}
+      {name === "recipe" && (
+        <>
+          <Path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" {...p} />
+          <Path d="M14 3v5h5M8.5 12h7M8.5 15.5h7M8.5 19h4" {...p} />
+        </>
+      )}
+      {name === "edit" && <Path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" {...p} />}
     </Svg>
   );
 }

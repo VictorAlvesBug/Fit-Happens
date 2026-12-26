@@ -15,6 +15,8 @@ import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
 import { dayName, entryNutrients, quantityLabel } from "@/format";
+import { useMealContext } from "@/mealContext";
+import { QualityTags } from "@/components/QualityTags";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
 import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
@@ -50,6 +52,7 @@ export default function EntryScreen() {
   const [quick, setQuick] = useState<QuickValue | null>(quickInitial);
   const [date, setDate] = useState(entry?.date ?? "");
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
+  const mealContext = useMealContext(date, meal, entry?._id);
   const [sheet, setSheet] = useState<"actions" | "meal" | "day" | "delete" | DestinationMode | null>(null);
   const [askOthers, setAskOthers] = useState(false);
   // Pede confirmação ao voltar com alterações não salvas (o resultado é calculado mais abaixo).
@@ -408,11 +411,15 @@ export default function EntryScreen() {
                 servings={servings}
                 initial={value ?? { grams: entry.grams, ...(entry.serving ? { serving: entry.serving } : {}) }}
                 onChange={setValue}
+                meal={mealContext}
               />
             )}
 
             {/* Puxar o painel para cima mostra todos os nutrientes da quantidade escolhida. */}
-            <ExpandedNutrients n={isQuick ? entryNutrients(entry) : scaleNutrients(entry.snapshot.per100g, value?.grams ?? entry.grams)} expanded={panelExpanded} />
+            <ExpandedNutrients
+              n={isQuick ? entryNutrients(entry) : scaleNutrients(entry.snapshot.per100g, value?.grams ?? entry.grams)} expanded={panelExpanded}
+              tags={!isQuick && !isRecipe ? <QualityTags quality={cachedFood(entry.refId)?.quality} per100g={entry.snapshot.per100g} name={entry.snapshot.name} /> : undefined}
+            />
 
             <Text style={s.label}>Refeição e dia</Text>
             <View style={s.placeRow}>
@@ -420,7 +427,6 @@ export default function EntryScreen() {
               <Text style={{ color: c.textMuted }}>de</Text>
               <Chip label={`${dayName(date)} ▾`} onPress={() => setSheet("day")} selected={date !== entry.date} />
             </View>
-            <Text style={s.hint}>Trocar aqui edita o lançamento. Para copiar, use o ⋯.</Text>
 
             {error && <Text style={s.error}>{error}</Text>}
             <Button

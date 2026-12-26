@@ -84,6 +84,8 @@ export async function ensureIndexes(db: Db): Promise<void> {
   const c = collections(db);
   await Promise.all([
     c.users.createIndex({ googleId: 1 }, { unique: true }),
+    // Nome de usuário único pelo texto exato; usuários sem nome (ainda não atualizados) ficam de fora do índice.
+    c.users.createIndex({ handle: 1 }, { unique: true, partialFilterExpression: { handle: { $type: "string" } } }),
     // Código de barras é único entre os alimentos do sistema (cache do OFF); um usuário
     // pode ter o próprio cadastro do mesmo produto.
     c.foods.createIndex(

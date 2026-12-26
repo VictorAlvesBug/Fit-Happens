@@ -5,6 +5,7 @@ import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
+import { ToggleRow } from "@/components/GoalEditor";
 import { useUpdateSettings } from "@/settings";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
@@ -18,6 +19,7 @@ export default function AjustesScreen() {
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const settings = user!.settings;
+  const update = useUpdateSettings();
 
   return (
     <Screen title="Ajustes">
@@ -60,6 +62,18 @@ export default function AjustesScreen() {
           />
           <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" onPress={() => router.push("/onboarding")} last />
         </ListGroup>
+      </View>
+
+      <View>
+        <SectionLabel>Exibição</SectionLabel>
+        <ToggleRow
+          value={settings.showItemMacros !== false}
+          onChange={(v) => void update({ showItemMacros: v })}
+          label="Mostrar macros nos itens"
+        />
+        <Text style={{ fontSize: 12, color: c.textMuted, paddingHorizontal: 4, paddingTop: 6 }}>
+          Vale para o Diário e para os ingredientes de receita. Desligado, as linhas mostram só as calorias. A busca sempre mostra os macros.
+        </Text>
       </View>
 
       <View>

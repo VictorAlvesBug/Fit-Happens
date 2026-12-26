@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "@/auth";
 import { openDiaryAt } from "@/diaryNav";
@@ -7,7 +7,7 @@ import { errorMessage } from "@/diaryActions";
 import { brDate, dayName, fmt, todayISO } from "@/format";
 import { usePalette } from "@/theme";
 import { UsedInList } from "@/components/UsedInSheet";
-import { Button, Segmented, Sheet, Tag } from "@/ui";
+import { Button, Segmented, Sheet, Tag, SkeletonRows } from "@/ui";
 
 interface Row {
   _id: string;
@@ -133,7 +133,7 @@ export function UsageSheet({ visible, onClose, type, id, title }: { visible: boo
         <UsedInList id={id} onOpen={onClose} />
       ) : (
       <ScrollView style={{ maxHeight: 480 }} contentContainerStyle={{ paddingBottom: 8 }}>
-        {first && loading && <ActivityIndicator style={{ marginVertical: 24 }} />}
+        {first && loading && <SkeletonRows count={3} />}
         {!first && past.length === 0 && future.length === 0 && !error && (
           <Text style={{ color: c.textMuted, textAlign: "center", marginVertical: 24 }}>Ainda não foi lançado em nenhum dia.</Text>
         )}

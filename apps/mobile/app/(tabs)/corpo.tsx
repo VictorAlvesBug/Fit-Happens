@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { examLabel, type BodyLog, type BodyMetric } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -8,7 +8,7 @@ import { BodyChart } from "@/components/BodyChart";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { brDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Card, Chip, Screen, SectionLabel } from "@/ui";
+import { Button, Card, Chip, Screen, SectionLabel, SkeletonChart, SkeletonRows } from "@/ui";
 
 /** Aba Corpo: gráfico dos registros (peso, BF ou massa magra), lista e comparar fotos. */
 
@@ -143,7 +143,10 @@ export default function CorpoScreen() {
                 <Button kind="secondary" label="Tentar de novo" onPress={() => void reload()} busy={loading} />
               </Card>
             ) : (
-              <ActivityIndicator color={c.primary} />
+              <View style={{ gap: 12 }}>
+                <SkeletonChart />
+                <SkeletonRows count={3} />
+              </View>
             )
           ) : logs.length === 0 ? (
             <Card>

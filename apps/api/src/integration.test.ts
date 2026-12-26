@@ -16,6 +16,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
   let routes: {
     login: typeof import("./app/api/auth/google/route.ts");
     me: typeof import("./app/api/me/route.ts");
+    meHandle: typeof import("./app/api/me/handle/route.ts");
     settings: typeof import("./app/api/me/settings/route.ts");
     meals: typeof import("./app/api/me/meals/route.ts");
     barcode: typeof import("./app/api/foods/barcode/[code]/route.ts");
@@ -65,6 +66,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     routes = {
       login: await import("./app/api/auth/google/route.ts"),
       me: await import("./app/api/me/route.ts"),
+      meHandle: await import("./app/api/me/handle/route.ts"),
       settings: await import("./app/api/me/settings/route.ts"),
       meals: await import("./app/api/me/meals/route.ts"),
       barcode: await import("./app/api/foods/barcode/[code]/route.ts"),
@@ -142,6 +144,57 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(second.user._id, first.user._id);
     const users = await db.collections(await db.getDb()).users.countDocuments({ googleId: "google-abc" });
     assert.equal(users, 1);
+  });
+
+  test("nome de usuário: sugerido no login, único pelo texto exato, troca libera o antigo", async () => {
+    const a = await login("google-handle-a", "ha@example.com");
+    const meA = (await (await routes.me.GET(get(a.token))).json()) as { user: { handle?: string } };
+    assert.match(meA.user.handle ?? "", /^Victor\d*$/);
+    const b = await login("google-handle-b", "hb@example.com");
+    const patch = (token: string, handle: string) => routes.meHandle.PATCH(json({ handle }, token, "PATCH"));
+    assert.equal((await patch(a.token, "Victor_Alves")).status, 200);
+    assert.equal((await patch(b.token, "Victor_Alves")).status, 409); // já é de outra pessoa
+    assert.equal((await patch(b.token, "victor_alves")).status, 200); // texto diferente (minúsculas) é outro nome
+    assert.equal((await patch(a.token, "ab")).status, 400); // curto demais
+    assert.equal((await patch(a.token, "tem espaço")).status, 400);
+    assert.equal((await patch(a.token, "Outro_Nome")).status, 200);
+    assert.equal((await patch(b.token, "Victor_Alves")).status, 200); // o antigo ficou livre na hora
+  });
+
+  test("alimentos e receitas dividem uma lista de nomes por usuário; cópias ganham (cópia N)", async () => {
+    const a = await login("google-names-a", "na@example.com");
+    const b = await login("google-names-b", "nb@example.com");
+    const food = (name: string, extra: object = {}) => ({
+      name,
+      brand: "",
+      referenceGrams: 100,
+      per100g: { kcal: 626.7, carbsTotal: 20, fiber: 8, fat: 53.3, protein: 26.7, saturatedFat: 10, sodiumMg: 650 },
+      servings: [{ name: "Colher de sopa", grams: 15 }],
+      defaultServing: "Colher de sopa",
+      quality: { category: "nozes" },
+      ...extra,
+    });
+    const post = async (token: string, body: object) => routes.foods.POST(json(body, token));
+    const first = await post(a.token, food("Granola"));
+    assert.equal(first.status, 201);
+    assert.equal((await post(a.token, food("Granola"))).status, 409); // mesmo texto, mesmo usuário
+    assert.equal((await post(a.token, food("granola"))).status, 201); // texto diferente
+    assert.equal((await post(b.token, food("Granola"))).status, 201); // outra pessoa pode repetir
+    // Uma receita não pode ter o nome de um alimento do mesmo usuário.
+    const foodId = ((await first.json()) as { food: { _id: string } }).food._id;
+    const recipeBody = (name: string) => ({ name, servings: 1, ingredients: [{ type: "food", refId: foodId, grams: 50 }] });
+    assert.equal((await routes.recipes.POST(json(recipeBody("Granola"), a.token))).status, 409);
+    assert.equal((await routes.recipes.POST(json(recipeBody("Granola caseira"), a.token))).status, 201);
+    // Cópia: o nome se ajusta sozinho ao primeiro livre.
+    const c1 = await post(a.token, food("Granola", { copiedFrom: foodId }));
+    assert.equal(((await c1.json()) as { food: { name: string } }).food.name, "Granola (cópia)");
+    const c2 = await post(a.token, food("Granola", { copiedFrom: foodId }));
+    assert.equal(((await c2.json()) as { food: { name: string } }).food.name, "Granola (cópia 2)");
+    // Renomear para um nome usado é recusado; para o próprio nome, não.
+    const listed = (await (await routes.foods.GET(get(a.token))).json()) as { foods: { _id: string; name: string }[] };
+    const other = listed.foods.find((f) => f.name === "granola")!;
+    assert.equal((await routes.food.PATCH(json({ name: "Granola" }, a.token, "PATCH"), idParams(other._id))).status, 409);
+    assert.equal((await routes.food.PATCH(json({ name: "granola" }, a.token, "PATCH"), idParams(other._id))).status, 200);
   });
 
   test("login recusa token inválido e corpo malformado", async () => {
@@ -1209,6 +1262,20 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(e!.snapshot.name, "Feijoada leve");
     assert.equal(e!.snapshot.recipe!.description, "Nova");
     assert.equal(e!.recipeStatus, undefined);
+    // Só o rendimento e a ordem dos ingredientes mudam: a composição por 100 g é a mesma, continua sem aviso.
+    await patchRecipe({ servings: 3 });
+    await patchRecipe({ ingredients: [...ings].reverse() });
+    [e] = await day();
+    assert.equal(e!.recipeStatus, undefined);
+    await patchRecipe({ servings: 2, ingredients: ings });
+    // Os alimentos lançados e os ingredientes trazem origem e marca (a linha "origem · marca" das listas).
+    r = await routes.diary.POST(json({ date: "2026-12-21", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 100 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const foodEntry = ((await r.json()) as { entry: { _id: string } }).entry;
+    const foodRow = (await day()).find((x) => x._id === foodEntry._id) as unknown as { origin?: { source?: string; ownerId?: string | null } };
+    assert.equal(foodRow.origin?.source, "taco");
+    assert.equal(foodRow.origin?.ownerId ?? null, null);
+    assert.equal((await routes.entry.DELETE(del(token), idParams(foodEntry._id))).status, 204);
     // Valores mudaram: desatualizado, e os valores do lançamento não mudam.
     await patchRecipe({ ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] });
     [e] = await day();

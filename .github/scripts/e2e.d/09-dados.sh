@@ -79,6 +79,7 @@ wait_for "Hoje ▾"
 
 echo "-- 9.4 Painel Importar dados: três tipos e o template"
 tap "Ajustes"
+scroll_to "Importar dados (CSV)"   # a seção Exibição empurra os dados para baixo
 tap "Importar dados (CSV)"
 wait_for "Importar dados"
 wait_for "Alimentos"
@@ -143,6 +144,7 @@ got="$(api "/api/recipes?q=vitamina%20e2e" | d9_py "' '.join('%s:%g:%g:%d' % (r[
 [ "$got" = "Vitamina E2E:2:240:2" ] || fail "Banco: receita importada esperada (2 porções, 240 g, 2 ingredientes), veio '$got'."
 
 echo "-- 9.6 Conta: exportar tudo (os três CSV)"
+scroll_to "Conta"   # a tela de Ajustes ficou rolada para baixo no passo anterior
 tap "Conta"
 wait_for "Exportar tudo (CSV)"
 wait_for "Excluir conta"

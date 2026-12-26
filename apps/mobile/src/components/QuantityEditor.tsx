@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput as RNTextInput, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
-import { scaleNutrients, type Nutrients, type Serving } from "@fit-happens/shared";
+import { scaleNutrients, type MacroGoals, type Nutrients, type Serving } from "@fit-happens/shared";
 import { fmt, parseQuantity } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Chip } from "@/ui";
+import { MacroPanel } from "@/components/MacroPanel";
+import { MACRO_COLORS } from "@/components/MacroRing";
 
 export interface QuantityValue {
   grams: number;
@@ -29,15 +31,18 @@ export function QuantityEditor({
   servings,
   initial,
   onChange,
-  aside,
+  meal,
   autoFocus,
 }: {
   per100g: Nutrients;
   servings: Serving[];
   initial: QuantityValue;
   onChange: (value: QuantityValue | null) => void;
-  /** Texto ao lado das calorias (ex.: "Almoço fica 642 / 700"), a partir das kcal da prévia. */
-  aside?: (kcal: number | null) => string | null;
+  /**
+   * Refeição onde o item entra: mostra "este lançamento" ao lado de "como a refeição fica" (com "/ meta").
+   * Sem refeição (ingrediente de receita) mostra os macros empilhados e o gráfico.
+   */
+  meal?: { name: string; others: Nutrients; goal?: Partial<MacroGoals> };
   /** O campo de quantidade já abre com o cursor (painel logo antes de lançar). */
   autoFocus?: boolean;
 }) {
@@ -62,7 +67,6 @@ export function QuantityEditor({
   const option = options.find((o) => o.name === unit);
   const grams = quantity == null ? null : option ? quantity * option.grams : quantity;
   const preview = scaleNutrients(per100g, grams ?? 0);
-  const side = aside?.(grams == null ? null : preview.kcal);
 
   const emit = (nextUnit: string, nextText: string) => {
     const q = parseQuantity(nextText);
@@ -112,26 +116,65 @@ export function QuantityEditor({
         </Text>
       </View>
 
-      <View style={s.preview}>
-        <View style={s.kcalRow}>
-          <Text style={s.kcal}>{grams == null ? "– kcal" : `${fmt(preview.kcal, 0)} kcal`}</Text>
-          {side ? <Text style={s.aside}>{side}</Text> : option && grams != null ? <Text style={s.aside}>{fmt(grams)} g</Text> : null}
-        </View>
-        <View style={s.macros}>
-          <Macro label="Carboidratos" value={value(preview.carbsTotal)} s={s} />
-          <Macro label="Gorduras" value={value(preview.fat)} s={s} />
-          <Macro label="Proteínas" value={value(preview.protein)} s={s} />
-        </View>
-      </View>
+      {meal ? (
+        <MealTable preview={preview} grams={grams} meal={meal} s={s} />
+      ) : (
+        <MacroPanel
+          rows={[
+            { key: "kcal", label: "Calorias", unit: "kcal", value: grams == null ? "–" : fmt(preview.kcal, 0) },
+            { key: "carbsTotal", label: "Carboidratos", unit: "g", value: grams == null ? "–" : fmt(preview.carbsTotal) },
+            { key: "fat", label: "Gorduras", unit: "g", value: grams == null ? "–" : fmt(preview.fat) },
+            { key: "protein", label: "Proteínas", unit: "g", value: grams == null ? "–" : fmt(preview.protein) },
+          ]}
+          ring={{ kcal: preview.kcal, carbs: preview.carbsTotal, protein: preview.protein, fat: preview.fat }}
+        />
+      )}
     </View>
   );
 }
 
-function Macro({ label, value, s }: { label: string; value: string; s: ReturnType<typeof styles> }) {
+const ROWS = [
+  { key: "kcal", label: "Calorias", unit: "kcal", goal: "kcal", color: undefined },
+  { key: "carbsTotal", label: "Carbos", unit: "g", goal: "carbs", color: MACRO_COLORS.carbs },
+  { key: "fat", label: "Gorduras", unit: "g", goal: "fat", color: MACRO_COLORS.fat },
+  { key: "protein", label: "Proteínas", unit: "g", goal: "protein", color: MACRO_COLORS.protein },
+] as const;
+
+/** Duas colunas alinhadas: o que este lançamento soma (à esquerda, mais larga) e como a refeição fica, com "/ meta". */
+function MealTable({
+  preview,
+  grams,
+  meal,
+  s,
+}: {
+  preview: Nutrients;
+  grams: number | null;
+  meal: { name: string; others: Nutrients; goal?: Partial<MacroGoals> };
+  s: ReturnType<typeof styles>;
+}) {
   return (
-    <View style={s.macro}>
-      <Text style={s.macroLabel}>{label}</Text>
-      <Text style={s.macroValue}>{value}</Text>
+    <View style={s.table} accessibilityLabel="Este lançamento e como a refeição fica">
+      <View style={s.tr}>
+        <Text style={[s.th, { flex: 1.3, textAlign: "right" }]}>Este lançamento</Text>
+        <Text style={[s.th, { flex: 1 }]} numberOfLines={1}>{meal.name} fica</Text>
+      </View>
+      {ROWS.map((r) => {
+        const mine = preview[r.key];
+        const after = meal.others[r.key] + mine;
+        const goal = meal.goal?.[r.goal];
+        return (
+          <View key={r.key} style={[s.tr, s.trLine]}>
+            <View style={[s.td, { flex: 1.3, justifyContent: "space-between" }]}>
+              <Text style={[s.rowLabel, r.color ? { color: r.color } : null]}>{r.label}</Text>
+              <Text style={s.mine}>{grams == null ? "–" : `${fmt(mine, r.key === "kcal" ? 0 : 1)} ${r.unit}`}</Text>
+            </View>
+            <View style={[s.td, { flex: 1 }]}>
+              <Text style={s.after}>{grams == null ? "–" : fmt(after, r.key === "kcal" ? 0 : 1)}</Text>
+              {goal != null && <Text style={s.goal}> / {fmt(goal, 0)} {r.unit}</Text>}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -152,12 +195,13 @@ const styles = (c: Palette) =>
     },
     input: { flex: 1, color: c.text, fontSize: 22, fontWeight: "700", paddingVertical: 8 },
     unit: { color: c.textMuted, fontSize: 15, maxWidth: "50%" },
-    preview: { borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, gap: 8 },
-    kcalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 },
-    kcal: { color: c.text, fontSize: 22, fontWeight: "700" },
-    aside: { color: c.textMuted, fontSize: 12, flexShrink: 1, textAlign: "right" },
-    macros: { flexDirection: "row", gap: 8 },
-    macro: { flex: 1 },
-    macroLabel: { color: c.textMuted, fontSize: 12 },
-    macroValue: { color: c.text, fontSize: 15, fontWeight: "700" },
+    table: { borderWidth: 1, borderColor: c.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
+    tr: { flexDirection: "row", alignItems: "baseline", gap: 14, paddingVertical: 6 },
+    trLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+    th: { color: c.textSubtle, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.4 },
+    td: { flexDirection: "row", alignItems: "baseline" },
+    rowLabel: { color: c.textMuted, fontSize: 12, fontWeight: "700" },
+    mine: { color: c.text, fontSize: 17, fontWeight: "700" },
+    after: { color: c.text, fontSize: 15, fontWeight: "700" },
+    goal: { color: c.textMuted, fontSize: 13 },
   });

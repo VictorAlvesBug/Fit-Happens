@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Checkbox } from "@/components/DiarySheets";
 import { usePalette } from "@/theme";
+import { Skeleton } from "@/ui";
 
 /**
  * Barra de cima da seleção, igual em todas as listas (como a galeria do Android):
@@ -9,12 +10,15 @@ import { usePalette } from "@/theme";
 export function SelectionHeader({
   count,
   info,
+  infoLoading,
   allSelected,
   onToggleAll,
   onCancel,
 }: {
   count: number;
   info?: string;
+  /** A soma ainda está sendo calculada: mostra um espaço cinza no lugar do texto. */
+  infoLoading?: boolean;
   allSelected: boolean;
   onToggleAll: () => void;
   onCancel: () => void;
@@ -36,7 +40,11 @@ export function SelectionHeader({
         <Text style={[s.title, { color: c.text }]} accessibilityRole="header">
           {count} {count === 1 ? "selecionado" : "selecionados"}
         </Text>
-        {info ? (
+        {infoLoading ? (
+          <View style={{ marginTop: 4 }} accessibilityLabel="Calculando a soma">
+            <Skeleton w={150} h={12} />
+          </View>
+        ) : info ? (
           <Text style={[s.info, { color: c.textMuted }]} numberOfLines={1}>
             {info}
           </Text>

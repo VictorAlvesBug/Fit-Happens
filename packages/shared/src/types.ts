@@ -154,8 +154,17 @@ export interface QuickMacros {
 }
 
 /** Ingrediente com nome e nutrientes já resolvidos (respostas da API e snapshots). */
+/** De onde vem um alimento (para a linha "origem | marca" das listas); a API preenche, o app escolhe os textos. */
+export interface ItemOrigin {
+  source?: FoodSource;
+  ownerId?: Id | null;
+  brand?: string;
+}
+
 export interface ResolvedIngredient extends RecipeIngredient {
   name: string;
+  /** Só em alimentos: origem e marca (o `name` traz a marca entre parênteses). */
+  origin?: ItemOrigin;
   per100g: Nutrients;
   /** Pontuação da proteína (1 completa, 0,5 média, 0 incompleta), para a qualidade da receita. */
   proteinScore?: number | null;
@@ -277,6 +286,8 @@ export interface UserSettings {
    * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
    */
   onboardingDone?: boolean;
+  /** Mostra calorias e macros nas linhas do Diário e dos ingredientes de receita. Ausente: mostra. Desligado: só as calorias. */
+  showItemMacros?: boolean;
   /** Ids de alimentos e receitas favoritos (estrelinha), para achar de novo com facilidade. */
   favorites?: string[];
 }
@@ -286,6 +297,8 @@ export interface User {
   googleId: string;
   email: string;
   name: string;
+  /** "Seu nome de usuário" (único, editável); aparece como @nome nos itens. Usuários antigos ganham um no primeiro acesso depois da atualização. */
+  handle?: string;
   settings: UserSettings;
   createdAt: string;
 }
@@ -328,6 +341,8 @@ export interface DiaryEntry {
   recipeStatus?: "outdated" | "deleted";
   /** Idem para alimentos do próprio usuário: valores mudaram depois do lançamento, ou o alimento foi excluído. */
   foodStatus?: "outdated" | "deleted";
+  /** Só nas respostas da API, para alimentos: origem e marca do alimento lançado. */
+  origin?: ItemOrigin;
   /** Posição escolhida dentro da refeição (arrastar para reordenar); sem ela vale a hora do lançamento. */
   sortKey?: number;
   createdAt: string;
@@ -352,6 +367,12 @@ export interface RecipeSnapshot {
    * receita original mudar, o lançamento fica "desatualizado".
    */
   sourceHash?: string;
+  /**
+   * Impressão digital só da composição por 100 g (macros e micronutrientes arredondados) da receita
+   * original no momento do lançamento. É o que decide "desatualizado": ordem dos ingredientes ou
+   * rendimento que não mudam a composição não contam.
+   */
+  compositionHash?: string;
 }
 
 /** Tipo do registro corporal: só a balança, bioimpedância ou densitometria (DEXA). */

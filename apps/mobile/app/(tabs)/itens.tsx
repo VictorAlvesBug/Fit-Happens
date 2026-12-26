@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useHasDraft } from "@/useFormDraft";
@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/DiarySheets";
 import { SelectionBar } from "@/components/SelectionBar";
 import { setItemsSelecting } from "@/itemsSelection";
 import { useUpdateSettings } from "@/settings";
-import { Button, Icon, Sheet, useToast } from "@/ui";
+import { Button, Icon, Sheet, useToast, SkeletonRows } from "@/ui";
 
 type Tab = "foods" | "recipes";
 
@@ -264,12 +264,9 @@ export default function ItensScreen() {
               id={entry.recipe._id}
               name={entry.recipe.name}
               lines={[
-                `Rende ${fmt(entry.recipe.servings, 1)} · 1 porção = ${fmt(entry.recipe.servingGrams, 0)} g`,
-                `${entry.recipe.ingredients.length} ${entry.recipe.ingredients.length === 1 ? "ingrediente" : "ingredientes"}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
-                `Criada em ${createdDate(entry.recipe.createdAt)}`,
+                `Rende ${fmt(entry.recipe.servings, 1)} ${entry.recipe.servings === 1 ? "porção" : "porções"} de ${fmt(entry.recipe.servingGrams, 0)} g`,
+                `Criada em ${createdDate(entry.recipe.createdAt)}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
               ]}
-              n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
-              unit="kcal/porção"
               onPress={() => open("recipes", entry.recipe._id)}
               onToggle={() => toggle(entry.recipe._id)}
               onLongPress={() => (selected ? toggle(entry.recipe._id) : startSelect("recipes", entry.recipe._id))}
@@ -352,7 +349,7 @@ export default function ItensScreen() {
         </Pressable>
       )}
       {loading && !error ? (
-        <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
+        <SkeletonRows count={6} />
       ) : (
         <ScrollView
           ref={pager}
@@ -439,8 +436,9 @@ function ItemCard({
   id: string;
   name: string;
   lines: string[];
-  n: Nutrients;
-  unit: string;
+  /** Sem calorias (receitas): a coluna da direita some. */
+  n?: Nutrients;
+  unit?: string;
   onPress: () => void;
   /** Na seleção, tocar na caixa marca/desmarca; o resto do card abre o item. */
   onToggle: () => void;
@@ -482,22 +480,26 @@ function ItemCard({
             </Text>
           ))}
         </View>
-        <View style={{ alignItems: "flex-end", width: 76 }}>
-          <Text style={s.cardKcal}>{fmt(n.kcal, 0)}</Text>
-          <Text style={s.cardLine}>{unit}</Text>
+        {n && (
+          <View style={{ alignItems: "flex-end", width: 76 }}>
+            <Text style={s.cardKcal}>{fmt(n.kcal, 0)}</Text>
+            <Text style={s.cardLine}>{unit}</Text>
+          </View>
+        )}
+      </View>
+      {n && (
+        <View style={s.macros}>
+          {[
+            ["C", n.carbsTotal],
+            ["G", n.fat],
+            ["P", n.protein],
+          ].map(([k, v]) => (
+            <Text key={k as string} style={s.macro}>
+              {k} {fmt(v as number, 1)} g
+            </Text>
+          ))}
         </View>
-      </View>
-      <View style={s.macros}>
-        {[
-          ["C", n.carbsTotal],
-          ["G", n.fat],
-          ["P", n.protein],
-        ].map(([k, v]) => (
-          <Text key={k as string} style={s.macro}>
-            {k} {fmt(v as number, 1)} g
-          </Text>
-        ))}
-      </View>
+      )}
     </Pressable>
   );
 }

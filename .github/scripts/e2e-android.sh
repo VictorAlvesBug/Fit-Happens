@@ -96,6 +96,20 @@ wait_gone() {
 
 # Toca no elemento assim que ele aparece (um só dump por tentativa: avisos como o
 # "Desfazer" somem em 5 s, e dois dumps seguidos já levam quase isso).
+# Segura a alça por um instante e arrasta até o destino (o arrasto só começa depois de segurar).
+drag_hold() {
+  local x1="$1" y1="$2" x2="$3" y2="$4" i x y
+  adb shell input motionevent DOWN "$x1" "$y1"
+  sleep 0.8
+  for i in 1 2 3 4 5 6 7 8; do
+    x=$((x1 + (x2 - x1) * i / 8)); y=$((y1 + (y2 - y1) * i / 8))
+    adb shell input motionevent MOVE "$x" "$y"
+    sleep 0.15
+  done
+  sleep 0.4
+  adb shell input motionevent UP "$x2" "$y2"
+}
+
 tap() {
   local pos limit="${2:-20}" i
   for ((i = 0; i < limit; i += 2)); do
@@ -357,7 +371,7 @@ wait_for "128 / 2.000 kcal"
 
 echo "== 13. Menu inferior, Ajustes e tema"
 tap "Ajustes"
-wait_for "Tema"
+scroll_to "Tema"
 wait_for "Automático"   # padrão de usuário novo
 find_node "Idioma" >/dev/null && fail "Idioma deveria estar escondido."
 tap "Tema"
@@ -373,6 +387,13 @@ wait_for "Calorias e macros"
 tap "Diário"
 wait_for "Café da manhã"
 check_alive "base"
+
+# Fecha e reabre o app (as seções 05, 07 e 12 usam; fica aqui porque cada seção pode rodar sozinha).
+restart_app() {
+  adb shell am force-stop "$PKG"
+  sleep 1
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+}
 
 # Passos das entregas seguintes: um arquivo por entrega, rodados em ordem.
 # Cada um começa e termina no Diário de hoje, sem painel aberto.
