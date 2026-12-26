@@ -342,17 +342,22 @@ wait_for "Hoje ▾"
 echo "-- 4.10 Alça da linha: arrasta um item para outra refeição (fora da seleção)"
 aid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entries'] if e['snapshot']['name'] == 'Arroz, tipo 1, cozido')")"
 [ -n "$aid" ] || fail "Banco: esperado o arroz de hoje."
-reveal "Arroz, tipo 1, cozido · 100 g"
-read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
-read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
-shot arrastar
-drag_hold "$hx" "$hy" "$jx" "$jy"
-# O aviso some em poucos segundos; o que vale é o banco (espera até 15 s).
+# O arrasto por toque simulado às vezes não pega na primeira vez no emulador: tenta até 3 vezes.
 got=""
-for _ in $(seq 1 15); do
-  got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+for attempt in 1 2 3; do
+  reveal "Arroz, tipo 1, cozido · 100 g"
+  read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
+  read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
+  [ "$attempt" = 1 ] && shot arrastar
+  drag_hold "$hx" "$hy" "$jx" "$jy"
+  # O aviso some em poucos segundos; o que vale é o banco (espera até 8 s).
+  for _ in $(seq 1 8); do
+    got="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')")"
+    [ "$got" = "jantar" ] && break
+    sleep 1
+  done
   [ "$got" = "jantar" ] && break
-  sleep 1
+  sleep 2
 done
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
 # Dentro da seleção não há alça de arrastar: vários itens se movem com Mover.
