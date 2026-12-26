@@ -154,3 +154,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Painéis ampliados (alimento, lançamento): as tags soltas dão lugar ao card "Qualidade" (o mesmo do cadastro, só leitura).
 - Adição rápida (nova e editar): à esquerda Calorias (calculadas), Carbos, Gorduras e Proteínas nos campos coloridos; à direita como a refeição fica, com "/ meta". Sem gráfico. As calorias seguem calculadas pelos macros (4/9/4); editar as calorias à mão exige mudar o modelo e a API e ficou de fora.
 - Campos coloridos (alimento, receita, quantidade, adição rápida): no máximo 4 caracteres contando a vírgula; valores altos perdem casas decimais primeiro (1234,5 → 1235; 123,45 → 123; 12,345 → 12,3), os pequenos mantêm (1,23; 0,12). A digitação não aceita o 5º caractere e a letra diminui se ainda ficar apertado. Só muda o que aparece, nunca o valor salvo.
+
+## Entrega 55 (C) — gráficos do Progresso com hachura
+- Calorias e macros: laranja abaixo da meta, verde dentro (±10%), vermelho com listras diagonais acima. Acima da meta a barra vai até o fim da trilha e não cresce mais (só a cor e a hachura contam o resto); abaixo da meta continua proporcional.
+- Micronutrientes: só verde (dentro da referência) e vermelho com listras (fora); sem laranja.
+- Legenda com a amostra listrada em "Acima" e "Fora".
+- Também: o teste de integração do progresso passa a esperar "Açúcares adicionados" entre os parciais (12 micronutrientes).

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Path, Rect } from "react-native-svg";
+import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
 import {
   MICRO_NUTRIENTS,
   MICRO_REFERENCES,
@@ -605,10 +605,15 @@ function Chart({
               const goal = r.goals[m.goal];
               const st = goalStatus(v ?? 0, goal);
               const ratio = goal > 0 ? (v ?? 0) / goal : 0;
-              const width = r.daysLogged && v ? Math.max(0.04, Math.min(1, ratio * GOAL_AT)) : 0;
+              // Acima da meta a barra vai até o fim da trilha (não cresce mais); só a cor e a hachura contam o resto.
+              const width = r.daysLogged && v ? (st === "over" ? 1 : Math.max(0.04, Math.min(1, ratio * GOAL_AT))) : 0;
               return (
                 <View key={m.key} style={[s.track, { backgroundColor: on ? c.surface : c.surfaceAlt }]}>
-                  {width > 0 && <View style={{ width: `${width * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors.bar[st] }} />}
+                  {width > 0 && (
+                    <View style={{ width: `${width * 100}%`, height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: colors.bar[st] }}>
+                      {st === "over" && <HatchFill c={c} />}
+                    </View>
+                  )}
                   <View style={[s.goalMark, { backgroundColor: c.borderStrong }]} />
                 </View>
               );
@@ -666,6 +671,22 @@ function Details({ row, period, c, s }: { row: ProgressRow; period: ChartView; c
   );
 }
 
+/** Preenchimento com listras diagonais (vermelho forte e claro): o "acima da meta" não depende só da cor. */
+function HatchFill({ c, stripe = 4 }: { c: Palette; stripe?: number }) {
+  const pid = `h${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <Pattern id={pid} patternUnits="userSpaceOnUse" width={stripe * 2} height={stripe * 2} patternTransform="rotate(45)">
+          <Rect width={stripe * 2} height={stripe * 2} fill={c.negativeSoft} />
+          <Rect width={stripe} height={stripe * 2} fill={c.chartOver} />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill={`url(#${pid})`} />
+    </Svg>
+  );
+}
+
 function Legend({ c, s }: { c: Palette; s: Styles }) {
   const dot = (color: string) => <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />;
   return (
@@ -679,7 +700,9 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
         <Text style={s.legendText}>Abaixo</Text>
       </View>
       <View style={s.legendItem}>
-        {dot(c.chartOver)}
+        <View style={{ width: 14, height: 8, borderRadius: 4, overflow: "hidden" }}>
+          <HatchFill c={c} stripe={2} />
+        </View>
         <Text style={s.legendText}>Acima</Text>
       </View>
       <View style={[s.legendItem, { marginLeft: "auto" }]}>
@@ -751,9 +774,12 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
                           maxWidth: 6,
                           height: Math.max(2, Math.round((x.v / max) * 22)),
                           borderRadius: 3,
+                          overflow: "hidden",
                           backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.borderStrong,
                         }}
-                      />
+                      >
+                        {ref && x.goal != null && outOfReference(x.v, x.goal, ref.kind) && <HatchFill c={c} stripe={2} />}
+                      </View>
                     )}
                   </View>
                 ))}
@@ -768,7 +794,9 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           <Text style={s.legendText}>Dentro da meta</Text>
         </View>
         <View style={s.legendItem}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.chartOver }} />
+          <View style={{ width: 14, height: 8, borderRadius: 4, overflow: "hidden" }}>
+            <HatchFill c={c} stripe={2} />
+          </View>
           <Text style={s.legendText}>Fora</Text>
         </View>
         <View style={s.legendItem}>
