@@ -36,7 +36,7 @@ hide_keyboard
 swipe_up_from "Proteínas da porção" "Nome do alimento"
 scroll_to "Normalizar para 100 g"
 tap "Normalizar para 100 g"
-wait_for "626,7"   # 188 kcal em 30 g = 626,7 kcal em 100 g
+wait_for "627"   # 188 kcal em 30 g = 626,7 kcal em 100 g (o campo mostra no máximo 4 caracteres)
 wait_for "26,7"
 shot alimento-normalizado
 tap "Salvar alimento"
