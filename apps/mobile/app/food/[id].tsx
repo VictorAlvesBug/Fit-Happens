@@ -594,25 +594,35 @@ function PortionSheet({
   return (
     <Sheet visible={visible} onClose={onClose} title={editing ? "Editar porção" : "Nova porção"}>
       <View style={{ gap: 10 }}>
-        {others.length > 0 && (
+        {servings.length > 0 && (
           <View style={{ gap: 2 }}>
-            <Text style={{ fontSize: 12, color: c.textMuted }}>Já cadastradas neste alimento (toque para ajustar o peso):</Text>
-            {others.map((o) => (
-              <Pressable
-                key={o.name}
-                onPress={() => {
-                  if (!editing) setName(o.name);
-                  setGrams(numText(o.grams));
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`Porção ${o.name}, ${fmt(o.grams)} g`}
-                style={{ minHeight: 32, justifyContent: "center" }}
-              >
-                <Text style={{ fontSize: 14, color: c.text }}>
-                  {o.name} · {fmt(o.grams)} g
-                </Text>
-              </Pressable>
-            ))}
+            <Text style={{ fontSize: 12, color: c.textMuted }}>{editing ? "Porções deste alimento:" : "Já cadastradas neste alimento (toque para ajustar o peso):"}</Text>
+            {servings.map((o) => {
+              const current = o === editing;
+              return (
+                <Pressable
+                  key={o.name}
+                  // Todas aparecem, também ao editar: a que está aberta fica marcada e as outras só informam.
+                  disabled={current || !!editing}
+                  onPress={() => {
+                    setName(o.name);
+                    setGrams(numText(o.grams));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Porção ${o.name}, ${fmt(o.grams)} g${current ? ", em edição" : ""}`}
+                  style={{ minHeight: 32, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+                >
+                  <Text style={{ fontSize: 14, color: current ? c.textSubtle : c.text }}>
+                    {o.name} · {fmt(o.grams)} g
+                  </Text>
+                  {current && (
+                    <View style={{ borderWidth: 1, borderColor: c.primary, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 }}>
+                      <Text style={{ fontSize: 11, color: c.primary }}>editando</Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
           </View>
         )}
         <Field label="Nome da porção" a11y="Nome da porção" value={name} onChangeText={setName} placeholder="Ex.: fatia, colher de sopa, unidade" />

@@ -78,6 +78,8 @@ export default function DiaryScreen() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [destination, setDestination] = useState<DestinationMode | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Lixeira de uma linha: exclui só aquele lançamento (null = exclusão da seleção).
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -215,7 +217,15 @@ export default function DiaryScreen() {
     );
 
   // Excluir sempre pede confirmação, também com um só item selecionado.
-  const onDelete = () => setConfirmDelete(true);
+  const onDelete = () => {
+    setDeleteIds(null);
+    setConfirmDelete(true);
+  };
+  const deleteOne = useCallback((id: string) => {
+    setDeleteIds([id]);
+    setConfirmDelete(true);
+  }, []);
+  const toDelete = useMemo(() => (deleteIds ? (dayEntries ?? []).filter((e) => deleteIds.includes(e._id)) : selected), [deleteIds, dayEntries, selected]);
   // Agrupar nunca fica apagado: se algum item selecionado não pode virar ingrediente, o aviso diz qual e por quê.
   const onGroup = () => {
     const blocked = selected.find((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted");
@@ -291,6 +301,7 @@ export default function DiaryScreen() {
             onRetry={() => load(d, true)}
             onToggle={toggle}
             onLongPress={(id) => setSelection([id])}
+            onDeleteOne={deleteOne}
             onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
@@ -329,14 +340,18 @@ export default function DiaryScreen() {
       />
       <ConfirmDeleteSheet
         visible={confirmDelete}
-        entries={selected}
+        entries={toDelete}
         busy={busy}
-        onClose={() => setConfirmDelete(false)}
+        onClose={() => {
+          setConfirmDelete(false);
+          setDeleteIds(null);
+        }}
         onConfirm={() =>
           void run(
-            () => deleteWithUndo(selected),
+            () => deleteWithUndo(toDelete),
             () => {
               setConfirmDelete(false);
+              setDeleteIds(null);
               setSelection(null);
             },
           )
@@ -437,6 +452,7 @@ const DayPage = memo(function DayPage({
   onRetry,
   onToggle,
   onLongPress,
+  onDeleteOne,
   onDropTo,
   onOpenNote,
   onCopyFrom,
@@ -454,6 +470,7 @@ const DayPage = memo(function DayPage({
   onRetry: () => void;
   onToggle: (id: string) => void;
   onLongPress: (id: string) => void;
+  onDeleteOne: (id: string) => void;
   /** Soltou um item (arrastado pela alça da linha) sobre uma refeição. */
   /** `beforeId`: o item foi solto antes deste (nulo = no fim da refeição). */
   onDropTo: (entryId: string, mealSlotId: string, beforeId: string | null) => void;
@@ -705,6 +722,7 @@ const DayPage = memo(function DayPage({
           selection={selection}
           onToggle={onToggle}
           onLongPress={onLongPress}
+          onDeleteOne={onDeleteOne}
           dragHandlers={pan.panHandlers}
           onDragStart={(id) => (dragId.current = id)}
           dropTarget={drag?.over === meal.id}
@@ -834,6 +852,7 @@ function MealCard({
   selection,
   onToggle,
   onLongPress,
+  onDeleteOne,
   dragHandlers,
   onDragStart,
   dropTarget,
@@ -852,6 +871,7 @@ function MealCard({
   selection: string[] | null;
   onToggle: (id: string) => void;
   onLongPress: (id: string) => void;
+  onDeleteOne: (id: string) => void;
   dragHandlers: GestureResponderHandlers;
   onDragStart: (entryId: string) => void;
   dropTarget: boolean;
@@ -950,6 +970,7 @@ function MealCard({
               press={press}
               longPress={longPress}
               onToggle={onToggle}
+              onDeleteOne={onDeleteOne}
               dragHandlers={dragHandlers}
               onDragStart={onDragStart}
               onToggleExpanded={toggleExpanded}
@@ -1010,6 +1031,7 @@ function EntryRowImpl({
   press,
   longPress,
   onToggle,
+  onDeleteOne,
   dragHandlers,
   onDragStart,
   onToggleExpanded,
@@ -1026,6 +1048,7 @@ function EntryRowImpl({
   press?: () => void;
   longPress?: () => void;
   onToggle?: (id: string) => void;
+  onDeleteOne?: (id: string) => void;
   dragHandlers?: GestureResponderHandlers;
   onDragStart?: (entryId: string) => void;
   onToggleExpanded?: (id: string) => void;
@@ -1101,6 +1124,18 @@ function EntryRowImpl({
                   {fmt(entryNutrients(e).kcal, 0)} kcal{showMacros ? ` · ${e.quick ? quantityLabel(e) : macroLine(entryNutrients(e))}` : ""}
                 </Text>
               </View>
+              {/* Lixeira em todo lançamento (some na seleção): pede confirmação antes de apagar. */}
+              {!selection && (
+                <Pressable
+                  onPress={() => onDeleteOne?.(e._id)}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Excluir ${e.snapshot.name}`}
+                  style={s.trashBtn}
+                >
+                  <Icon name="trash" size={18} color={c.negative} />
+                </Pressable>
+              )}
             </Pressable>
   );
 }
@@ -1143,6 +1178,7 @@ const styles = (c: Palette) =>
     ingredientRow: { flexDirection: "row", gap: 10, alignItems: "baseline" },
     ingredientGrams: { width: 64, color: c.textMuted, fontSize: 13, textAlign: "right" },
     ingredientName: { flex: 1, color: c.textMuted, fontSize: 13 },
+    trashBtn: { minWidth: 40, minHeight: 44, alignItems: "center", justifyContent: "center", marginRight: -6 },
     dragHandle: { width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },
     dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },

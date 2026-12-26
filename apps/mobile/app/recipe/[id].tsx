@@ -451,7 +451,7 @@ export default function RecipeScreen() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Field label="Rende quantas porções" a11y="Porções que a receita rende" value={servingsText} onChangeText={setServingsText} keyboardType="decimal-pad" editable={!readOnly} style={{ flex: 1 }} center />
             <Field
-              label="Peso da receita INTEIRA pronta (g)"
+              label="Peso de toda a receita pronta (g)"
               a11y="Peso da receita inteira pronta"
               value={cookedText}
               onChangeText={setCookedText}

@@ -142,3 +142,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Toque em campo bloqueado: alimento que não é seu avisa "Este alimento não é seu. Crie uma cópia para ter a sua versão."; calorias e macros da receita avisam "Altere os ingredientes para mudar estes valores."
 - Os 12 micronutrientes controlados (açúcares totais e adicionados, saturadas, trans, mono, poli, colesterol, fibra, sódio, potássio, cálcio, ferro) aparecem sempre na mesma ordem e com os mesmos nomes no painel ampliado, em Nutrientes do dia e no Progresso (os 3 sem meta de referência mostram só a média).
 - Progresso: período "Personalizado" com início e fim livres; até 31 dias mostra cada dia, até ~6 meses cada semana, acima disso cada mês. « » andam a faixa inteira.
+
+## Entrega 53 (A) — lixeira no Diário, painel de porção, tema e texto da receita
+- Diário: lixeira vermelha à direita de cada lançamento (alimento, receita e adição rápida); toca, confirma e só então apaga (mesma confirmação da seleção, com "Desfazer"). Some no modo de seleção.
+- Painel de porção: lista todas as porções, também ao editar; a que está aberta fica marcada "editando" e as outras só informam (ao adicionar, tocar numa preenche nome e peso).
+- Tema: frase de introdução, mini-tela de prévia por opção (Automático metade claro/metade escuro), segunda linha ("Segue o celular", "Sempre claro", "Sempre escuro"), selo azul e fundo azul claro no selecionado.
+- Receita: o campo passa a dizer "Peso de toda a receita pronta (g)".
