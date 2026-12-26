@@ -1144,7 +1144,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const [seg, , qua, , , , dom] = body.rows;
     assert.equal(seg!.avg.kcal, 256);
     assert.ok(Math.abs(seg!.avg.sodiumMg! - 2.4) < 0.01);
-    assert.deepEqual(seg!.partial, ["sugars", "transFat"]);
+    assert.deepEqual(seg!.partial, ["sugars", "addedSugars", "transFat"]);
     assert.equal(seg!.goals.kcal, 1800);
     assert.equal(qua!.goals.kcal, 2200); // quarta-feira
     assert.equal(qua!.avg.kcal, 228);
