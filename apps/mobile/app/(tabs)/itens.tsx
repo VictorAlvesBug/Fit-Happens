@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useHasDraft } from "@/useFormDraft";
@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/DiarySheets";
 import { SelectionBar } from "@/components/SelectionBar";
 import { setItemsSelecting } from "@/itemsSelection";
 import { useUpdateSettings } from "@/settings";
-import { Button, Icon, Sheet, useToast } from "@/ui";
+import { Button, Icon, Sheet, useToast, SkeletonRows } from "@/ui";
 
 type Tab = "foods" | "recipes";
 
@@ -349,7 +349,7 @@ export default function ItensScreen() {
         </Pressable>
       )}
       {loading && !error ? (
-        <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
+        <SkeletonRows count={6} />
       ) : (
         <ScrollView
           ref={pager}

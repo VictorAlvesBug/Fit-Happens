@@ -194,10 +194,21 @@ export default function FoodScreen() {
     },
     onRestored: () => toast({ message: "Rascunho recuperado" }),
   });
-  const allowLeaving = useDiscardGuard(foodDirty, clearDraft);
+  /** Volta à visualização (sem sair da tela), com os valores salvos. */
+  const goView = (f: Food | null) => {
+    if (f) {
+      setOriginal(f);
+      fill(f);
+    }
+    setBaseline(null);
+    setError(null);
+    setReadOnly(true);
+  };
+  const allowLeaving = useDiscardGuard(foodDirty, clearDraft, { active: !isNew && !readOnly, go: () => goView(original) });
 
   const startEditing = () => {
     if (original) fill(original);
+    setBaseline(null);
     setReadOnly(false);
   };
 
@@ -227,6 +238,8 @@ export default function FoodScreen() {
       ...(isNew && copyOf ? { copiedFrom: copyOf } : {}),
       ...(isNew && fromEntry ? { linkEntryId: fromEntry } : {}),
     };
+    // Nada alterado: salvar só volta à visualização.
+    if (!isNew && !foodDirty) return goView(original);
     setBusy(true);
     setError(null);
     try {
@@ -234,13 +247,16 @@ export default function FoodScreen() {
         ? await call<{ food: Food }>("/api/foods", { body })
         : await call<{ food: Food }>(`/api/foods/${encodeURIComponent(id)}`, { method: "PATCH", body });
       rememberFoods([food]);
-      allowLeaving();
+      if (isNew) allowLeaving();
       clearDraft();
       toast({ message: `${food.name} salvo` });
       // Mudou valores de um alimento já lançado: pergunta pelos lançamentos que usam os valores antigos.
       const key = (n: Nutrients) => JSON.stringify(Object.entries(n).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(Number(v) * 1000) / 1000]).sort());
-      if (!isNew && original && key(original.per100g) !== key(food.per100g)) setAskOthers(true);
-      else router.back();
+      if (!isNew && original && key(original.per100g) !== key(food.per100g)) {
+        setAskOthers(true);
+        goView(food);
+      } else if (isNew) router.back();
+      else goView(food);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -458,10 +474,7 @@ export default function FoodScreen() {
           type="food"
           recipeId={original._id}
           visible={askOthers}
-          onClose={() => {
-            setAskOthers(false);
-            router.back();
-          }}
+          onClose={() => setAskOthers(false)}
         />
       )}
       {original && <UsageSheet visible={usageOpen} onClose={() => setUsageOpen(false)} type="food" id={original._id} title={original.name} />}

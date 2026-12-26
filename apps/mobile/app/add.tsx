@@ -19,7 +19,7 @@ import { useFavorites } from "@/favorites";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, useToast } from "@/ui";
+import { Icon, useToast, SkeletonRows } from "@/ui";
 
 type Tab = "all" | "mine" | "recipes";
 const TABS: { id: Tab; label: string }[] = [
@@ -448,7 +448,7 @@ export default function AddFoodScreen() {
             renderItem={renderFood}
             ListHeaderComponent={
               <>
-                {loading && foods.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+                {loading && foods.length === 0 && <SkeletonRows count={5} />}
                 {offline && <Text style={s.hint}>Sem conexão: mostrando só os alimentos já vistos neste aparelho.</Text>}
                 {error && <Text style={s.error}>{error}</Text>}
                 {!loading && !error && foods.length === 0 && <Text style={[s.hint, { textAlign: "center", marginTop: 24 }]}>{emptyText()}</Text>}

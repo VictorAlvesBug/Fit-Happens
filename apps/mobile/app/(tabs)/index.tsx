@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View, type GestureResponderHandlers } from "react-native";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -33,7 +33,7 @@ import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, InfoTip, useToast } from "@/ui";
+import { Icon, InfoTip, useToast, SkeletonCard, SkeletonRows } from "@/ui";
 
 /**
  * Diário:
@@ -148,7 +148,10 @@ export default function DiaryScreen() {
     () => (selection ? (dayEntries ?? []).filter((e) => selection.includes(e._id)) : []),
     [selection, dayEntries],
   );
-  const selectedSum = sumNutrients(selected.map(entryNutrients));
+  // A soma da barra de cima é calculada depois da marcação: até ficar pronta, a barra mostra um espaço cinza.
+  const deferredSelected = useDeferredValue(selected);
+  const sumPending = deferredSelected !== selected;
+  const selectedSum = useMemo(() => sumNutrients(deferredSelected.map(entryNutrients)), [deferredSelected]);
   const allSelected = (dayEntries?.length ?? 0) > 0 && selected.length === dayEntries!.length;
   const bottomInset = useSafeAreaInsets().bottom;
 
@@ -166,13 +169,17 @@ export default function DiaryScreen() {
     return () => sub.remove();
   }, [selection, setSelection]);
 
+  // Referência ao valor atual: o toque numa linha marca na hora e as linhas que não mudaram nem redesenham.
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
   const toggle = useCallback(
     (id: string) => {
-      const cur = selection ?? [];
+      const cur = selectionRef.current ?? [];
       const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      selectionRef.current = next;
       setSelection(next); // sem itens marcados continua no modo de seleção (Voltar cancela)
     },
-    [selection, setSelection],
+    [setSelection],
   );
 
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
@@ -228,6 +235,7 @@ export default function DiaryScreen() {
         <SelectionHeader
           count={selected.length}
           info={`Soma: ${fmt(selectedSum.kcal, 0)} kcal · C ${fmt(selectedSum.carbsTotal, 0)} g · G ${fmt(selectedSum.fat, 0)} g · P ${fmt(selectedSum.protein, 0)} g`}
+          infoLoading={sumPending}
           allSelected={allSelected}
           onToggleAll={() => setSelection(allSelected ? [] : (dayEntries ?? []).map((e) => e._id))}
           onCancel={() => setSelection(null)}
@@ -668,7 +676,12 @@ const DayPage = memo(function DayPage({
           <Text style={s.retry}>Tentar de novo</Text>
         </Pressable>
       )}
-      {!entries && !error && <ActivityIndicator color={c.primary} />}
+      {!entries && !error && (
+        <View style={{ gap: 12 }}>
+          <SkeletonCard lines={2} />
+          <SkeletonRows count={4} />
+        </View>
+      )}
 
       {entries && list.length === 0 && (
         <View style={s.emptyCard}>
@@ -984,7 +997,10 @@ function MealCard({
 }
 
 /** Uma linha do Diário. O card flutuante do arrasto usa este mesmo componente (`floating`), então fica idêntico ao repousado. */
-function EntryRow({
+const EntryRow = memo(EntryRowImpl, (a, b) =>
+  a.e === b.e && a.on === b.on && a.unsynced === b.unsynced && a.open === b.open && !!a.selection === !!b.selection && a.c === b.c && a.s === b.s && a.user === b.user && a.floating === b.floating);
+
+function EntryRowImpl({
   e,
   c,
   s,

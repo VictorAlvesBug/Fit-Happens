@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { SkeletonRows } from "@/ui";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import type { ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -30,7 +31,7 @@ export function UsedInList({ onOpen, id }: { onOpen: () => void; id: string }) {
       {error ? (
         <Text style={{ color: c.negative, fontSize: 14 }}>{error}</Text>
       ) : recipes == null ? (
-        <ActivityIndicator color={c.primary} />
+        <SkeletonRows count={3} />
       ) : recipes.length === 0 ? (
         <Text style={{ color: c.textMuted, textAlign: "center", marginVertical: 24 }}>Nenhuma receita sua usa este item.</Text>
       ) : (

@@ -107,3 +107,12 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 ## Entrega 46 — separador e painel de macros compacto
 - Origem e marca passam a usar o pontinho: "Nativo · Do Bem" (busca, Diário e ingredientes).
 - Alimento e receita (visualização e edição): rótulo "Carbos", campos de calorias e macros mais curtos (cabem 4 dígitos), anel do gráfico mais grosso (mesmo tamanho) e centralizado na área à direita.
+
+## Entrega 47 — telas e sensação de uso
+- Busca: botões de baixo com ícones (alimento, receita, raio da adição rápida).
+- Painel de quantidade único (busca, lançamento, ingrediente): duas colunas (este lançamento · refeição fica / meta), tags de qualidade só no painel ampliado; ingrediente de receita com macros empilhados e gráfico.
+- Diário: peso antes da origem ("200 g · Nativo · Do Bem"), adição rápida com raio, chips só com valor (um verde, um vermelho, zero é vermelho), ícone de alternar menor e em negrito.
+- Anel dos gráficos com espessura intermediária (16% do diâmetro).
+- Exclusão no Diário com tabela "a remover / dia fica (/ meta)".
+- Skeleton loadings em listas, cartões e gráficos; seleção do Diário marca na hora e a soma aparece depois.
+- Telas de alimento e receita: Voltar e Salvar sem alteração voltam à visualização; salvar com alteração também.

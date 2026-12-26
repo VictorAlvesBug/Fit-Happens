@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useAuth } from "@/auth";
 import { errorMessage } from "@/diaryActions";
 import { dayName, fmt } from "@/format";
 import { usePalette } from "@/theme";
-import { Button, useToast } from "@/ui";
+import { Button, useToast, SkeletonRows } from "@/ui";
 import { Sheet } from "@/ui";
 import { Checkbox } from "./DiarySheets";
 
@@ -75,7 +75,7 @@ export function OutdatedEntriesSheet({ recipeId, type = "recipe", visible, onClo
       <Text style={{ color: c.textMuted, fontSize: 13 }}>
         A receita mudou. Estes lançamentos ainda usam a versão antiga. Os que você não marcar continuam como estão, avisando que estão desatualizados.
       </Text>
-      {rows === null && <ActivityIndicator />}
+      {rows === null && <SkeletonRows count={3} />}
       <ScrollView style={{ maxHeight: 320 }}>
         {(rows ?? []).map((r) => {
           const on = chosen.includes(r._id);

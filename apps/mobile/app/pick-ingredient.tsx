@@ -17,7 +17,7 @@ import { RECIPE_GROUP_TITLE, clearIngredientPicker, deliverPickedIngredient, foo
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, KeyboardSpacer, useToast } from "@/ui";
+import { Button, Chip, Icon, KeyboardSpacer, useToast, SkeletonRows } from "@/ui";
 
 type Item = { kind: "food"; food: Food; group?: RecipeGroupId } | { kind: "recipe"; recipe: ResolvedRecipe; group?: RecipeGroupId };
 type ListItem = Item | { header: RecipeGroupId; count: number };
@@ -269,7 +269,7 @@ function PickIngredientScreen() {
           setFiltersOpen(false);
         }}
       />
-      {loading && items.length === 0 && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+      {loading && items.length === 0 && <SkeletonRows count={5} />}
       {error && <Text style={s.error}>{error}</Text>}
       {!loading && !error && items.length === 0 && (
         <Text style={s.hint}>{query.trim() ? "Nada encontrado." : filter === "recipes" ? "Você ainda não tem receitas." : filter === "mine" ? "Você ainda não cadastrou alimentos." : "Busque pelo nome do alimento ou de uma receita sua."}</Text>

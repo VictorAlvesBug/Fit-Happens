@@ -173,7 +173,7 @@ export default function RecipeScreen() {
     },
     onRestored: () => toast({ message: "Rascunho recuperado" }),
   });
-  const allowLeaving = useDiscardGuard(unsaved, clearDraft);
+  const allowLeaving = useDiscardGuard(unsaved, clearDraft, { active: !isNew && !readOnly, go: () => setReadOnly(true) });
 
   /**
    * Salva sozinho antes de a tela perder o foco (abrir os detalhes de um ingrediente, por exemplo):
@@ -221,13 +221,15 @@ export default function RecipeScreen() {
       ...(isNew && copyOf ? { copiedFrom: copyOf } : {}),
       ...(isNew && fromEntry ? { linkEntryId: fromEntry } : {}),
     };
+    // Nada alterado: salvar só volta à visualização.
+    if (!isNew && !dirty) return setReadOnly(true);
     setBusy(true);
     setError(null);
     try {
       const { recipe } = isNew
         ? await call<{ recipe: ResolvedRecipe }>("/api/recipes", { body })
         : await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body });
-      allowLeaving();
+      if (isNew) allowLeaving();
       clearDraft();
       toast({ message: `${recipe.name} salva` });
       // Mudou a composição (macros ou micronutrientes por 100 g) de uma receita já lançada: pergunta pelos outros lançamentos dela.
@@ -235,8 +237,12 @@ export default function RecipeScreen() {
       const key = (n: Nutrients) => JSON.stringify(Object.entries(n).filter(([, v]) => v != null).map(([k, v]) => [k, Math.round(Number(v) * 1000) / 1000]).sort());
       const before = firstOriginal.current ?? original;
       const valuesChanged = !isNew && !!before && key(before.per100g) !== key(recipe.per100g);
+      if (!isNew) {
+        setOriginal(recipe);
+        setReadOnly(true);
+      }
       if (valuesChanged) setAskOthers(true);
-      else router.back();
+      else if (isNew) router.back();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -532,10 +538,7 @@ export default function RecipeScreen() {
         <OutdatedEntriesSheet
           recipeId={original._id}
           visible={askOthers}
-          onClose={() => {
-            setAskOthers(false);
-            router.back();
-          }}
+          onClose={() => setAskOthers(false)}
         />
       )}
       {original && <LogRecipeSheet visible={logOpen} recipe={original} onClose={() => setLogOpen(false)} />}

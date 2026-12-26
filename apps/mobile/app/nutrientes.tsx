@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -19,7 +19,7 @@ import { addDays, brDate, dayName, todayISO } from "@/format";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { fmtNutrient } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
-import { Chip, Icon, Segmented, Sheet } from "@/ui";
+import { Chip, Icon, Segmented, Sheet, SkeletonRows } from "@/ui";
 
 /**
  * Nutrientes do dia (aberto pelo resumo do Diário): os 15 nutrientes
@@ -173,7 +173,7 @@ export default function NutrientesScreen() {
             <Text style={{ color: c.primary, textAlign: "center", fontWeight: "600" }}>Tentar de novo</Text>
           </Pressable>
         ) : (
-          <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
+          <SkeletonRows count={6} />
         )
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>

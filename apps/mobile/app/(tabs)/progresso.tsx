@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path, Rect } from "react-native-svg";
@@ -34,7 +34,7 @@ import {
   weekdayShort,
 } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
-import { InfoTip, Radio, Segmented, Sheet } from "@/ui";
+import { InfoTip, Radio, Segmented, Sheet, SkeletonCard, SkeletonChart, SkeletonRows } from "@/ui";
 
 /**
  * Progresso:
@@ -247,7 +247,13 @@ export default function ProgressoScreen() {
             <Text style={{ color: c.primary, fontWeight: "600", textAlign: "center", marginTop: 4 }}>Tentar de novo</Text>
           </Pressable>
         )}
-        {!data && !error && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
+        {!data && !error && (
+          <View style={{ gap: 12, marginTop: 12 }}>
+            <SkeletonCard />
+            <SkeletonChart />
+            <SkeletonCard lines={2} />
+          </View>
+        )}
         {data &&
           (tab === "macros" ? (
             <>
@@ -278,7 +284,7 @@ export default function ProgressoScreen() {
               {rangeLabel(data.from, data.to)} · inclui os ingredientes das receitas lançadas
             </Text>
             {contribError && <Text style={{ color: c.negative }}>{contribError}</Text>}
-            {!contrib && !contribError && <ActivityIndicator color={c.primary} />}
+            {!contrib && !contribError && <SkeletonRows count={3} />}
             {contrib && contrib.items.length === 0 && <Text style={s.muted}>Nenhum lançamento com este nutriente no período.</Text>}
             {contrib && contrib.items.length > 0 && (
               <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 6 }}>
