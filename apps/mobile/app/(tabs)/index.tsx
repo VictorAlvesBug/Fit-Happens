@@ -35,9 +35,6 @@ import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, ori
 import { usePalette, type Palette } from "@/theme";
 import { Icon, InfoTip, useToast } from "@/ui";
 
-/** Faltou ou passou menos de 10% da meta: a etiqueta fica num tom mais fraco. */
-const isNearGoal = (left: number, goal: number | undefined) => goal != null && goal > 0 && Math.abs(left) < goal * 0.1;
-
 /**
  * Diário:
  * - arrastar para os lados ou ‹ › troca o dia; tocar na data abre o calendário;
@@ -901,11 +898,12 @@ function MealCard({
             m.left != null ? (
               <View
                 key={m.letter}
-                style={[s.macroChip, { backgroundColor: m.left >= 0 ? c.positiveSoft : c.negativeSoft }, isNearGoal(m.left, m.goal) && { opacity: 0.55 }]}
+                style={[s.macroChip, { backgroundColor: Math.round(m.left) > 0 ? c.positiveSoft : c.negativeSoft }]}
               >
-                <Text style={{ fontSize: 12, color: m.left >= 0 ? c.positive : c.negative }}>
+                {/* Um só verde e um só vermelho; o zero conta como vermelho. Só o valor, sem sinal nem palavras. */}
+                <Text style={{ fontSize: 12, color: Math.round(m.left) > 0 ? c.positive : c.negative }}>
                   <Text style={{ fontWeight: "700" }}>{m.letter}</Text>{" "}
-                  {view === "portion" ? `${fmt(m.goal! - m.left, 0)} / ${fmt(m.goal!, 0)} g` : `${m.left >= 0 ? "faltam" : "passou"} ${fmt(Math.abs(m.left), 0)} g`}
+                  {view === "portion" ? `${fmt(m.goal! - m.left, 0)} / ${fmt(m.goal!, 0)} g` : `${fmt(Math.abs(m.left), 0)} g`}
                 </Text>
               </View>
             ) : (
@@ -1074,19 +1072,15 @@ function EntryRow({
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   {/* Alteração ainda sem conexão: relógio pequeno antes do nome e texto mais fraco. */}
                   {unsynced && <Icon name="clock" size={12} color={c.textSubtle} />}
+                  {e.quick && <Icon name="bolt" size={14} color={c.primary} />}
                   <Text style={[s.itemName, unsynced && { color: c.textSubtle }]} numberOfLines={2}>
                     {nameWithoutBrand(e.snapshot.name, e.origin?.brand)}
                   </Text>
                 </View>
-                {/* 2ª linha: origem | marca; 3ª: peso selecionado; 4ª: calorias, C, G e P desse peso. Adição rápida só tem a 4ª. */}
-                {!e.quick && originText(originParts(e.type, e.origin, authUser)) && (
-                  <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>
-                    {originText(originParts(e.type, e.origin, authUser))}
-                  </Text>
-                )}
+                {/* 2ª linha: peso e origem, separados por ponto (ex.: "200 g · Nativo · Do Bem"); 3ª: calorias, C, G e P desse peso. Adição rápida só tem a 3ª. */}
                 {!e.quick && (
                   <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>
-                    {quantityLabel(e)}
+                    {[`${fmt(e.grams)} g`, originText(originParts(e.type, e.origin, authUser))].filter(Boolean).join(" · ")}
                   </Text>
                 )}
                 <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>

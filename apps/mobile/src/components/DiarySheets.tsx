@@ -3,7 +3,10 @@ import { confirmDiscard } from "@/useDiscardGuard";
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { useOnBackground } from "@/useOnBackground";
-import type { DiaryEntry, MealSlot } from "@fit-happens/shared";
+import { goalsAt, goalsForDate, sumNutrients, type DiaryEntry, type MealSlot } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { useDiary } from "@/diary";
+import { MACRO_COLORS } from "@/components/MacroRing";
 import { addDays, brDate, dayName, entryNutrients, fmt, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Segmented, Sheet } from "@/ui";
@@ -416,7 +419,19 @@ export function ConfirmDeleteSheet({
   onConfirm: () => void;
 }) {
   const c = usePalette();
-  const kcal = entries.reduce((t, e) => t + entryNutrients(e).kcal, 0);
+  const { user } = useAuth();
+  const { entriesByDate } = useDiary();
+  const date = entries[0]?.date;
+  const removed = sumNutrients(entries.map(entryNutrients));
+  const dayEntries = date ? entriesByDate[date] : undefined;
+  const dayTotal = dayEntries ? sumNutrients(dayEntries.map(entryNutrients)) : null;
+  const goal = user && date ? goalsForDate(goalsAt(user.settings, date).goals, date) : undefined;
+  const rows = [
+    { key: "kcal", label: "Calorias", unit: "kcal", goal: goal?.kcal, color: undefined, d: 0 },
+    { key: "carbsTotal", label: "Carbos", unit: "g", goal: goal?.carbs, color: MACRO_COLORS.carbs, d: 1 },
+    { key: "fat", label: "Gorduras", unit: "g", goal: goal?.fat, color: MACRO_COLORS.fat, d: 1 },
+    { key: "protein", label: "Proteínas", unit: "g", goal: goal?.protein, color: MACRO_COLORS.protein, d: 1 },
+  ] as const;
   return (
     <Sheet visible={visible} onClose={onClose} title={entries.length === 1 ? "Excluir 1 item?" : `Excluir ${entries.length} itens?`}>
       <ScrollView style={{ maxHeight: 220, marginBottom: 8 }} contentContainerStyle={{ gap: 4 }}>
@@ -430,9 +445,27 @@ export function ConfirmDeleteSheet({
           </View>
         ))}
       </ScrollView>
-      <Text style={{ color: c.text, fontSize: 14, marginBottom: 12 }}>
-        O dia fica com <Text style={{ fontWeight: "700" }}>{fmt(kcal, 0)} kcal</Text> a menos. Dá para desfazer logo depois.
-      </Text>
+      {dayTotal && (
+        <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 }} accessibilityLabel="O que sai e como o dia fica">
+          <View style={{ flexDirection: "row", gap: 14, paddingVertical: 4 }}>
+            <Text style={{ flex: 1.3, textAlign: "right", color: c.textSubtle, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.4 }}>A remover</Text>
+            <Text style={{ flex: 1, color: c.textSubtle, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.4 }}>Dia fica</Text>
+          </View>
+          {rows.map((r) => (
+            <View key={r.key} style={{ flexDirection: "row", gap: 14, paddingVertical: 6, alignItems: "baseline", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
+              <View style={{ flex: 1.3, flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+                <Text style={{ color: r.color ?? c.textMuted, fontSize: 12, fontWeight: "700" }}>{r.label}</Text>
+                <Text style={{ color: c.text, fontSize: 17, fontWeight: "700" }}>−{fmt(removed[r.key], r.d)} {r.unit}</Text>
+              </View>
+              <View style={{ flex: 1, flexDirection: "row", alignItems: "baseline" }}>
+                <Text style={{ color: c.text, fontSize: 15, fontWeight: "700" }}>{fmt(Math.max(0, dayTotal[r.key] - removed[r.key]), r.d)}</Text>
+                {r.goal != null && <Text style={{ color: c.textMuted, fontSize: 13 }}> / {fmt(r.goal, 0)} {r.unit}</Text>}
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+      <Text style={{ color: c.textMuted, fontSize: 13, marginBottom: 10 }}>Dá para desfazer logo depois.</Text>
       <Button label="Excluir" kind="danger" onPress={onConfirm} busy={busy} />
       <Button label="Cancelar" kind="link" onPress={onClose} />
     </Sheet>

@@ -39,7 +39,7 @@ export function MacroViewToggle({ view, field = "macroView" }: { view: MacroView
       accessibilityLabel={view === "remaining" ? "Mostrar consumido sobre a meta" : "Mostrar o que resta da meta"}
       style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
     >
-      <Icon name="swap" size={20} color={c.primary} />
+      <Icon name="swap" size={16} strokeWidth={2.8} color={c.primary} />
     </Pressable>
   );
 }

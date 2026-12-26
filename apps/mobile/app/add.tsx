@@ -480,12 +480,15 @@ export default function AddFoodScreen() {
 
       <View style={s.bottom}>
         <Pressable onPress={goNewFood} style={({ pressed }) => [s.bottomBtn, foodDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Icon name="food" size={22} color={foodDraft ? c.warning : c.primary} />
           <Text style={[s.bottomText, foodDraft && s.bottomDraftText]} numberOfLines={1} adjustsFontSizeToFit>{foodDraft ? "Rascunho alimento" : "Novo alimento"}</Text>
         </Pressable>
         <Pressable onPress={goNewRecipe} style={({ pressed }) => [s.bottomBtn, recipeDraft && s.bottomDraft, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Icon name="recipe" size={22} color={recipeDraft ? c.warning : c.primary} />
           <Text style={[s.bottomText, recipeDraft && s.bottomDraftText]} numberOfLines={1} adjustsFontSizeToFit>{recipeDraft ? "Rascunho receita" : "Nova receita"}</Text>
         </Pressable>
         <Pressable onPress={goQuick} style={({ pressed }) => [s.bottomBtn, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+          <Icon name="bolt" size={22} color={c.primary} />
           <Text style={s.bottomText}>Adição rápida</Text>
         </Pressable>
       </View>
@@ -623,7 +626,7 @@ const styles = (c: Palette) =>
     optionLabel: { color: c.text, fontSize: 14, fontWeight: "600" },
     optionHint: { color: c.textMuted, fontSize: 12 },
     bottom: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: c.border },
-    bottomBtn: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    bottomBtn: { flex: 1, minHeight: 60, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 4 },
     bottomDraft: { backgroundColor: c.warningSoft, borderColor: c.warning, borderWidth: 2 },
     bottomDraftText: { color: c.warning },
     bottomText: { color: c.text, fontSize: 14, fontWeight: "600" },
