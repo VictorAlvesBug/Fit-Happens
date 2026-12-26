@@ -13,6 +13,10 @@ on:
         description: "E-mail do usuário para importar os alimentos pessoais (opcional)"
         required: false
         default: ""
+      restaurar_nomes:
+        description: "Desfaz '(cópia N)' de alimentos que a regra nova (nome + marca) não considera repetidos: vazio = não faz nada, dry = só mostra, apply = aplica"
+        required: false
+        default: ""
 
 jobs:
   setup:
@@ -39,3 +43,9 @@ jobs:
         run: npm run db:import-personal -w @fit-happens/api -- "$EMAIL"
         env:
           EMAIL: ${{ inputs.email }}
+
+      - name: Restaurar nomes (cópia N)
+        if: inputs.restaurar_nomes != ''
+        run: npm run db:restore-names -w @fit-happens/api
+        env:
+          APPLY: ${{ inputs.restaurar_nomes == 'apply' && '1' || '0' }}
