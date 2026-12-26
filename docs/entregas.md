@@ -121,3 +121,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Alimentos e receitas dividem uma lista de nomes por usuário (texto idêntico); criar e renomear com nome repetido é recusado (409); cópias, importação e receita feita do Diário ganham "(cópia)", "(cópia 2)"...; nomes já repetidos são renomeados no `npm run db:setup` (o mais antigo fica).
 - "Seu nome de usuário": único pelo texto exato, 3 a 20 letras/números/_, sugerido a partir do nome da conta, editável em Conta (`PATCH /api/me/handle`); usado na busca, nas listas e na tela do alimento.
 - Ajustes › Exibição: "Mostrar macros nos itens" (Diário e ingredientes de receita; a busca sempre mostra).
+
+## Entrega 49 — Enviar feedback
+- Ajustes › App › "Enviar feedback": tipo (Sugestão, Problema, Opinião), mensagem de várias linhas até 4.000 caracteres com contador, até 3 fotos (câmera ou galeria), envio com progresso e tela "Recebemos, obrigado!".
+- Sem internet: "Guardar para enviar depois" guarda a mensagem no aparelho e envia ao abrir o app ou voltar a ele.
+- API: `POST /api/feedback` (multipart), coleção `feedback`, fotos no mesmo armazenamento das fotos do Corpo, limite de 10 mensagens por dia, apagado junto com a conta.
+- Quem lê: só no banco (coleção `feedback`).

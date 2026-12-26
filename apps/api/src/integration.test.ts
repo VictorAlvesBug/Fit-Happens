@@ -53,6 +53,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     bodyRestore: typeof import("./app/api/body/restore/route.ts");
     bodyPhotos: typeof import("./app/api/body/photos/route.ts");
     bodyPhoto: typeof import("./app/api/body/photos/[id]/route.ts");
+    feedback: typeof import("./app/api/feedback/route.ts");
     dataImport: typeof import("./app/api/data/import/route.ts");
     dataExport: typeof import("./app/api/data/export/route.ts");
   };
@@ -103,6 +104,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       bodyRestore: await import("./app/api/body/restore/route.ts"),
       bodyPhotos: await import("./app/api/body/photos/route.ts"),
       bodyPhoto: await import("./app/api/body/photos/[id]/route.ts"),
+      feedback: await import("./app/api/feedback/route.ts"),
       dataImport: await import("./app/api/data/import/route.ts"),
       dataExport: await import("./app/api/data/export/route.ts"),
     };
@@ -1995,6 +1997,49 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const slot = me.user.settings.mealSlots.find((s) => s.name === "Ceia")!;
     assert.ok(slot);
     assert.equal((await day("2026-11-05")).entries[0]!.mealSlotId, slot.id);
+  });
+
+  test("feedback: tipo, texto até 4.000 caracteres, até 3 fotos, limite por dia e apagado com a conta", async () => {
+    const { token, user } = await login("google-feedback", "feedback@example.com");
+    const jpeg = (fill: number, size = 2000) => {
+      const b = new Uint8Array(new ArrayBuffer(size)).fill(fill);
+      b.set([0xff, 0xd8, 0xff, 0xe0]);
+      return b;
+    };
+    const send = (fields: Record<string, string>, photos: Uint8Array<ArrayBuffer>[] = [], t: string | null = token) => {
+      const form = new FormData();
+      for (const [k, v] of Object.entries(fields)) form.append(k, v);
+      for (const p of photos) form.append("photo", new Blob([p], { type: "image/jpeg" }), "foto.jpg");
+      return routes.feedback.POST(new Request("http://test/api", { method: "POST", headers: t ? { authorization: `Bearer ${t}` } : {}, body: form }));
+    };
+    const ok = { type: "bug", text: "O total da refeição não atualizou.", appVersion: "0.1.0", device: "android 14" };
+    assert.equal((await send(ok, [], null)).status, 401);
+    assert.equal((await send({ ...ok, type: "outro" })).status, 400);
+    assert.equal((await send({ ...ok, text: "   " })).status, 400);
+    assert.equal((await send({ ...ok, text: "a".repeat(4001) })).status, 400);
+    assert.equal((await send(ok, [jpeg(1), jpeg(2), jpeg(3), jpeg(4)])).status, 400);
+    assert.equal((await send(ok, [new TextEncoder().encode("não é imagem") as Uint8Array<ArrayBuffer>])).status, 415);
+    assert.equal((await send(ok, [jpeg(1, 2 * 1024 * 1024 + 10)])).status, 413);
+
+    // 4.000 caracteres e 3 fotos passam.
+    let r = await send({ ...ok, text: "a".repeat(4000) }, [jpeg(1), jpeg(2), jpeg(3)]);
+    assert.equal(r.status, 201, await r.clone().text());
+    const c = db.collections(await db.getDb());
+    const saved = await c.feedback.findOne({ ownerId: user._id });
+    assert.equal(saved?.type, "bug");
+    assert.equal(saved?.text.length, 4000);
+    assert.equal(saved?.photos.length, 3);
+    assert.equal(saved?.photos[0]?.contentType, "image/jpeg");
+    assert.equal(await (await db.getDb()).collection("photoFiles").countDocuments({ _id: { $in: saved!.photos.map((p) => p.key) } } as never), 3);
+
+    // Limite de 10 por dia (já enviamos 1).
+    for (let i = 0; i < 9; i++) assert.equal((await send({ ...ok, type: "opinion" })).status, 201);
+    assert.equal((await send(ok)).status, 429);
+
+    // Excluir a conta apaga mensagens e fotos.
+    assert.equal((await routes.me.DELETE(json({ confirm: "EXCLUIR" }, token, "DELETE"))).status, 200);
+    assert.equal(await c.feedback.countDocuments({ ownerId: user._id }), 0);
+    assert.equal(await (await db.getDb()).collection("photoFiles").countDocuments({ _id: { $in: saved!.photos.map((p) => p.key) } } as never), 0);
   });
 
   test("exportar tudo: CSV no formato da importação, lançamentos um por linha", async () => {

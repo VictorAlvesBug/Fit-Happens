@@ -1,9 +1,11 @@
-import { ActivityIndicator, View } from "react-native";
+import { useEffect } from "react";
+import { ActivityIndicator, AppState, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/auth";
 import { DiaryProvider } from "@/diary";
+import { flushOutbox } from "@/feedback";
 import { ThemePreferenceProvider, useIsDark, usePalette } from "@/theme";
 import { ToastProvider } from "@/ui";
 
@@ -33,7 +35,17 @@ function Themed({ children }: { children: React.ReactNode }) {
 function Routes() {
   const c = usePalette();
   const dark = useIsDark();
-  const { status } = useAuth();
+  const { status, user, token } = useAuth();
+
+  // Mensagem de feedback guardada por falta de internet: tenta enviar ao abrir o app e ao voltar para ele.
+  useEffect(() => {
+    if (status !== "signedIn" || !user) return;
+    void flushOutbox(user._id, token);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void flushOutbox(user._id, token);
+    });
+    return () => sub.remove();
+  }, [status, user?._id, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status === "loading") {
     return (
@@ -72,6 +84,7 @@ function Routes() {
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen name="conta" options={{ title: "Conta" }} />
+          <Stack.Screen name="feedback" options={{ title: "Enviar feedback" }} />
           <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
           <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />
           <Stack.Screen
