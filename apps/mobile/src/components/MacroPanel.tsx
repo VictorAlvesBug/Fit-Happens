@@ -34,7 +34,7 @@ export function MacroPanel({ rows, ring }: { rows: MacroRow[]; ring: { kcal: num
         ))}
       </View>
       <View style={{ flex: 1, alignItems: "center" }}>
-        <MacroRing kcal={ring.kcal} carbs={ring.carbs} protein={ring.protein} fat={ring.fat} size={128} stroke={26} />
+        <MacroRing kcal={ring.kcal} carbs={ring.carbs} protein={ring.protein} fat={ring.fat} size={128} />
       </View>
     </View>
   );
