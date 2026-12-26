@@ -47,6 +47,13 @@ export async function ensureHandle(db: Db, user: User): Promise<User> {
   return updated ?? (await getUser(db, user._id)) ?? user;
 }
 
+/** O nome de usuário é válido e está livre (o próprio nome atual do usuário conta como livre)? */
+export async function handleAvailable(db: Db, userId: string, handle: string): Promise<{ valid: boolean; available: boolean }> {
+  if (!isValidHandle(handle)) return { valid: false, available: false };
+  const owner = await collections(db).users.findOne({ handle }, { projection: { _id: 1 } });
+  return { valid: true, available: !owner || owner._id === userId };
+}
+
 /** Troca o nome de usuário. Único pelo texto exato; o antigo fica livre na hora. */
 export async function setHandle(db: Db, userId: string, handle: string): Promise<User> {
   if (!isValidHandle(handle)) throw new HttpError(400, "Use de 3 a 20 letras, números ou _ (sem espaços).");

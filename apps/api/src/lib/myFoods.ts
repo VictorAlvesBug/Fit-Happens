@@ -65,8 +65,9 @@ export async function createFood(db: Db, userId: string, raw: FoodInput): Promis
     throw new HttpError(404, "Alimento de origem não encontrado");
   }
   // Cópia ajusta o nome sozinha ("Arroz (cópia 2)"); criar do zero com nome repetido é recusado.
-  const name = input.copiedFrom ? await freeName(db, userId, input.name) : input.name;
-  if (!input.copiedFrom) await assertNameFree(db, userId, name);
+  const candidate = { kind: "food" as const, name: input.name, brand: input.brand };
+  const name = input.copiedFrom ? await freeName(db, userId, candidate) : input.name;
+  if (!input.copiedFrom) await assertNameFree(db, userId, candidate);
   const now = new Date().toISOString();
   const food: Food = {
     _id: raw.clientId ?? randomUUID(),
@@ -100,7 +101,11 @@ export async function updateFood(db: Db, userId: string, id: string, raw: FoodPa
   const patch = clean(raw);
   if (Object.keys(patch).length === 0) throw new HttpError(400, "Nada para alterar");
   const current = await ownFood(db, userId, id);
-  if (patch.name !== undefined && patch.name !== current.name) await assertNameFree(db, userId, patch.name, id);
+  const nextName = patch.name ?? current.name;
+  const nextBrand = (patch.brand === undefined ? current.brand : patch.brand) ?? "";
+  if (nextName !== current.name || nextBrand !== (current.brand ?? "")) {
+    await assertNameFree(db, userId, { kind: "food", name: nextName, brand: nextBrand }, id);
+  }
   const servings = patch.servings ?? current.servings;
   const defaultServing = patch.defaultServing === undefined ? current.defaultServing : patch.defaultServing;
   // Porção padrão removida da lista deixa de ser padrão.

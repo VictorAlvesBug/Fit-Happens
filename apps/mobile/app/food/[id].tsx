@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -17,6 +17,7 @@ import { MacroPanel } from "@/components/MacroPanel";
 import { useDoubleTap } from "@/useDoubleTap";
 import { Checkbox } from "@/components/DiarySheets";
 import { useDiscardGuard } from "@/useDiscardGuard";
+import { copyNameFor, nameConflict, useMyNames } from "@/myNames";
 import { useFormDraft } from "@/useFormDraft";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
@@ -81,6 +82,10 @@ export default function FoodScreen() {
   const [defaultServing, setDefaultServing] = useState<string | undefined>();
   const [quality, setQuality] = useState<FoodQuality>({});
   const [portion, setPortion] = useState<{ index: number | null } | null>(null);
+  // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
+  const myNames = useMyNames();
+  const copyBase = useRef<{ name: string; brand: string } | null>(null);
+  const autoCopyName = useRef<string | null>(null);
 
   /** Preenche o formulário: os valores aparecem para a porção padrão do alimento (sem porção padrão, para 100 g). */
   const fill = (food: Food) => {
@@ -114,6 +119,15 @@ export default function FoodScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromEntry, isNew, call]);
 
+  // A lista dos meus nomes chega depois do alimento: se o nome da cópia ainda é o que eu sugeri, troca pelo primeiro livre.
+  useEffect(() => {
+    const base = copyBase.current;
+    if (!base || !myNames) return;
+    const better = copyNameFor(myNames, "food", base.name, base.brand);
+    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    autoCopyName.current = better;
+  }, [myNames]);
+
   useEffect(() => {
     const source = isNew ? copyOf : id;
     if (!source) return;
@@ -125,7 +139,11 @@ export default function FoodScreen() {
         setOriginal(food);
         if (isNew) {
           fill(food);
-          if (copyOf) setName(`${food.name.replace(/ \(cópia( \d+)?\)$/, "")} (cópia)`);
+          if (copyOf) {
+            copyBase.current = { name: food.name, brand: food.brand ?? "" };
+            autoCopyName.current = copyNameFor(null, "food", food.name, food.brand ?? "");
+            setName(autoCopyName.current);
+          }
           setBarcode("");
         } else {
           setMine(own);
@@ -346,7 +364,7 @@ export default function FoodScreen() {
               )}
             </View>
           )}
-          <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
+          <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} warning={!readOnly && nameConflict(myNames, "food", name, brand, isNew ? undefined : id) ? "Você já tem esse alimento com essa marca. Use outro nome ou outra marca." : null} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Field label="Marca (opcional)" a11y="Marca" value={brand} onChangeText={setBrand} editable={!readOnly} style={{ flex: 1 }} />
             <Field

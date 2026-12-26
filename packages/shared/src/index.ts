@@ -10,3 +10,4 @@ export * from "./csv.ts";
 export * from "./order.ts";
 export * from "./handle.ts";
 export * from "./feedback.ts";
+export * from "./names.ts";

@@ -149,9 +149,12 @@ export function Button({
   busy,
   disabled,
   style,
+  immediate,
 }: {
   label: string;
   onPress: () => void;
+  /** Age ao encostar o dedo, não ao soltar: em painéis com teclado aberto o painel se mexe quando o teclado fecha e o toque se perdia. */
+  immediate?: boolean;
   kind?: ButtonKind;
   busy?: boolean;
   disabled?: boolean;
@@ -167,7 +170,8 @@ export function Button({
   const color = kind === "primary" ? c.onPrimary : kind === "danger" ? c.negative : kind === "link" ? c.primary : c.text;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={immediate ? undefined : onPress}
+      onPressIn={immediate ? onPress : undefined}
       disabled={disabled || busy}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}

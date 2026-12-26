@@ -127,3 +127,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Sem internet: "Guardar para enviar depois" guarda a mensagem no aparelho e envia ao abrir o app ou voltar a ele.
 - API: `POST /api/feedback` (multipart), coleção `feedback`, fotos no mesmo armazenamento das fotos do Corpo, limite de 10 mensagens por dia, apagado junto com a conta.
 - Quem lê: só no banco (coleção `feedback`).
+
+## Entrega 50 — nomes: marca, cópia certa, aviso ao digitar; nome de usuário ao vivo
+- Regra de nomes: alimento x alimento compara nome E marca (duas marcas do mesmo alimento podem coexistir); receita x receita e receita x alimento comparam só o nome.
+- Criar cópia abre já com o primeiro nome livre ("Arroz (cópia 2)"), em alimento e receita.
+- Aviso em vermelho abaixo do campo Nome enquanto a pessoa digita (alimento e receita), sem travar a digitação.
+- Nome de usuário: "Disponível" / "Já está em uso" quase em tempo real (350 ms após parar de digitar, `GET /api/me/handle?value=`), e o Salvar age ao encostar o dedo (antes precisava de 2 toques com o teclado aberto).

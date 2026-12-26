@@ -233,7 +233,7 @@ async function analyzeFoods(db: Db, userId: string, lines: Line[], header: strin
     commit: async () => {
       // Nome já usado por outro item seu: ganha "(cópia)" em vez de falhar.
       for (const f of foods) {
-        f.food.name = await freeName(db, userId, f.food.name);
+        f.food.name = await freeName(db, userId, { kind: "food", name: f.food.name, brand: f.food.brand });
         await collections(db).foods.insertOne(f.food);
       }
       return { summary: `${plural(foods.length, "alimento importado", "alimentos importados")}.`, created: { foods: foods.length } };

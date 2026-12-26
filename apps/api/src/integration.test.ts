@@ -161,6 +161,16 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await patch(a.token, "tem espaço")).status, 400);
     assert.equal((await patch(a.token, "Outro_Nome")).status, 200);
     assert.equal((await patch(b.token, "Victor_Alves")).status, 200); // o antigo ficou livre na hora
+    // Verificação enquanto digita: válido/livre, em uso por outra pessoa, o meu próprio e inválido.
+    const check = async (token: string | null, value: string) => {
+      const res = await routes.meHandle.GET(get(token ?? undefined, `http://test/api?value=${encodeURIComponent(value)}`));
+      return { status: res.status, body: (await res.json()) as { valid?: boolean; available?: boolean } };
+    };
+    assert.equal((await check(null, "Livre_123")).status, 401);
+    assert.deepEqual((await check(a.token, "Livre_123")).body, { valid: true, available: true });
+    assert.deepEqual((await check(a.token, "Victor_Alves")).body, { valid: true, available: false }); // é do b
+    assert.deepEqual((await check(a.token, "Outro_Nome")).body, { valid: true, available: true }); // é o meu
+    assert.deepEqual((await check(a.token, "ab")).body, { valid: false, available: false });
   });
 
   test("alimentos e receitas dividem uma lista de nomes por usuário; cópias ganham (cópia N)", async () => {
@@ -197,6 +207,25 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const other = listed.foods.find((f) => f.name === "granola")!;
     assert.equal((await routes.food.PATCH(json({ name: "Granola" }, a.token, "PATCH"), idParams(other._id))).status, 409);
     assert.equal((await routes.food.PATCH(json({ name: "granola" }, a.token, "PATCH"), idParams(other._id))).status, 200);
+
+    // Alimento x alimento: nome e marca juntos (duas marcas do mesmo alimento podem coexistir).
+    assert.equal((await post(a.token, food("Pasta", { brand: "Marca A" }))).status, 201);
+    const pastaB = await post(a.token, food("Pasta", { brand: "Marca B" }));
+    assert.equal(pastaB.status, 201);
+    assert.equal((await post(a.token, food("Pasta", { brand: "Marca A" }))).status, 409);
+    const pastaBId = ((await pastaB.json()) as { food: { _id: string } }).food._id;
+    assert.equal((await routes.food.PATCH(json({ brand: "Marca A" }, a.token, "PATCH"), idParams(pastaBId))).status, 409);
+    assert.equal((await routes.food.PATCH(json({ brand: "Marca C" }, a.token, "PATCH"), idParams(pastaBId))).status, 200);
+    // Receita x alimento: só o nome conta, qualquer que seja a marca.
+    assert.equal((await routes.recipes.POST(json(recipeBody("Pasta"), a.token))).status, 409);
+    // Cópia de alimento com marca: mantém a marca e acha o primeiro nome livre.
+    const pastaA = ((await (await routes.foods.GET(get(a.token))).json()) as { foods: { _id: string; name: string; brand?: string }[] }).foods.find(
+      (f) => f.name === "Pasta" && f.brand === "Marca A",
+    )!;
+    const pc = await post(a.token, food("Pasta", { brand: "Marca A", copiedFrom: pastaA._id }));
+    const pcFood = ((await pc.json()) as { food: { name: string; brand: string } }).food;
+    assert.equal(pcFood.name, "Pasta (cópia)");
+    assert.equal(pcFood.brand, "Marca A");
   });
 
   test("login recusa token inválido e corpo malformado", async () => {

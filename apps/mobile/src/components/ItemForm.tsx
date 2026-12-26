@@ -141,6 +141,7 @@ export function Field({
   style,
   center,
   autoFocus,
+  warning,
 }: {
   label: string;
   a11y: string;
@@ -154,6 +155,8 @@ export function Field({
   center?: boolean;
   /** Abre o teclado já neste campo (ao criar um item novo, o nome). */
   autoFocus?: boolean;
+  /** Aviso em vermelho abaixo do campo (ex.: nome repetido), mostrado enquanto a pessoa digita. */
+  warning?: string | null;
 }) {
   const c = usePalette();
   const inputRef = useRef<RNTextInput>(null);
@@ -221,8 +224,13 @@ export function Field({
         autoFocus={autoFocus && editable}
         selectTextOnFocus
         accessibilityLabel={a11y}
-        style={inputStyle}
+        style={[inputStyle, warning ? { borderColor: c.negative } : null]}
       />
+      {warning ? (
+        <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: c.negative }}>
+          {warning}
+        </Text>
+      ) : null}
     </View>
   );
 }

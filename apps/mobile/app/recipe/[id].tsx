@@ -1,6 +1,7 @@
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
+import { copyNameFor, nameConflict, useMyNames } from "@/myNames";
 import { useFormDraft } from "@/useFormDraft";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
@@ -58,6 +59,10 @@ export default function RecipeScreen() {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(isNew && !copyOf ? (params.name ?? "") : "");
   const [description, setDescription] = useState("");
+  // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
+  const myNames = useMyNames();
+  const copyBase = useRef<string | null>(null);
+  const autoCopyName = useRef<string | null>(null);
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
   const rootRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -116,6 +121,15 @@ export default function RecipeScreen() {
     };
   }, [fromEntry, isNew, call]);
 
+  // A lista dos meus nomes chega depois da receita: se o nome da cópia ainda é o que eu sugeri, troca pelo primeiro livre.
+  useEffect(() => {
+    const base = copyBase.current;
+    if (!base || !myNames) return;
+    const better = copyNameFor(myNames, "recipe", base, "");
+    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    autoCopyName.current = better;
+  }, [myNames]);
+
   useEffect(() => {
     const source = isNew ? copyOf : id;
     if (!source) return;
@@ -125,7 +139,13 @@ export default function RecipeScreen() {
         if (!alive) return;
         setOriginal(recipe);
         if (!firstOriginal.current) firstOriginal.current = recipe;
-        setName(isNew ? `${recipe.name} (cópia)` : recipe.name);
+        if (isNew) {
+          copyBase.current = recipe.name;
+          autoCopyName.current = copyNameFor(null, "recipe", recipe.name, "");
+          setName(autoCopyName.current);
+        } else {
+          setName(recipe.name);
+        }
         setDescription(recipe.description ?? "");
         setIngredients(recipe.ingredients.filter((i) => !i.missing));
         setServingsText(String(recipe.servings).replace(".", ","));
@@ -378,7 +398,7 @@ export default function RecipeScreen() {
               Criada em {createdDate(original.createdAt)}
             </Text>
           )}
-          <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Marmita frango, arroz e feijão" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
+          <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} warning={!readOnly && nameConflict(myNames, "recipe", name, "", isNew ? undefined : id) ? "Você já tem um alimento ou receita com esse nome. Use outro nome." : null} placeholder="Ex.: Marmita frango, arroz e feijão" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <Field
             label="Descrição (opcional)"
             a11y="Descrição da receita"
