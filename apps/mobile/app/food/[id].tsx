@@ -9,7 +9,7 @@ import { CardTitle, Field, FormCard, QualityCard } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
-import { createdDate, fmt } from "@/format";
+import { createdDate, fmt, userHandle } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, Tag, useToast } from "@/ui";
@@ -125,6 +125,7 @@ export default function FoodScreen() {
         setOriginal(food);
         if (isNew) {
           fill(food);
+          if (copyOf) setName(`${food.name.replace(/ \(cópia( \d+)?\)$/, "")} (cópia)`);
           setBarcode("");
         } else {
           setMine(own);
@@ -312,7 +313,7 @@ export default function FoodScreen() {
     );
   }
 
-  const sourceLabel = original && !isNew ? (original.ownerId === user?._id ? `@${user?.email.split("@")[0]}` : original.source === "taco" ? "Nativo · TACO" : "Nativo") : null;
+  const sourceLabel = original && !isNew ? (original.ownerId === user?._id ? userHandle(user?.name ?? "", user?.handle) : original.source === "taco" ? "Nativo · TACO" : "Nativo") : null;
   const extraFields = NUTRIENT_TABLE.filter((f) => !f.main);
   const num = (k: keyof Nutrients) => parseNum(values[k]) ?? 0;
   const ring = { kcal: num("kcal"), carbs: num("carbsTotal"), protein: num("protein"), fat: num("fat") };

@@ -80,7 +80,8 @@ export function dayName(iso: string): string {
 }
 
 /** "@NomeSemEspacos": como os alimentos do usuário aparecem na busca. */
-export function userHandle(name: string): string {
+export function userHandle(name: string, chosen?: string): string {
+  if (chosen) return `@${chosen}`;
   const handle = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -97,8 +98,8 @@ export const macroLineShort = (n: { carbsTotal: number; fat: number; protein: nu
   `C ${fmt(n.carbsTotal)} · G ${fmt(n.fat)} · P ${fmt(n.protein)}`;
 
 /** Origem do alimento na busca: "Nativo" (TACO), "@usuário" (do próprio usuário) etc. */
-export function foodOwner(food: Pick<Food, "source" | "ownerId">, user?: { _id: string; name: string } | null): { label: string; mine: boolean } {
-  if (food.ownerId && food.ownerId === user?._id) return { label: userHandle(user.name), mine: true };
+export function foodOwner(food: Pick<Food, "source" | "ownerId">, user?: { _id: string; name: string; handle?: string } | null): { label: string; mine: boolean } {
+  if (food.ownerId && food.ownerId === user?._id) return { label: userHandle(user.name, user.handle), mine: true };
   if (food.source === "taco" || food.source === "tbca") return { label: "Nativo", mine: false };
   if (food.source === "off") return { label: "Open Food Facts", mine: false };
   return { label: "Comunidade", mine: false };
@@ -111,7 +112,7 @@ export function foodOwner(food: Pick<Food, "source" | "ownerId">, user?: { _id: 
 export function originParts(
   type: string,
   origin: ItemOrigin | undefined,
-  user?: { _id: string; name: string } | null,
+  user?: { _id: string; name: string; handle?: string } | null,
 ): { label: string; brand?: string } | null {
   if (type === "recipe") return { label: "Receita" };
   if (type !== "food" || !origin?.source) return null;

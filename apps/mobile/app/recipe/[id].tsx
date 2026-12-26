@@ -346,7 +346,7 @@ export default function RecipeScreen() {
                   {originText(originParts(ing.type, ing.origin, user)) && <Text style={s.small}>{originText(originParts(ing.type, ing.origin, user))}</Text>}
                   <Text style={s.ingQty}>{ingredientQty(ing)}</Text>
                   <Text style={s.small}>
-                    {fmt(n.kcal, 0)} kcal · {macroLine(n)}
+                    {fmt(n.kcal, 0)} kcal{user?.settings.showItemMacros !== false ? ` · ${macroLine(n)}` : ""}
                   </Text>
                 </View>
                 {!readOnly && (

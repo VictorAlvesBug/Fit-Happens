@@ -116,3 +116,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Exclusão no Diário com tabela "a remover / dia fica (/ meta)".
 - Skeleton loadings em listas, cartões e gráficos; seleção do Diário marca na hora e a soma aparece depois.
 - Telas de alimento e receita: Voltar e Salvar sem alteração voltam à visualização; salvar com alteração também.
+
+## Entrega 48 — nomes, nome de usuário e ajuste de macros
+- Alimentos e receitas dividem uma lista de nomes por usuário (texto idêntico); criar e renomear com nome repetido é recusado (409); cópias, importação e receita feita do Diário ganham "(cópia)", "(cópia 2)"...; nomes já repetidos são renomeados no `npm run db:setup` (o mais antigo fica).
+- "Seu nome de usuário": único pelo texto exato, 3 a 20 letras/números/_, sugerido a partir do nome da conta, editável em Conta (`PATCH /api/me/handle`); usado na busca, nas listas e na tela do alimento.
+- Ajustes › Exibição: "Mostrar macros nos itens" (Diário e ingredientes de receita; a busca sempre mostra).

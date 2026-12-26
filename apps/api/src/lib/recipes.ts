@@ -19,6 +19,7 @@ import { nutrientsHash, refreshEntryFood, withFoodStatus } from "./foodStatus.ts
 import { termRegex, visibleTo } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { recipesUsing, syncLaunchedNames } from "./myFoods.ts";
+import { assertNameFree, freeName } from "./names.ts";
 import { collections } from "./mongodb.ts";
 
 /**
@@ -134,7 +135,7 @@ async function checkIngredients(db: Db, userId: string, recipeId: string, ingred
   }
 }
 
-export async function createRecipe(db: Db, userId: string, input: RecipeInput, extra: Partial<Recipe> = {}): Promise<ResolvedRecipe> {
+export async function createRecipe(db: Db, userId: string, input: RecipeInput, extra: Partial<Recipe> = {}, systemName = false): Promise<ResolvedRecipe> {
   if (input.clientId) {
     const existing = await collections(db).recipes.findOne({ _id: input.clientId });
     if (existing) {
@@ -147,11 +148,15 @@ export async function createRecipe(db: Db, userId: string, input: RecipeInput, e
   if (input.copiedFrom && !(await collections(db).recipes.findOne({ _id: input.copiedFrom, ownerId: userId }))) {
     throw new HttpError(404, "Receita de origem não encontrada");
   }
+  // Cópias e receitas feitas pelo sistema ajustam o nome sozinhas; criar do zero com nome repetido é recusado.
+  const systemMade = !!input.copiedFrom || "fromDiary" in extra || systemName;
+  const name = systemMade ? await freeName(db, userId, input.name) : input.name;
+  if (!systemMade) await assertNameFree(db, userId, name);
   const now = new Date().toISOString();
   const recipe: Recipe = {
     _id,
     ownerId: userId,
-    name: input.name,
+    name,
     ingredients: input.ingredients,
     servings: input.servings,
     ...(input.description?.trim() ? { description: input.description.trim() } : {}),
@@ -170,6 +175,10 @@ export async function updateRecipe(db: Db, userId: string, id: string, patch: Re
   const c = collections(db).recipes;
   if (!(await c.findOne({ _id: id, ownerId: userId }, { projection: { _id: 1 } }))) throw new HttpError(404, "Receita não encontrada");
   if (patch.ingredients) await checkIngredients(db, userId, id, patch.ingredients);
+  if (typeof patch.name === "string") {
+    const current = await c.findOne({ _id: id, ownerId: userId }, { projection: { name: 1 } });
+    if (patch.name.trim() !== current?.name) await assertNameFree(db, userId, patch.name.trim(), id);
+  }
   const $set: Partial<Recipe> = { updatedAt: new Date().toISOString() };
   const $unset: Record<string, ""> = {};
   for (const [key, value] of Object.entries(patch)) {
@@ -325,7 +334,7 @@ export async function recipeFromEntry(db: Db, userId: string, input: { entryId: 
     ingredients,
     description: snap.description ?? null,
     cookedWeightG: Math.abs(snap.totalWeightG - rawG) > 0.5 ? snap.totalWeightG : null,
-  }).catch((e: unknown) => {
+  }, {}, true).catch((e: unknown) => {
     if (e instanceof HttpError && e.status === 404) throw new HttpError(400, "Algum ingrediente não existe mais como alimento ou receita");
     throw e;
   });

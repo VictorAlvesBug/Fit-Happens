@@ -286,6 +286,8 @@ export interface UserSettings {
    * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
    */
   onboardingDone?: boolean;
+  /** Mostra calorias e macros nas linhas do Diário e dos ingredientes de receita. Ausente: mostra. Desligado: só as calorias. */
+  showItemMacros?: boolean;
   /** Ids de alimentos e receitas favoritos (estrelinha), para achar de novo com facilidade. */
   favorites?: string[];
 }
@@ -295,6 +297,8 @@ export interface User {
   googleId: string;
   email: string;
   name: string;
+  /** "Seu nome de usuário" (único, editável); aparece como @nome nos itens. Usuários antigos ganham um no primeiro acesso depois da atualização. */
+  handle?: string;
   settings: UserSettings;
   createdAt: string;
 }

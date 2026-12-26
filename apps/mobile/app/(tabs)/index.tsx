@@ -1034,6 +1034,7 @@ function EntryRowImpl({
   onToggleExpanded?: (id: string) => void;
 }) {
   const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
+  const showMacros = useAuth().user?.settings.showItemMacros !== false;
   return (
             <Pressable
               style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
@@ -1100,7 +1101,7 @@ function EntryRowImpl({
                   </Text>
                 )}
                 <Text style={[s.itemQty, unsynced && { color: c.textSubtle }]} numberOfLines={1}>
-                  {fmt(entryNutrients(e).kcal, 0)} kcal · {e.quick ? quantityLabel(e) : macroLine(entryNutrients(e))}
+                  {fmt(entryNutrients(e).kcal, 0)} kcal{showMacros ? ` · ${e.quick ? quantityLabel(e) : macroLine(entryNutrients(e))}` : ""}
                 </Text>
               </View>
             </Pressable>
