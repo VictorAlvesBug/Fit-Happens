@@ -161,7 +161,7 @@ wait_gone "Escolher dia do lançamento"
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%s:%g' % (e['type'], e['mealSlotId'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"
 [ "$got" = "recipe:almoco:Arroz com feijao e2e:200" ] || fail "Banco: receita lançada esperada em $D2, veio '$got'."
 adb shell input keyevent KEYCODE_BACK
-# A receita abre em edição: o primeiro Voltar (sem alterações) só volta à visualização; o segundo sai para a lista.
+# A receita abre só para ver: um Voltar sai para a lista (se ainda estiver na receita, o segundo sai).
 sleep 1
 find_node "Minhas Receitas" >/dev/null || adb shell input keyevent KEYCODE_BACK
 wait_for "Minhas Receitas"

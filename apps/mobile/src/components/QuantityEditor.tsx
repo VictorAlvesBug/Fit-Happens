@@ -93,6 +93,7 @@ export function QuantityEditor({
             key={o.name}
             label={o.name === GRAMS ? "Gramas" : `${o.name} (${fmt(o.grams)} g)`}
             selected={o.name === unit}
+            compact
             onPress={() => selectUnit(o.name)}
           />
         ))}

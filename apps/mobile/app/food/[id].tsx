@@ -5,14 +5,14 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type FoodQuality, type Nutrients, type Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { CardTitle, Field, FormCard, QualityCard } from "@/components/ItemForm";
+import { CardTitle, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt, userHandle } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, Tag, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, SkeletonCard, Tag, useToast } from "@/ui";
 import { MacroPanel } from "@/components/MacroPanel";
 import { useDoubleTap } from "@/useDoubleTap";
 import { Checkbox } from "@/components/DiarySheets";
@@ -289,6 +289,11 @@ export default function FoodScreen() {
   const editingExisting = !isNew && !readOnly;
   // Hook antes de qualquer retorno antecipado (senão: "Rendered more hooks than during the previous render").
   const doubleTap = useDoubleTap(startEditing, viewing && !!mine);
+  // Alimento de outra pessoa (ou nativo): tocar num campo explica por que não dá para editar.
+  const notMineNotice = useMemo(
+    () => (viewing && !mine ? () => toast({ message: "Este alimento não é seu. Crie uma cópia para ter a sua versão." }) : null),
+    [viewing, mine, toast],
+  );
   const header = (
     <Stack.Screen
       options={{
@@ -316,9 +321,13 @@ export default function FoodScreen() {
 
   if (loading) {
     return (
-      <View style={s.center}>
+      <View style={{ flex: 1, backgroundColor: c.background }}>
         {header}
-        <ActivityIndicator color={c.primary} />
+        <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }} scrollEnabled={false}>
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={3} />
+        </ScrollView>
       </View>
     );
   }
@@ -347,6 +356,7 @@ export default function FoodScreen() {
   const portionPreview = (grams: number) => (per100g ? scaleNutrients(per100g, grams) : null);
 
   return (
+    <ReadOnlyNoticeContext.Provider value={notMineNotice}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       {header}
       {editingExisting && (
@@ -522,6 +532,7 @@ export default function FoodScreen() {
         }}
       />
     </KeyboardAvoidingView>
+    </ReadOnlyNoticeContext.Provider>
   );
 }
 

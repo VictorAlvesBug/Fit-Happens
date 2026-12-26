@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import {
@@ -129,20 +129,26 @@ export function LongText({
 }
 
 /** Campo com rótulo visível em cima; `a11y` é o nome do campo para leitores de tela (e para o teste). */
-export function Field({
-  label,
-  a11y,
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType,
-  editable = true,
-  multiline,
-  style,
-  center,
-  autoFocus,
-  warning,
-}: {
+/**
+ * Aviso para toque num campo que não pode ser editado (ex.: alimento que não é meu, calorias da receita).
+ * Quem fornece o contexto decide a mensagem; campos desabilitados passam a responder ao toque com ele.
+ */
+export const ReadOnlyNoticeContext = createContext<(() => void) | null>(null);
+
+export function Field(props: FieldProps) {
+  const notice = useContext(ReadOnlyNoticeContext);
+  if (props.editable === false && notice) {
+    return (
+      <View style={props.style}>
+        <FieldBody {...props} style={undefined} />
+        <Pressable onPress={notice} accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} />
+      </View>
+    );
+  }
+  return <FieldBody {...props} />;
+}
+
+interface FieldProps {
   label: string;
   a11y: string;
   value: string;
@@ -157,7 +163,22 @@ export function Field({
   autoFocus?: boolean;
   /** Aviso em vermelho abaixo do campo (ex.: nome repetido), mostrado enquanto a pessoa digita. */
   warning?: string | null;
-}) {
+}
+
+function FieldBody({
+  label,
+  a11y,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  editable = true,
+  multiline,
+  style,
+  center,
+  autoFocus,
+  warning,
+}: FieldProps) {
   const c = usePalette();
   const inputRef = useRef<RNTextInput>(null);
   const numeric = keyboardType === "decimal-pad" || keyboardType === "number-pad" || keyboardType === "numeric";

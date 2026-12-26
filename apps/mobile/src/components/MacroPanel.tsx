@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useContext, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { usePalette } from "@/theme";
 import { MACRO_COLORS, MacroRing } from "@/components/MacroRing";
+import { ReadOnlyNoticeContext } from "@/components/ItemForm";
 
 /** Cor da borda de cada linha: a mesma do arco do gráfico (calorias fica neutra). */
 const BORDER_OF: Record<string, string | undefined> = {
@@ -44,6 +45,7 @@ function Row({ row, borderColor }: { row: MacroRow; borderColor: string }) {
   const c = usePalette();
   const ref = useRef<TextInput>(null);
   const editable = !!row.onChange;
+  const notice = useContext(ReadOnlyNoticeContext);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       <Text style={{ width: 64, color: c.textMuted, fontSize: 12, fontWeight: "600" }} numberOfLines={1}>
@@ -75,6 +77,7 @@ function Row({ row, borderColor }: { row: MacroRow; borderColor: string }) {
             />
           </View>
           <Text style={{ color: c.textMuted, fontSize: 13, marginLeft: 6 }}>{row.unit}</Text>
+          {!editable && notice && <Pressable onPress={notice} accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} />}
         </View>
         {editable && (
           <Pressable

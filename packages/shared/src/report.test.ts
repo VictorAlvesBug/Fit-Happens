@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MICRO_REFERENCES, nutrientGoal, outOfReference, totalNutrients } from "./report.ts";
+import { MICRO_NUTRIENTS, MICRO_REFERENCES, nutrientGoal, outOfReference, totalNutrients } from "./report.ts";
 
 const close = (a: number | null, b: number, eps = 0.01) => assert.ok(a != null && Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -37,4 +37,9 @@ test("metas: macros do usuário, saturada a 10% das calorias e sentido da refer�
   assert.equal(outOfReference(20, 25, "min"), true);
   assert.equal(outOfReference(30, 25, "min"), false);
   assert.equal(MICRO_REFERENCES.length, 9);
+  // Os 12 micronutrientes, na ordem das tabelas nutricionais.
+  assert.deepEqual(MICRO_NUTRIENTS, [
+    "sugars", "addedSugars", "saturatedFat", "transFat", "monounsaturatedFat", "polyunsaturatedFat",
+    "cholesterolMg", "fiber", "sodiumMg", "potassiumMg", "calciumMg", "ironMg",
+  ]);
 });

@@ -133,3 +133,12 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Criar cópia abre já com o primeiro nome livre ("Arroz (cópia 2)"), em alimento e receita.
 - Aviso em vermelho abaixo do campo Nome enquanto a pessoa digita (alimento e receita), sem travar a digitação.
 - Nome de usuário: "Disponível" / "Já está em uso" quase em tempo real (350 ms após parar de digitar, `GET /api/me/handle?value=`), e o Salvar age ao encostar o dedo (antes precisava de 2 toques com o teclado aberto).
+
+## Entrega 51 — esqueletos, receita só para ver, avisos de campo bloqueado, 12 micronutrientes e período personalizado
+- Skeletons no lugar dos círculos de carregamento: cartão de resumo do Diário, detalhes do alimento e detalhes da receita.
+- Receita aberta pela lista sempre começa em visualização ("Editar receita" libera a edição); "Lançar no Diário" aparece também na visualização.
+- Removidos "Escolher outro" (painel de quantidade do ingrediente) e "Remover ingrediente" (a lixeira da linha continua).
+- Chips de porção dos painéis mais baixos (modo compacto).
+- Toque em campo bloqueado: alimento que não é seu avisa "Este alimento não é seu. Crie uma cópia para ter a sua versão."; calorias e macros da receita avisam "Altere os ingredientes para mudar estes valores."
+- Os 12 micronutrientes controlados (açúcares totais e adicionados, saturadas, trans, mono, poli, colesterol, fibra, sódio, potássio, cálcio, ferro) aparecem sempre na mesma ordem e com os mesmos nomes no painel ampliado, em Nutrientes do dia e no Progresso (os 3 sem meta de referência mostram só a média).
+- Progresso: período "Personalizado" com início e fim livres; até 31 dias mostra cada dia, até ~6 meses cada semana, acima disso cada mês. « » andam a faixa inteira.

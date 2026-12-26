@@ -656,7 +656,7 @@ const DayPage = memo(function DayPage({
       scrollEventThrottle={16}
       onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
     >
-      <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />
+      {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
       <Pressable
         onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
         accessibilityRole="button"
@@ -677,10 +677,7 @@ const DayPage = memo(function DayPage({
         </Pressable>
       )}
       {!entries && !error && (
-        <View style={{ gap: 12 }}>
-          <SkeletonCard lines={2} />
-          <SkeletonRows count={4} />
-        </View>
+        <SkeletonRows count={4} />
       )}
 
       {entries && list.length === 0 && (
