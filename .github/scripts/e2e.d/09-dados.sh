@@ -79,6 +79,7 @@ wait_for "Hoje ▾"
 
 echo "-- 9.4 Painel Importar dados: três tipos e o template"
 tap "Ajustes"
+scroll_to "Importar dados (CSV)"   # a seção Exibição empurra os dados para baixo
 tap "Importar dados (CSV)"
 wait_for "Importar dados"
 wait_for "Alimentos"

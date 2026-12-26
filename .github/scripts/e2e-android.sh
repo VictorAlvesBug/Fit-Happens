@@ -371,7 +371,7 @@ wait_for "128 / 2.000 kcal"
 
 echo "== 13. Menu inferior, Ajustes e tema"
 tap "Ajustes"
-wait_for "Tema"
+scroll_to "Tema"
 wait_for "Automático"   # padrão de usuário novo
 find_node "Idioma" >/dev/null && fail "Idioma deveria estar escondido."
 tap "Tema"

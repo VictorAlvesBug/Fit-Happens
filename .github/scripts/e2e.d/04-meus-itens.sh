@@ -155,6 +155,7 @@ wait_for "Escolher dia do lançamento"
 tap "Almoço"
 tap "Escolher dia do lançamento"
 pick_d2
+scroll_to "Lançar"   # com o gráfico no painel, o botão fica abaixo da dobra
 tap "Lançar"
 wait_gone "Escolher dia do lançamento"
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%s:%g' % (e['type'], e['mealSlotId'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"

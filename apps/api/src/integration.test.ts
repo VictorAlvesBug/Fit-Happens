@@ -166,8 +166,12 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const b = await login("google-names-b", "nb@example.com");
     const food = (name: string, extra: object = {}) => ({
       name,
-      per100g: { kcal: 100, carbsTotal: 10, fat: 1, protein: 5 },
-      servings: [],
+      brand: "",
+      referenceGrams: 100,
+      per100g: { kcal: 626.7, carbsTotal: 20, fiber: 8, fat: 53.3, protein: 26.7, saturatedFat: 10, sodiumMg: 650 },
+      servings: [{ name: "Colher de sopa", grams: 15 }],
+      defaultServing: "Colher de sopa",
+      quality: { category: "nozes" },
       ...extra,
     });
     const post = async (token: string, body: object) => routes.foods.POST(json(body, token));
