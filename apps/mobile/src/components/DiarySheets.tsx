@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MarkdownInput } from "./Markdown";
 import { confirmDiscard } from "@/useDiscardGuard";
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
@@ -394,28 +395,7 @@ export function NoteSheet({
   useOnBackground(() => onSave(text), dirty && !busy);
   return (
     <Sheet visible={visible} onClose={() => (text.trim() === initial.trim() ? onClose() : confirmDiscard(onClose))} title={`Nota do dia · ${dayName(date)}`}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        multiline
-        autoFocus
-        maxLength={4000}
-        placeholder="Escreva a nota do dia"
-        placeholderTextColor={c.textSubtle}
-        accessibilityLabel="Texto da nota"
-        style={{
-          minHeight: 120,
-          maxHeight: 240,
-          borderWidth: 1,
-          borderColor: c.border,
-          borderRadius: 12,
-          padding: 12,
-          color: c.text,
-          fontSize: 15,
-          textAlignVertical: "top",
-          backgroundColor: c.surfaceAlt,
-        }}
-      />
+      <MarkdownInput value={text} onChangeText={setText} maxLength={4000} placeholder="Escreva a nota do dia" a11y="Texto da nota" autoFocus minHeight={120} maxHeight={240} />
       <View style={{ height: 10 }} />
       <Button label="Salvar nota" onPress={() => onSave(text)} busy={busy} disabled={text.trim() === initial.trim()} />
     </Sheet>

@@ -11,4 +11,5 @@ export * from "./order.ts";
 export * from "./handle.ts";
 export * from "./feedback.ts";
 export * from "./inbox.ts";
+export * from "./markdown.ts";
 export * from "./names.ts";

@@ -439,6 +439,7 @@ export default function NewBodyLogScreen() {
             value={note}
             onChangeText={setNote}
             maxLength={2000}
+            markdown
             placeholder="Ex.: medido em jejum, de manhã."
           />
         </View>

@@ -262,3 +262,10 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Ajustes › Corpo › "Foto de referência na câmera" deixa a referência desligada por padrão (valem as preferências guardadas no aparelho).
 - As fotos continuam reduzidas (JPEG, até 1600 px) e enviadas como antes. Só uso da câmera do aparelho: não há como testar no emulador do teste automático.
 
+## Entrega 85 — Markdown simples nos textos
+- Vale na **nota do dia**, na **observação do registro do Corpo**, na **descrição da receita** e nos **avisos** (o campo do editor de avisos e a leitura na aba Avisos).
+- Aceita: título (`#`, `##`, `###`), **negrito** (`**texto**`), lista (`- item` ou `* item`) e links `https` (`https://…` ou `[texto](https://…)`), que abrem fora do app. Imagens, tabelas, HTML e itálico não existem. Textos antigos continuam valendo, sem mudança.
+- Na edição a formatação aparece **no próprio campo**: os símbolos ficam esmaecidos e o texto já aparece em negrito, título ou azul. Em cima do campo, os botões **T** (título), **B** (negrito), **🔗** (link) e **• —** (lista) inserem os símbolos na linha ou na seleção.
+- Na leitura (receita, Corpo, avisos) o texto sai formatado; a prévia da nota do dia, no Diário, mostra o texto sem os símbolos.
+- Código: `packages/shared/src/markdown.ts` (leitor, com testes) e `apps/mobile/src/components/Markdown.tsx` (`MarkdownText`, `MarkdownInput`).
+

@@ -1,4 +1,5 @@
 import { createContext, useContext, useRef, useState } from "react";
+import { MarkdownInput, MarkdownText } from "./Markdown";
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import {
@@ -53,6 +54,7 @@ export function LongText({
   placeholder,
   editable = true,
   maxLength,
+  markdown,
 }: {
   a11y: string;
   title: string;
@@ -61,6 +63,8 @@ export function LongText({
   placeholder?: string;
   editable?: boolean;
   maxLength?: number;
+  /** Texto em Markdown simples: aparece formatado e a edição tem os botões T, B, link e lista. */
+  markdown?: boolean;
 }) {
   const c = usePalette();
   const { height } = useWindowDimensions();
@@ -90,9 +94,13 @@ export function LongText({
           backgroundColor: editable ? c.surface : c.surfaceAlt,
         }}
       >
-        <Text numberOfLines={6} style={{ fontSize: 15, color: value ? c.text : c.textSubtle }}>
-          {value || placeholder || ""}
-        </Text>
+        {markdown && value ? (
+          <MarkdownText text={value} maxBlocks={8} />
+        ) : (
+          <Text numberOfLines={6} style={{ fontSize: 15, color: value ? c.text : c.textSubtle }}>
+            {value || placeholder || ""}
+          </Text>
+        )}
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={done} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-start", paddingTop: 48, paddingHorizontal: 12 }}>
@@ -101,6 +109,9 @@ export function LongText({
               <Text style={{ fontSize: 16, fontWeight: "600", color: c.text }}>{title}</Text>
               <Button label="Concluir" onPress={done} />
             </View>
+            {markdown ? (
+              <MarkdownInput value={draft} onChangeText={setDraft} maxLength={maxLength} placeholder={placeholder} a11y={a11y} autoFocus minHeight={Math.max(160, Math.min(320, height * 0.38))} />
+            ) : (
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -121,6 +132,7 @@ export function LongText({
                 textAlignVertical: "top",
               }}
             />
+            )}
           </View>
         </View>
       </Modal>
@@ -186,7 +198,7 @@ function FieldBody({
     return (
       <View style={[{ gap: 4 }, style]}>
         {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
-        <LongText a11y={a11y} title={label || a11y} value={value} onChangeText={onChangeText ?? (() => {})} placeholder={placeholder} editable={editable} />
+        <LongText a11y={a11y} title={label || a11y} value={value} onChangeText={onChangeText ?? (() => {})} placeholder={placeholder} editable={editable} markdown />
       </View>
     );
   }

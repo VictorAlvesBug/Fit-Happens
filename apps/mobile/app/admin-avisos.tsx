@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { MarkdownInput } from "@/components/Markdown";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { NOTICE_MAX_CHARS, NOTICE_TITLE_MAX, type AdminNoticeView } from "@fit-happens/shared";
@@ -137,14 +138,7 @@ function NoticeEditor({ notice, onClose, onDone }: { notice: AdminNoticeView | "
             style={{ borderWidth: 1, borderColor: c.borderStrong, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: c.text, backgroundColor: c.surface }}
           />
           <Text style={{ fontSize: 12, color: c.textMuted }}>Texto</Text>
-          <TextInput
-            value={text}
-            onChangeText={(t) => setText([...t].slice(0, NOTICE_MAX_CHARS).join(""))}
-            multiline
-            textAlignVertical="top"
-            accessibilityLabel="Texto do aviso"
-            style={{ borderWidth: 1, borderColor: c.borderStrong, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: c.text, backgroundColor: c.surface, minHeight: 110, maxHeight: 200 }}
-          />
+          <MarkdownInput value={text} onChangeText={(t) => setText([...t].slice(0, NOTICE_MAX_CHARS).join(""))} maxLength={NOTICE_MAX_CHARS} a11y="Texto do aviso" minHeight={110} />
           <Text style={{ fontSize: 12, color: c.textMuted }}>
             até {NOTICE_MAX_CHARS.toLocaleString("pt-BR")} caracteres · {[...text].length.toLocaleString("pt-BR")}
           </Text>

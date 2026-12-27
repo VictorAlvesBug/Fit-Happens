@@ -7,6 +7,7 @@ import {
   goalsAt,
   goalsForDate,
   remaining,
+  stripMarkdown,
   sumNutrients,
   type DiaryEntry,
   type MacroGoals,
@@ -765,7 +766,7 @@ const DayPage = memo(function DayPage({
           <Icon name="note" size={20} color={c.textMuted} />
           <Text style={{ flex: 1, color: c.text }} numberOfLines={2}>
             <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
-            <Text style={{ color: c.textMuted }}>{note ? ` · ${note}` : " · toque para escrever"}</Text>
+            <Text style={{ color: c.textMuted }}>{note ? ` · ${stripMarkdown(note)}` : " · toque para escrever"}</Text>
           </Text>
           <Icon name="chevronRight" size={18} color={c.textSubtle} />
         </Pressable>

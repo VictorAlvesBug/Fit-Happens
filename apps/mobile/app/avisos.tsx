@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { MarkdownText } from "@/components/Markdown";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import {
@@ -141,7 +142,9 @@ function NoticeCard({ notice, c }: { notice: NoticeView; c: Palette }) {
         {notice.unread && <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF", backgroundColor: c.negative, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1 }}>novo</Text>}
       </View>
       <Text style={{ fontSize: 12, color: c.textMuted }}>{new Date(notice.publishedAt).toLocaleDateString("pt-BR")}</Text>
-      <Text style={{ fontSize: 14, lineHeight: 20, color: c.text, paddingTop: 2 }}>{notice.text}</Text>
+      <View style={{ paddingTop: 2 }}>
+        <MarkdownText text={notice.text} />
+      </View>
     </Card>
   );
 }
