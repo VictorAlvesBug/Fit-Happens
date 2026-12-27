@@ -2198,8 +2198,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     await new Promise((r) => setTimeout(r, 30)); // o "lido" tem que ser depois da publicação
     assert.equal((await routes.noticesRead.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${user.token}` } }))).status, 200);
     const listed = (await (await gj(routes.adminNotices, admin.token)).json()) as { notices: { _id: string; status: string; reads: number }[] };
-    const ours = listed.notices.find((n) => n._id === nid)!;
-    assert.deepEqual([ours.status, ours.reads >= 1], ["published", true]);
+    const ourNotice = listed.notices.find((n) => n._id === nid)!;
+    assert.deepEqual([ourNotice.status, ourNotice.reads >= 1], ["published", true]);
     assert.equal((await routes.adminNotice.DELETE(new Request("http://test/api", { method: "DELETE", headers: { authorization: `Bearer ${admin.token}` } }), idParams(nid))).status, 200);
     assert.ok(!(await titles()).some((n) => n.title.startsWith("Nova câmera")), "aviso apagado some para todos");
 
