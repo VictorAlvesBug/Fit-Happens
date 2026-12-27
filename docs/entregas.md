@@ -227,3 +227,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Agora: se o lançamento era exatamente N porções da receita, ele continua sendo N porções da receita nova (os gramas acompanham o novo peso da porção: 295 g) e o prato mostra os ingredientes da receita (200, 85 e 10 g). Lançamentos por gramas (por exemplo 150 g) mantêm os gramas, como antes.
 - Vale para o painel "Atualizar outros lançamentos?" (ao salvar a receita) e para o botão Atualizar do lançamento. Ao aplicar o lançamento à receita ("Atualizar a receita com este lançamento") os gramas do prato continuam como estavam.
 - Teste de integração novo cobrindo 1 porção e lançamento por gramas.
+
+## Entrega 79 — micronutrientes do Progresso sem o tracejado de meta
+- Saiu a linha tracejada de meta dos mini gráficos de micronutrientes e o item "meta" da legenda: a cor (verde dentro, vermelho listrado fora) já diz se o dia ficou dentro da referência.
+- A barra cheia é a referência atingida e acima dela não cresce mais (só muda a cor/hachura), como nos gráficos de calorias e macros. Abaixo da referência a barra é proporcional. Nutrientes sem referência (cinza) seguem escalados pelo maior valor.
+- Nova nota abaixo da legenda: "Barra cheia = referência atingida; acima dela a barra não cresce, só muda a cor."

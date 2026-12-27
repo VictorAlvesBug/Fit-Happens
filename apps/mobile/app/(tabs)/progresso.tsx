@@ -41,7 +41,7 @@ import { Button, InfoTip, Radio, Segmented, Sheet, SkeletonCard, SkeletonChart, 
  * Progresso:
  * - abas Calorias e macros / Micronutrientes;
  * - uma linha por dia (ou por semana/mês nos períodos longos), uma coluna por macro;
- *   a marca em 3/4 da coluna é a meta, e a barra pode passar dela;
+ *   a barra cheia é a meta atingida e acima dela não cresce (só a cor e a hachura contam o resto);
  * - « » troca a semana (seg a dom), ‹ › anda um dia (ou uma linha); tocar na data
  *   escolhe o período;
  * - as médias usam só os dias com lançamento. A agregação por semana/mês vem pronta
@@ -767,7 +767,9 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           const partial = summary.partial.includes(key) && avg != null;
           const bad = ref != null && goal != null && avg != null && summary.daysLogged > 0 && outOfReference(avg, goal, ref.kind);
           const values = rows.map((r) => ({ v: r.daysLogged ? r.avg[key] : null, goal: ref ? ref.goal(r.goals.kcal) : null }));
-          const max = Math.max(goal ?? 0, ...values.map((x) => x.v ?? 0)) * 1.05 || 1;
+          // Com referência: a barra cheia é a referência atingida e acima dela não cresce (só a cor/hachura contam o resto).
+          // Sem referência: escala pelo maior valor.
+          const max = Math.max(...values.map((x) => x.v ?? 0)) * 1.05 || 1;
           const avgText = summary.daysLogged ? fmtNutrient(key, avg) : "—";
           return (
             <Pressable
@@ -797,7 +799,6 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
                 )}
               </View>
               <View style={[s.microChart, { height: 22, flexDirection: "row", alignItems: "flex-end", gap: 1 }]}>
-                {goal != null && <View style={{ position: "absolute", left: 0, right: 0, bottom: Math.round((goal / max) * 22), borderTopWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong }} />}
                 {values.map((x, i) => (
                   <View key={i} style={{ flex: 1, alignItems: "center" }}>
                     {x.v != null && (
@@ -805,7 +806,7 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
                         style={{
                           width: "100%",
                           maxWidth: 6,
-                          height: Math.max(2, Math.round((x.v / max) * 22)),
+                          height: Math.max(2, Math.round((ref && x.goal != null && x.goal > 0 ? Math.min(1, x.v / x.goal) : x.v / max) * 22)),
                           borderRadius: 3,
                           overflow: "hidden",
                           backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.borderStrong,
@@ -832,14 +833,11 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           </View>
           <Text style={s.legendText}>Fora</Text>
         </View>
-        <View style={s.legendItem}>
-          <View style={{ width: 12, borderTopWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong }} />
-          <Text style={s.legendText}>meta</Text>
-        </View>
       </View>
       <View style={{ paddingHorizontal: 4, gap: 4 }}>
         {[
           <>Média por dia com lançamento ({daysText(summary)}).</>,
+          <>Barra cheia = referência atingida; acima dela a barra não cresce, só muda a cor.</>,
           <>
             Embaixo de cada meta: <Text style={{ fontWeight: "700" }}>máximo</Text> = o ideal é não passar; <Text style={{ fontWeight: "700" }}>mínimo</Text> = o ideal
             é atingir ou passar.
