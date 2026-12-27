@@ -33,7 +33,13 @@ export default function FeedbackScreen() {
   }, [user, token]);
 
   const dirty = phase === "form" && (text.trim().length > 0 || photos.length > 0);
-  const leave = useDiscardGuard(dirty);
+  const allowLeaving = useDiscardGuard(dirty);
+  // "Voltar aos Ajustes": libera a saída (a mensagem já foi enviada) e volta de fato.
+  const leave = () => {
+    allowLeaving();
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/ajustes");
+  };
   const count = [...text].length;
   const full = count >= FEEDBACK_MAX_CHARS;
   const canSend = text.trim().length > 0 && phase === "form";

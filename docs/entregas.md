@@ -297,3 +297,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 92 — editor de texto longo
 - Ao editar um texto longo em tela própria (ex.: descrição da receita), o campo parava em cerca de 15 linhas e o que passava disso ficava fora da vista ou debaixo do teclado. Agora o painel **rola**, é limitado ao espaço acima do teclado e **acompanha o cursor** quando você digita no fim do texto; o campo cresce com o texto em vez de parar em 320 pontos. Novo `useKeyboardHeight`.
+
+## Entrega 93 — "Voltar aos Ajustes" depois de enviar feedback
+- O botão "Voltar aos Ajustes" da tela "Recebemos, obrigado!" só liberava a saída e não voltava (ficava parado na tela). Agora volta de verdade para os Ajustes.
