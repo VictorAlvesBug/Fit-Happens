@@ -163,3 +163,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 60 — Progresso sem o tracinho da meta
 - Saiu o tracinho vertical perto do fim das barras de calorias e macros, e o item "meta" da legenda. Nova escala: a barra cheia é a meta atingida (100%) e a barra cheia com listras é a meta excedida; abaixo da meta a barra é proporcional.
+
+## Entrega 61 — esqueleto das refeições no Diário
+- Enquanto o dia carrega, o Diário mostra um esqueleto por refeição abaixo do esqueleto do resumo; os cartões das refeições (vazios) só aparecem depois que o dia chega.

@@ -33,7 +33,7 @@ import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, InfoTip, useToast, SkeletonCard, SkeletonRows } from "@/ui";
+import { Icon, InfoTip, useToast, SkeletonCard } from "@/ui";
 
 /**
  * Diário:
@@ -693,9 +693,8 @@ const DayPage = memo(function DayPage({
           <Text style={s.retry}>Tentar de novo</Text>
         </Pressable>
       )}
-      {!entries && !error && (
-        <SkeletonRows count={4} />
-      )}
+      {/* Carregando: um esqueleto por refeição no lugar dos cartões (as refeições vazias só aparecem depois que o dia chega). */}
+      {!entries && !error && mealsOnDate.map((m) => <SkeletonCard key={m.id} lines={2} />)}
 
       {entries && list.length === 0 && (
         <View style={s.emptyCard}>
@@ -712,7 +711,7 @@ const DayPage = memo(function DayPage({
         </View>
       )}
 
-      {mealsOnDate.map((meal) => (
+      {entries && mealsOnDate.map((meal) => (
         <MealCard
           key={meal.id}
           meal={meal}
