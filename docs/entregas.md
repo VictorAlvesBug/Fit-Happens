@@ -237,3 +237,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - A foto da conta Google (que já vem no token do login) aparece no lugar das iniciais no cartão da conta em Ajustes e na tela da conta. Sem foto, ou se ela não carregar (sem internet), ficam as iniciais, como antes.
 - A API guarda só o endereço (https, servido pelo Google) e o atualiza a cada login; se o token vier sem foto, a anterior sai. Qualquer endereço que não seja https do googleusercontent.com é ignorado.
 - Quem já está logado ganha a foto no próximo login (sair e entrar de novo).
+
+## Entrega 81 — teste automático da receita restaurado
+- Só teste (nada muda no app): a troca de rolagens por "rolar até Lançar no Diário", feita na entrega 72, apagou por engano um trecho do roteiro (salvar a receita e conferir no banco). Sem salvar, a receita continuava nova e o botão "Lançar no Diário" nunca aparecia; era isso que derrubava o grupo g2 do APK, não um defeito do app. O trecho foi restaurado.
