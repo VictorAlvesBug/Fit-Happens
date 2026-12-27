@@ -69,6 +69,19 @@ export interface Feedback {
   reply?: { text: string; createdAt: string; readAt?: string };
 }
 
+/** Chave de acesso para assistente (só leitura). Guarda só o hash; a chave em si aparece uma única vez, ao ser criada. */
+export interface AssistantKey {
+  _id: string;
+  ownerId: string;
+  name: string;
+  /** SHA-256 (hex) da chave. */
+  hash: string;
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  includeBody: boolean;
+}
+
 /** Aviso da equipe para todos os usuários. Rascunho só a administração vê; publicado todos veem. */
 export interface Notice {
   _id: string;
@@ -106,6 +119,7 @@ export function collections(db: Db) {
     notices: db.collection<Notice>("notices"),
     /** Leituras de tabela nutricional por usuário e dia (limite de uso; apagadas após 2 dias). */
     labelReads: db.collection<LabelReads>("labelReads"),
+    assistantKeys: db.collection<AssistantKey>("assistantKeys"),
   };
 }
 
@@ -140,5 +154,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.feedback.createIndex({ ownerId: 1, createdAt: -1 }),
     c.notices.createIndex({ status: 1, publishedAt: -1 }),
     c.labelReads.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2 * 24 * 3600 }),
+    c.assistantKeys.createIndex({ hash: 1 }, { unique: true }),
+    c.assistantKeys.createIndex({ ownerId: 1, createdAt: -1 }),
   ]);
 }

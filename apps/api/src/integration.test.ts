@@ -67,6 +67,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     adminReply: typeof import("./app/api/admin/feedback/[id]/reply/route.ts");
     adminPhoto: typeof import("./app/api/admin/feedback/[id]/photo/[n]/route.ts");
     myPhoto: typeof import("./app/api/feedback/[id]/photo/[n]/route.ts");
+    assistantKeys: typeof import("./app/api/assistant-keys/route.ts");
+    assistantKey: typeof import("./app/api/assistant-keys/[id]/route.ts");
+    mcp: typeof import("./app/api/mcp/route.ts");
+    mcpKey: typeof import("./app/api/mcp/[key]/route.ts");
     adminStats: typeof import("./app/api/admin/stats/route.ts");
     dataImport: typeof import("./app/api/data/import/route.ts");
     dataExport: typeof import("./app/api/data/export/route.ts");
@@ -132,6 +136,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       adminReply: await import("./app/api/admin/feedback/[id]/reply/route.ts"),
       adminPhoto: await import("./app/api/admin/feedback/[id]/photo/[n]/route.ts"),
       myPhoto: await import("./app/api/feedback/[id]/photo/[n]/route.ts"),
+      assistantKeys: await import("./app/api/assistant-keys/route.ts"),
+      assistantKey: await import("./app/api/assistant-keys/[id]/route.ts"),
+      mcp: await import("./app/api/mcp/route.ts"),
+      mcpKey: await import("./app/api/mcp/[key]/route.ts"),
       adminStats: await import("./app/api/admin/stats/route.ts"),
       dataImport: await import("./app/api/data/import/route.ts"),
       dataExport: await import("./app/api/data/export/route.ts"),
@@ -2359,5 +2367,109 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.ok(await c.foods.findOne({ _id: "taco:3" }));
     assert.equal((await routes.me.GET(get(token))).status, 401);
     assert.equal((await routes.me.DELETE(json({ confirm: "EXCLUIR" }, token, "DELETE"))).status, 404);
+  });
+  test("acesso para assistente: chave só de leitura, escopo da conta e MCP", async () => {
+    const { token } = await login("google-assistente", "assistente@example.com");
+    const other = await login("google-assistente-2", "assistente2@example.com");
+    const d = await db.getDb();
+    let r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 100 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+
+    // Gerar: a chave só vem na resposta; o padrão é 30 dias e sem dados do corpo.
+    r = await routes.assistantKeys.POST(json({ name: "Meu assistente" }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const made = (await r.json()) as { key: string; record: { _id: string; includeBody: boolean; expiresAt: string | null; lastUsedAt: string | null } };
+    assert.ok(made.key.startsWith("fh_live_") && made.key.length > 30);
+    assert.equal(made.record.includeBody, false);
+    const days = (Date.parse(made.record.expiresAt!) - Date.now()) / 86400000;
+    assert.ok(days > 29.9 && days < 30.1, `validade ~30 dias, veio ${days}`);
+    assert.equal(await routes.assistantKeys.POST(json({ name: "  " }, token)).then((x) => x.status), 400);
+    assert.equal(await routes.assistantKeys.POST(json({ name: "x", validity: "1d" }, token)).then((x) => x.status), 400);
+    assert.equal((await routes.assistantKeys.POST(json({ name: "x" }))).status, 401);
+    // No banco fica só o hash; a lista nunca traz a chave.
+    const stored = await d.collection("assistantKeys").findOne({ _id: made.record._id as never });
+    assert.ok(stored && !JSON.stringify(stored).includes(made.key));
+    const listText = await (await routes.assistantKeys.GET(get(token))).text();
+    assert.ok(listText.includes("Meu assistente") && !listText.includes(made.key) && !listText.includes("hash"));
+    assert.equal(((await (await routes.assistantKeys.GET(get(other.token))).json()) as { keys: unknown[] }).keys.length, 0);
+
+    const rpc = (key: string | null, body: unknown, route: "header" | "path" = "header") =>
+      route === "header"
+        ? routes.mcp.POST(new Request("http://test/api/mcp", { method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body) }))
+        : routes.mcpKey.POST(new Request("http://test/api/mcp/x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), { params: Promise.resolve({ key: key ?? "" }) });
+    const call = async (key: string, name: string, args: unknown, route: "header" | "path" = "header") => {
+      const res = await rpc(key, { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }, route);
+      assert.equal(res.status, 200, await res.clone().text());
+      const out = (await res.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+      return { isError: out.result.isError === true, data: JSON.parse(out.result.content[0]!.text) as unknown, text: out.result.content[0]!.text };
+    };
+
+    // Autenticação: sem chave, chave errada, token de sessão e chave da outra conta não passam.
+    assert.equal((await rpc(null, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal((await rpc("fh_live_naoexiste", { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal((await rpc(token, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401, "o token de sessão não vale como chave");
+    assert.equal((await routes.mcp.GET()).status, 405);
+    const unauth = await rpc("fh_live_naoexiste", { jsonrpc: "2.0", id: 1, method: "ping" });
+    assert.ok(unauth.headers.get("www-authenticate")?.startsWith("Bearer"));
+
+    // Protocolo: initialize, notificação (202), lista de ferramentas só de leitura e sem corpo.
+    let res = await rpc(made.key, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+    const init = (await res.json()) as { result: { protocolVersion: string; serverInfo: { name: string } } };
+    assert.equal(init.result.protocolVersion, "2025-03-26");
+    assert.equal(init.result.serverInfo.name, "fit-happens");
+    assert.equal((await rpc(made.key, { jsonrpc: "2.0", method: "notifications/initialized" })).status, 202);
+    res = await rpc(made.key, { jsonrpc: "2.0", id: 2, method: "tools/list" });
+    const tools = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    assert.deepEqual(tools.sort(), ["get_day", "get_goals", "get_progress", "search_my_items"]);
+    res = await rpc(made.key, { jsonrpc: "2.0", id: 3, method: "naoexiste" });
+    assert.equal(((await res.json()) as { error: { code: number } }).error.code, -32601);
+
+    // Leitura: o dia lançado aparece, com totais; pelo endereço com a chave também; outra conta não vê nada.
+    const day = await call(made.key, "get_day", { date: "2026-12-24" });
+    assert.equal(day.isError, false);
+    const dd = day.data as { total: { kcal: number }; meals: { meal: string; items: { name: string; grams: number }[] }[] };
+    assert.ok(dd.total.kcal > 0);
+    assert.ok(dd.meals.some((m) => m.items.length === 1 && m.items[0]!.grams === 100));
+    assert.equal((await call(made.key, "get_day", { date: "2026-12-24" }, "path")).text, day.text);
+    const bad = await call(made.key, "get_day", { date: "ontem" });
+    assert.equal(bad.isError, true);
+    const prog = await call(made.key, "get_progress", { from: "2026-12-20", to: "2026-12-26" });
+    assert.equal(prog.isError, false);
+    assert.equal((await call(made.key, "get_progress", { from: "2026-01-01", to: "2026-12-31" })).isError, true, "período longo demais");
+    assert.equal((await call(made.key, "get_goals", {})).isError, false);
+    assert.equal((await call(made.key, "get_body_logs", {})).isError, true, "sem permissão do corpo a ferramenta nem existe");
+    // Último uso passa a existir depois da primeira chamada.
+    const used = ((await (await routes.assistantKeys.GET(get(token))).json()) as { keys: { lastUsedAt: string | null }[] }).keys[0]!;
+    assert.ok(used.lastUsedAt);
+
+    // Outra conta, com a própria chave, não enxerga o diário desta.
+    const mine2 = (await (await routes.assistantKeys.POST(json({ name: "Outra", validity: "none", includeBody: true }, other.token))).json()) as { key: string; record: { expiresAt: string | null } };
+    assert.equal(mine2.record.expiresAt, null);
+    const otherDay = (await call(mine2.key, "get_day", { date: "2026-12-24" })).data as { total: { kcal: number } };
+    assert.equal(otherDay.total.kcal, 0);
+    // Com dados do corpo liberados, a ferramenta aparece e nunca traz fotos.
+    res = await rpc(mine2.key, { jsonrpc: "2.0", id: 2, method: "tools/list" });
+    assert.ok(((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.some((t) => t.name === "get_body_logs"));
+    const body = await call(mine2.key, "get_body_logs", {});
+    assert.equal(body.isError, false);
+    assert.ok(!body.text.includes("photoId") && !body.text.includes("\"photos\""));
+
+    // Vencida: para de valer na hora e some da lista.
+    await d.collection("assistantKeys").updateOne({ _id: made.record._id as never }, { $set: { expiresAt: new Date(Date.now() - 1000).toISOString() } });
+    assert.equal((await rpc(made.key, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal(((await (await routes.assistantKeys.GET(get(token))).json()) as { keys: unknown[] }).keys.length, 0);
+
+    // Revogar: só o dono; vale na hora.
+    r = await routes.assistantKeys.POST(json({ name: "Para revogar", validity: "90d" }, token));
+    const rev = (await r.json()) as { key: string; record: { _id: string } };
+    assert.equal((await rpc(rev.key, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 200);
+    assert.equal((await routes.assistantKey.DELETE(del(other.token), idParams(rev.record._id))).status, 404);
+    assert.equal((await routes.assistantKey.DELETE(del(token), idParams(rev.record._id))).status, 204);
+    assert.equal((await rpc(rev.key, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal((await routes.assistantKey.DELETE(del(token), idParams(rev.record._id))).status, 404);
+
+    // Limite de chaves ativas por conta.
+    for (let i = 0; i < 5; i++) assert.equal((await routes.assistantKeys.POST(json({ name: `k${i}` }, token))).status, 201);
+    assert.equal((await routes.assistantKeys.POST(json({ name: "demais" }, token))).status, 409);
   });
 });

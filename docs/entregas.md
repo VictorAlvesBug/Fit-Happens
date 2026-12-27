@@ -312,3 +312,11 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Três páginas públicas, em português, servidas pela própria API: `/privacidade`, `/termos` e `/excluir-conta`. Base para a ficha da Play Store (política de privacidade, formulário de segurança dos dados e página de exclusão de conta).
 - A política descreve o que o app coleta de verdade (conta Google, diário, corpo e fotos, feedback, contagem de leituras) e com quem compartilha (Google, Vercel, MongoDB Atlas, Anthropic só com a foto da tabela, Open Food Facts só com o código de barras). Não há anúncios nem rastreadores.
 - **Antes de publicar na loja:** preencher o responsável e o e-mail de contato em `apps/api/src/app/_legal.tsx` (aparecem destacados), definir a seção de planos nos termos e conferir se o banco mantém cópias de segurança (informar em `/excluir-conta`). Ainda não foi feito o deploy.
+
+## Entrega 97 — acesso para assistente (MCP, só leitura)
+- **Ajustes › Dados › Acesso para assistente**: lista as suas chaves (nome, criação, último uso, validade) com **Revogar** (confirma e vale na hora). **Gerar nova chave** pede o nome e a validade (**30 dias** é o padrão; 90 dias ou sem validade) e tem a opção **Incluir dados do corpo** (desligada). A chave aparece **uma única vez**, com **Copiar chave** e o endereço do servidor. Limite de 5 chaves ativas.
+- A chave (`fh_live_…`) só **lê** e só enxerga a **própria conta**. No banco fica apenas o hash. Fotos do corpo nunca são compartilhadas; mensagens de feedback também ficam de fora. Excluir a conta apaga as chaves.
+- API: `POST/GET /api/assistant-keys`, `DELETE /api/assistant-keys/:id` e o servidor MCP em `POST /api/mcp` (chave no cabeçalho `Authorization: Bearer`) ou `/api/mcp/<chave>`. Ferramentas: `get_day`, `get_progress` (até 92 dias), `get_goals`, `search_my_items` e, só com a opção do corpo, `get_body_logs`.
+- Novo pacote no app: `expo-clipboard` (copiar a chave). **Precisa de deploy da API** para o assistente conseguir conectar.
+- Como testar: gere uma chave, copie, adicione um conector MCP personalizado no assistente com o endereço `https://fit-happens-api.vercel.app/api/mcp` e a chave no cabeçalho; pergunte "o que comi hoje?".
+

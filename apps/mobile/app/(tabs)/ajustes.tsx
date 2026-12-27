@@ -143,7 +143,8 @@ export default function AjustesScreen() {
         <SectionLabel>Dados</SectionLabel>
         <ListGroup>
           <ListRow label="Importar dados (CSV)" onPress={() => setImportOpen(true)} />
-          <ListRow label="Exportar meus dados (CSV)" onPress={() => setExportOpen(true)} last />
+          <ListRow label="Exportar meus dados (CSV)" onPress={() => setExportOpen(true)} />
+          <ListRow label="Acesso para assistente" onPress={() => router.push("/acesso-assistente")} last />
         </ListGroup>
       </View>
 

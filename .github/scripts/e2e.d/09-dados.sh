@@ -91,6 +91,21 @@ check_alive "avisos e mensagens"
 adb shell input keyevent KEYCODE_BACK
 wait_for "Ajustes"
 
+echo "-- 9.3c Acesso para assistente: a tela abre e o painel de nova chave aparece"
+tap "Ajustes"
+scroll_to "Acesso para assistente"
+tap "Acesso para assistente"
+wait_for "Gerar nova chave"
+tap "Gerar nova chave"
+wait_for "Nova chave"
+wait_for "Validade"
+shot acesso-assistente
+check_alive "acesso para assistente"
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell input keyevent KEYCODE_BACK
+wait_for "Ajustes"
+
 echo "-- 9.4 Painel Importar dados: três tipos e o template"
 tap "Ajustes"
 scroll_to "Importar dados (CSV)"   # a seção Exibição empurra os dados para baixo
