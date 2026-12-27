@@ -121,3 +121,151 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Alimentos e receitas dividem uma lista de nomes por usuário (texto idêntico); criar e renomear com nome repetido é recusado (409); cópias, importação e receita feita do Diário ganham "(cópia)", "(cópia 2)"...; nomes já repetidos são renomeados no `npm run db:setup` (o mais antigo fica).
 - "Seu nome de usuário": único pelo texto exato, 3 a 20 letras/números/_, sugerido a partir do nome da conta, editável em Conta (`PATCH /api/me/handle`); usado na busca, nas listas e na tela do alimento.
 - Ajustes › Exibição: "Mostrar macros nos itens" (Diário e ingredientes de receita; a busca sempre mostra).
+
+## Entrega 49 — Enviar feedback
+- Ajustes › App › "Enviar feedback": tipo (Sugestão, Problema, Opinião), mensagem de várias linhas até 4.000 caracteres com contador, até 3 fotos (câmera ou galeria), envio com progresso e tela "Recebemos, obrigado!".
+- Sem internet: "Guardar para enviar depois" guarda a mensagem no aparelho e envia ao abrir o app ou voltar a ele.
+- API: `POST /api/feedback` (multipart), coleção `feedback`, fotos no mesmo armazenamento das fotos do Corpo, limite de 10 mensagens por dia, apagado junto com a conta.
+- Quem lê: só no banco (coleção `feedback`).
+
+## Entrega 50 — nomes: marca, cópia certa, aviso ao digitar; nome de usuário ao vivo
+- Regra de nomes: alimento x alimento compara nome E marca (duas marcas do mesmo alimento podem coexistir); receita x receita e receita x alimento comparam só o nome.
+- Criar cópia abre já com o primeiro nome livre ("Arroz (cópia 2)"), em alimento e receita.
+- Aviso em vermelho abaixo do campo Nome enquanto a pessoa digita (alimento e receita), sem travar a digitação.
+- Nome de usuário: "Disponível" / "Já está em uso" quase em tempo real (350 ms após parar de digitar, `GET /api/me/handle?value=`), e o Salvar age ao encostar o dedo (antes precisava de 2 toques com o teclado aberto).
+
+## Entrega 51 — esqueletos, receita só para ver, avisos de campo bloqueado, 12 micronutrientes e período personalizado
+- Skeletons no lugar dos círculos de carregamento: cartão de resumo do Diário, detalhes do alimento e detalhes da receita.
+- Receita aberta pela lista sempre começa em visualização ("Editar receita" libera a edição); "Lançar no Diário" aparece também na visualização.
+- Removidos "Escolher outro" (painel de quantidade do ingrediente) e "Remover ingrediente" (a lixeira da linha continua).
+- Chips de porção dos painéis mais baixos (modo compacto).
+- Toque em campo bloqueado: alimento que não é seu avisa "Este alimento não é seu. Crie uma cópia para ter a sua versão."; calorias e macros da receita avisam "Altere os ingredientes para mudar estes valores."
+- Os 12 micronutrientes controlados (açúcares totais e adicionados, saturadas, trans, mono, poli, colesterol, fibra, sódio, potássio, cálcio, ferro) aparecem sempre na mesma ordem e com os mesmos nomes no painel ampliado, em Nutrientes do dia e no Progresso (os 3 sem meta de referência mostram só a média).
+- Progresso: período "Personalizado" com início e fim livres; até 31 dias mostra cada dia, até ~6 meses cada semana, acima disso cada mês. « » andam a faixa inteira.
+
+## Entrega 53 (A) — lixeira no Diário, painel de porção, tema e texto da receita
+- Diário: lixeira vermelha à direita de cada lançamento (alimento, receita e adição rápida); toca, confirma e só então apaga (mesma confirmação da seleção, com "Desfazer"). Some no modo de seleção.
+- Painel de porção: lista todas as porções, também ao editar; a que está aberta fica marcada "editando" e as outras só informam (ao adicionar, tocar numa preenche nome e peso).
+- Tema: frase de introdução, mini-tela de prévia por opção (Automático metade claro/metade escuro), segunda linha ("Segue o celular", "Sempre claro", "Sempre escuro"), selo azul e fundo azul claro no selecionado.
+- Receita: o campo passa a dizer "Peso de toda a receita pronta (g)".
+
+## Entrega 54 (B) — painéis: unidade em dropdown, Qualidade, adição rápida e limite de 4 caracteres
+- Quantidade: os chips de porção saem; a unidade é um seletor dentro do campo, à direita ("Gramas" primeiro, depois as porções do alimento, com a quantidade/peso de cada uma). Trocar de unidade sugere uma quantidade que faça sentido.
+- Painéis ampliados (alimento, lançamento): as tags soltas dão lugar ao card "Qualidade" (o mesmo do cadastro, só leitura).
+- Adição rápida (nova e editar): à esquerda Calorias (calculadas), Carbos, Gorduras e Proteínas nos campos coloridos; à direita como a refeição fica, com "/ meta". Sem gráfico. As calorias seguem calculadas pelos macros (4/9/4); editar as calorias à mão exige mudar o modelo e a API e ficou de fora.
+- Campos coloridos (alimento, receita, quantidade, adição rápida): no máximo 4 caracteres contando a vírgula; valores altos perdem casas decimais primeiro (1234,5 → 1235; 123,45 → 123; 12,345 → 12,3), os pequenos mantêm (1,23; 0,12). A digitação não aceita o 5º caractere e a letra diminui se ainda ficar apertado. Só muda o que aparece, nunca o valor salvo.
+
+## Entrega 55 (C) — gráficos do Progresso com hachura
+- Calorias e macros: laranja abaixo da meta, verde dentro (±10%), vermelho com listras diagonais acima. Acima da meta a barra vai até o fim da trilha e não cresce mais (só a cor e a hachura contam o resto); abaixo da meta continua proporcional.
+- Micronutrientes: só verde (dentro da referência) e vermelho com listras (fora); sem laranja.
+- Legenda com a amostra listrada em "Acima" e "Fora".
+- Também: o teste de integração do progresso passa a esperar "Açúcares adicionados" entre os parciais (12 micronutrientes).
+
+## Entrega 60 — Progresso sem o tracinho da meta
+- Saiu o tracinho vertical perto do fim das barras de calorias e macros, e o item "meta" da legenda. Nova escala: a barra cheia é a meta atingida (100%) e a barra cheia com listras é a meta excedida; abaixo da meta a barra é proporcional.
+
+## Entrega 61 — esqueleto das refeições no Diário
+- Enquanto o dia carrega, o Diário mostra um esqueleto por refeição abaixo do esqueleto do resumo; os cartões das refeições (vazios) só aparecem depois que o dia chega.
+
+## Entrega 62 — esqueleto de alimento e receita com o desenho real
+- Ao abrir um alimento ou uma receita, o carregamento mostra o desenho da tela: cartão do nome, cartão de calorias e macros com quatro campos à esquerda e o anel do gráfico (círculo vazado pulsando) à direita, e um cartão de linhas.
+
+## Entrega 63 — "Lançar no Diário" só nas telas de visualização
+- Receita: o botão "Lançar no Diário" aparece só na visualização; editando, ele some (e o aviso "Salve as mudanças..." também).
+- Alimento: a visualização ganha o botão "Lançar no Diário", que abre o painel de quantidade (hoje, na primeira refeição; refeição e dia dá para trocar no painel). Editando, o botão não aparece.
+
+## Entrega 64 — refeição sugerida pelo horário
+- Ao lançar pelo botão "Lançar no Diário" do alimento e da receita, a refeição já vem marcada conforme o horário, mas é só a sugestão inicial: dá para trocar no painel antes de lançar.
+- Cada refeição tem um horário típico, reconhecido pelo nome: café ~7h30, colação ~10h, almoço ~12h30, lanche (e café da tarde) ~16h, jantar ~20h, ceia ~22h30. Vale a de horário mais próximo; de madrugada (antes das 5h) conta como o fim do dia anterior. Refeições com nome desconhecido ficam entre as vizinhas, pela ordem da lista; sem nenhuma conhecida, o dia das 5h à meia-noite é dividido em partes iguais.
+
+## Entrega 65 — refeição por horário também em Nutrientes e na leitura de tabela
+- Nutrientes: a aba "Por refeição" abre na refeição do horário atual (antes, sempre na primeira).
+- Leitura de tabela nutricional aberta sem refeição definida: sugere a refeição do horário (antes, a primeira da lista). Em ambos dá para trocar.
+
+## Entrega 66 — primeiro dígito nos campos coloridos
+- Os campos coloridos de calorias e macros (alimento, receita, quantidade e adição rápida) agora usam o campo de texto do app, que corrige o Android selecionando o primeiro caractere digitado (o seguinte o apagava, visto em Gorduras e Proteínas da adição rápida).
+- Revisão no app inteiro: a leitura de tabela nutricional era o único lugar que ainda usava o campo padrão do sistema; passou para o campo do app. Todos os outros campos de texto já usavam o corrigido.
+
+## Entrega 67 — refeição e dia da edição do lançamento
+- Na tela de edição de um lançamento, "Refeição e dia" usa o mesmo seletor do lançamento (cada campo ocupa metade da largura), no lugar das etiquetas pequenas.
+
+## Entrega 68 — "Lançar no Diário" da receita com o seletor grande
+- O painel "Lançar no Diário" da tela da receita usa o mesmo seletor de refeição e dia do lançamento (cada campo com metade da largura), no lugar das etiquetas e do botão de dia pequenos.
+
+## Entrega 69 — medidas do Corpo em um campo de seleção
+- Na tela Corpo, a fileira de etiquetas (Peso, BF, Massa magra e medidas personalizadas) vira um campo de seleção: toque no campo, escolha a medida numa lista (a atual vem marcada). Funciona com qualquer número de medidas personalizadas.
+
+## Entrega 70 — caixa de seleção por refeição no Diário
+- No modo de seleção do Diário, cada refeição com itens ganha uma caixa antes do nome: tocar marca todos os itens dela (ou desmarca todos, se já estiverem marcados). A soma e o contador do topo acompanham.
+
+## Entrega 71 — marcação parcial na caixa da refeição
+- Com só alguns itens da refeição marcados, a caixa dela mostra um traço no meio (parcial). Um toque marca todos.
+
+## Entrega 72 — ponto vira vírgula em todo campo numérico
+- O campo de texto do app converte o ponto digitado em vírgula em todos os campos com decimais (calorias e macros, quantidade, medidas do Corpo, metas, receita, leitura de tabela...), não só nos campos coloridos.
+
+## Entrega 73 — card de Minhas receitas com calorias e macros
+- O card de receita em Meus itens passa a mostrar, como o de alimento, as calorias à direita e C, G e P embaixo (valores por porção).
+
+## Entrega 74 — cópia de alimento e de receita não herda rascunho antigo
+- O rascunho guardado no aparelho (ao ir para segundo plano com o formulário alterado) usava a mesma chave para "novo", "cópia" e "do Diário". Um rascunho velho de "novo alimento" ou "nova receita" (por exemplo com o nome repetido, de um teste) era restaurado por cima da cópia, que abria com o mesmo nome do original e o aviso de nome já usado. Agora cada origem tem seu próprio rascunho: novo, cópia de tal item, a partir de tal lançamento.
+
+## Entrega 75 — primeiro toque nos painéis com o teclado aberto
+- Nos painéis (Sheet) a rolagem passa a `keyboardShouldPersistTaps="always"`: com o teclado aberto, o primeiro toque num botão (por exemplo Salvar do nome de usuário) age na hora, em vez de só recolher o teclado e exigir um segundo toque. Tocar num espaço vazio do painel continua recolhendo o teclado: o fundo do painel é um toque que o fecha, e botões e campos ficam com o próprio toque.
+
+## Entrega 76 — card "Qualidade" também para receitas
+- No painel ampliado de uma receita (Quantidade, aberta pela busca) e de um lançamento de receita (detalhes do item no Diário), o card "Qualidade" agora aparece abaixo dos nutrientes, como já acontecia nos alimentos.
+- Para receitas o card é só leitura e mostra o que foi calculado pelos ingredientes: proteína (com a explicação, por exemplo "cereal e leguminosa se completam"), carboidrato e gorduras. Não tem a linha de categoria nem as sugestões pelo nome, que não fazem sentido numa receita; os alertas por 100 g continuam.
+- No lançamento a qualidade vem dos ingredientes congelados no momento do lançamento.
+
+## Entrega 77 — período personalizado com a faixa pintada no calendário
+- Progresso › Personalizado: um calendário só, que pinta a faixa inteira (como a seleção de semana pinta os 7 dias). Toca o primeiro dia, depois o último, e de novo, intercalando: o primeiro toque limpa a faixa anterior, o segundo fecha a faixa. Tocar antes do primeiro dia faz dele o novo primeiro dia. Extremos em destaque, dias do meio em tom suave.
+- Os campos De/Até continuam: tocar num deles muda só aquela ponta no próximo toque, sem limpar a outra. O texto de baixo diz "Agora toque no último dia" ou quantos dias estão selecionados.
+
+## Entrega 78 — atualizar lançamento de receita mantém as porções, não os gramas
+- Antes: "Atualizar lançamento" trocava a composição pela da receita atual e mantinha os gramas. Um lançamento de 1 porção (310 g) de uma receita que passou a pesar 295 g ficava com 310 g, e o prato mostrava cada ingrediente na proporção do peso da receita nova vezes 310 g: 200, 85 e 10 g viravam 210, 89 e 11 g.
+- Agora: se o lançamento era exatamente N porções da receita, ele continua sendo N porções da receita nova (os gramas acompanham o novo peso da porção: 295 g) e o prato mostra os ingredientes da receita (200, 85 e 10 g). Lançamentos por gramas (por exemplo 150 g) mantêm os gramas, como antes.
+- Vale para o painel "Atualizar outros lançamentos?" (ao salvar a receita) e para o botão Atualizar do lançamento. Ao aplicar o lançamento à receita ("Atualizar a receita com este lançamento") os gramas do prato continuam como estavam.
+- Teste de integração novo cobrindo 1 porção e lançamento por gramas.
+
+## Entrega 79 — micronutrientes do Progresso sem o tracejado de meta
+- Saiu a linha tracejada de meta dos mini gráficos de micronutrientes e o item "meta" da legenda: a cor (verde dentro, vermelho listrado fora) já diz se o dia ficou dentro da referência.
+- A barra cheia é a referência atingida e acima dela não cresce mais (só muda a cor/hachura), como nos gráficos de calorias e macros. Abaixo da referência a barra é proporcional. Nutrientes sem referência (cinza) seguem escalados pelo maior valor.
+- Nova nota abaixo da legenda: "Barra cheia = referência atingida; acima dela a barra não cresce, só muda a cor."- Cada coluna dos mini gráficos de micronutrientes ganhou um trilho cinza no fundo, como nas barras de calorias e macros: a barra ocupa parte ou todo o trilho (cheia quando a referência é atingida). Dias sem lançamento mostram só o trilho.
+
+## Entrega 80 — foto da conta Google nos Ajustes
+- A foto da conta Google (que já vem no token do login) aparece no lugar das iniciais no cartão da conta em Ajustes e na tela da conta. Sem foto, ou se ela não carregar (sem internet), ficam as iniciais, como antes.
+- A API guarda só o endereço (https, servido pelo Google) e o atualiza a cada login; se o token vier sem foto, a anterior sai. Qualquer endereço que não seja https do googleusercontent.com é ignorado.
+- Quem já está logado ganha a foto no próximo login (sair e entrar de novo).
+
+## Entrega 81 — teste automático da receita restaurado
+- Só teste (nada muda no app): a troca de rolagens por "rolar até Lançar no Diário", feita na entrega 72, apagou por engano um trecho do roteiro (salvar a receita e conferir no banco). Sem salvar, a receita continuava nova e o botão "Lançar no Diário" nunca aparecia; era isso que derrubava o grupo g2 do APK, não um defeito do app. O trecho foi restaurado.
+
+## Entrega 82 — Avisos e mensagens (lado do usuário)
+- Ajustes ganha "Avisos e mensagens", com ponto vermelho e a contagem de avisos e respostas não lidos.
+- A tela tem duas abas: **Avisos** (da equipe para todos, do mais novo ao mais antigo, com "novo") e **Mensagens** (tudo o que você enviou em Enviar feedback, mesmo sem resposta, com o selo Aguardando envio, Enviado, Visto pela equipe ou Respondido; a resposta aparece dentro da própria mensagem). Abrir uma aba marca o que ela mostra como lido.
+- API: `GET /api/inbox`, `GET /api/notices`, `POST /api/notices/read`, `GET /api/feedback` e `POST /api/feedback/read` (só os dados do próprio usuário). Teste de integração do ciclo Enviado, Visto e Respondido.
+- O texto da tela de feedback deixa de prometer aviso nas novidades e passa a apontar para Ajustes › Avisos e mensagens.
+- Os avisos e as respostas são criados na administração (entrega 83); até lá as abas aparecem vazias.
+
+## Entrega 83 — Administração
+- Só a conta cujo e-mail está em `ADMIN_EMAILS` (variável do servidor, fora do código e do repositório) vê a linha **Administração** em Ajustes; o servidor confere em toda chamada (as demais contas recebem 403). O administrador não vê diário, medidas, metas nem fotos do corpo de ninguém, e toda consulta fica registrada (`adminLog`).
+- **Avisos:** lista (rascunhos e publicados, com quantas pessoas leram), botão flutuante "+ Novo aviso" e editor em painel de baixo (título até 80 e texto até 1.000 caracteres; Publicar pede confirmação, porque todos recebem; apagar também).
+- **Caixa de feedback:** filtros Todos, Novos, Problemas, Sugestões, Tratados e Opiniões; **abrir já marca como visto** (a pessoa passa a ver "Visto pela equipe"); Marcar como tratado; **Responder em particular** (só a conta que enviou vê, na aba Mensagens; uma resposta por mensagem; marca como tratado); fotos do feedback pela API.
+- **Números e contas:** cadastros, ativos em 7 dias, lançamentos de hoje e feedbacks novos (o cartão azul abre a caixa já filtrada por Novos), mais lista básica de contas com e-mail mascarado.
+- API: `GET /api/admin`, `/api/admin/notices` (+`/:id`), `/api/admin/feedback` (+`/:id`, `/handle`, `/reply`, `/photo/:n`) e `/api/admin/stats`. Teste de integração de ponta a ponta.
+
+## Entrega 84 — câmera com foto de referência
+- "Tirar foto" no registro do Corpo abre a **câmera do app** (a galeria continua igual). A primeira foto da mesma pose aparece transparente por cima (40% por padrão; controle de **Transparência** de 0 a 100%), para você se encaixar no mesmo lugar.
+- No topo: **✕**, o nome da pose e **trocar câmera**. Abaixo, a etiqueta "Referência: 19/11/2026 (primeira) ▾" com um **liga/desliga** (a escolha é lembrada) e, ao tocar na etiqueta, o painel para **trocar a foto de referência**, com "Usar sempre esta para a pose" e "Voltar para a primeira foto". Sem foto da pose: "Sem foto de referência para esta pose".
+- **Timer** só com o ícone: tocar alterna desligado (riscado), 3, 5 e 10 s, com contagem grande na tela; tocar no botão durante a contagem cancela.
+- Ajustes › Corpo › "Foto de referência na câmera" deixa a referência desligada por padrão (valem as preferências guardadas no aparelho).
+- As fotos continuam reduzidas (JPEG, até 1600 px) e enviadas como antes. Só uso da câmera do aparelho: não há como testar no emulador do teste automático.
+
+## Entrega 85 — Markdown simples nos textos
+- Vale na **nota do dia**, na **observação do registro do Corpo**, na **descrição da receita** e nos **avisos** (o campo do editor de avisos e a leitura na aba Avisos).
+- Aceita: título (`#`, `##`, `###`), **negrito** (`**texto**`), lista (`- item` ou `* item`) e links `https` (`https://…` ou `[texto](https://…)`), que abrem fora do app. Imagens, tabelas, HTML e itálico não existem. Textos antigos continuam valendo, sem mudança.
+- Na edição a formatação aparece **no próprio campo**: os símbolos ficam esmaecidos e o texto já aparece em negrito, título ou azul. Em cima do campo, os botões **T** (título), **B** (negrito), **🔗** (link) e **• —** (lista) inserem os símbolos na linha ou na seleção.
+- Na leitura (receita, Corpo, avisos) o texto sai formatado; a prévia da nota do dia, no Diário, mostra o texto sem os símbolos.
+- Código: `packages/shared/src/markdown.ts` (leitor, com testes) e `apps/mobile/src/components/Markdown.tsx` (`MarkdownText`, `MarkdownInput`).
+

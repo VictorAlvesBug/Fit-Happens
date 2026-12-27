@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
-import { quickKcal, type QuickMacros } from "@fit-happens/shared";
-import { fmt } from "@/format";
+import { quickKcal, type MacroGoals, type Nutrients, type QuickMacros } from "@fit-happens/shared";
+import { fit4, fmt } from "@/format";
+import { MacroBox } from "@/components/MacroPanel";
+import { MACRO_COLORS } from "@/components/MacroRing";
 import { usePalette, type Palette } from "@/theme";
 
 export interface QuickValue extends QuickMacros {
@@ -18,7 +20,14 @@ function parseGrams(text: string): number | null {
   return Number.isFinite(n) && n >= 0 && n <= 2000 ? n : null;
 }
 
-const show = (n: number) => (n ? fmt(n, 1) : "");
+const ROWS = [
+  { key: "kcal", label: "Calorias", unit: "kcal", nut: "kcal", goal: "kcal", color: undefined, a11y: "Calorias" },
+  { key: "carbs", label: "Carbos", unit: "g", nut: "carbsTotal", goal: "carbs", color: MACRO_COLORS.carbs, a11y: "Carboidratos em gramas" },
+  { key: "fat", label: "Gorduras", unit: "g", nut: "fat", goal: "fat", color: MACRO_COLORS.fat, a11y: "Gorduras em gramas" },
+  { key: "protein", label: "Proteínas", unit: "g", nut: "protein", goal: "protein", color: MACRO_COLORS.protein, a11y: "Proteínas em gramas" },
+] as const;
+
+const show = (n: number) => (n ? fit4(n) : "");
 
 /**
  * Campos da adição rápida: descrição, Carboidratos, Gorduras e Proteínas. As calorias
@@ -26,7 +35,16 @@ const show = (n: number) => (n ? fmt(n, 1) : "");
  * que não aparece como campo.
  * Emite null enquanto algum campo é inválido ou todos estão zerados.
  */
-export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValue>; onChange: (value: QuickValue | null) => void }) {
+export function QuickEditor({
+  initial,
+  onChange,
+  meal,
+}: {
+  initial?: Partial<QuickValue>;
+  onChange: (value: QuickValue | null) => void;
+  /** Refeição onde entra: mostra "como a refeição fica" (com "/ meta") ao lado dos campos. */
+  meal?: { name: string; others: Nutrients; goal?: Partial<MacroGoals> };
+}) {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const [name, setName] = useState(initial?.name ?? "");
@@ -66,22 +84,6 @@ export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValu
     emit(name, next);
   };
 
-  const field = (key: keyof typeof texts, label: string, a11y: string) => (
-    <View style={s.macroField}>
-      <Text style={s.label}>{label}</Text>
-      <TextInput
-        style={[s.input, s.macroInput, parsed[key] == null && { borderColor: c.negative }]}
-        value={texts[key]}
-        onChangeText={(t) => setField(key, t)}
-        keyboardType="decimal-pad"
-        placeholder="0"
-        placeholderTextColor={c.textSubtle}
-        selectTextOnFocus
-        accessibilityLabel={a11y}
-      />
-    </View>
-  );
-
   return (
     <View style={s.container}>
       <View style={{ gap: 4 }}>
@@ -100,22 +102,50 @@ export function QuickEditor({ initial, onChange }: { initial?: Partial<QuickValu
         />
       </View>
 
-      <View style={s.row}>
-        {field("carbs", "Carboidratos (g)", "Carboidratos em gramas")}
-        {field("fat", "Gorduras (g)", "Gorduras em gramas")}
-        {field("protein", "Proteínas (g)", "Proteínas em gramas")}
-      </View>
-
-      <View style={{ gap: 4 }}>
-        <Text style={s.label}>Calorias</Text>
-        <View style={s.kcalBox}>
-          <Text style={s.kcal}>{kcal == null ? "– kcal" : `${fmt(kcal, 0)} kcal`}</Text>
-          <Text style={s.kcalHint}>calculado pelos macros</Text>
+      {/* Esquerda: o que este lançamento soma (campos coloridos). Direita: como a refeição fica, com "/ meta". */}
+      <View style={s.table} accessibilityLabel="Este lançamento e como a refeição fica">
+        <View style={s.tr}>
+          <Text style={[s.th, { flex: 1.25 }]}>Este lançamento</Text>
+          {meal && (
+            <Text style={[s.th, { flex: 1 }]} numberOfLines={1}>
+              {meal.name} fica
+            </Text>
+          )}
         </View>
-        <Text style={s.hint}>
-          4 kcal/g de carboidratos e proteínas · 9 kcal/g de gorduras{alcohol ? " · 7 kcal/g de álcool (lançamento antigo)" : ""}.
-        </Text>
+        {ROWS.map((r) => {
+          const mine = r.key === "kcal" ? kcal : macros ? macros[r.key] : null;
+          const after = meal && mine != null ? meal.others[r.nut] + mine : null;
+          const goal = meal?.goal?.[r.goal];
+          return (
+            <View key={r.key} style={s.tr}>
+              <View style={{ flex: 1.25, gap: 3 }}>
+                <Text style={[s.rowLabel, r.color ? { color: r.color } : null]}>{r.label}</Text>
+                <MacroBox
+                  value={r.key === "kcal" ? (kcal == null ? "–" : fit4(Math.round(kcal))) : texts[r.key]}
+                  unit={r.unit}
+                  borderColor={r.color ?? c.borderStrong}
+                  invalid={r.key !== "kcal" && parsed[r.key] == null}
+                  onChange={r.key === "kcal" ? undefined : (t) => setField(r.key, t)}
+                  a11yLabel={r.a11y}
+                />
+              </View>
+              {meal && (
+                <View style={{ flex: 1, flexDirection: "row", alignItems: "baseline" }}>
+                  <Text style={s.after}>{after == null ? "–" : fmt(after, r.key === "kcal" ? 0 : 1)}</Text>
+                  {goal != null && (
+                    <Text style={s.goal}>
+                      {" "}/ {fmt(goal, 0)} {r.unit}
+                    </Text>
+                  )}
+                </View>
+              )}
+            </View>
+          );
+        })}
       </View>
+      <Text style={s.hint}>
+        Calorias calculadas pelos macros: 4 kcal/g de carboidratos e proteínas · 9 kcal/g de gorduras{alcohol ? " · 7 kcal/g de álcool (lançamento antigo)" : ""}.
+      </Text>
     </View>
   );
 }
@@ -133,7 +163,12 @@ const styles = (c: Palette) =>
       fontSize: 15,
       color: c.text,
     },
-    row: { flexDirection: "row", gap: 8 },
+    table: { gap: 8 },
+    tr: { flexDirection: "row", alignItems: "flex-end", gap: 14 },
+    th: { color: c.textSubtle, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.4 },
+    rowLabel: { fontSize: 12, fontWeight: "700", color: c.textMuted },
+    after: { color: c.text, fontSize: 16, fontWeight: "700" },
+    goal: { color: c.textMuted, fontSize: 13 },
     macroField: { flex: 1, gap: 4 },
     macroInput: { minHeight: 52, fontSize: 20, textAlign: "center" },
     link: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },

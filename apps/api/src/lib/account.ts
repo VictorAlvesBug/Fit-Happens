@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import { deleteAllBodyData } from "./body.ts";
+import { deleteAllFeedback } from "./feedback.ts";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
 
@@ -21,6 +22,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<{ deleted: 
   // Fotos do Corpo primeiro: os arquivos ficam fora dos documentos (Vercel Blob)
   // e só são achados pelos registros de foto, que somem logo abaixo.
   await deleteAllBodyData(db, userId);
+  await deleteAllFeedback(db, userId);
 
   const deleted: Record<string, number> = {};
   const names = (await db.listCollections({ type: "collection" }, { nameOnly: true }).toArray())

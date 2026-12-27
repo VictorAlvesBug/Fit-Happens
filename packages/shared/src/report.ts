@@ -11,6 +11,7 @@ export const REPORT_NUTRIENTS = [
   "kcal",
   "carbsTotal",
   "sugars",
+  "addedSugars",
   "protein",
   "fat",
   "saturatedFat",
@@ -27,8 +28,14 @@ export const REPORT_NUTRIENTS = [
 
 export type ReportNutrient = (typeof REPORT_NUTRIENTS)[number];
 
+/**
+ * Os 12 micronutrientes controlados, sempre nesta ordem (a das tabelas nutricionais): cadastro, painel
+ * ampliado, Nutrientes do dia e Progresso. Os 4 primeiros itens do relatório (calorias e macros) ficam de fora.
+ */
+export const MICRO_NUTRIENTS: readonly ReportNutrient[] = REPORT_NUTRIENTS.filter((k) => k !== "kcal" && k !== "carbsTotal" && k !== "fat" && k !== "protein");
+
 /** Nutrientes mostrados recuados, sob o total (os tipos de gordura sob Gorduras). */
-export const SUB_NUTRIENTS: readonly ReportNutrient[] = ["saturatedFat", "transFat", "monounsaturatedFat", "polyunsaturatedFat"];
+export const SUB_NUTRIENTS: readonly ReportNutrient[] = ["addedSugars", "saturatedFat", "transFat", "monounsaturatedFat", "polyunsaturatedFat"];
 
 /** Nome, unidade e casas decimais de cada nutriente, para a interface. */
 export const NUTRIENT_INFO: Record<ReportNutrient, { name: string; short: string; unit: "kcal" | "g" | "mg"; decimals: number }> = {
@@ -36,8 +43,9 @@ export const NUTRIENT_INFO: Record<ReportNutrient, { name: string; short: string
   carbsTotal: { name: "Carboidratos", short: "Carboidratos", unit: "g", decimals: 0 },
   fat: { name: "Gorduras", short: "Gorduras", unit: "g", decimals: 0 },
   protein: { name: "Proteínas", short: "Proteínas", unit: "g", decimals: 0 },
-  fiber: { name: "Fibra", short: "Fibra", unit: "g", decimals: 1 },
-  sugars: { name: "Açúcar", short: "Açúcar", unit: "g", decimals: 1 },
+  fiber: { name: "Fibra alimentar", short: "Fibra", unit: "g", decimals: 1 },
+  sugars: { name: "Açúcares totais", short: "Açúcares", unit: "g", decimals: 1 },
+  addedSugars: { name: "Açúcares adicionados", short: "Açúc. adicionados", unit: "g", decimals: 1 },
   saturatedFat: { name: "Gorduras saturadas", short: "Gord. saturadas", unit: "g", decimals: 1 },
   monounsaturatedFat: { name: "Gorduras monoinsaturadas", short: "Gord. monoinsat.", unit: "g", decimals: 1 },
   polyunsaturatedFat: { name: "Gorduras poli-insaturadas", short: "Gord. poli-insat.", unit: "g", decimals: 1 },

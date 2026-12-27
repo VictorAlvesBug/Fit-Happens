@@ -7,13 +7,14 @@ import { collections } from "./mongodb.ts";
 
 /**
  * Encontra o usuário pela conta Google ou cria um novo com as configurações
- * padrão. Nome e e-mail são atualizados a cada login.
+ * padrão. Nome, e-mail e foto da conta são atualizados a cada login (sem foto no token, a anterior sai).
  */
 export async function findOrCreateUser(db: Db, identity: GoogleIdentity): Promise<User> {
   const user = await collections(db).users.findOneAndUpdate(
     { googleId: identity.googleId },
     {
-      $set: { email: identity.email, name: identity.name },
+      $set: { email: identity.email, name: identity.name, ...(identity.picture ? { picture: identity.picture } : {}) },
+      ...(identity.picture ? {} : { $unset: { picture: "" as const } }),
       $setOnInsert: {
         _id: randomUUID(),
         googleId: identity.googleId,
@@ -45,6 +46,13 @@ export async function ensureHandle(db: Db, user: User): Promise<User> {
   const handle = await freeHandle(db, user.name);
   const updated = await collections(db).users.findOneAndUpdate({ _id: user._id, handle: { $exists: false } }, { $set: { handle } }, { returnDocument: "after" });
   return updated ?? (await getUser(db, user._id)) ?? user;
+}
+
+/** O nome de usuário é válido e está livre (o próprio nome atual do usuário conta como livre)? */
+export async function handleAvailable(db: Db, userId: string, handle: string): Promise<{ valid: boolean; available: boolean }> {
+  if (!isValidHandle(handle)) return { valid: false, available: false };
+  const owner = await collections(db).users.findOne({ handle }, { projection: { _id: 1 } });
+  return { valid: true, available: !owner || owner._id === userId };
 }
 
 /** Troca o nome de usuário. Único pelo texto exato; o antigo fica livre na hora. */

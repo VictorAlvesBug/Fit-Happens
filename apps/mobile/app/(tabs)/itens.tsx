@@ -267,6 +267,8 @@ export default function ItensScreen() {
                 `Rende ${fmt(entry.recipe.servings, 1)} ${entry.recipe.servings === 1 ? "porção" : "porções"} de ${fmt(entry.recipe.servingGrams, 0)} g`,
                 `Criada em ${createdDate(entry.recipe.createdAt)}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
               ]}
+              n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
+              unit="kcal"
               onPress={() => open("recipes", entry.recipe._id)}
               onToggle={() => toggle(entry.recipe._id)}
               onLongPress={() => (selected ? toggle(entry.recipe._id) : startSelect("recipes", entry.recipe._id))}

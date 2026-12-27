@@ -1,22 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type FoodQuality, type Nutrients, type Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { CardTitle, Field, FormCard, QualityCard } from "@/components/ItemForm";
+import { CardTitle, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
-import { createdDate, fmt, userHandle } from "@/format";
+import { createdDate, fmt, mealForNow, todayISO, userHandle } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, Tag, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, SkeletonItemScreen, Tag, useToast } from "@/ui";
 import { MacroPanel } from "@/components/MacroPanel";
 import { useDoubleTap } from "@/useDoubleTap";
 import { Checkbox } from "@/components/DiarySheets";
 import { useDiscardGuard } from "@/useDiscardGuard";
+import { copyNameFor, nameConflict, useMyNames } from "@/myNames";
 import { useFormDraft } from "@/useFormDraft";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
@@ -81,6 +82,10 @@ export default function FoodScreen() {
   const [defaultServing, setDefaultServing] = useState<string | undefined>();
   const [quality, setQuality] = useState<FoodQuality>({});
   const [portion, setPortion] = useState<{ index: number | null } | null>(null);
+  // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
+  const myNames = useMyNames();
+  const copyBase = useRef<{ name: string; brand: string } | null>(null);
+  const autoCopyName = useRef<string | null>(null);
 
   /** Preenche o formulário: os valores aparecem para a porção padrão do alimento (sem porção padrão, para 100 g). */
   const fill = (food: Food) => {
@@ -114,6 +119,15 @@ export default function FoodScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromEntry, isNew, call]);
 
+  // A lista dos meus nomes chega depois do alimento: se o nome da cópia ainda é o que eu sugeri, troca pelo primeiro livre.
+  useEffect(() => {
+    const base = copyBase.current;
+    if (!base || !myNames) return;
+    const better = copyNameFor(myNames, "food", base.name, base.brand);
+    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    autoCopyName.current = better;
+  }, [myNames]);
+
   useEffect(() => {
     const source = isNew ? copyOf : id;
     if (!source) return;
@@ -125,7 +139,11 @@ export default function FoodScreen() {
         setOriginal(food);
         if (isNew) {
           fill(food);
-          if (copyOf) setName(`${food.name.replace(/ \(cópia( \d+)?\)$/, "")} (cópia)`);
+          if (copyOf) {
+            copyBase.current = { name: food.name, brand: food.brand ?? "" };
+            autoCopyName.current = copyNameFor(null, "food", food.name, food.brand ?? "");
+            setName(autoCopyName.current);
+          }
           setBarcode("");
         } else {
           setMine(own);
@@ -178,7 +196,7 @@ export default function FoodScreen() {
   const foodDirty = !readOnly && baseline !== null && formKey !== baseline;
   // Rascunho no aparelho: se o app for para segundo plano com alterações, elas voltam ao reabrir esta tela.
   const clearDraft = useFormDraft({
-    screenKey: `food:${isNew ? "new" : id}`,
+    screenKey: `food:${isNew ? (copyOf ? `copy:${copyOf}` : fromEntry ? `entry:${fromEntry}` : "new") : id}`,
     ready: baseline !== null && !readOnly,
     dirty: foodDirty,
     get: () => [name, brand, barcode, refText, values, servings, defaultServing ?? null, quality],
@@ -271,6 +289,11 @@ export default function FoodScreen() {
   const editingExisting = !isNew && !readOnly;
   // Hook antes de qualquer retorno antecipado (senão: "Rendered more hooks than during the previous render").
   const doubleTap = useDoubleTap(startEditing, viewing && !!mine);
+  // Alimento de outra pessoa (ou nativo): tocar num campo explica por que não dá para editar.
+  const notMineNotice = useMemo(
+    () => (viewing && !mine ? () => toast({ message: "Este alimento não é seu. Crie uma cópia para ter a sua versão." }) : null),
+    [viewing, mine, toast],
+  );
   const header = (
     <Stack.Screen
       options={{
@@ -298,9 +321,11 @@ export default function FoodScreen() {
 
   if (loading) {
     return (
-      <View style={s.center}>
+      <View style={{ flex: 1, backgroundColor: c.background }}>
         {header}
-        <ActivityIndicator color={c.primary} />
+        <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }} scrollEnabled={false}>
+          <SkeletonItemScreen />
+        </ScrollView>
       </View>
     );
   }
@@ -329,6 +354,7 @@ export default function FoodScreen() {
   const portionPreview = (grams: number) => (per100g ? scaleNutrients(per100g, grams) : null);
 
   return (
+    <ReadOnlyNoticeContext.Provider value={notMineNotice}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       {header}
       {editingExisting && (
@@ -346,7 +372,7 @@ export default function FoodScreen() {
               )}
             </View>
           )}
-          <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
+          <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} warning={!readOnly && nameConflict(myNames, "food", name, brand, isNew ? undefined : id) ? "Você já tem esse alimento com essa marca. Use outro nome ou outra marca." : null} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Field label="Marca (opcional)" a11y="Marca" value={brand} onChangeText={setBrand} editable={!readOnly} style={{ flex: 1 }} />
             <Field
@@ -448,6 +474,17 @@ export default function FoodScreen() {
           </View>
         )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
+        {/* Só na visualização: abre o painel de quantidade (hoje, na refeição do horário atual; dá para trocar refeição e dia lá). */}
+        {viewing && original && (
+          <Button
+            label="Lançar no Diário"
+            kind="secondary"
+            onPress={() => {
+              rememberFoods([original]);
+              router.push({ pathname: "/quantity", params: { foodId: original._id, date: todayISO(), meal: mealForNow(user?.settings.mealSlots ?? []) } });
+            }}
+          />
+        )}
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
 
@@ -504,6 +541,7 @@ export default function FoodScreen() {
         }}
       />
     </KeyboardAvoidingView>
+    </ReadOnlyNoticeContext.Provider>
   );
 }
 
@@ -565,25 +603,35 @@ function PortionSheet({
   return (
     <Sheet visible={visible} onClose={onClose} title={editing ? "Editar porção" : "Nova porção"}>
       <View style={{ gap: 10 }}>
-        {others.length > 0 && (
+        {servings.length > 0 && (
           <View style={{ gap: 2 }}>
-            <Text style={{ fontSize: 12, color: c.textMuted }}>Já cadastradas neste alimento (toque para ajustar o peso):</Text>
-            {others.map((o) => (
-              <Pressable
-                key={o.name}
-                onPress={() => {
-                  if (!editing) setName(o.name);
-                  setGrams(numText(o.grams));
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`Porção ${o.name}, ${fmt(o.grams)} g`}
-                style={{ minHeight: 32, justifyContent: "center" }}
-              >
-                <Text style={{ fontSize: 14, color: c.text }}>
-                  {o.name} · {fmt(o.grams)} g
-                </Text>
-              </Pressable>
-            ))}
+            <Text style={{ fontSize: 12, color: c.textMuted }}>{editing ? "Porções deste alimento:" : "Já cadastradas neste alimento (toque para ajustar o peso):"}</Text>
+            {servings.map((o) => {
+              const current = o === editing;
+              return (
+                <Pressable
+                  key={o.name}
+                  // Todas aparecem, também ao editar: a que está aberta fica marcada e as outras só informam.
+                  disabled={current || !!editing}
+                  onPress={() => {
+                    setName(o.name);
+                    setGrams(numText(o.grams));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Porção ${o.name}, ${fmt(o.grams)} g${current ? ", em edição" : ""}`}
+                  style={{ minHeight: 32, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+                >
+                  <Text style={{ fontSize: 14, color: current ? c.textSubtle : c.text }}>
+                    {o.name} · {fmt(o.grams)} g
+                  </Text>
+                  {current && (
+                    <View style={{ borderWidth: 1, borderColor: c.primary, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 }}>
+                      <Text style={{ fontSize: 11, color: c.primary }}>editando</Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
           </View>
         )}
         <Field label="Nome da porção" a11y="Nome da porção" value={name} onChangeText={setName} placeholder="Ex.: fatia, colher de sopa, unidade" />

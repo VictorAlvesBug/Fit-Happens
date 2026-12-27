@@ -3,6 +3,8 @@ import {
   ActivityIndicator,
   Animated,
   Modal,
+  Image,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -105,6 +107,7 @@ export function ListRow({
   last,
   disabled,
   valueColor,
+  dot,
 }: {
   label: string;
   hint?: string;
@@ -113,6 +116,8 @@ export function ListRow({
   last?: boolean;
   disabled?: boolean;
   valueColor?: string;
+  /** Ponto vermelho de "tem novidade" ao lado do nome. */
+  dot?: boolean;
 }) {
   const c = usePalette();
   return (
@@ -132,7 +137,10 @@ export function ListRow({
       })}
     >
       <View style={{ flex: 1, paddingVertical: 8, gap: 2 }}>
-        <Text style={{ fontSize: 15, color: c.text }}>{label}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={{ fontSize: 15, color: c.text }}>{label}</Text>
+          {dot && <View accessibilityLabel="Novidade" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.negative }} />}
+        </View>
         {hint && <Text style={{ fontSize: 12, color: c.textMuted }}>{hint}</Text>}
       </View>
       {value != null && <Text style={{ fontSize: 13, color: valueColor ?? c.textMuted, fontWeight: valueColor ? "600" : "400" }}>{value}</Text>}
@@ -149,9 +157,12 @@ export function Button({
   busy,
   disabled,
   style,
+  immediate,
 }: {
   label: string;
   onPress: () => void;
+  /** Age ao encostar o dedo, não ao soltar: em painéis com teclado aberto o painel se mexe quando o teclado fecha e o toque se perdia. */
+  immediate?: boolean;
   kind?: ButtonKind;
   busy?: boolean;
   disabled?: boolean;
@@ -167,7 +178,8 @@ export function Button({
   const color = kind === "primary" ? c.onPrimary : kind === "danger" ? c.negative : kind === "link" ? c.primary : c.text;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={immediate ? undefined : onPress}
+      onPressIn={immediate ? onPress : undefined}
       disabled={disabled || busy}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
@@ -246,6 +258,57 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
       {Array.from({ length: lines }, (_, i) => (
         <Skeleton key={i} w={i % 2 ? "70%" : "100%"} h={10} />
       ))}
+    </View>
+  );
+}
+
+/** Anel do gráfico de macros carregando: um círculo pulsando com o miolo vazado. */
+export function SkeletonRing({ size = 128 }: { size?: number }) {
+  const c = usePalette();
+  const hole = Math.round(size * 0.6);
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Skeleton w={size} h={size} r={size / 2} />
+      <View style={{ position: "absolute", width: hole, height: hole, borderRadius: hole / 2, backgroundColor: c.surface }} />
+    </View>
+  );
+}
+
+/**
+ * Tela de alimento ou receita carregando, com o desenho de verdade: cartão do nome, cartão de
+ * calorias e macros (quatro campos à esquerda e o anel à direita) e um cartão de linhas.
+ */
+export function SkeletonItemScreen() {
+  const c = usePalette();
+  const card = { borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 16, gap: 12, backgroundColor: c.surface } as const;
+  return (
+    <View accessibilityLabel="Carregando" accessibilityRole="progressbar" style={{ gap: 12 }}>
+      <View style={card}>
+        <Skeleton w="64%" h={20} r={8} />
+        <Skeleton w="38%" h={10} />
+      </View>
+      <View style={card}>
+        <Skeleton w="46%" h={14} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ width: 164, gap: 6 }}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Skeleton w={58} h={10} />
+                <Skeleton w={94} h={40} r={10} />
+              </View>
+            ))}
+          </View>
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <SkeletonRing />
+          </View>
+        </View>
+      </View>
+      <View style={card}>
+        <Skeleton w="40%" h={14} />
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} w={i % 2 ? "72%" : "100%"} h={10} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -331,8 +394,12 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           maxHeight: windowHeight - insets.top - 24,
         }}>
         {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
-          {children}
+        {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo).
+            O toque num espaço vazio continua recolhendo o teclado: o fundo é um Pressable que o fecha, e botões e campos filhos ficam com o próprio toque. */}
+        <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
+          <Pressable onPress={Keyboard.dismiss} accessible={false} android_ripple={null} style={{ gap: 4 }}>
+            {children}
+          </Pressable>
         </ScrollView>
         {/* Teclado aberto: o painel sobe acima dele. */}
         <KeyboardSpacer minus={8 + insets.bottom} />
@@ -371,8 +438,10 @@ export function InfoTip({ text, label }: { text: string; label: string }) {
 }
 
 /** Círculo com as iniciais do nome. */
-export function Avatar({ name, size }: { name: string; size: number }) {
+export function Avatar({ name, size, uri }: { name: string; size: number; uri?: string }) {
   const c = usePalette();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [uri]);
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -380,8 +449,10 @@ export function Avatar({ name, size }: { name: string; size: number }) {
     .map((p) => p[0]!.toUpperCase())
     .join("");
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
       <Text style={{ color: c.textMuted, fontWeight: "700", fontSize: size * 0.36 }}>{initials}</Text>
+      {/* Foto da conta Google por cima das iniciais; se não carregar (sem rede), ficam as iniciais. */}
+      {uri && !failed && <Image source={{ uri }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors style={{ position: "absolute", width: size, height: size }} />}
     </View>
   );
 }

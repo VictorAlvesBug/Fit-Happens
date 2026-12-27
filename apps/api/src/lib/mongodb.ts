@@ -51,6 +51,34 @@ export interface BodyPhoto {
   createdAt: string;
 }
 
+/** Feedback enviado pelo usuário (os bytes das fotos ficam no PhotoStore, em "feedback/<dono>/<id>/<n>"). */
+export interface Feedback {
+  _id: string;
+  ownerId: string;
+  type: "suggestion" | "bug" | "opinion";
+  text: string;
+  appVersion: string;
+  device: string;
+  photos: { key: string; storage: PhotoStorageKind; contentType: string; size: number }[];
+  createdAt: string;
+  /** Quando a administração abriu a mensagem pela primeira vez. */
+  seenAt?: string;
+  /** Quando a administração marcou como tratada (ou respondeu). */
+  handledAt?: string;
+  /** Resposta em particular da equipe; `readAt` = quando a pessoa a abriu. */
+  reply?: { text: string; createdAt: string; readAt?: string };
+}
+
+/** Aviso da equipe para todos os usuários. Rascunho só a administração vê; publicado todos veem. */
+export interface Notice {
+  _id: string;
+  title: string;
+  text: string;
+  status: "draft" | "published";
+  createdAt: string;
+  publishedAt?: string;
+}
+
 /** Contador de leituras de tabela de um usuário num dia (_id "<usuário>:<AAAA-MM-DD>"). */
 export interface LabelReads {
   _id: string;
@@ -74,6 +102,8 @@ export function collections(db: Db) {
     /** Registros corporais excluídos, guardados por pouco tempo para o "Desfazer" (depois as fotos são apagadas). */
     deletedBodyLogs: db.collection<BodyLog & { deletedAt: Date }>("deletedBodyLogs"),
     bodyPhotos: db.collection<BodyPhoto>("bodyPhotos"),
+    feedback: db.collection<Feedback>("feedback"),
+    notices: db.collection<Notice>("notices"),
     /** Leituras de tabela nutricional por usuário e dia (limite de uso; apagadas após 2 dias). */
     labelReads: db.collection<LabelReads>("labelReads"),
   };
@@ -107,6 +137,8 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.bodyLogs.createIndex({ ownerId: 1, date: 1 }, { unique: true }),
     c.deletedBodyLogs.createIndex({ ownerId: 1, deletedAt: 1 }),
     c.bodyPhotos.createIndex({ ownerId: 1, logId: 1 }),
+    c.feedback.createIndex({ ownerId: 1, createdAt: -1 }),
+    c.notices.createIndex({ status: 1, publishedAt: -1 }),
     c.labelReads.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2 * 24 * 3600 }),
   ]);
 }

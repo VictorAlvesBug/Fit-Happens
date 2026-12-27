@@ -10,6 +10,7 @@
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "db:setup": "node --env-file-if-exists=.env.local --import tsx scripts/setup-db.ts",
     "db:console": "node --env-file-if-exists=.env.local --import tsx scripts/db-console.ts",
+    "db:restore-names": "node --env-file-if-exists=.env.local --import tsx scripts/restore-names.ts",
     "db:import-personal": "node --env-file-if-exists=.env.local --import tsx scripts/import-personal-foods.ts"
   },
   "dependencies": {

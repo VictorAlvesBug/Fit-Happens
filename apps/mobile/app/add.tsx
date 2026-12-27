@@ -56,6 +56,9 @@ const recipeAsFood = (r: ResolvedRecipe): Food =>
     per100g: r.per100g,
     servings: [{ name: "porção", grams: r.servingGrams }],
     defaultServing: "porção",
+    // Qualidade calculada pelos ingredientes (aparece no painel ampliado da Quantidade).
+    quality: { protein: r.quality.protein, carbSpeed: r.quality.carbSpeed, fat: r.quality.fat },
+    qualityNote: r.quality.proteinNote,
     source: "user",
     verified: false,
     createdAt: r.createdAt,

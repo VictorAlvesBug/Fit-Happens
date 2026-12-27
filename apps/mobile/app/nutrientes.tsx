@@ -15,7 +15,7 @@ import {
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useDiary } from "@/diary";
-import { addDays, brDate, dayName, todayISO } from "@/format";
+import { addDays, brDate, dayName, mealForNow, todayISO } from "@/format";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { fmtNutrient } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
@@ -44,7 +44,7 @@ export default function NutrientesScreen() {
   const { entriesByDate, errorByDate, load } = useDiary();
   const meals = useMemo(() => [...settings.mealSlots].sort((a, b) => a.order - b.order), [settings.mealSlots]);
   const [mode, setMode] = useState<"day" | "meal">("day");
-  const [meal, setMeal] = useState(meals[0]?.id ?? "");
+  const [meal, setMeal] = useState(mealForNow(meals));
 
   useEffect(() => {
     void load(date);

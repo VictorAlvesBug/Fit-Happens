@@ -36,7 +36,7 @@ hide_keyboard
 swipe_up_from "Proteínas da porção" "Nome do alimento"
 scroll_to "Normalizar para 100 g"
 tap "Normalizar para 100 g"
-wait_for "626,7"   # 188 kcal em 30 g = 626,7 kcal em 100 g
+wait_for "627"   # 188 kcal em 30 g = 626,7 kcal em 100 g (o campo mostra no máximo 4 caracteres)
 wait_for "26,7"
 shot alimento-normalizado
 tap "Salvar alimento"
@@ -149,19 +149,25 @@ got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' || '.join(' | '.join(r.get('
 
 echo "-- 4.4 Lança a receita no Diário de depois de amanhã"
 tap "Arroz com feijao e2e"
+wait_for "Visualizando..."
 scroll_to "Lançar no Diário"
 tap "Lançar no Diário"
-wait_for "Escolher dia do lançamento"
+wait_for "Hoje ▾"
+# A refeição vem sugerida pelo horário: abre o seletor por qualquer nome e escolhe Almoço.
+for m in "Café da manhã" "Almoço" "Lanche" "Jantar" "Ceia" "Colação"; do
+  if find_node "$m ▾" >/dev/null; then tap "$m ▾"; break; fi
+done
 tap "Almoço"
-tap "Escolher dia do lançamento"
+tap "Hoje ▾"
 pick_d2
+tap "Usar este dia"
 scroll_to "Lançar"   # com o gráfico no painel, o botão fica abaixo da dobra
 tap "Lançar"
-wait_gone "Escolher dia do lançamento"
+sleep 3
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%s:%g' % (e['type'], e['mealSlotId'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"
 [ "$got" = "recipe:almoco:Arroz com feijao e2e:200" ] || fail "Banco: receita lançada esperada em $D2, veio '$got'."
 adb shell input keyevent KEYCODE_BACK
-# A receita abre em edição: o primeiro Voltar (sem alterações) só volta à visualização; o segundo sai para a lista.
+# A receita abre só para ver: um Voltar sai para a lista (se ainda estiver na receita, o segundo sai).
 sleep 1
 find_node "Minhas Receitas" >/dev/null || adb shell input keyevent KEYCODE_BACK
 wait_for "Minhas Receitas"
@@ -245,7 +251,7 @@ echo "-- 4.8 Receita lançada fica desatualizada: atualizar e criar uma receita 
 api_patch() { curl -sf -X PATCH -H "Authorization: Bearer $E2E_TOKEN" -H "content-type: application/json" -d "$2" "$API$1"; }
 api_delete() { curl -sf -X DELETE -H "Authorization: Bearer $E2E_TOKEN" "$API$1" >/dev/null; }
 sid="$(api_post /api/recipes '{"name":"Sopa e2e","servings":1,"ingredients":[{"type":"food","refId":"taco:3","grams":100}]}' | jq_py "d['recipe']['_id']")" || fail "Não consegui criar a receita pela API."
-eid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"recipe\",\"refId\":\"$sid\",\"grams\":100,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
+eid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"almoco\",\"type\":\"recipe\",\"refId\":\"$sid\",\"grams\":100,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
 # Só o nome muda: o lançamento acompanha e não fica desatualizado.
 api_patch "/api/recipes/$sid" '{"name":"Sopa leve e2e"}' >/dev/null || fail "Não consegui renomear a receita."
 # Só a quantidade do mesmo alimento não muda a composição por 100 g (não desatualiza); somar o feijão muda.
@@ -255,9 +261,9 @@ status_of() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['sn
 # Sai e volta para a aba: o Diário recarrega o dia.
 tap "Meus itens"
 tap "Diário"
-scroll_to "Sopa leve e2e · 1 porção (100 g)"
-reveal "Sopa leve e2e · 1 porção (100 g)"
-tap "Sopa leve e2e · 1 porção (100 g)"
+scroll_to "Sopa leve e2e"
+reveal "Sopa leve e2e"
+tap "Sopa leve e2e"
 wait_for "Este lançamento difere da receita salva"
 shot receita-desatualizada
 tap "Atualizar lançamento com a receita"
@@ -269,9 +275,9 @@ grams="$(api "/api/diary?date=$TODAY" | jq_py "' '.join('%g' % i['grams'] for e 
 api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":300}]}' >/dev/null || fail "Não consegui alterar a receita."
 tap "Meus itens"
 tap "Diário"
-scroll_to "Sopa leve e2e · 1 porção (100 g)"
-reveal "Sopa leve e2e · 1 porção (100 g)"
-tap "Sopa leve e2e · 1 porção (100 g)"
+scroll_to "Sopa leve e2e"
+reveal "Sopa leve e2e"
+tap "Sopa leve e2e"
 wait_for "Este lançamento difere da receita salva"
 tap "Criar nova receita a partir deste lançamento"
 wait_for "Nova receita"
@@ -294,7 +300,7 @@ wait_for "Hoje ▾"
 
 echo "-- 4.8b Alimento meu lançado fica desatualizado: atualizar o lançamento"
 fid="$(api_post /api/foods '{"name":"Iogurte e2e","per100g":{"kcal":60,"carbsTotal":5,"fiber":null,"fat":2,"protein":5},"servings":[]}' | jq_py "d['food']['_id']")" || fail "Não consegui criar o alimento pela API."
-feid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"food\",\"refId\":\"$fid\",\"grams\":100}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar o alimento pela API."
+feid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"almoco\",\"type\":\"food\",\"refId\":\"$fid\",\"grams\":100}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar o alimento pela API."
 api_patch "/api/foods/$fid" '{"per100g":{"kcal":90,"carbsTotal":6,"fiber":null,"fat":4,"protein":6}}' >/dev/null || fail "Não consegui alterar o alimento."
 fstatus() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%g' % (e['snapshot']['name'], e.get('foodStatus'), e['snapshot']['per100g']['kcal']) for e in d['entries'] if e['_id'] == '$feid')"; }
 [ "$(fstatus)" = "Iogurte e2e:outdated:60" ] || fail "Banco: esperado lançamento do alimento desatualizado, veio '$(fstatus)'."
@@ -316,7 +322,7 @@ wait_for "Hoje ▾"
 
 echo "-- 4.9 Composição ajustada: a quantidade segue o prato"
 pid="$(api_post /api/recipes '{"name":"Marmita e2e","servings":1,"ingredients":[{"type":"food","refId":"taco:3","grams":100},{"type":"food","refId":"taco:561","grams":100}]}' | jq_py "d['recipe']['_id']")" || fail "Não consegui criar a receita pela API."
-peid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"recipe\",\"refId\":\"$pid\",\"grams\":200,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
+peid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"almoco\",\"type\":\"recipe\",\"refId\":\"$pid\",\"grams\":200,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
 tap "Meus itens"
 tap "Diário"
 scroll_to "Marmita e2e · 1 porção (200 g)"

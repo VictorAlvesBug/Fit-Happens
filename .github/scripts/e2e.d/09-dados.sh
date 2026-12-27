@@ -77,6 +77,20 @@ tap "Hoje"
 tap "Ir para o dia"
 wait_for "Hoje ▾"
 
+echo "-- 9.3b Avisos e mensagens: a tela abre com as duas abas"
+tap "Ajustes"
+scroll_to "Avisos e mensagens"
+tap "Avisos e mensagens"
+wait_for "Mensagens"
+tap "Mensagens"
+sleep 1
+tap "Avisos"
+sleep 1
+shot avisos-mensagens
+check_alive "avisos e mensagens"
+adb shell input keyevent KEYCODE_BACK
+wait_for "Ajustes"
+
 echo "-- 9.4 Painel Importar dados: três tipos e o template"
 tap "Ajustes"
 scroll_to "Importar dados (CSV)"   # a seção Exibição empurra os dados para baixo

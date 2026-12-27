@@ -7,6 +7,7 @@ import {
   goalsAt,
   goalsForDate,
   remaining,
+  stripMarkdown,
   sumNutrients,
   type DiaryEntry,
   type MacroGoals,
@@ -33,7 +34,7 @@ import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, InfoTip, useToast, SkeletonCard, SkeletonRows } from "@/ui";
+import { Icon, InfoTip, useToast, SkeletonCard } from "@/ui";
 
 /**
  * Diário:
@@ -78,6 +79,8 @@ export default function DiaryScreen() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [destination, setDestination] = useState<DestinationMode | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Lixeira de uma linha: exclui só aquele lançamento (null = exclusão da seleção).
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -182,6 +185,21 @@ export default function DiaryScreen() {
     [setSelection],
   );
 
+  // Caixa da refeição: marca ou desmarca de uma vez todos os itens dela.
+  const setMany = useCallback(
+    (ids: string[], on: boolean) => {
+      const next = new Set(selectionRef.current ?? []);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      const arr = [...next];
+      selectionRef.current = arr;
+      setSelection(arr);
+    },
+    [setSelection],
+  );
+
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
     try {
@@ -215,7 +233,15 @@ export default function DiaryScreen() {
     );
 
   // Excluir sempre pede confirmação, também com um só item selecionado.
-  const onDelete = () => setConfirmDelete(true);
+  const onDelete = () => {
+    setDeleteIds(null);
+    setConfirmDelete(true);
+  };
+  const deleteOne = useCallback((id: string) => {
+    setDeleteIds([id]);
+    setConfirmDelete(true);
+  }, []);
+  const toDelete = useMemo(() => (deleteIds ? (dayEntries ?? []).filter((e) => deleteIds.includes(e._id)) : selected), [deleteIds, dayEntries, selected]);
   // Agrupar nunca fica apagado: se algum item selecionado não pode virar ingrediente, o aviso diz qual e por quê.
   const onGroup = () => {
     const blocked = selected.find((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted");
@@ -290,7 +316,9 @@ export default function DiaryScreen() {
             selection={d === date ? selection : null}
             onRetry={() => load(d, true)}
             onToggle={toggle}
+            onSetMany={setMany}
             onLongPress={(id) => setSelection([id])}
+            onDeleteOne={deleteOne}
             onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
@@ -329,14 +357,18 @@ export default function DiaryScreen() {
       />
       <ConfirmDeleteSheet
         visible={confirmDelete}
-        entries={selected}
+        entries={toDelete}
         busy={busy}
-        onClose={() => setConfirmDelete(false)}
+        onClose={() => {
+          setConfirmDelete(false);
+          setDeleteIds(null);
+        }}
         onConfirm={() =>
           void run(
-            () => deleteWithUndo(selected),
+            () => deleteWithUndo(toDelete),
             () => {
               setConfirmDelete(false);
+              setDeleteIds(null);
               setSelection(null);
             },
           )
@@ -436,7 +468,9 @@ const DayPage = memo(function DayPage({
   selection,
   onRetry,
   onToggle,
+  onSetMany,
   onLongPress,
+  onDeleteOne,
   onDropTo,
   onOpenNote,
   onCopyFrom,
@@ -453,7 +487,9 @@ const DayPage = memo(function DayPage({
   selection: string[] | null;
   onRetry: () => void;
   onToggle: (id: string) => void;
+  onSetMany: (ids: string[], on: boolean) => void;
   onLongPress: (id: string) => void;
+  onDeleteOne: (id: string) => void;
   /** Soltou um item (arrastado pela alça da linha) sobre uma refeição. */
   /** `beforeId`: o item foi solto antes deste (nulo = no fim da refeição). */
   onDropTo: (entryId: string, mealSlotId: string, beforeId: string | null) => void;
@@ -656,7 +692,7 @@ const DayPage = memo(function DayPage({
       scrollEventThrottle={16}
       onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
     >
-      <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />
+      {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
       <Pressable
         onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
         accessibilityRole="button"
@@ -676,12 +712,8 @@ const DayPage = memo(function DayPage({
           <Text style={s.retry}>Tentar de novo</Text>
         </Pressable>
       )}
-      {!entries && !error && (
-        <View style={{ gap: 12 }}>
-          <SkeletonCard lines={2} />
-          <SkeletonRows count={4} />
-        </View>
-      )}
+      {/* Carregando: um esqueleto por refeição no lugar dos cartões (as refeições vazias só aparecem depois que o dia chega). */}
+      {!entries && !error && mealsOnDate.map((m) => <SkeletonCard key={m.id} lines={2} />)}
 
       {entries && list.length === 0 && (
         <View style={s.emptyCard}>
@@ -698,7 +730,7 @@ const DayPage = memo(function DayPage({
         </View>
       )}
 
-      {mealsOnDate.map((meal) => (
+      {entries && mealsOnDate.map((meal) => (
         <MealCard
           key={meal.id}
           meal={meal}
@@ -707,7 +739,9 @@ const DayPage = memo(function DayPage({
           settings={settings}
           selection={selection}
           onToggle={onToggle}
+          onSetMany={onSetMany}
           onLongPress={onLongPress}
+          onDeleteOne={onDeleteOne}
           dragHandlers={pan.panHandlers}
           onDragStart={(id) => (dragId.current = id)}
           dropTarget={drag?.over === meal.id}
@@ -732,7 +766,7 @@ const DayPage = memo(function DayPage({
           <Icon name="note" size={20} color={c.textMuted} />
           <Text style={{ flex: 1, color: c.text }} numberOfLines={2}>
             <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
-            <Text style={{ color: c.textMuted }}>{note ? ` · ${note}` : " · toque para escrever"}</Text>
+            <Text style={{ color: c.textMuted }}>{note ? ` · ${stripMarkdown(note)}` : " · toque para escrever"}</Text>
           </Text>
           <Icon name="chevronRight" size={18} color={c.textSubtle} />
         </Pressable>
@@ -836,7 +870,9 @@ function MealCard({
   settings,
   selection,
   onToggle,
+  onSetMany,
   onLongPress,
+  onDeleteOne,
   dragHandlers,
   onDragStart,
   dropTarget,
@@ -854,7 +890,9 @@ function MealCard({
   settings: UserSettings;
   selection: string[] | null;
   onToggle: (id: string) => void;
+  onSetMany: (ids: string[], on: boolean) => void;
   onLongPress: (id: string) => void;
+  onDeleteOne: (id: string) => void;
   dragHandlers: GestureResponderHandlers;
   onDragStart: (entryId: string) => void;
   dropTarget: boolean;
@@ -887,6 +925,8 @@ function MealCard({
       </View>
     );
   }
+  const allOn = !!selection && items.length > 0 && items.every((e) => selection.includes(e._id));
+  const someOn = !!selection && items.some((e) => selection.includes(e._id));
   const total = sumNutrients(items.map(entryNutrients));
   const left = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
   const view = macroViewOf(settings, "mealMacroView");
@@ -897,8 +937,22 @@ function MealCard({
   ];
   return (
     <View ref={cardRef} collapsable={false} style={[s.card, dropTarget && s.dropTarget]}>
-      <View style={s.mealHeader}>
-        <Text style={s.mealName}>{meal.name}</Text>
+      <View style={[s.mealHeader, !!selection && { alignItems: "center" }]}>
+        {selection ? (
+          <Pressable
+            onPress={() => onSetMany(items.map((e) => e._id), !allOn)}
+            hitSlop={8}
+            accessibilityRole="checkbox"
+            accessibilityLabel={`Selecionar todos os itens de ${meal.name}`}
+            accessibilityState={{ checked: someOn && !allOn ? "mixed" : allOn }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}
+          >
+            <Checkbox on={allOn} mixed={someOn} c={c} />
+            <Text style={s.mealName}>{meal.name}</Text>
+          </Pressable>
+        ) : (
+          <Text style={s.mealName}>{meal.name}</Text>
+        )}
         <Text style={s.mealKcal}>
           {fmt(total.kcal, 0)}
           {meal.goals?.kcal != null ? ` / ${fmt(meal.goals.kcal, 0)}` : ""} kcal
@@ -953,6 +1007,7 @@ function MealCard({
               press={press}
               longPress={longPress}
               onToggle={onToggle}
+              onDeleteOne={onDeleteOne}
               dragHandlers={dragHandlers}
               onDragStart={onDragStart}
               onToggleExpanded={toggleExpanded}
@@ -1013,6 +1068,7 @@ function EntryRowImpl({
   press,
   longPress,
   onToggle,
+  onDeleteOne,
   dragHandlers,
   onDragStart,
   onToggleExpanded,
@@ -1029,6 +1085,7 @@ function EntryRowImpl({
   press?: () => void;
   longPress?: () => void;
   onToggle?: (id: string) => void;
+  onDeleteOne?: (id: string) => void;
   dragHandlers?: GestureResponderHandlers;
   onDragStart?: (entryId: string) => void;
   onToggleExpanded?: (id: string) => void;
@@ -1104,6 +1161,18 @@ function EntryRowImpl({
                   {fmt(entryNutrients(e).kcal, 0)} kcal{showMacros ? ` · ${e.quick ? quantityLabel(e) : macroLine(entryNutrients(e))}` : ""}
                 </Text>
               </View>
+              {/* Lixeira em todo lançamento (some na seleção): pede confirmação antes de apagar. */}
+              {!selection && (
+                <Pressable
+                  onPress={() => onDeleteOne?.(e._id)}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Excluir ${e.snapshot.name}`}
+                  style={s.trashBtn}
+                >
+                  <Icon name="trash" size={18} color={c.negative} />
+                </Pressable>
+              )}
             </Pressable>
   );
 }
@@ -1146,6 +1215,7 @@ const styles = (c: Palette) =>
     ingredientRow: { flexDirection: "row", gap: 10, alignItems: "baseline" },
     ingredientGrams: { width: 64, color: c.textMuted, fontSize: 13, textAlign: "right" },
     ingredientName: { flex: 1, color: c.textMuted, fontSize: 13 },
+    trashBtn: { minWidth: 40, minHeight: 44, alignItems: "center", justifyContent: "center", marginRight: -6 },
     dragHandle: { width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     dropTarget: { borderColor: c.primary, borderWidth: 2 },
     dropEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },

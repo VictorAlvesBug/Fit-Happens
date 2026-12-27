@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 import { SignJWT } from "jose";
 import { fakeGoogle } from "../test-utils.ts";
-import { requireUser, signSession, verifyGoogleIdToken, verifySession } from "./auth.ts";
+import { googlePicture, requireUser, signSession, verifyGoogleIdToken, verifySession } from "./auth.ts";
 import { HttpError } from "./http.ts";
 
 let googleToken: Awaited<ReturnType<typeof fakeGoogle>>;
@@ -17,6 +17,17 @@ describe("verifyGoogleIdToken", () => {
   test("aceita token válido e normaliza o e-mail", async () => {
     const identity = await verifyGoogleIdToken(await googleToken({ sub: "g-1", email: "Victor@Example.com", name: "Victor" }));
     assert.deepEqual(identity, { googleId: "g-1", email: "victor@example.com", name: "Victor" });
+  });
+
+  test("traz a foto da conta só quando é https do Google", async () => {
+    const url = "https://lh3.googleusercontent.com/a/abc=s96-c";
+    const identity = await verifyGoogleIdToken(await googleToken({ sub: "g-pic", email: "pic@example.com", name: "Pic", picture: url }));
+    assert.equal(identity.picture, url);
+    assert.equal(googlePicture("http://lh3.googleusercontent.com/a/abc"), undefined);
+    assert.equal(googlePicture("https://exemplo.com/foto.png"), undefined);
+    assert.equal(googlePicture("https://googleusercontent.com.exemplo.com/a"), undefined);
+    assert.equal(googlePicture(42), undefined);
+    assert.equal(googlePicture("https://lh3.googleusercontent.com/" + "a".repeat(600)), undefined);
   });
 
   test("aceita o emissor sem https", async () => {

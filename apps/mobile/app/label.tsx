@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type Nutrients, type Serving } from "@fit-happens/shared";
@@ -10,7 +11,7 @@ import { PlaceSelector } from "@/components/PlaceSelector";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
-import { dayName, fmt, todayISO } from "@/format";
+import { dayName, fmt, mealForNow, todayISO } from "@/format";
 import { NUTRIENT_FIELDS } from "@/items";
 import { takeLabelDraft, type LabelNutrient } from "@/label";
 import { usePalette, type Palette } from "@/theme";
@@ -59,7 +60,7 @@ export default function LabelScreen() {
   const [showAll, setShowAll] = useState(!reading);
   const [eatText, setEatText] = useState(numText(reading?.servingAmount ?? 100));
   const [date, setDate] = useState(params.date ?? todayISO());
-  const [meal, setMeal] = useState(params.meal ?? [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order)[0]?.id ?? "");
+  const [meal, setMeal] = useState(params.meal ?? mealForNow(user?.settings.mealSlots ?? []));
   const [busy, setBusy] = useState<"save" | "add" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A leitura da tabela usa a cota de leituras: pergunta antes de descartá-la sem salvar.

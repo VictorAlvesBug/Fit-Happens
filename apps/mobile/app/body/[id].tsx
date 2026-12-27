@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { MarkdownText } from "@/components/Markdown";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -139,7 +140,7 @@ export default function BodyLogScreen() {
         {log.note && (
           <View style={{ gap: 4 }}>
             <Text style={s.tileLabel}>Observação</Text>
-            <Text style={{ fontSize: 14, lineHeight: 21, color: c.text }}>{log.note}</Text>
+            <MarkdownText text={log.note} />
           </View>
         )}
       </ScrollView>

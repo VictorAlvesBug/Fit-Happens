@@ -150,8 +150,8 @@ export async function createRecipe(db: Db, userId: string, input: RecipeInput, e
   }
   // Cópias e receitas feitas pelo sistema ajustam o nome sozinhas; criar do zero com nome repetido é recusado.
   const systemMade = !!input.copiedFrom || "fromDiary" in extra || systemName;
-  const name = systemMade ? await freeName(db, userId, input.name) : input.name;
-  if (!systemMade) await assertNameFree(db, userId, name);
+  const name = systemMade ? await freeName(db, userId, { kind: "recipe", name: input.name }) : input.name;
+  if (!systemMade) await assertNameFree(db, userId, { kind: "recipe", name });
   const now = new Date().toISOString();
   const recipe: Recipe = {
     _id,
@@ -177,7 +177,7 @@ export async function updateRecipe(db: Db, userId: string, id: string, patch: Re
   if (patch.ingredients) await checkIngredients(db, userId, id, patch.ingredients);
   if (typeof patch.name === "string") {
     const current = await c.findOne({ _id: id, ownerId: userId }, { projection: { name: 1 } });
-    if (patch.name.trim() !== current?.name) await assertNameFree(db, userId, patch.name.trim(), id);
+    if (patch.name.trim() !== current?.name) await assertNameFree(db, userId, { kind: "recipe", name: patch.name.trim() }, id);
   }
   const $set: Partial<Recipe> = { updatedAt: new Date().toISOString() };
   const $unset: Record<string, ""> = {};
@@ -305,14 +305,24 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
   return withFoodStatus(db, userId, mapped);
 }
 
-/** "Atualizar lançamento": troca a composição pela da receita atual, mantendo os gramas. */
-export async function refreshEntryRecipe(db: Db, userId: string, entryId: string): Promise<DiaryEntry> {
+/**
+ * "Atualizar lançamento": troca a composição pela da receita atual. Os gramas ficam como estavam, exceto
+ * quando o lançamento era exatamente N porções da receita (1 porção = 310 g e a receita passou a pesar
+ * 295 g): aí continua sendo N porções da receita nova, e o prato mostra os ingredientes da receita
+ * (200, 85 e 10 g), não os valores escalados pela diferença de peso (210, 89 e 11 g).
+ * `rescale: false` mantém sempre os gramas (usado ao aplicar o lançamento à receita).
+ */
+export async function refreshEntryRecipe(db: Db, userId: string, entryId: string, { rescale = true }: { rescale?: boolean } = {}): Promise<DiaryEntry> {
   const c = collections(db).diaryEntries;
   const entry = await c.findOne({ _id: entryId, ownerId: userId });
   if (!entry) throw new HttpError(404, "Lançamento não encontrado");
   if (entry.type !== "recipe") throw new HttpError(400, "Só lançamentos de receita podem ser atualizados");
   const snapshot = await recipeSnapshot(db, userId, entry.refId);
-  return (await c.findOneAndUpdate({ _id: entryId, ownerId: userId }, { $set: { snapshot } }, { returnDocument: "after" }))!;
+  const before = entry.snapshot.recipe;
+  const wasPortions =
+    rescale && !!before && entry.serving?.name === "porção" && entry.serving.quantity > 0 && Math.abs(entry.grams - entry.serving.quantity * before.servingGrams) <= 0.6;
+  const grams = wasPortions && snapshot.recipe.servingGrams > 0 ? Math.round(entry.serving!.quantity * snapshot.recipe.servingGrams * 10) / 10 : entry.grams;
+  return (await c.findOneAndUpdate({ _id: entryId, ownerId: userId }, { $set: { snapshot, grams } }, { returnDocument: "after" }))!;
 }
 
 /**
@@ -508,7 +518,7 @@ export async function applyEntryToRecipe(db: Db, userId: string, recipeId: strin
     cookedWeightG: next.cookedWeightG,
   });
   // O lançamento passa a refletir a receita (que agora tem a composição dele).
-  const updated = await refreshEntryRecipe(db, userId, entryId);
+  const updated = await refreshEntryRecipe(db, userId, entryId, { rescale: false });
   return { recipe, entry: updated };
 }
 

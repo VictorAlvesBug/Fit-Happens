@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
+import { MarkdownInput, MarkdownText } from "./Markdown";
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import {
@@ -53,6 +54,7 @@ export function LongText({
   placeholder,
   editable = true,
   maxLength,
+  markdown,
 }: {
   a11y: string;
   title: string;
@@ -61,6 +63,8 @@ export function LongText({
   placeholder?: string;
   editable?: boolean;
   maxLength?: number;
+  /** Texto em Markdown simples: aparece formatado e a edição tem os botões T, B, link e lista. */
+  markdown?: boolean;
 }) {
   const c = usePalette();
   const { height } = useWindowDimensions();
@@ -90,9 +94,13 @@ export function LongText({
           backgroundColor: editable ? c.surface : c.surfaceAlt,
         }}
       >
-        <Text numberOfLines={6} style={{ fontSize: 15, color: value ? c.text : c.textSubtle }}>
-          {value || placeholder || ""}
-        </Text>
+        {markdown && value ? (
+          <MarkdownText text={value} maxBlocks={8} />
+        ) : (
+          <Text numberOfLines={6} style={{ fontSize: 15, color: value ? c.text : c.textSubtle }}>
+            {value || placeholder || ""}
+          </Text>
+        )}
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={done} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-start", paddingTop: 48, paddingHorizontal: 12 }}>
@@ -101,6 +109,9 @@ export function LongText({
               <Text style={{ fontSize: 16, fontWeight: "600", color: c.text }}>{title}</Text>
               <Button label="Concluir" onPress={done} />
             </View>
+            {markdown ? (
+              <MarkdownInput value={draft} onChangeText={setDraft} maxLength={maxLength} placeholder={placeholder} a11y={`${a11y} (edição)`} autoFocus minHeight={Math.max(160, Math.min(320, height * 0.38))} />
+            ) : (
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -121,6 +132,7 @@ export function LongText({
                 textAlignVertical: "top",
               }}
             />
+            )}
           </View>
         </View>
       </Modal>
@@ -129,19 +141,26 @@ export function LongText({
 }
 
 /** Campo com rótulo visível em cima; `a11y` é o nome do campo para leitores de tela (e para o teste). */
-export function Field({
-  label,
-  a11y,
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType,
-  editable = true,
-  multiline,
-  style,
-  center,
-  autoFocus,
-}: {
+/**
+ * Aviso para toque num campo que não pode ser editado (ex.: alimento que não é meu, calorias da receita).
+ * Quem fornece o contexto decide a mensagem; campos desabilitados passam a responder ao toque com ele.
+ */
+export const ReadOnlyNoticeContext = createContext<(() => void) | null>(null);
+
+export function Field(props: FieldProps) {
+  const notice = useContext(ReadOnlyNoticeContext);
+  if (props.editable === false && notice) {
+    return (
+      <View style={props.style}>
+        <FieldBody {...props} style={undefined} />
+        <Pressable onPress={notice} accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} />
+      </View>
+    );
+  }
+  return <FieldBody {...props} />;
+}
+
+interface FieldProps {
   label: string;
   a11y: string;
   value: string;
@@ -154,7 +173,24 @@ export function Field({
   center?: boolean;
   /** Abre o teclado já neste campo (ao criar um item novo, o nome). */
   autoFocus?: boolean;
-}) {
+  /** Aviso em vermelho abaixo do campo (ex.: nome repetido), mostrado enquanto a pessoa digita. */
+  warning?: string | null;
+}
+
+function FieldBody({
+  label,
+  a11y,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  editable = true,
+  multiline,
+  style,
+  center,
+  autoFocus,
+  warning,
+}: FieldProps) {
   const c = usePalette();
   const inputRef = useRef<RNTextInput>(null);
   const numeric = keyboardType === "decimal-pad" || keyboardType === "number-pad" || keyboardType === "numeric";
@@ -162,7 +198,7 @@ export function Field({
     return (
       <View style={[{ gap: 4 }, style]}>
         {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
-        <LongText a11y={a11y} title={label || a11y} value={value} onChangeText={onChangeText ?? (() => {})} placeholder={placeholder} editable={editable} />
+        <LongText a11y={a11y} title={label || a11y} value={value} onChangeText={onChangeText ?? (() => {})} placeholder={placeholder} editable={editable} markdown />
       </View>
     );
   }
@@ -221,8 +257,13 @@ export function Field({
         autoFocus={autoFocus && editable}
         selectTextOnFocus
         accessibilityLabel={a11y}
-        style={inputStyle}
+        style={[inputStyle, warning ? { borderColor: c.negative } : null]}
       />
+      {warning ? (
+        <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: c.negative }}>
+          {warning}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -275,6 +316,8 @@ export function QualityCard({
   name,
   onChange,
   readOnly,
+  recipe,
+  note,
 }: {
   quality: FoodQuality;
   per100g: Nutrients;
@@ -282,10 +325,22 @@ export function QualityCard({
   name?: string;
   onChange?: (q: FoodQuality) => void;
   readOnly?: boolean;
+  /** Receita: a qualidade já vem calculada pelos ingredientes (só leitura, sem categoria nem sugestões). */
+  recipe?: boolean;
+  /** Explicação da proteína da receita (ex.: "cereal e leguminosa se completam"). */
+  note?: string;
 }) {
   const c = usePalette();
   const [pickCategory, setPickCategory] = useState(false);
-  const eff = effectiveQuality({ quality, per100g, name });
+  const eff = recipe
+    ? {
+        category: undefined,
+        protein: quality.protein ?? null,
+        carbSpeed: quality.carbSpeed ?? null,
+        fat: quality.fat ?? null,
+        estimated: { category: false, protein: false, carbSpeed: false, fat: false },
+      }
+    : effectiveQuality({ quality, per100g, name });
   const set = <K extends keyof FoodQuality>(key: K, value: FoodQuality[K] | undefined) => {
     const next = { ...quality };
     if (value === undefined) delete next[key];
@@ -293,14 +348,16 @@ export function QualityCard({
     onChange?.(next);
   };
   const tip =
-    eff.protein && eff.protein !== "complete" && (eff.category === "cereais" || eff.category === "leguminosas")
-      ? "Cereal + leguminosa (ex.: arroz e feijão) se completam."
-      : null;
+    recipe
+      ? note ? `Proteína: ${note}.` : null
+      : eff.protein && eff.protein !== "complete" && (eff.category === "cereais" || eff.category === "leguminosas")
+        ? "Cereal + leguminosa (ex.: arroz e feijão) se completam."
+        : null;
   const anySuggested = !readOnly && (eff.estimated.category || eff.estimated.protein || eff.estimated.carbSpeed || eff.estimated.fat);
   return (
     <FormCard>
-      <CardTitle title="Qualidade" right={<Text style={{ fontSize: 12, color: c.textMuted }}>opcional</Text>} />
-      <Pressable
+      <CardTitle title="Qualidade" right={recipe ? undefined : <Text style={{ fontSize: 12, color: c.textMuted }}>opcional</Text>} />
+      {!recipe && <Pressable
         onPress={readOnly ? undefined : () => setPickCategory(true)}
         accessibilityRole="button"
         accessibilityLabel="Categoria do alimento"
@@ -312,14 +369,15 @@ export function QualityCard({
           {eff.estimated.category && <Text style={{ fontSize: 12, color: c.textSubtle }}> · sugerida pelo nome</Text>}
         </Text>
         {!readOnly && <Text style={{ color: c.textMuted }}>▾</Text>}
-      </Pressable>
+      </Pressable>}
       <ChoiceRow<ProteinQuality> label="Proteína" labels={PROTEIN_LABELS} value={eff.protein} suggested={!readOnly && eff.estimated.protein && eff.protein != null} onChange={(v) => set("protein", v)} readOnly={readOnly} />
       <ChoiceRow<CarbSpeed> label="Carboidrato" labels={CARB_LABELS} value={eff.carbSpeed} suggested={!readOnly && eff.estimated.carbSpeed && eff.carbSpeed != null} onChange={(v) => set("carbSpeed", v)} readOnly={readOnly} />
       <ChoiceRow<FatQuality> label="Gorduras" labels={FAT_LABELS} value={eff.fat} suggested={!readOnly && eff.estimated.fat && eff.fat != null} onChange={(v) => set("fat", v)} readOnly={readOnly} />
       {tip && <Text style={{ fontSize: 12, color: c.textMuted }}>{tip}</Text>}
       <Text style={{ fontSize: 12, color: c.textSubtle }}>
-        {anySuggested ? "As sugestões vêm do nome, da categoria e dos nutrientes; nada é salvo até você tocar. " : ""}
-        Sempre uma estimativa: carboidrato pela categoria e pela fibra; gordura pela proporção saturada/mono/poli/trans.
+        {recipe
+          ? "Qualidade estimada: proteína ponderada pela proteína de cada ingrediente."
+          : `${anySuggested ? "As sugestões vêm do nome, da categoria e dos nutrientes; nada é salvo até você tocar. " : ""}Sempre uma estimativa: carboidrato pela categoria e pela fibra; gordura pela proporção saturada/mono/poli/trans.`}
       </Text>
       <AlertsLine per100g={per100g} category={eff.category} />
 

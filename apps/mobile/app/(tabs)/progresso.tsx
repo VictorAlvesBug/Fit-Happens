@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Path, Rect } from "react-native-svg";
+import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
 import {
+  MICRO_NUTRIENTS,
   MICRO_REFERENCES,
   MICRO_REFERENCE_NOTE,
   NUTRIENT_INFO,
@@ -16,7 +17,7 @@ import {
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
-import { CalendarSheet } from "@/components/DiarySheets";
+import { CalendarPicker, CalendarSheet } from "@/components/DiarySheets";
 import { errorMessage } from "@/diaryActions";
 import { addDays, fmt, shortDate, todayISO } from "@/format";
 import {
@@ -34,20 +35,22 @@ import {
   weekdayShort,
 } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
-import { InfoTip, Radio, Segmented, Sheet, SkeletonCard, SkeletonChart, SkeletonRows } from "@/ui";
+import { Button, InfoTip, Radio, Segmented, Sheet, SkeletonCard, SkeletonChart, SkeletonRows } from "@/ui";
 
 /**
  * Progresso:
  * - abas Calorias e macros / Micronutrientes;
  * - uma linha por dia (ou por semana/mês nos períodos longos), uma coluna por macro;
- *   a marca em 3/4 da coluna é a meta, e a barra pode passar dela;
+ *   a barra cheia é a meta atingida e acima dela não cresce (só a cor e a hachura contam o resto);
  * - « » troca a semana (seg a dom), ‹ › anda um dia (ou uma linha); tocar na data
  *   escolhe o período;
  * - as médias usam só os dias com lançamento. A agregação por semana/mês vem pronta
  *   da API (GET /api/progress).
  */
 
-type Period = "week" | "3m" | "6m" | "1y" | "all";
+type Period = "week" | "3m" | "6m" | "1y" | "all" | "custom";
+/** Como o gráfico desenha: uma linha por dia ("week"), por semana ("3m") ou por mês ("1y"). */
+type ChartView = "week" | "3m" | "6m" | "1y" | "all";
 type Tab = "macros" | "micro";
 
 const PERIODS: { value: Period; label: string; hint: string }[] = [
@@ -56,10 +59,9 @@ const PERIODS: { value: Period; label: string; hint: string }[] = [
   { value: "6m", label: "Últimos 6 meses", hint: "Cada linha é a média de uma semana · « » volta 6 meses · ‹ › anda uma semana" },
   { value: "1y", label: "Último ano", hint: "Cada linha é a média de um mês · « » volta um ano · ‹ › anda um mês" },
   { value: "all", label: "Todo o período", hint: "Desde o primeiro lançamento · cada linha é a média de um mês" },
+  { value: "custom", label: "Personalizado", hint: "Escolha o primeiro e o último dia · até 31 dias mostra cada dia, até 6 meses cada semana, acima disso cada mês" },
 ];
 
-/** Posição da meta na coluna: sobra 1/4 para mostrar o quanto passou. */
-const GOAL_AT = 0.75;
 
 interface Range {
   from?: string;
@@ -67,8 +69,18 @@ interface Range {
   group: ProgressGroup;
 }
 
-function rangeFor(period: Period, anchor: string, end: string): Range {
+const daysInclusive = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000) + 1;
+
+/** Faixa livre: o agrupamento acompanha o tamanho (dia até 31 dias, semana até ~6 meses, depois mês). */
+function customGroup(from: string, to: string): ProgressGroup {
+  const n = daysInclusive(from, to);
+  return n <= 31 ? "day" : n <= 190 ? "week" : "month";
+}
+
+function rangeFor(period: Period, anchor: string, end: string, custom: { from: string; to: string }): Range {
   switch (period) {
+    case "custom":
+      return { from: custom.from, to: custom.to, group: customGroup(custom.from, custom.to) };
     case "week": {
       // Janela corrida de 7 dias que termina em `end`: ‹ › andam um dia, « » andam sete.
       return { from: addDays(end, -6), to: end, group: "day" };
@@ -110,6 +122,8 @@ export default function ProgressoScreen() {
   const [anchor, setAnchor] = useState(todayISO);
   const [end, setEnd] = useState(todayISO);
   const [periodOpen, setPeriodOpen] = useState(false);
+  const [custom, setCustom] = useState(() => ({ from: addDays(todayISO(), -29), to: todayISO() }));
+  const [customOpen, setCustomOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [cache, setCache] = useState<Record<string, ProgressResponse | undefined>>({});
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +133,8 @@ export default function ProgressoScreen() {
   const [contrib, setContrib] = useState<ContributorsResponse | null>(null);
   const [contribError, setContribError] = useState<string | null>(null);
 
-  const range = rangeFor(period, anchor, end);
+  const range = rangeFor(period, anchor, end, custom);
+  const view: ChartView = period === "custom" ? (range.group === "day" ? "week" : range.group === "week" ? "3m" : "1y") : period;
   const key = `${range.from ?? ""}|${range.to}|${range.group}`;
   const data = cache[key];
 
@@ -172,6 +187,12 @@ export default function ProgressoScreen() {
   const crossesYear = from.slice(0, 4) !== range.to.slice(0, 4);
 
   const moveAnchor = (n: number) => {
+    if (period === "custom") {
+      const g = range.group;
+      const nx = g === "day" ? addDays(anchor, n) : g === "week" ? addDays(anchor, 7 * n) : addMonths(anchor, n);
+      if (nx >= from && nx <= range.to) setAnchor(nx);
+      return;
+    }
     const next = step(period, anchor, n);
     if (period === "week") setEnd(step(period, end, n)); // a janela de 7 dias anda junto
     if (period !== "week" && period !== "all") {
@@ -183,11 +204,22 @@ export default function ProgressoScreen() {
     setAnchor(next);
   };
   const jumpPeriod = (n: number) => {
+    if (period === "custom") {
+      // « » andam a faixa inteira: a mesma quantidade de dias para trás ou para frente.
+      const len = daysInclusive(custom.from, custom.to);
+      setCustom({ from: addDays(custom.from, len * n), to: addDays(custom.to, len * n) });
+      setAnchor(addDays(custom.to, len * n));
+      return;
+    }
     setAnchor(jump(period, anchor, n));
     setEnd(jump(period, end, n));
   };
   const choosePeriod = (p: Period) => {
     setPeriodOpen(false);
+    if (p === "custom") {
+      setCustomOpen(true);
+      return;
+    }
     if (p === "week") {
       const t = todayISO();
       const e = addDays(anchor, 6);
@@ -197,7 +229,7 @@ export default function ProgressoScreen() {
     setPeriod(p);
   };
 
-  const week = period === "week";
+  const week = view === "week";
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
@@ -257,23 +289,23 @@ export default function ProgressoScreen() {
         {data &&
           (tab === "macros" ? (
             <>
-              <Averages summary={data.summary} period={period} c={c} s={s} />
+              <Averages summary={data.summary} period={view} c={c} s={s} />
               <View style={s.card}>
                 <Chart
                   rows={rows}
-                  period={period}
+                  period={view}
                   crossesYear={crossesYear}
                   selectedIndex={selectedIndex}
                   onSelect={(r) => setAnchor(r.start)}
                   c={c}
                   s={s}
                 />
-                {selected && <Details row={selected} period={period} c={c} s={s} />}
+                {selected && <Details row={selected} period={view} c={c} s={s} />}
                 <Legend c={c} s={s} />
               </View>
             </>
           ) : (
-            <Micros data={data} period={period} onPick={setContribKey} c={c} s={s} />
+            <Micros data={data} period={view} onPick={setContribKey} c={c} s={s} />
           ))}
       </ScrollView>
 
@@ -327,6 +359,18 @@ export default function ProgressoScreen() {
           quantos dias entraram, por exemplo &quot;média de 5 de 7 dias&quot;.
         </Text>
       </Sheet>
+      <CustomRangeSheet
+        visible={customOpen}
+        value={custom}
+        onClose={() => setCustomOpen(false)}
+        onApply={(r) => {
+          setCustomOpen(false);
+          setCustom(r);
+          setPeriod("custom");
+          setAnchor(r.to);
+          setEnd(r.to);
+        }}
+      />
       <CalendarSheet
         visible={calendarOpen}
         value={end}
@@ -346,6 +390,100 @@ export default function ProgressoScreen() {
 }
 
 type Styles = ReturnType<typeof styles>;
+
+/** Faixa de datas livre: um calendário só, que pinta a faixa. Toca o primeiro dia, depois o último (e de novo, intercalando). */
+function CustomRangeSheet({
+  visible,
+  value,
+  onClose,
+  onApply,
+}: {
+  visible: boolean;
+  value: { from: string; to: string };
+  onClose: () => void;
+  onApply: (r: { from: string; to: string }) => void;
+}) {
+  const c = usePalette();
+  const [from, setFrom] = useState(value.from);
+  const [to, setTo] = useState(value.to);
+  /** Qual ponta o próximo toque define: o primeiro dia ("from") ou o último ("to"). */
+  const [editing, setEditing] = useState<"from" | "to">("from");
+  /** Último dia tocado: o calendário abre no mês dele. */
+  const [focus, setFocus] = useState(value.from);
+  /** Tocou direto no campo De/Até: o próximo dia muda só aquela ponta, sem limpar a outra. */
+  const [direct, setDirect] = useState(false);
+  useEffect(() => {
+    if (visible) {
+      setFrom(value.from);
+      setTo(value.to);
+      setEditing("from");
+      setFocus(value.from);
+      setDirect(false);
+    }
+  }, [visible, value.from, value.to]);
+  const invalid = from > to;
+  const pick = (d: string) => {
+    setFocus(d);
+    if (direct) {
+      // Campo De/Até tocado de propósito: muda só aquela ponta (a outra acompanha se ficasse invertida).
+      if (editing === "from") {
+        setFrom(d);
+        if (d > to) setTo(d);
+      } else {
+        setTo(d);
+        if (d < from) setFrom(d);
+      }
+      setDirect(false);
+      setEditing("from");
+    } else if (editing === "from") {
+      // Começa uma faixa nova: o primeiro toque limpa a anterior e o próximo define o último dia.
+      setFrom(d);
+      setTo(d);
+      setEditing("to");
+    } else if (d < from) {
+      // Tocou antes do primeiro dia: ele vira o novo primeiro dia e continua esperando o último.
+      setFrom(d);
+      setTo(d);
+    } else {
+      setTo(d);
+      setEditing("from");
+    }
+  };
+  const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  const box = (which: "from" | "to", label: string, iso: string) => (
+    <Pressable
+      onPress={() => {
+        setEditing(which);
+        setDirect(true);
+        setFocus(which === "from" ? from : to);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${brDate(iso)}`}
+      accessibilityState={{ selected: editing === which }}
+      style={{ flex: 1, borderWidth: 2, borderRadius: 12, padding: 10, borderColor: editing === which ? c.primary : c.border, backgroundColor: c.surface }}
+    >
+      <Text style={{ color: c.textMuted, fontSize: 12 }}>{label}</Text>
+      <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>{brDate(iso)}</Text>
+    </Pressable>
+  );
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Período personalizado">
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        {box("from", "De", from)}
+        {box("to", "Até", to)}
+      </View>
+      <CalendarPicker value={focus} onChange={pick} range={{ from, to }} />
+      {invalid ? (
+        <Text style={{ color: c.negative, fontSize: 13 }}>O primeiro dia precisa ser antes do último.</Text>
+      ) : (
+        <Text style={{ color: c.textMuted, fontSize: 13 }}>
+          {editing === "to" ? "Agora toque no último dia" : `${daysInclusive(from, to)} ${daysInclusive(from, to) === 1 ? "dia selecionado" : "dias selecionados"}. Toque num dia para começar outra faixa`}
+        </Text>
+      )}
+      <Button label="Ver período" onPress={() => onApply({ from, to })} disabled={invalid} />
+    </Sheet>
+  );
+}
 
 function NavButton({
   icon,
@@ -381,7 +519,7 @@ const daysText = (r: ProgressRow) =>
   r.daysLogged === 0 ? "nenhum dia com lançamento" : `média de ${r.daysLogged} de ${r.daysTotal} ${r.daysTotal === 1 ? "dia" : "dias"}`;
 
 /** Médias do período, no mesmo formato do resumo do Diário. */
-function Averages({ summary, period, c, s }: { summary: ProgressRow; period: Period; c: Palette; s: Styles }) {
+function Averages({ summary, period, c, s }: { summary: ProgressRow; period: ChartView; c: Palette; s: Styles }) {
   const kcal = summary.avg.kcal ?? 0;
   const g = summary.goals;
   const view = macroViewOf(useAuth().user!.settings, "progressMacroView");
@@ -443,8 +581,8 @@ function MeterBar({ value, goal, height, c }: { value: number; goal: number; hei
   );
 }
 
-function rowLabel(r: ProgressRow, period: Period, crossesYear: boolean): { short: string; a11y: string } {
-  if (period === "week") return { short: weekdayShort(r.start), a11y: `${weekdayShort(r.start)}, ${dayMonth(r.start)}` };
+function rowLabel(r: ProgressRow, period: ChartView, crossesYear: boolean, many = false): { short: string; a11y: string } {
+  if (period === "week") return { short: many ? dayMonth(r.start) : weekdayShort(r.start), a11y: `${weekdayShort(r.start)}, ${dayMonth(r.start)}` };
   if (period === "3m" || period === "6m") {
     const short = crossesYear ? `${dayMonth(r.start)}/${r.start.slice(2, 4)}` : dayMonth(r.start);
     return { short, a11y: `Semana de ${dayMonth(r.start)}` };
@@ -468,7 +606,7 @@ function Chart({
   s,
 }: {
   rows: ProgressRow[];
-  period: Period;
+  period: ChartView;
   crossesYear: boolean;
   selectedIndex: number;
   onSelect: (r: ProgressRow) => void;
@@ -476,7 +614,7 @@ function Chart({
   s: Styles;
 }) {
   const colors = statusColors(c);
-  const labelWidth = period === "week" ? 34 : crossesYear ? 58 : 44;
+  const labelWidth = period === "week" && rows.length <= 8 ? 34 : crossesYear ? 58 : 44;
   return (
     <View style={{ gap: 2 }}>
       <View style={[s.chartRow, { paddingVertical: 2 }]}>
@@ -489,7 +627,7 @@ function Chart({
       </View>
       {rows.map((r, i) => {
         const on = i === selectedIndex;
-        const label = rowLabel(r, period, crossesYear);
+        const label = rowLabel(r, period, crossesYear, rows.length > 8);
         return (
           <Pressable
             key={r.start}
@@ -505,11 +643,15 @@ function Chart({
               const goal = r.goals[m.goal];
               const st = goalStatus(v ?? 0, goal);
               const ratio = goal > 0 ? (v ?? 0) / goal : 0;
-              const width = r.daysLogged && v ? Math.max(0.04, Math.min(1, ratio * GOAL_AT)) : 0;
+              // Barra cheia = meta atingida (100%); cheia e listrada = meta excedida. Abaixo da meta é proporcional.
+              const width = r.daysLogged && v ? (st === "over" ? 1 : Math.max(0.04, Math.min(1, ratio))) : 0;
               return (
                 <View key={m.key} style={[s.track, { backgroundColor: on ? c.surface : c.surfaceAlt }]}>
-                  {width > 0 && <View style={{ width: `${width * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors.bar[st] }} />}
-                  <View style={[s.goalMark, { backgroundColor: c.borderStrong }]} />
+                  {width > 0 && (
+                    <View style={{ width: `${width * 100}%`, height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: colors.bar[st] }}>
+                      {st === "over" && <HatchFill c={c} />}
+                    </View>
+                  )}
                 </View>
               );
             })}
@@ -520,7 +662,7 @@ function Chart({
   );
 }
 
-function Details({ row, period, c, s }: { row: ProgressRow; period: Period; c: Palette; s: Styles }) {
+function Details({ row, period, c, s }: { row: ProgressRow; period: ChartView; c: Palette; s: Styles }) {
   const colors = statusColors(c);
   const title =
     period === "week"
@@ -566,6 +708,22 @@ function Details({ row, period, c, s }: { row: ProgressRow; period: Period; c: P
   );
 }
 
+/** Preenchimento com listras diagonais (vermelho forte e claro): o "acima da meta" não depende só da cor. */
+function HatchFill({ c, stripe = 4 }: { c: Palette; stripe?: number }) {
+  const pid = `h${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <Pattern id={pid} patternUnits="userSpaceOnUse" width={stripe * 2} height={stripe * 2} patternTransform="rotate(45)">
+          <Rect width={stripe * 2} height={stripe * 2} fill={c.negativeSoft} />
+          <Rect width={stripe} height={stripe * 2} fill={c.chartOver} />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill={`url(#${pid})`} />
+    </Svg>
+  );
+}
+
 function Legend({ c, s }: { c: Palette; s: Styles }) {
   const dot = (color: string) => <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />;
   return (
@@ -579,18 +737,16 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
         <Text style={s.legendText}>Abaixo</Text>
       </View>
       <View style={s.legendItem}>
-        {dot(c.chartOver)}
+        <View style={{ width: 14, height: 8, borderRadius: 4, overflow: "hidden" }}>
+          <HatchFill c={c} stripe={2} />
+        </View>
         <Text style={s.legendText}>Acima</Text>
-      </View>
-      <View style={[s.legendItem, { marginLeft: "auto" }]}>
-        <View style={{ width: 2, height: 10, backgroundColor: c.borderStrong }} />
-        <Text style={s.legendText}>meta</Text>
       </View>
     </View>
   );
 }
 
-function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period: Period; onPick: (key: ReportNutrient) => void; c: Palette; s: Styles }) {
+function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period: ChartView; onPick: (key: ReportNutrient) => void; c: Palette; s: Styles }) {
   const { summary, rows } = data;
   const chartTitle = period === "week" ? "7 dias" : period === "1y" || period === "all" ? "Meses" : "Semanas";
   return (
@@ -602,22 +758,26 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           <Text style={[s.microHead, s.microGoal]}>Meta</Text>
           <Text style={[s.microHead, s.microChart, { textAlign: "center" }]}>{chartTitle}</Text>
         </View>
-        {MICRO_REFERENCES.map((ref) => {
-          const info = NUTRIENT_INFO[ref.key];
-          const avg = summary.avg[ref.key];
-          const goal = ref.goal(summary.goals.kcal);
-          const partial = summary.partial.includes(ref.key) && avg != null;
-          const bad = avg != null && summary.daysLogged > 0 && outOfReference(avg, goal, ref.kind);
-          const values = rows.map((r) => ({ v: r.daysLogged ? r.avg[ref.key] : null, goal: ref.goal(r.goals.kcal) }));
-          const max = Math.max(goal, ...values.map((x) => x.v ?? 0)) * 1.05 || 1;
-          const avgText = summary.daysLogged ? fmtNutrient(ref.key, avg) : "—";
+        {MICRO_NUTRIENTS.map((key) => {
+          // Os 12 micronutrientes, sempre na mesma ordem; os que não têm meta de referência mostram só a média.
+          const ref = MICRO_REFERENCES.find((r) => r.key === key);
+          const info = NUTRIENT_INFO[key];
+          const avg = summary.avg[key];
+          const goal = ref ? ref.goal(summary.goals.kcal) : null;
+          const partial = summary.partial.includes(key) && avg != null;
+          const bad = ref != null && goal != null && avg != null && summary.daysLogged > 0 && outOfReference(avg, goal, ref.kind);
+          const values = rows.map((r) => ({ v: r.daysLogged ? r.avg[key] : null, goal: ref ? ref.goal(r.goals.kcal) : null }));
+          // Com referência: a barra cheia é a referência atingida e acima dela não cresce (só a cor/hachura contam o resto).
+          // Sem referência: escala pelo maior valor.
+          const max = Math.max(...values.map((x) => x.v ?? 0)) * 1.05 || 1;
+          const avgText = summary.daysLogged ? fmtNutrient(key, avg) : "—";
           return (
             <Pressable
-              key={ref.key}
-              onPress={() => onPick(ref.key)}
+              key={key}
+              onPress={() => onPick(key)}
               style={({ pressed }) => [s.microRow, { borderBottomColor: c.surfaceAlt }, pressed && { opacity: 0.6 }]}
               accessibilityRole="button"
-              accessibilityLabel={`${info.name}: ${avgText}${partial ? ", parcial" : ""}, meta ${ref.kind === "max" ? "máximo" : "mínimo"} ${fmtNutrient(ref.key, goal)}. Toque para ver o que mais contribuiu`}
+              accessibilityLabel={`${info.name}: ${avgText}${partial ? ", parcial" : ""}${ref && goal != null ? `, meta ${ref.kind === "max" ? "máximo" : "mínimo"} ${fmtNutrient(key, goal)}` : ""}. Toque para ver o que mais contribuiu`}
             >
               <Text style={{ flex: 1, fontSize: 13, color: c.text }}>
                 {info.short}
@@ -625,28 +785,38 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
               </Text>
               <Text style={[s.microAvg, { fontSize: 13, fontWeight: "600", color: bad ? c.negative : c.text }]}>{avgText}</Text>
               <View style={[s.microGoal, { alignItems: "flex-end", gap: 1 }]}>
-                <Text style={{ fontSize: 13, color: c.textMuted }}>{fmtNutrient(ref.key, goal)}</Text>
-                <View style={{ borderRadius: 4, paddingHorizontal: 4, backgroundColor: ref.kind === "max" ? c.negativeSoft : c.positiveSoft }}>
-                  <Text style={{ fontSize: 10, fontWeight: "600", color: ref.kind === "max" ? c.negative : c.positive }}>
-                    {ref.kind === "max" ? "↓ máximo" : "↑ mínimo"}
-                  </Text>
-                </View>
+                {ref && goal != null ? (
+                  <>
+                    <Text style={{ fontSize: 13, color: c.textMuted }}>{fmtNutrient(key, goal)}</Text>
+                    <View style={{ borderRadius: 4, paddingHorizontal: 4, backgroundColor: ref.kind === "max" ? c.negativeSoft : c.positiveSoft }}>
+                      <Text style={{ fontSize: 10, fontWeight: "600", color: ref.kind === "max" ? c.negative : c.positive }}>
+                        {ref.kind === "max" ? "↓ máximo" : "↑ mínimo"}
+                      </Text>
+                    </View>
+                  </>
+                ) : (
+                  <Text style={{ fontSize: 13, color: c.textSubtle }}>—</Text>
+                )}
               </View>
               <View style={[s.microChart, { height: 22, flexDirection: "row", alignItems: "flex-end", gap: 1 }]}>
-                <View style={{ position: "absolute", left: 0, right: 0, bottom: Math.round((goal / max) * 22), borderTopWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong }} />
                 {values.map((x, i) => (
                   <View key={i} style={{ flex: 1, alignItems: "center" }}>
-                    {x.v != null && (
-                      <View
-                        style={{
-                          width: "100%",
-                          maxWidth: 6,
-                          height: Math.max(2, Math.round((x.v / max) * 22)),
-                          borderRadius: 3,
-                          backgroundColor: outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk,
-                        }}
-                      />
-                    )}
+                    {/* Trilho cinza (como nas barras de calorias e macros): a barra ocupa parte ou todo o trilho. */}
+                    <View style={{ width: "100%", maxWidth: 6, height: 22, borderRadius: 3, overflow: "hidden", justifyContent: "flex-end", backgroundColor: c.surfaceAlt }}>
+                      {x.v != null && (
+                        <View
+                          style={{
+                            width: "100%",
+                            height: Math.max(2, Math.round((ref && x.goal != null && x.goal > 0 ? Math.min(1, x.v / x.goal) : x.v / max) * 22)),
+                            borderRadius: 3,
+                            overflow: "hidden",
+                            backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.borderStrong,
+                          }}
+                        >
+                          {ref && x.goal != null && outOfReference(x.v, x.goal, ref.kind) && <HatchFill c={c} stripe={2} />}
+                        </View>
+                      )}
+                    </View>
                   </View>
                 ))}
               </View>
@@ -660,22 +830,22 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           <Text style={s.legendText}>Dentro da meta</Text>
         </View>
         <View style={s.legendItem}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.chartOver }} />
+          <View style={{ width: 14, height: 8, borderRadius: 4, overflow: "hidden" }}>
+            <HatchFill c={c} stripe={2} />
+          </View>
           <Text style={s.legendText}>Fora</Text>
-        </View>
-        <View style={s.legendItem}>
-          <View style={{ width: 12, borderTopWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong }} />
-          <Text style={s.legendText}>meta</Text>
         </View>
       </View>
       <View style={{ paddingHorizontal: 4, gap: 4 }}>
         {[
           <>Média por dia com lançamento ({daysText(summary)}).</>,
+          <>Barra cheia = referência atingida; acima dela a barra não cresce, só muda a cor.</>,
           <>
             Embaixo de cada meta: <Text style={{ fontWeight: "700" }}>máximo</Text> = o ideal é não passar; <Text style={{ fontWeight: "700" }}>mínimo</Text> = o ideal
             é atingir ou passar.
           </>,
           <>* Parcial: algum item não informa o nutriente, então a média pode ser maior.</>,
+          <>Sem meta de referência (—): açúcares adicionados e gorduras mono e poli-insaturadas; a média aparece, mas não há certo ou errado.</>,
           <>{MICRO_REFERENCE_NOTE}</>,
         ].map((line, i) => (
           <View key={i} style={{ flexDirection: "row", gap: 6 }}>
@@ -703,7 +873,6 @@ const styles = (c: Palette) =>
     chartRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, minHeight: 32 },
     columnTitle: { flex: 1, fontSize: 11, fontWeight: "600", color: c.textSubtle },
     track: { flex: 1, height: 8, borderRadius: 4 },
-    goalMark: { position: "absolute", left: `${GOAL_AT * 100}%`, top: -3, width: 2, height: 14, borderRadius: 1, opacity: 0.6 },
     details: { gap: 6, borderTopWidth: 1, borderTopColor: c.surfaceAlt, paddingTop: 10 },
     detailsTitle: { fontSize: 13, fontWeight: "600", color: c.text },
     chip: { flex: 1, gap: 1, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10 },

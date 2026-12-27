@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { useAdminSummary } from "@/admin";
+import { getRefOn, setRefOn } from "@/cameraRef";
+import { useInboxSummary } from "@/inbox";
 import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
@@ -20,6 +23,13 @@ export default function AjustesScreen() {
   const [exportOpen, setExportOpen] = useState(false);
   const settings = user!.settings;
   const update = useUpdateSettings();
+  const inbox = useInboxSummary();
+  const unread = inbox.notices + inbox.replies;
+  const admin = useAdminSummary();
+  const [camRef, setCamRef] = useState(true);
+  useEffect(() => {
+    void getRefOn().then(setCamRef);
+  }, []);
 
   return (
     <Screen title="Ajustes">
@@ -39,7 +49,7 @@ export default function AjustesScreen() {
           opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Avatar name={user!.name} size={44} />
+        <Avatar name={user!.name} size={44} uri={user!.picture} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>{user!.name}</Text>
           <Text style={{ fontSize: 12, color: c.textMuted }}>Conta Google</Text>
@@ -77,10 +87,33 @@ export default function AjustesScreen() {
       </View>
 
       <View>
+        <SectionLabel>Corpo</SectionLabel>
+        <ToggleRow
+          value={camRef}
+          onChange={(v) => {
+            setCamRef(v);
+            void setRefOn(v);
+          }}
+          label="Foto de referência na câmera"
+        />
+        <Text style={{ fontSize: 12, color: c.textMuted, paddingHorizontal: 4, paddingTop: 6 }}>
+          Na câmera do registro do Corpo, a primeira foto da mesma pose aparece transparente por cima, para você se encaixar no mesmo lugar. Dá para ligar e desligar na própria câmera.
+        </Text>
+      </View>
+
+      <View>
         <SectionLabel>App</SectionLabel>
         <ListGroup>
           {/* Idioma fica escondido enquanto o app só tem português. */}
-          <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} last />
+          <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} />
+          <ListRow
+            label="Avisos e mensagens"
+            hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Novidades do app e respostas da equipe"}
+            dot={unread > 0}
+            onPress={() => router.push("/avisos")}
+          />
+          <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last={!admin} />
+          {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} onPress={() => router.push("/admin")} last />}
         </ListGroup>
       </View>
 
@@ -101,45 +134,71 @@ export default function AjustesScreen() {
   );
 }
 
-/** Painel de tema: Automático, Claro ou Escuro, com uma prévia de cada. */
+const THEME_HINT: Record<ThemePreference, string> = { system: "Segue o celular", light: "Sempre claro", dark: "Sempre escuro" };
+
+/** Mini-tela de prévia (barra de título, duas linhas de texto e um botão) no tema pedido. */
+function MiniScreen({ dark }: { dark: boolean }) {
+  const bg = dark ? "#18181B" : "#FFFFFF";
+  const title = dark ? "#FFFFFF" : "#18181B";
+  const line = dark ? "#52525B" : "#D4D4D8";
+  return (
+    <View style={{ flex: 1, backgroundColor: bg, paddingHorizontal: 6, paddingTop: 7, gap: 4 }}>
+      <View style={{ width: "45%", height: 5, borderRadius: 3, backgroundColor: title }} />
+      <View style={{ width: "80%", height: 3, borderRadius: 2, backgroundColor: line }} />
+      <View style={{ width: "60%", height: 3, borderRadius: 2, backgroundColor: line }} />
+      <View style={{ width: "50%", height: 8, borderRadius: 4, backgroundColor: "#1D4ED8", marginTop: 4 }} />
+    </View>
+  );
+}
+
+/** Painel de tema: Automático, Claro ou Escuro, com uma mini-tela de prévia de cada. */
 function ThemeSheet({ visible, onClose, current }: { visible: boolean; onClose: () => void; current: ThemePreference }) {
   const c = usePalette();
   const update = useUpdateSettings();
   const toast = useToast();
-  const options: { value: ThemePreference; preview: [string, string] }[] = [
-    { value: "system", preview: ["#FFFFFF", "#27272A"] },
-    { value: "light", preview: ["#FFFFFF", "#FFFFFF"] },
-    { value: "dark", preview: ["#27272A", "#27272A"] },
-  ];
+  const options: ThemePreference[] = ["system", "light", "dark"];
   const choose = (value: ThemePreference) => {
     update({ theme: value }).catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }));
   };
   return (
     <Sheet visible={visible} onClose={onClose} title="Tema">
+      <Text style={{ fontSize: 14, color: c.textMuted }}>Escolha como o app aparece. Automático segue o tema do celular.</Text>
       <View style={{ flexDirection: "row", gap: 8, paddingVertical: 6 }}>
-        {options.map((o) => {
-          const on = o.value === current;
+        {options.map((value) => {
+          const on = value === current;
           return (
             <Pressable
-              key={o.value}
-              onPress={() => choose(o.value)}
+              key={value}
+              onPress={() => choose(value)}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              accessibilityLabel={THEME_LABEL[o.value]}
-              style={{ flex: 1, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.border, padding: 8, gap: 6, alignItems: "center" }}
+              accessibilityLabel={THEME_LABEL[value]}
+              style={{ flex: 1, borderRadius: 14, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.border, backgroundColor: on ? c.primarySoft : c.surface, padding: 8, gap: 4, alignItems: "center" }}
             >
-              <View style={{ width: "100%", height: 56, borderRadius: 8, overflow: "hidden", flexDirection: "row", borderWidth: 1, borderColor: c.border }}>
-                <View style={{ flex: 1, backgroundColor: o.preview[0] }} />
-                <View style={{ flex: 1, backgroundColor: o.preview[1] }} />
+              <View style={{ width: "100%", height: 76, borderRadius: 8, overflow: "hidden", flexDirection: "row", borderWidth: 1, borderColor: c.border }}>
+                {value === "system" ? (
+                  <>
+                    <MiniScreen dark={false} />
+                    <MiniScreen dark />
+                  </>
+                ) : (
+                  <MiniScreen dark={value === "dark"} />
+                )}
               </View>
-              <Text style={{ fontSize: 13, color: on ? c.primary : c.text, fontWeight: on ? "700" : "400" }}>{THEME_LABEL[o.value]}</Text>
+              <Text style={{ fontSize: 14, color: on ? c.primary : c.text, fontWeight: "700" }}>{THEME_LABEL[value]}</Text>
+              <Text style={{ fontSize: 11, color: c.textMuted }}>{THEME_HINT[value]}</Text>
+              {on && (
+                <View style={{ position: "absolute", top: -8, right: -8, width: 22, height: 22, borderRadius: 11, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="check" size={14} color="#FFFFFF" />
+                </View>
+              )}
             </Pressable>
           );
         })}
       </View>
-      <Text style={{ fontSize: 12, color: c.textMuted, paddingBottom: 8 }}>
-        {current === "system" ? "Automático segue o tema do celular." : `Sempre ${THEME_LABEL[current].toLowerCase()}, mesmo com o celular no outro tema.`}
-      </Text>
+      {current !== "system" && (
+        <Text style={{ fontSize: 12, color: c.textMuted, paddingBottom: 8 }}>{`Sempre ${THEME_LABEL[current].toLowerCase()}, mesmo com o celular no outro tema.`}</Text>
+      )}
     </Sheet>
   );
 }

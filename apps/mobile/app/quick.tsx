@@ -7,6 +7,7 @@ import { BottomPanel } from "@/components/BottomPanel";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
 import { useDiary } from "@/diary";
+import { useMealContext } from "@/mealContext";
 import { errorMessage } from "@/diaryActions";
 import { dayName } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -23,6 +24,7 @@ export default function QuickAddScreen() {
   const [value, setValue] = useState<QuickValue | null>(null);
   const [date, setDate] = useState(params.date);
   const [meal, setMeal] = useState(params.meal);
+  const mealContext = useMealContext(date, meal);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const allowLeaving = useDiscardGuard(() => !!value && (!!value.name || value.carbs > 0 || value.fat > 0 || value.protein > 0 || (value.alcohol ?? 0) > 0));
@@ -51,7 +53,7 @@ export default function QuickAddScreen() {
       <Text style={s.title} accessibilityRole="header">
         Adição rápida
       </Text>
-      <QuickEditor onChange={setValue} />
+      <QuickEditor onChange={setValue} meal={mealContext} />
       <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
       {error && <Text style={s.error}>{error}</Text>}
       <Button label="Adicionar" onPress={save} disabled={!value} busy={saving} />

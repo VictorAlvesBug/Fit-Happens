@@ -1,6 +1,7 @@
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
+import { copyNameFor, nameConflict, useMyNames } from "@/myNames";
 import { useFormDraft } from "@/useFormDraft";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
@@ -23,28 +24,28 @@ import {
   type ResolvedRecipe,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { CalendarPicker } from "@/components/DiarySheets";
-import { AlertsLine, CardTitle, Field, FormCard } from "@/components/ItemForm";
+import { PlaceSelector } from "@/components/PlaceSelector";
+import { AlertsLine, CardTitle, Field, FormCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { createdDate, dayName, fmt, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
+import { createdDate, dayName, fit4, fmt, mealForNow, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, SkeletonItemScreen, useToast } from "@/ui";
 
 /**
  * Receita: ingredientes (alimentos ou outras receitas), rendimento, peso da
  * receita inteira pronta e descritivo livre. Valores por porção calculados ao vivo.
- * id "new" cria (com copyOf, a partir de outra); view=1 abre só para ver.
+ * id "new" cria (com copyOf, a partir de outra); abre sempre só para ver; "Editar receita" libera a edição.
  */
 export default function RecipeScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; fromEntry?: string }>();
-  const { id, copyOf, view, fromEntry } = params;
+  const { id, copyOf, fromEntry } = params;
   const { call, user } = useAuth();
   const toast = useToast();
   const isNew = id === "new";
@@ -53,11 +54,15 @@ export default function RecipeScreen() {
   // Versão de quando a tela abriu: o aviso "outros lançamentos" compara com ela, mesmo depois de salvamentos automáticos.
   const firstOriginal = useRef<ResolvedRecipe | null>(null);
   const [loading, setLoading] = useState(!isNew || !!copyOf || !!fromEntry);
-  const [readOnly, setReadOnly] = useState(!isNew && view === "1");
+  const [readOnly, setReadOnly] = useState(!isNew);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(isNew && !copyOf ? (params.name ?? "") : "");
   const [description, setDescription] = useState("");
+  // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
+  const myNames = useMyNames();
+  const copyBase = useRef<string | null>(null);
+  const autoCopyName = useRef<string | null>(null);
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
   const rootRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -116,6 +121,15 @@ export default function RecipeScreen() {
     };
   }, [fromEntry, isNew, call]);
 
+  // A lista dos meus nomes chega depois da receita: se o nome da cópia ainda é o que eu sugeri, troca pelo primeiro livre.
+  useEffect(() => {
+    const base = copyBase.current;
+    if (!base || !myNames) return;
+    const better = copyNameFor(myNames, "recipe", base, "");
+    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    autoCopyName.current = better;
+  }, [myNames]);
+
   useEffect(() => {
     const source = isNew ? copyOf : id;
     if (!source) return;
@@ -125,7 +139,13 @@ export default function RecipeScreen() {
         if (!alive) return;
         setOriginal(recipe);
         if (!firstOriginal.current) firstOriginal.current = recipe;
-        setName(isNew ? `${recipe.name} (cópia)` : recipe.name);
+        if (isNew) {
+          copyBase.current = recipe.name;
+          autoCopyName.current = copyNameFor(null, "recipe", recipe.name, "");
+          setName(autoCopyName.current);
+        } else {
+          setName(recipe.name);
+        }
         setDescription(recipe.description ?? "");
         setIngredients(recipe.ingredients.filter((i) => !i.missing));
         setServingsText(String(recipe.servings).replace(".", ","));
@@ -144,6 +164,8 @@ export default function RecipeScreen() {
   const quality = recipeQuality(ingredients, totals.per100g);
   const portion = scaleNutrients(totals.per100g, totals.servingGrams);
   const doubleTap = useDoubleTap(() => setReadOnly(false), readOnly && !isNew);
+  // Calorias e macros da receita vêm dos ingredientes: tocar neles explica como mudar.
+  const macrosNotice = useMemo(() => () => toast({ message: "Altere os ingredientes para mudar estes valores." }), [toast]);
 
   // Mudanças ainda não salvas: o botão de lançar só existe na receita salva, para o lançamento
   // nunca sair com uma versão diferente da que está na tela.
@@ -160,7 +182,7 @@ export default function RecipeScreen() {
   const unsaved = !readOnly && (original && !isNew ? dirty : !!name.trim() || !!description.trim() || ingredients.length > 0);
   // Rascunho no aparelho: se o app for para segundo plano com alterações, elas voltam ao reabrir esta tela.
   const clearDraft = useFormDraft({
-    screenKey: `recipe:${isNew ? "new" : id}`,
+    screenKey: `recipe:${isNew ? (copyOf ? `copy:${copyOf}` : fromEntry ? `entry:${fromEntry}` : "new") : id}`,
     ready: !loading && !readOnly,
     dirty: !!unsaved,
     get: () => ({ name, description, ingredients, servingsText, cookedText }),
@@ -281,11 +303,21 @@ export default function RecipeScreen() {
     />
   );
 
-  if (loading || (!isNew && !original)) {
+  if (loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background }}>
+        {header}
+        <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }} scrollEnabled={false}>
+          <SkeletonItemScreen />
+        </ScrollView>
+      </View>
+    );
+  }
+  if (!isNew && !original) {
     return (
       <View style={s.center}>
         {header}
-        {loading ? <ActivityIndicator color={c.primary} /> : <Text style={s.error}>{error ?? "Receita não encontrada."}</Text>}
+        <Text style={s.error}>{error ?? "Receita não encontrada."}</Text>
       </View>
     );
   }
@@ -293,7 +325,7 @@ export default function RecipeScreen() {
   const editingIng = editing != null ? ingredients[editing] : null;
   const portionRows = (["kcal", "carbsTotal", "fat", "protein"] as const).map((k) => {
     const f = NUTRIENT_FIELDS.find((x) => x.key === k)!;
-    return { key: k, label: f.label, unit: f.unit, value: fmt(portion[k] as number, 0) };
+    return { key: k, label: f.label, unit: f.unit, value: fit4(portion[k] as number) };
   });
 
   /** Tira o ingrediente da lista, com "Desfazer" para pôr de volta no mesmo lugar. */
@@ -378,7 +410,7 @@ export default function RecipeScreen() {
               Criada em {createdDate(original.createdAt)}
             </Text>
           )}
-          <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} placeholder="Ex.: Marmita frango, arroz e feijão" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
+          <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} warning={!readOnly && nameConflict(myNames, "recipe", name, "", isNew ? undefined : id) ? "Você já tem um alimento ou receita com esse nome. Use outro nome." : null} placeholder="Ex.: Marmita frango, arroz e feijão" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <Field
             label="Descrição (opcional)"
             a11y="Descrição da receita"
@@ -392,7 +424,9 @@ export default function RecipeScreen() {
 
         <FormCard>
           <CardTitle title={`Por porção (${fmt(totals.servingGrams, 0)} g)`} />
-          <MacroPanel rows={portionRows} ring={{ kcal: portion.kcal, carbs: portion.carbsTotal, protein: portion.protein, fat: portion.fat }} />
+          <ReadOnlyNoticeContext.Provider value={macrosNotice}>
+            <MacroPanel rows={portionRows} ring={{ kcal: portion.kcal, carbs: portion.carbsTotal, protein: portion.protein, fat: portion.fat }} />
+          </ReadOnlyNoticeContext.Provider>
           {quality.protein && (
             <Text style={s.small}>
               Proteína {PROTEIN_LABELS[quality.protein].toLowerCase()}
@@ -415,7 +449,7 @@ export default function RecipeScreen() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Field label="Rende quantas porções" a11y="Porções que a receita rende" value={servingsText} onChangeText={setServingsText} keyboardType="decimal-pad" editable={!readOnly} style={{ flex: 1 }} center />
             <Field
-              label="Peso da receita INTEIRA pronta (g)"
+              label="Peso de toda a receita pronta (g)"
               a11y="Peso da receita inteira pronta"
               value={cookedText}
               onChangeText={setCookedText}
@@ -491,8 +525,9 @@ export default function RecipeScreen() {
           </View>
         )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
-        {!isNew && original && !readOnly && !dirty && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
-        {!isNew && original && !readOnly && dirty && <Text style={[s.small, { color: c.textSubtle }]}>Salve as mudanças para lançar esta receita no Diário.</Text>}
+        {/* Só na visualização: editando, o botão sai (salve primeiro e volte a ver a receita para lançar). */}
+        {!isNew && original && readOnly && !dirty && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
+        
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
 
@@ -521,14 +556,6 @@ export default function RecipeScreen() {
               }}
             />
             <Button label="Pronto" onPress={() => setEditing(null)} />
-            <Button
-              label="Remover ingrediente"
-              kind="danger"
-              onPress={() => {
-                setIngredients((list) => list.filter((_, j) => j !== editing));
-                setEditing(null);
-              }}
-            />
           </View>
         )}
       </Sheet>
@@ -579,17 +606,16 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   const toast = useToast();
   const meals = useMemo(() => [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order), [user]);
   const [value, setValue] = useState<QuantityValue | null>(null);
-  const [meal, setMeal] = useState(meals[0]?.id ?? "");
+  const [meal, setMeal] = useState(mealForNow(meals));
   const [date, setDate] = useState(todayISO());
-  const [calendar, setCalendar] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initial = useMemo(() => ({ grams: recipe.servingGrams, serving: { name: "porção", quantity: 1 } }), [recipe.servingGrams]);
   useEffect(() => {
     if (!visible) return;
     setValue(initial);
+    setMeal(mealForNow(meals));
     setDate(todayISO());
-    setCalendar(false);
     setError(null);
   }, [visible, initial]);
   const mealName = meals.find((m) => m.id === meal)?.name ?? "";
@@ -612,30 +638,7 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   return (
     <Sheet visible={visible} onClose={onClose} title="Lançar no Diário">
       <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: "600" }}>Refeição</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {meals.map((m) => (
-            <Chip key={m.id} label={m.name} selected={m.id === meal} onPress={() => setMeal(m.id)} />
-          ))}
-        </View>
-        <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: "600" }}>Dia</Text>
-        <Pressable
-          onPress={() => setCalendar((v) => !v)}
-          accessibilityRole="button"
-          accessibilityLabel="Escolher dia do lançamento"
-          style={{ alignSelf: "flex-start", minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: c.border, justifyContent: "center" }}
-        >
-          <Text style={{ color: c.text }}>{dayName(date)} ▾</Text>
-        </Pressable>
-        {calendar && (
-          <CalendarPicker
-            value={date}
-            onChange={(d) => {
-              setDate(d);
-              setCalendar(false);
-            }}
-          />
-        )}
+        <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
         {visible && <QuantityEditor per100g={recipe.per100g} servings={[{ name: "porção", grams: recipe.servingGrams }]} initial={initial} onChange={setValue} />}
         {error && <Text style={{ color: c.negative, textAlign: "center" }}>{error}</Text>}
         <Button label="Lançar" onPress={submit} busy={busy} disabled={!value || !meal} />

@@ -39,6 +39,19 @@ export interface GoogleIdentity {
   googleId: string;
   email: string;
   name: string;
+  /** Foto da conta Google (https, servida pelo Google), quando o token traz. */
+  picture?: string;
+}
+
+/** Só aceita endereço https de imagem servida pelo Google (googleusercontent.com): o resto é ignorado. */
+export function googlePicture(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 500) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && (url.hostname === "googleusercontent.com" || url.hostname.endsWith(".googleusercontent.com")) ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Valida o ID token do Google. Lança HttpError 401 se for inválido. */
@@ -50,15 +63,17 @@ export async function verifyGoogleIdToken(idToken: string): Promise<GoogleIdenti
   } catch {
     throw new HttpError(401, "Token do Google inválido ou expirado");
   }
-  const { sub, email, email_verified, name } = payload as {
+  const { sub, email, email_verified, name, picture } = payload as {
     sub?: string;
     email?: string;
     email_verified?: boolean;
     name?: string;
+    picture?: string;
   };
   if (!sub || !email) throw new HttpError(401, "Token do Google sem identificação do usuário");
   if (email_verified !== true) throw new HttpError(401, "E-mail do Google não verificado");
-  return { googleId: sub, email: email.toLowerCase(), name: name ?? email.split("@")[0]!.trim() };
+  const photo = googlePicture(picture);
+  return { googleId: sub, email: email.toLowerCase(), name: name ?? email.split("@")[0]!.trim(), ...(photo ? { picture: photo } : {}) };
 }
 
 function sessionSecret(): Uint8Array {

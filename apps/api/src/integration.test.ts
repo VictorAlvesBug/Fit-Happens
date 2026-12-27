@@ -53,6 +53,20 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     bodyRestore: typeof import("./app/api/body/restore/route.ts");
     bodyPhotos: typeof import("./app/api/body/photos/route.ts");
     bodyPhoto: typeof import("./app/api/body/photos/[id]/route.ts");
+    feedback: typeof import("./app/api/feedback/route.ts");
+    feedbackRead: typeof import("./app/api/feedback/read/route.ts");
+    notices: typeof import("./app/api/notices/route.ts");
+    noticesRead: typeof import("./app/api/notices/read/route.ts");
+    inbox: typeof import("./app/api/inbox/route.ts");
+    adminMenu: typeof import("./app/api/admin/route.ts");
+    adminNotices: typeof import("./app/api/admin/notices/route.ts");
+    adminNotice: typeof import("./app/api/admin/notices/[id]/route.ts");
+    adminFeedback: typeof import("./app/api/admin/feedback/route.ts");
+    adminFeedbackOne: typeof import("./app/api/admin/feedback/[id]/route.ts");
+    adminHandle: typeof import("./app/api/admin/feedback/[id]/handle/route.ts");
+    adminReply: typeof import("./app/api/admin/feedback/[id]/reply/route.ts");
+    adminPhoto: typeof import("./app/api/admin/feedback/[id]/photo/[n]/route.ts");
+    adminStats: typeof import("./app/api/admin/stats/route.ts");
     dataImport: typeof import("./app/api/data/import/route.ts");
     dataExport: typeof import("./app/api/data/export/route.ts");
   };
@@ -103,6 +117,20 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       bodyRestore: await import("./app/api/body/restore/route.ts"),
       bodyPhotos: await import("./app/api/body/photos/route.ts"),
       bodyPhoto: await import("./app/api/body/photos/[id]/route.ts"),
+      feedback: await import("./app/api/feedback/route.ts"),
+      feedbackRead: await import("./app/api/feedback/read/route.ts"),
+      notices: await import("./app/api/notices/route.ts"),
+      noticesRead: await import("./app/api/notices/read/route.ts"),
+      inbox: await import("./app/api/inbox/route.ts"),
+      adminMenu: await import("./app/api/admin/route.ts"),
+      adminNotices: await import("./app/api/admin/notices/route.ts"),
+      adminNotice: await import("./app/api/admin/notices/[id]/route.ts"),
+      adminFeedback: await import("./app/api/admin/feedback/route.ts"),
+      adminFeedbackOne: await import("./app/api/admin/feedback/[id]/route.ts"),
+      adminHandle: await import("./app/api/admin/feedback/[id]/handle/route.ts"),
+      adminReply: await import("./app/api/admin/feedback/[id]/reply/route.ts"),
+      adminPhoto: await import("./app/api/admin/feedback/[id]/photo/[n]/route.ts"),
+      adminStats: await import("./app/api/admin/stats/route.ts"),
       dataImport: await import("./app/api/data/import/route.ts"),
       dataExport: await import("./app/api/data/export/route.ts"),
     };
@@ -159,6 +187,16 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await patch(a.token, "tem espaço")).status, 400);
     assert.equal((await patch(a.token, "Outro_Nome")).status, 200);
     assert.equal((await patch(b.token, "Victor_Alves")).status, 200); // o antigo ficou livre na hora
+    // Verificação enquanto digita: válido/livre, em uso por outra pessoa, o meu próprio e inválido.
+    const check = async (token: string | null, value: string) => {
+      const res = await routes.meHandle.GET(get(token ?? undefined, `http://test/api?value=${encodeURIComponent(value)}`));
+      return { status: res.status, body: (await res.json()) as { valid?: boolean; available?: boolean } };
+    };
+    assert.equal((await check(null, "Livre_123")).status, 401);
+    assert.deepEqual((await check(a.token, "Livre_123")).body, { valid: true, available: true });
+    assert.deepEqual((await check(a.token, "Victor_Alves")).body, { valid: true, available: false }); // é do b
+    assert.deepEqual((await check(a.token, "Outro_Nome")).body, { valid: true, available: true }); // é o meu
+    assert.deepEqual((await check(a.token, "ab")).body, { valid: false, available: false });
   });
 
   test("alimentos e receitas dividem uma lista de nomes por usuário; cópias ganham (cópia N)", async () => {
@@ -195,6 +233,25 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const other = listed.foods.find((f) => f.name === "granola")!;
     assert.equal((await routes.food.PATCH(json({ name: "Granola" }, a.token, "PATCH"), idParams(other._id))).status, 409);
     assert.equal((await routes.food.PATCH(json({ name: "granola" }, a.token, "PATCH"), idParams(other._id))).status, 200);
+
+    // Alimento x alimento: nome e marca juntos (duas marcas do mesmo alimento podem coexistir).
+    assert.equal((await post(a.token, food("Pasta", { brand: "Marca A" }))).status, 201);
+    const pastaB = await post(a.token, food("Pasta", { brand: "Marca B" }));
+    assert.equal(pastaB.status, 201);
+    assert.equal((await post(a.token, food("Pasta", { brand: "Marca A" }))).status, 409);
+    const pastaBId = ((await pastaB.json()) as { food: { _id: string } }).food._id;
+    assert.equal((await routes.food.PATCH(json({ brand: "Marca A" }, a.token, "PATCH"), idParams(pastaBId))).status, 409);
+    assert.equal((await routes.food.PATCH(json({ brand: "Marca C" }, a.token, "PATCH"), idParams(pastaBId))).status, 200);
+    // Receita x alimento: só o nome conta, qualquer que seja a marca.
+    assert.equal((await routes.recipes.POST(json(recipeBody("Pasta"), a.token))).status, 409);
+    // Cópia de alimento com marca: mantém a marca e acha o primeiro nome livre.
+    const pastaA = ((await (await routes.foods.GET(get(a.token))).json()) as { foods: { _id: string; name: string; brand?: string }[] }).foods.find(
+      (f) => f.name === "Pasta" && f.brand === "Marca A",
+    )!;
+    const pc = await post(a.token, food("Pasta", { brand: "Marca A", copiedFrom: pastaA._id }));
+    const pcFood = ((await pc.json()) as { food: { name: string; brand: string } }).food;
+    assert.equal(pcFood.name, "Pasta (cópia)");
+    assert.equal(pcFood.brand, "Marca A");
   });
 
   test("login recusa token inválido e corpo malformado", async () => {
@@ -1113,7 +1170,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const [seg, , qua, , , , dom] = body.rows;
     assert.equal(seg!.avg.kcal, 256);
     assert.ok(Math.abs(seg!.avg.sodiumMg! - 2.4) < 0.01);
-    assert.deepEqual(seg!.partial, ["sugars", "transFat"]);
+    assert.deepEqual(seg!.partial, ["sugars", "addedSugars", "transFat"]);
     assert.equal(seg!.goals.kcal, 1800);
     assert.equal(qua!.goals.kcal, 2200); // quarta-feira
     assert.equal(qua!.avg.kcal, 228);
@@ -1234,6 +1291,34 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await get2(`from=${day}&to=${day}&nutrient=vitaminaX`)).status, 400);
     assert.equal((await get2(`from=${day}&to=2026-12-01&nutrient=protein`)).status, 400);
     assert.equal((await routes.contributors.GET(get(undefined, `http://test/api/progress/contributors?from=${day}&to=${day}&nutrient=protein`))).status, 401);
+  });
+
+  test("atualizar lançamento de 1 porção: continua sendo 1 porção da receita nova (200, 85 e 10 g, não 210, 89 e 11 g)", async () => {
+    const { token } = await login("google-rec-porcao", "recporcao@example.com");
+    type PEntry2 = Entry & { snapshot: { recipe?: { servingGrams: number; ingredients: { grams: number }[] } } };
+    const ings = (kiwi: number) => [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: kiwi }, { type: "food", refId: "taco:3", grams: 10 }];
+    let r = await routes.recipes.POST(json({ name: "Receita de uma porção", servings: 1, ingredients: ings(100) }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    // Lançada como 1 porção (310 g).
+    r = await routes.diary.POST(json({ date: "2026-12-26", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 310, serving: { name: "porção", quantity: 1 } }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const portion = ((await r.json()) as { entry: PEntry2 }).entry;
+    // Também um lançamento por gramas (sem porção): mantém os gramas.
+    r = await routes.diary.POST(json({ date: "2026-12-26", mealSlotId: "jantar", type: "recipe", refId: recipe._id, grams: 150 }, token));
+    const byGrams = ((await r.json()) as { entry: PEntry2 }).entry;
+    r = await routes.recipe.PATCH(json({ ingredients: ings(85) }, token, "PATCH"), idParams(recipe._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    const day = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-26"))).json()) as { entries: PEntry2[] }).entries;
+    r = await routes.refreshMany.POST(json({ ids: [portion._id, byGrams._id] }, token));
+    assert.equal(((await r.json()) as { updated: number }).updated, 2);
+    const entries = await day();
+    const p = entries.find((x) => x._id === portion._id)!;
+    const g = entries.find((x) => x._id === byGrams._id)!;
+    // 1 porção da receita nova: o prato é a receita (a soma dos ingredientes), não 310 g de uma receita de 295 g.
+    close(p.grams, p.snapshot.recipe!.servingGrams);
+    close(p.grams, 295);
+    assert.deepEqual(p.snapshot.recipe!.ingredients.map((i) => i.grams), [200, 85, 10]);
+    assert.equal(g.grams, 150);
   });
 
   test("receita lançada: nome acompanha, valores deixam desatualizado, atualizar e salvar versão lançada", async () => {
@@ -1995,6 +2080,174 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const slot = me.user.settings.mealSlots.find((s) => s.name === "Ceia")!;
     assert.ok(slot);
     assert.equal((await day("2026-11-05")).entries[0]!.mealSlotId, slot.id);
+  });
+
+  test("feedback: tipo, texto até 4.000 caracteres, até 3 fotos, limite por dia e apagado com a conta", async () => {
+    const { token, user } = await login("google-feedback", "feedback@example.com");
+    const jpeg = (fill: number, size = 2000) => {
+      const b = new Uint8Array(new ArrayBuffer(size)).fill(fill);
+      b.set([0xff, 0xd8, 0xff, 0xe0]);
+      return b;
+    };
+    const send = (fields: Record<string, string>, photos: Uint8Array<ArrayBuffer>[] = [], t: string | null = token) => {
+      const form = new FormData();
+      for (const [k, v] of Object.entries(fields)) form.append(k, v);
+      for (const p of photos) form.append("photo", new Blob([p], { type: "image/jpeg" }), "foto.jpg");
+      return routes.feedback.POST(new Request("http://test/api", { method: "POST", headers: t ? { authorization: `Bearer ${t}` } : {}, body: form }));
+    };
+    const ok = { type: "bug", text: "O total da refeição não atualizou.", appVersion: "0.1.0", device: "android 14" };
+    assert.equal((await send(ok, [], null)).status, 401);
+    assert.equal((await send({ ...ok, type: "outro" })).status, 400);
+    assert.equal((await send({ ...ok, text: "   " })).status, 400);
+    assert.equal((await send({ ...ok, text: "a".repeat(4001) })).status, 400);
+    assert.equal((await send(ok, [jpeg(1), jpeg(2), jpeg(3), jpeg(4)])).status, 400);
+    assert.equal((await send(ok, [new TextEncoder().encode("não é imagem") as Uint8Array<ArrayBuffer>])).status, 415);
+    assert.equal((await send(ok, [jpeg(1, 2 * 1024 * 1024 + 10)])).status, 413);
+
+    // 4.000 caracteres e 3 fotos passam.
+    let r = await send({ ...ok, text: "a".repeat(4000) }, [jpeg(1), jpeg(2), jpeg(3)]);
+    assert.equal(r.status, 201, await r.clone().text());
+    const c = db.collections(await db.getDb());
+    const saved = await c.feedback.findOne({ ownerId: user._id });
+    assert.equal(saved?.type, "bug");
+    assert.equal(saved?.text.length, 4000);
+    assert.equal(saved?.photos.length, 3);
+    assert.equal(saved?.photos[0]?.contentType, "image/jpeg");
+    assert.equal(await (await db.getDb()).collection("photoFiles").countDocuments({ _id: { $in: saved!.photos.map((p) => p.key) } } as never), 3);
+
+    // Limite de 10 por dia (já enviamos 1).
+    for (let i = 0; i < 9; i++) assert.equal((await send({ ...ok, type: "opinion" })).status, 201);
+    assert.equal((await send(ok)).status, 429);
+
+    // Excluir a conta apaga mensagens e fotos.
+    assert.equal((await routes.me.DELETE(json({ confirm: "EXCLUIR" }, token, "DELETE"))).status, 200);
+    assert.equal(await c.feedback.countDocuments({ ownerId: user._id }), 0);
+    assert.equal(await (await db.getDb()).collection("photoFiles").countDocuments({ _id: { $in: saved!.photos.map((p) => p.key) } } as never), 0);
+  });
+
+  test("avisos e mensagens: avisos publicados, não lidos, status do feedback e resposta só do dono", async () => {
+    const a = await login("google-inbox-a", "inbox-a@example.com");
+    const b = await login("google-inbox-b", "inbox-b@example.com");
+    const get = (route: { GET: (r: Request) => Promise<Response> }, t: string | null) => route.GET(new Request("http://test/api", { headers: t ? { authorization: `Bearer ${t}` } : {} }));
+    const post = (route: { POST: (r: Request) => Promise<Response> }, t: string | null) => route.POST(new Request("http://test/api", { method: "POST", headers: t ? { authorization: `Bearer ${t}` } : {} }));
+    for (const r of [await get(routes.inbox, null), await get(routes.notices, null), await get(routes.feedback, null), await post(routes.noticesRead, null), await post(routes.feedbackRead, null)]) assert.equal(r.status, 401);
+
+    const c = db.collections(await db.getDb());
+    const now = Date.now();
+    await c.notices.insertMany([
+      { _id: randomUUID(), title: "Antigo", text: "de antes do cadastro", status: "published", createdAt: new Date(now - 86400000 * 30).toISOString(), publishedAt: new Date(now - 86400000 * 30).toISOString() },
+      { _id: randomUUID(), title: "Novo", text: "depois do cadastro", status: "published", createdAt: new Date(now + 2).toISOString(), publishedAt: new Date(now + 2).toISOString() },
+      { _id: randomUUID(), title: "Rascunho", text: "ninguém vê", status: "draft", createdAt: new Date(now + 2000).toISOString() },
+    ]);
+    // Só o aviso publicado depois do cadastro conta como não lido; rascunho nunca aparece.
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 1, replies: 0 });
+    let list = (await (await get(routes.notices, a.token)).json()) as { notices: { title: string; unread: boolean }[] };
+    assert.deepEqual(list.notices.map((n) => [n.title, n.unread]), [["Novo", true], ["Antigo", false]]);
+    await new Promise((r) => setTimeout(r, 30)); // o "lido" tem que ser depois da data do aviso
+    assert.equal((await post(routes.noticesRead, a.token)).status, 200);
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 0 });
+    assert.deepEqual(await (await get(routes.inbox, b.token)).json(), { notices: 1, replies: 0 }); // o de B continua não lido
+
+    // Feedback: Enviado -> Visto pela equipe -> Respondido; a resposta é só do dono e some do contador ao abrir.
+    const form = new FormData();
+    form.append("type", "bug");
+    form.append("text", "o botão sumiu");
+    assert.equal((await routes.feedback.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${a.token}` }, body: form }))).status, 201);
+    let mine = (await (await get(routes.feedback, a.token)).json()) as { feedback: { _id: string; status: string; photos: number; reply?: { text: string; unread: boolean } }[] };
+    assert.equal(mine.feedback.length, 1);
+    assert.equal(mine.feedback[0]!.status, "sent");
+    assert.equal(((await (await get(routes.feedback, b.token)).json()) as { feedback: unknown[] }).feedback.length, 0);
+    const fid = mine.feedback[0]!._id;
+    await c.feedback.updateOne({ _id: fid }, { $set: { seenAt: new Date().toISOString() } });
+    mine = await (await get(routes.feedback, a.token)).json();
+    assert.equal(mine.feedback[0]!.status, "seen");
+    await c.feedback.updateOne({ _id: fid }, { $set: { handledAt: new Date().toISOString(), reply: { text: "Corrigimos na 0.1.70.", createdAt: new Date().toISOString() } } });
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 1 });
+    assert.deepEqual(await (await get(routes.inbox, b.token)).json(), { notices: 1, replies: 0 });
+    mine = await (await get(routes.feedback, a.token)).json();
+    assert.deepEqual([mine.feedback[0]!.status, mine.feedback[0]!.reply?.text, mine.feedback[0]!.reply?.unread], ["answered", "Corrigimos na 0.1.70.", true]);
+    assert.equal((await post(routes.feedbackRead, a.token)).status, 200);
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 0 });
+    mine = await (await get(routes.feedback, a.token)).json();
+    assert.equal(mine.feedback[0]!.reply?.unread, false);
+  });
+
+  test("administração: só o e-mail em ADMIN_EMAILS; avisos, caixa de feedback, resposta em particular e números", async () => {
+    process.env.ADMIN_EMAILS = "Admin-Teste@example.com , outro@example.com";
+    const admin = await login("google-admin", "admin-teste@example.com");
+    const user = await login("google-adm-user", "pessoa@example.com");
+    const gj = (route: { GET: (r: Request, c?: never) => Promise<Response> }, t: string | null, url = "http://test/api") => route.GET(new Request(url, { headers: t ? { authorization: `Bearer ${t}` } : {} }));
+    // Quem não é administrador (ou não está logado) é recusado em tudo.
+    assert.equal((await gj(routes.adminMenu, null)).status, 401);
+    assert.equal((await gj(routes.adminMenu, user.token)).status, 403);
+    assert.equal((await gj(routes.adminStats, user.token)).status, 403);
+    assert.equal((await routes.adminNotices.POST(json({ title: "x", text: "y" }, user.token))).status, 403);
+    assert.equal((await gj(routes.adminMenu, admin.token)).status, 200);
+
+    // Avisos: rascunho não aparece para ninguém; publicar mostra para todos; editar e apagar.
+    assert.equal((await routes.adminNotices.POST(json({ title: "", text: "y" }, admin.token))).status, 400);
+    assert.equal((await routes.adminNotices.POST(json({ title: "t", text: "a".repeat(1001) }, admin.token))).status, 400);
+    let r = await routes.adminNotices.POST(json({ title: "Nova câmera", text: "Texto do aviso" }, admin.token));
+    assert.equal(r.status, 201);
+    const nid = ((await r.json()) as { _id: string })._id;
+    const titles = async () => ((await (await gj(routes.notices, user.token)).json()) as { notices: { title: string; unread: boolean }[] }).notices;
+    assert.ok(!(await titles()).some((n) => n.title.startsWith("Nova câmera")), "rascunho não pode aparecer");
+    assert.equal((await routes.adminNotice.PATCH(json({ title: "Nova câmera 2", text: "Texto do aviso", publish: true }, admin.token, "PATCH"), idParams(nid))).status, 200);
+    assert.deepEqual((await titles()).filter((n) => n.title.startsWith("Nova câmera")).map((n) => [n.title, n.unread]), [["Nova câmera 2", true]]);
+    assert.ok(((await (await gj(routes.inbox, user.token)).json()) as { notices: number }).notices >= 1);
+    await new Promise((r) => setTimeout(r, 30)); // o "lido" tem que ser depois da publicação
+    assert.equal((await routes.noticesRead.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${user.token}` } }))).status, 200);
+    const listed = (await (await gj(routes.adminNotices, admin.token)).json()) as { notices: { _id: string; status: string; reads: number }[] };
+    const ourNotice = listed.notices.find((n) => n._id === nid)!;
+    assert.deepEqual([ourNotice.status, ourNotice.reads >= 1], ["published", true]);
+    assert.equal((await routes.adminNotice.DELETE(new Request("http://test/api", { method: "DELETE", headers: { authorization: `Bearer ${admin.token}` } }), idParams(nid))).status, 200);
+    assert.ok(!(await titles()).some((n) => n.title.startsWith("Nova câmera")), "aviso apagado some para todos");
+
+    // Feedback: novo -> abrir marca como visto -> responder em particular (tratado, só a conta que enviou vê).
+    const fb = new FormData();
+    fb.append("type", "bug");
+    fb.append("text", "o botão sumiu na administração");
+    const jpeg = new Uint8Array(new ArrayBuffer(500)).fill(7);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+    fb.append("photo", new Blob([jpeg], { type: "image/jpeg" }), "foto.jpg");
+    assert.equal((await routes.feedback.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${user.token}` }, body: fb }))).status, 201);
+    type Item = { _id: string; text: string; handle: string; isNew: boolean; handled: boolean; photos: number };
+    let box = (await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=new")).json()) as { feedback: Item[] };
+    const ours = box.feedback.find((f) => f.text === "o botão sumiu na administração")!;
+    assert.ok(ours, "o feedback novo aparece na caixa");
+    assert.equal(ours.isNew, true);
+    assert.equal(ours.photos, 1);
+    assert.equal((await gj(routes.adminFeedback, admin.token, "http://test/api?filter=zzz")).status, 400);
+    const fid = ours._id;
+    const mineStatus = async () => ((await (await gj(routes.feedback, user.token)).json()) as { feedback: { _id: string; status: string }[] }).feedback.find((f) => f._id === fid)!.status;
+    assert.equal(await mineStatus(), "sent");
+    assert.equal((await routes.adminFeedbackOne.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${admin.token}` } }), idParams(fid))).status, 200);
+    box = await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=new")).json();
+    assert.ok(!box.feedback.some((f) => f._id === fid), "aberto, some de Novos");
+    assert.equal(await mineStatus(), "seen");
+    const photo = await routes.adminPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${admin.token}` } }), { params: Promise.resolve({ id: fid, n: "1" }) });
+    assert.equal(photo.status, 200);
+    assert.equal(photo.headers.get("content-type"), "image/jpeg");
+    assert.equal((await routes.adminPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${user.token}` } }), { params: Promise.resolve({ id: fid, n: "1" }) })).status, 403);
+    assert.equal((await routes.adminReply.POST(json({ text: "" }, admin.token), idParams(fid))).status, 400);
+    assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, user.token), idParams(fid))).status, 403);
+    assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, admin.token), idParams(fid))).status, 201);
+    assert.equal((await routes.adminReply.POST(json({ text: "de novo" }, admin.token), idParams(fid))).status, 409);
+    box = await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=handled")).json();
+    assert.equal(box.feedback.find((f) => f._id === fid)?.handled, true);
+    const mine = (await (await gj(routes.feedback, user.token)).json()) as { feedback: { _id: string; status: string; reply?: { text: string; unread: boolean } }[] };
+    const mineOne = mine.feedback.find((f) => f._id === fid)!;
+    assert.deepEqual([mineOne.status, mineOne.reply?.text, mineOne.reply?.unread], ["answered", "Corrigimos na 0.1.70.", true]);
+    assert.equal((await routes.adminHandle.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${admin.token}` } }), idParams(fid))).status, 200);
+
+    // Números: contagens e e-mail mascarado; nada de dados de saúde.
+    const stats = (await (await gj(routes.adminStats, admin.token)).json()) as { signups: number; accounts: { emailMasked: string }[] };
+    assert.ok(stats.signups >= 2);
+    assert.ok(stats.accounts.every((a) => /^.•••@•••(\.[a-z]+)?$/.test(a.emailMasked)), JSON.stringify(stats.accounts));
+    assert.ok(!JSON.stringify(stats).includes("pessoa@example.com"));
+    // Toda consulta fica registrada.
+    assert.ok((await (await db.getDb()).collection("adminLog").countDocuments({})) >= 10);
+    delete process.env.ADMIN_EMAILS;
   });
 
   test("exportar tudo: CSV no formato da importação, lançamentos um por linha", async () => {

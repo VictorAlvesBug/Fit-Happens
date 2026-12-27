@@ -49,7 +49,9 @@ tap "Só os macros, sem cadastrar nada"
 wait_for "Calorias"
 type_into "Descrição" "Bolo%sda%sfesta"
 type_into "Carboidratos em gramas" "10"
+hide_keyboard   # com o teclado aberto o painel é curto e a próxima linha fica atrás dele
 type_into "Gorduras em gramas" "5"
+hide_keyboard
 type_into "Proteínas em gramas" "20"
 hide_keyboard
 wait_for "165 kcal"   # 4×10 + 9×5 + 4×20
@@ -73,11 +75,10 @@ wait_for "Bolo da festa · C 10 g · G 5 g · P 25 g"
 q="$(quick_entries "$TODAY")"
 [ "$q" = "cafe:185:Bolo_da_festa" ] || fail "Banco: esperado cafe:185:Bolo_da_festa, veio '$q'."
 
-echo "-- exclui a adição rápida"
-tap "Bolo da festa · C 10 g · G 5 g · P 25 g"
-tap "Mais ações"
-tap "Excluir"
+echo "-- exclui a adição rápida pela lixeira da linha (pede confirmação)"
+tap "Excluir Bolo da festa"
 wait_for "Excluir 1 item?"
+shot lixeira-diario
 tap "Excluir"
 wait_gone "Bolo da festa · C 10 g · G 5 g · P 25 g"
 q="$(quick_entries "$TODAY")"
@@ -108,7 +109,7 @@ fav="$(api /api/me | python3 -c "import json,sys; print(','.join(json.load(sys.s
 tap "Desfavoritar Arroz, tipo 1, cozido"
 wait_for "Favoritar Arroz, tipo 1, cozido"
 tap "Arroz, tipo 1, cozido" 30
-wait_for "Gramas"
+wait_for "Campo de quantidade"
 type_qty "50"
 hide_keyboard
 wait_for "64 kcal"

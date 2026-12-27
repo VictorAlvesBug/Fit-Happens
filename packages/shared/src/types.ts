@@ -297,8 +297,12 @@ export interface User {
   googleId: string;
   email: string;
   name: string;
+  /** Foto da conta Google (endereço https do Google), atualizada a cada login; sem ela o app mostra as iniciais. */
+  picture?: string;
   /** "Seu nome de usuário" (único, editável); aparece como @nome nos itens. Usuários antigos ganham um no primeiro acesso depois da atualização. */
   handle?: string;
+  /** Quando a pessoa abriu a aba Avisos pela última vez (avisos publicados depois contam como não lidos). */
+  noticesReadAt?: string;
   settings: UserSettings;
   createdAt: string;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MarkdownInput } from "./Markdown";
 import { confirmDiscard } from "@/useDiscardGuard";
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
@@ -25,7 +26,18 @@ const MONTHS = [
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Atalhos Ontem/Hoje/Amanhã + grade do mês. Sem modal: é encaixado nos painéis. */
-export function CalendarPicker({ value, onChange, weekEndsOnValue }: { value: string; onChange: (iso: string) => void; weekEndsOnValue?: boolean }) {
+export function CalendarPicker({
+  value,
+  onChange,
+  weekEndsOnValue,
+  range,
+}: {
+  value: string;
+  onChange: (iso: string) => void;
+  weekEndsOnValue?: boolean;
+  /** Faixa de dias pintada no calendário (os dois extremos em destaque, os dias do meio em tom suave). */
+  range?: { from: string; to: string };
+}) {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const today = todayISO();
@@ -111,10 +123,16 @@ export function CalendarPicker({ value, onChange, weekEndsOnValue }: { value: st
               <Pressable
                 onPress={() => onChange(iso)}
                 accessibilityLabel={brDate(iso)}
-                accessibilityState={{ selected: iso === value }}
-                style={[s.day, weekFrom && iso >= weekFrom && iso <= value && s.dayInWeek, iso === today && s.dayToday, iso === value && s.daySelected]}
+                accessibilityState={{ selected: range ? iso >= range.from && iso <= range.to : iso === value }}
+                style={[
+                  s.day,
+                  weekFrom && iso >= weekFrom && iso <= value && s.dayInWeek,
+                  range && iso >= range.from && iso <= range.to && s.dayInWeek,
+                  iso === today && s.dayToday,
+                  (range ? iso === range.from || iso === range.to : iso === value) && s.daySelected,
+                ]}
               >
-                <Text style={[s.dayText, iso === value && { color: c.onPrimary, fontWeight: "700" }]}>{Number(iso.slice(8))}</Text>
+                <Text style={[s.dayText, (range ? iso === range.from || iso === range.to : iso === value) && { color: c.onPrimary, fontWeight: "700" }]}>{Number(iso.slice(8))}</Text>
               </Pressable>
             )}
           </View>
@@ -377,28 +395,7 @@ export function NoteSheet({
   useOnBackground(() => onSave(text), dirty && !busy);
   return (
     <Sheet visible={visible} onClose={() => (text.trim() === initial.trim() ? onClose() : confirmDiscard(onClose))} title={`Nota do dia · ${dayName(date)}`}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        multiline
-        autoFocus
-        maxLength={4000}
-        placeholder="Escreva a nota do dia"
-        placeholderTextColor={c.textSubtle}
-        accessibilityLabel="Texto da nota"
-        style={{
-          minHeight: 120,
-          maxHeight: 240,
-          borderWidth: 1,
-          borderColor: c.border,
-          borderRadius: 12,
-          padding: 12,
-          color: c.text,
-          fontSize: 15,
-          textAlignVertical: "top",
-          backgroundColor: c.surfaceAlt,
-        }}
-      />
+      <MarkdownInput value={text} onChangeText={setText} maxLength={4000} placeholder="Escreva a nota do dia" a11y="Texto da nota" autoFocus minHeight={120} maxHeight={240} />
       <View style={{ height: 10 }} />
       <Button label="Salvar nota" onPress={() => onSave(text)} busy={busy} disabled={text.trim() === initial.trim()} />
     </Sheet>
@@ -472,7 +469,9 @@ export function ConfirmDeleteSheet({
   );
 }
 
-export function Checkbox({ on, c }: { on: boolean; c: Palette }) {
+/** Caixa de marcar. `mixed` (só alguns marcados) mostra um traço no meio, sem preencher. */
+export function Checkbox({ on, c, mixed }: { on: boolean; c: Palette; mixed?: boolean }) {
+  const partial = !!mixed && !on;
   return (
     <View
       style={{
@@ -480,13 +479,14 @@ export function Checkbox({ on, c }: { on: boolean; c: Palette }) {
         height: 22,
         borderRadius: 6,
         borderWidth: on ? 0 : 1.5,
-        borderColor: c.borderStrong,
+        borderColor: partial ? c.primary : c.borderStrong,
         backgroundColor: on ? c.primary : "transparent",
         alignItems: "center",
         justifyContent: "center",
       }}
     >
       {on && <Icon name="check" size={16} color={c.onPrimary} strokeWidth={3} />}
+      {partial && <View style={{ width: 10, height: 2.5, borderRadius: 2, backgroundColor: c.primary }} />}
     </View>
   );
 }

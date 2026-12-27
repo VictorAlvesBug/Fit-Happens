@@ -89,9 +89,14 @@ export async function pickPhoto(source: "camera" | "library"): Promise<string | 
   const result = source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
-  const ctx = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > PHOTO_MAX_SIDE) {
-    ctx.resize(asset.width >= asset.height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE });
+  return shrinkPhoto(asset.uri, asset.width, asset.height);
+}
+
+/** Reduz a foto (JPEG, lado maior de até 1600 px). Usada pela galeria, pela câmera do sistema e pela câmera do app. */
+export async function shrinkPhoto(uri: string, width: number, height: number): Promise<string> {
+  const ctx = ImageManipulator.manipulate(uri);
+  if (Math.max(width, height) > PHOTO_MAX_SIDE) {
+    ctx.resize(width >= height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE });
   }
   const image = await ctx.renderAsync();
   const saved = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
