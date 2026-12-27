@@ -946,7 +946,7 @@ function MealCard({
             accessibilityState={{ checked: someOn && !allOn ? "mixed" : allOn }}
             style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}
           >
-            <Checkbox on={allOn} c={c} />
+            <Checkbox on={allOn} mixed={someOn} c={c} />
             <Text style={s.mealName}>{meal.name}</Text>
           </Pressable>
         ) : (

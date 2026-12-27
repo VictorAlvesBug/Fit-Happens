@@ -197,3 +197,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 70 — caixa de seleção por refeição no Diário
 - No modo de seleção do Diário, cada refeição com itens ganha uma caixa antes do nome: tocar marca todos os itens dela (ou desmarca todos, se já estiverem marcados). A soma e o contador do topo acompanham.
+
+## Entrega 71 — marcação parcial na caixa da refeição
+- Com só alguns itens da refeição marcados, a caixa dela mostra um traço no meio (parcial). Um toque marca todos.

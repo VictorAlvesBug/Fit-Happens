@@ -472,7 +472,9 @@ export function ConfirmDeleteSheet({
   );
 }
 
-export function Checkbox({ on, c }: { on: boolean; c: Palette }) {
+/** Caixa de marcar. `mixed` (só alguns marcados) mostra um traço no meio, sem preencher. */
+export function Checkbox({ on, c, mixed }: { on: boolean; c: Palette; mixed?: boolean }) {
+  const partial = !!mixed && !on;
   return (
     <View
       style={{
@@ -480,13 +482,14 @@ export function Checkbox({ on, c }: { on: boolean; c: Palette }) {
         height: 22,
         borderRadius: 6,
         borderWidth: on ? 0 : 1.5,
-        borderColor: c.borderStrong,
+        borderColor: partial ? c.primary : c.borderStrong,
         backgroundColor: on ? c.primary : "transparent",
         alignItems: "center",
         justifyContent: "center",
       }}
     >
       {on && <Icon name="check" size={16} color={c.onPrimary} strokeWidth={3} />}
+      {partial && <View style={{ width: 10, height: 2.5, borderRadius: 2, backgroundColor: c.primary }} />}
     </View>
   );
 }
