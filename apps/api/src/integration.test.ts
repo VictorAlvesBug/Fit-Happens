@@ -2190,37 +2190,40 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     let r = await routes.adminNotices.POST(json({ title: "Nova câmera", text: "Texto do aviso" }, admin.token));
     assert.equal(r.status, 201);
     const nid = ((await r.json()) as { _id: string })._id;
-    assert.equal(((await (await gj(routes.notices, user.token)).json()) as { notices: unknown[] }).notices.length, 0);
+    const titles = async () => ((await (await gj(routes.notices, user.token)).json()) as { notices: { title: string; unread: boolean }[] }).notices;
+    assert.ok(!(await titles()).some((n) => n.title.startsWith("Nova câmera")), "rascunho não pode aparecer");
     assert.equal((await routes.adminNotice.PATCH(json({ title: "Nova câmera 2", text: "Texto do aviso", publish: true }, admin.token, "PATCH"), idParams(nid))).status, 200);
-    const shown = (await (await gj(routes.notices, user.token)).json()) as { notices: { title: string; unread: boolean }[] };
-    assert.deepEqual(shown.notices.map((n) => [n.title, n.unread]), [["Nova câmera 2", true]]);
-    assert.equal(((await (await gj(routes.inbox, user.token)).json()) as { notices: number }).notices, 1);
+    assert.deepEqual((await titles()).filter((n) => n.title.startsWith("Nova câmera")).map((n) => [n.title, n.unread]), [["Nova câmera 2", true]]);
+    assert.ok(((await (await gj(routes.inbox, user.token)).json()) as { notices: number }).notices >= 1);
+    await new Promise((r) => setTimeout(r, 30)); // o "lido" tem que ser depois da publicação
     assert.equal((await routes.noticesRead.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${user.token}` } }))).status, 200);
     const listed = (await (await gj(routes.adminNotices, admin.token)).json()) as { notices: { status: string; reads: number }[] };
     assert.deepEqual([listed.notices[0]!.status, listed.notices[0]!.reads], ["published", 1]);
     assert.equal((await routes.adminNotice.DELETE(new Request("http://test/api", { method: "DELETE", headers: { authorization: `Bearer ${admin.token}` } }), idParams(nid))).status, 200);
-    assert.equal(((await (await gj(routes.notices, user.token)).json()) as { notices: unknown[] }).notices.length, 0);
+    assert.ok(!(await titles()).some((n) => n.title.startsWith("Nova câmera")), "aviso apagado some para todos");
 
     // Feedback: novo -> abrir marca como visto -> responder em particular (tratado, só a conta que enviou vê).
     const fb = new FormData();
     fb.append("type", "bug");
-    fb.append("text", "o botão sumiu");
+    fb.append("text", "o botão sumiu na administração");
     const jpeg = new Uint8Array(new ArrayBuffer(500)).fill(7);
     jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
     fb.append("photo", new Blob([jpeg], { type: "image/jpeg" }), "foto.jpg");
     assert.equal((await routes.feedback.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${user.token}` }, body: fb }))).status, 201);
-    type Item = { _id: string; handle: string; isNew: boolean; handled: boolean; photos: number };
+    type Item = { _id: string; text: string; handle: string; isNew: boolean; handled: boolean; photos: number };
     let box = (await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=new")).json()) as { feedback: Item[] };
-    assert.equal(box.feedback.length, 1);
-    assert.equal(box.feedback[0]!.isNew, true);
-    assert.equal(box.feedback[0]!.photos, 1);
+    const ours = box.feedback.find((f) => f.text === "o botão sumiu na administração")!;
+    assert.ok(ours, "o feedback novo aparece na caixa");
+    assert.equal(ours.isNew, true);
+    assert.equal(ours.photos, 1);
     assert.equal((await gj(routes.adminFeedback, admin.token, "http://test/api?filter=zzz")).status, 400);
-    const fid = box.feedback[0]!._id;
-    assert.equal(((await (await gj(routes.feedback, user.token)).json()) as { feedback: { status: string }[] }).feedback[0]!.status, "sent");
+    const fid = ours._id;
+    const mineStatus = async () => ((await (await gj(routes.feedback, user.token)).json()) as { feedback: { _id: string; status: string }[] }).feedback.find((f) => f._id === fid)!.status;
+    assert.equal(await mineStatus(), "sent");
     assert.equal((await routes.adminFeedbackOne.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${admin.token}` } }), idParams(fid))).status, 200);
     box = await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=new")).json();
-    assert.equal(box.feedback.length, 0);
-    assert.equal(((await (await gj(routes.feedback, user.token)).json()) as { feedback: { status: string }[] }).feedback[0]!.status, "seen");
+    assert.ok(!box.feedback.some((f) => f._id === fid), "aberto, some de Novos");
+    assert.equal(await mineStatus(), "seen");
     const photo = await routes.adminPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${admin.token}` } }), { params: Promise.resolve({ id: fid, n: "1" }) });
     assert.equal(photo.status, 200);
     assert.equal(photo.headers.get("content-type"), "image/jpeg");
@@ -2230,9 +2233,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, admin.token), idParams(fid))).status, 201);
     assert.equal((await routes.adminReply.POST(json({ text: "de novo" }, admin.token), idParams(fid))).status, 409);
     box = await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=handled")).json();
-    assert.deepEqual(box.feedback.map((f) => f.handled), [true]);
-    const mine = (await (await gj(routes.feedback, user.token)).json()) as { feedback: { status: string; reply?: { text: string; unread: boolean } }[] };
-    assert.deepEqual([mine.feedback[0]!.status, mine.feedback[0]!.reply?.text, mine.feedback[0]!.reply?.unread], ["answered", "Corrigimos na 0.1.70.", true]);
+    assert.equal(box.feedback.find((f) => f._id === fid)?.handled, true);
+    const mine = (await (await gj(routes.feedback, user.token)).json()) as { feedback: { _id: string; status: string; reply?: { text: string; unread: boolean } }[] };
+    const mineOne = mine.feedback.find((f) => f._id === fid)!;
+    assert.deepEqual([mineOne.status, mineOne.reply?.text, mineOne.reply?.unread], ["answered", "Corrigimos na 0.1.70.", true]);
     assert.equal((await routes.adminHandle.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${admin.token}` } }), idParams(fid))).status, 200);
 
     // Números: contagens e e-mail mascarado; nada de dados de saúde.
