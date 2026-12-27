@@ -2118,13 +2118,14 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const now = Date.now();
     await c.notices.insertMany([
       { _id: randomUUID(), title: "Antigo", text: "de antes do cadastro", status: "published", createdAt: new Date(now - 86400000 * 30).toISOString(), publishedAt: new Date(now - 86400000 * 30).toISOString() },
-      { _id: randomUUID(), title: "Novo", text: "depois do cadastro", status: "published", createdAt: new Date(now + 1000).toISOString(), publishedAt: new Date(now + 1000).toISOString() },
+      { _id: randomUUID(), title: "Novo", text: "depois do cadastro", status: "published", createdAt: new Date(now + 2).toISOString(), publishedAt: new Date(now + 2).toISOString() },
       { _id: randomUUID(), title: "Rascunho", text: "ninguém vê", status: "draft", createdAt: new Date(now + 2000).toISOString() },
     ]);
     // Só o aviso publicado depois do cadastro conta como não lido; rascunho nunca aparece.
     assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 1, replies: 0 });
     let list = (await (await get(routes.notices, a.token)).json()) as { notices: { title: string; unread: boolean }[] };
     assert.deepEqual(list.notices.map((n) => [n.title, n.unread]), [["Novo", true], ["Antigo", false]]);
+    await new Promise((r) => setTimeout(r, 30)); // o "lido" tem que ser depois da data do aviso
     assert.equal((await post(routes.noticesRead, a.token)).status, 200);
     assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 0 });
     assert.deepEqual(await (await get(routes.inbox, b.token)).json(), { notices: 1, replies: 0 }); // o de B continua não lido
