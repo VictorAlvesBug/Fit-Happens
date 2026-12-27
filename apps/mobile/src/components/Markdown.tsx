@@ -199,7 +199,7 @@ export function MarkdownInput({
         maxLength={maxLength}
         placeholder={placeholder}
         placeholderTextColor={c.textSubtle}
-        accessibilityLabel={`${a11y} (edição)`}
+        accessibilityLabel={a11y}
         onChangeText={onChangeText}
         onSelectionChange={onSel}
         style={{ minHeight, maxHeight, borderWidth: 1, borderColor: borderColor ?? c.borderStrong, borderRadius: 10, padding: 10, fontSize: SIZE, color: c.text, textAlignVertical: "top", backgroundColor: c.surface }}

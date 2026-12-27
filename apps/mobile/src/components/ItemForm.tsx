@@ -110,7 +110,7 @@ export function LongText({
               <Button label="Concluir" onPress={done} />
             </View>
             {markdown ? (
-              <MarkdownInput value={draft} onChangeText={setDraft} maxLength={maxLength} placeholder={placeholder} a11y={a11y} autoFocus minHeight={Math.max(160, Math.min(320, height * 0.38))} />
+              <MarkdownInput value={draft} onChangeText={setDraft} maxLength={maxLength} placeholder={placeholder} a11y={`${a11y} (edição)`} autoFocus minHeight={Math.max(160, Math.min(320, height * 0.38))} />
             ) : (
             <TextInput
               value={draft}
