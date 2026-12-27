@@ -9,7 +9,7 @@ import { CardTitle, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
-import { createdDate, fmt, todayISO, userHandle } from "@/format";
+import { createdDate, fmt, mealForNow, todayISO, userHandle } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, SkeletonItemScreen, Tag, useToast } from "@/ui";
@@ -474,15 +474,14 @@ export default function FoodScreen() {
           </View>
         )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
-        {/* Só na visualização: abre o painel de quantidade (hoje, na primeira refeição; dá para trocar refeição e dia lá). */}
+        {/* Só na visualização: abre o painel de quantidade (hoje, na refeição do horário atual; dá para trocar refeição e dia lá). */}
         {viewing && original && (
           <Button
             label="Lançar no Diário"
             kind="secondary"
             onPress={() => {
               rememberFoods([original]);
-              const firstMeal = [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order)[0];
-              router.push({ pathname: "/quantity", params: { foodId: original._id, date: todayISO(), meal: firstMeal?.id ?? "" } });
+              router.push({ pathname: "/quantity", params: { foodId: original._id, date: todayISO(), meal: mealForNow(user?.settings.mealSlots ?? []) } });
             }}
           />
         )}

@@ -38,6 +38,23 @@ export const fmt = (n: number, decimals = 1) =>
   n.toLocaleString("pt-BR", { maximumFractionDigits: decimals, minimumFractionDigits: 0 });
 
 /**
+ * Refeição provável agora, pelo horário do dia. Com as refeições padrão (café, almoço, lanche, jantar) usa
+ * faixas fixas (0h às 5h jantar, até 10h30 café, até 15h almoço, até 18h30 lanche, depois jantar); com refeições próprias,
+ * divide o dia (das 5h à meia-noite) em partes iguais, na ordem da lista. É só a sugestão inicial: o painel sempre deixa trocar.
+ */
+export function mealForNow(slots: { id: string; order: number }[], now: Date = new Date()): string {
+  const list = [...slots].sort((a, b) => a.order - b.order);
+  if (!list.length) return "";
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const ids = new Set(list.map((m) => m.id));
+  if (["cafe", "almoco", "lanche", "jantar"].every((id) => ids.has(id))) {
+    return hour < 5 ? "jantar" : hour < 10.5 ? "cafe" : hour < 15 ? "almoco" : hour < 18.5 ? "lanche" : "jantar";
+  }
+  const part = Math.min(list.length - 1, Math.max(0, Math.floor(((hour - 5 + 24) % 24) / (19 / list.length))));
+  return list[part]!.id;
+}
+
+/**
  * Valor para os campos coloridos (calorias e macros): no máximo 4 caracteres, contando a vírgula.
  * Casas decimais saem primeiro nos valores altos (1234,5 → 1235; 123,45 → 123; 12,345 → 12,3);
  * os pequenos mantêm (1,23; 0,12). Só muda o que é mostrado, nunca o valor guardado.

@@ -173,3 +173,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 ## Entrega 63 — "Lançar no Diário" só nas telas de visualização
 - Receita: o botão "Lançar no Diário" aparece só na visualização; editando, ele some (e o aviso "Salve as mudanças..." também).
 - Alimento: a visualização ganha o botão "Lançar no Diário", que abre o painel de quantidade (hoje, na primeira refeição; refeição e dia dá para trocar no painel). Editando, o botão não aparece.
+
+## Entrega 64 — refeição sugerida pelo horário
+- Ao lançar pelo botão "Lançar no Diário" do alimento e da receita, a refeição já vem marcada conforme o horário, mas é só a sugestão inicial: dá para trocar no painel antes de lançar.
+- Refeições padrão: 0h às 5h jantar; até 10h30 café da manhã; até 15h almoço; até 18h30 lanche; depois jantar. Com refeições próprias, o dia (das 5h à meia-noite) é dividido em partes iguais, na ordem da lista.

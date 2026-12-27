@@ -30,7 +30,7 @@ import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor"
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { createdDate, dayName, fit4, fmt, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
+import { createdDate, dayName, fit4, fmt, mealForNow, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, SkeletonItemScreen, useToast } from "@/ui";
@@ -606,7 +606,7 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   const toast = useToast();
   const meals = useMemo(() => [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order), [user]);
   const [value, setValue] = useState<QuantityValue | null>(null);
-  const [meal, setMeal] = useState(meals[0]?.id ?? "");
+  const [meal, setMeal] = useState(mealForNow(meals));
   const [date, setDate] = useState(todayISO());
   const [calendar, setCalendar] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -615,6 +615,7 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   useEffect(() => {
     if (!visible) return;
     setValue(initial);
+    setMeal(mealForNow(meals));
     setDate(todayISO());
     setCalendar(false);
     setError(null);
