@@ -24,7 +24,7 @@ import {
   type ResolvedRecipe,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { CalendarPicker } from "@/components/DiarySheets";
+import { PlaceSelector } from "@/components/PlaceSelector";
 import { AlertsLine, CardTitle, Field, FormCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
@@ -608,7 +608,6 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   const [value, setValue] = useState<QuantityValue | null>(null);
   const [meal, setMeal] = useState(mealForNow(meals));
   const [date, setDate] = useState(todayISO());
-  const [calendar, setCalendar] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initial = useMemo(() => ({ grams: recipe.servingGrams, serving: { name: "porção", quantity: 1 } }), [recipe.servingGrams]);
@@ -617,7 +616,6 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
     setValue(initial);
     setMeal(mealForNow(meals));
     setDate(todayISO());
-    setCalendar(false);
     setError(null);
   }, [visible, initial]);
   const mealName = meals.find((m) => m.id === meal)?.name ?? "";
@@ -640,30 +638,7 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   return (
     <Sheet visible={visible} onClose={onClose} title="Lançar no Diário">
       <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: "600" }}>Refeição</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {meals.map((m) => (
-            <Chip key={m.id} label={m.name} selected={m.id === meal} onPress={() => setMeal(m.id)} />
-          ))}
-        </View>
-        <Text style={{ color: c.textMuted, fontSize: 13, fontWeight: "600" }}>Dia</Text>
-        <Pressable
-          onPress={() => setCalendar((v) => !v)}
-          accessibilityRole="button"
-          accessibilityLabel="Escolher dia do lançamento"
-          style={{ alignSelf: "flex-start", minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: c.border, justifyContent: "center" }}
-        >
-          <Text style={{ color: c.text }}>{dayName(date)} ▾</Text>
-        </Pressable>
-        {calendar && (
-          <CalendarPicker
-            value={date}
-            onChange={(d) => {
-              setDate(d);
-              setCalendar(false);
-            }}
-          />
-        )}
+        <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
         {visible && <QuantityEditor per100g={recipe.per100g} servings={[{ name: "porção", grams: recipe.servingGrams }]} initial={initial} onChange={setValue} />}
         {error && <Text style={{ color: c.negative, textAlign: "center" }}>{error}</Text>}
         <Button label="Lançar" onPress={submit} busy={busy} disabled={!value || !meal} />

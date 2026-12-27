@@ -188,3 +188,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 67 — refeição e dia da edição do lançamento
 - Na tela de edição de um lançamento, "Refeição e dia" usa o mesmo seletor do lançamento (cada campo ocupa metade da largura), no lugar das etiquetas pequenas.
+
+## Entrega 68 — "Lançar no Diário" da receita com o seletor grande
+- O painel "Lançar no Diário" da tela da receita usa o mesmo seletor de refeição e dia do lançamento (cada campo com metade da largura), no lugar das etiquetas e do botão de dia pequenos.
