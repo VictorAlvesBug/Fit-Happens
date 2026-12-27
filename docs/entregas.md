@@ -160,3 +160,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Micronutrientes: só verde (dentro da referência) e vermelho com listras (fora); sem laranja.
 - Legenda com a amostra listrada em "Acima" e "Fora".
 - Também: o teste de integração do progresso passa a esperar "Açúcares adicionados" entre os parciais (12 micronutrientes).
+
+## Entrega 60 — Progresso sem o tracinho da meta
+- Saiu o tracinho vertical perto do fim das barras de calorias e macros, e o item "meta" da legenda. A cor (laranja, verde, vermelho listrado) e o comprimento da barra seguem iguais.

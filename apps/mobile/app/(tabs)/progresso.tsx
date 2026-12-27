@@ -614,7 +614,6 @@ function Chart({
                       {st === "over" && <HatchFill c={c} />}
                     </View>
                   )}
-                  <View style={[s.goalMark, { backgroundColor: c.borderStrong }]} />
                 </View>
               );
             })}
@@ -704,10 +703,6 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
           <HatchFill c={c} stripe={2} />
         </View>
         <Text style={s.legendText}>Acima</Text>
-      </View>
-      <View style={[s.legendItem, { marginLeft: "auto" }]}>
-        <View style={{ width: 2, height: 10, backgroundColor: c.borderStrong }} />
-        <Text style={s.legendText}>meta</Text>
       </View>
     </View>
   );
@@ -840,7 +835,6 @@ const styles = (c: Palette) =>
     chartRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, minHeight: 32 },
     columnTitle: { flex: 1, fontSize: 11, fontWeight: "600", color: c.textSubtle },
     track: { flex: 1, height: 8, borderRadius: 4 },
-    goalMark: { position: "absolute", left: `${GOAL_AT * 100}%`, top: -3, width: 2, height: 14, borderRadius: 1, opacity: 0.6 },
     details: { gap: 6, borderTopWidth: 1, borderTopColor: c.surfaceAlt, paddingTop: 10 },
     detailsTitle: { fontSize: 13, fontWeight: "600", color: c.text },
     chip: { flex: 1, gap: 1, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10 },
