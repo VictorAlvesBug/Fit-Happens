@@ -300,3 +300,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 93 — "Voltar aos Ajustes" depois de enviar feedback
 - O botão "Voltar aos Ajustes" da tela "Recebemos, obrigado!" só liberava a saída e não voltava (ficava parado na tela). Agora volta de verdade para os Ajustes.
+
+## Entrega 94 — abrir a mensagem enviada num painel
+- Em Ajustes › Avisos e mensagens › Mensagens, tocar numa mensagem abre um painel com o **texto inteiro**, as **fotos** anexadas (uma abaixo da outra) e a **resposta da equipe** com a data. O cartão da lista continua resumido; quem tem foto mostra "Toque para abrir". Sem internet o painel mostra o texto e "Fotos disponíveis com internet". Mensagem ainda guardada no aparelho (aguardando envio) mostra as fotos locais.
+- API: `GET /api/feedback/:id/photo/:n` devolve a foto de uma mensagem **sua** (de outra conta ou inexistente: 404). Precisa de deploy da API para as fotos aparecerem.

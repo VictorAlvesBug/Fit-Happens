@@ -66,6 +66,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     adminHandle: typeof import("./app/api/admin/feedback/[id]/handle/route.ts");
     adminReply: typeof import("./app/api/admin/feedback/[id]/reply/route.ts");
     adminPhoto: typeof import("./app/api/admin/feedback/[id]/photo/[n]/route.ts");
+    myPhoto: typeof import("./app/api/feedback/[id]/photo/[n]/route.ts");
     adminStats: typeof import("./app/api/admin/stats/route.ts");
     dataImport: typeof import("./app/api/data/import/route.ts");
     dataExport: typeof import("./app/api/data/export/route.ts");
@@ -130,6 +131,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       adminHandle: await import("./app/api/admin/feedback/[id]/handle/route.ts"),
       adminReply: await import("./app/api/admin/feedback/[id]/reply/route.ts"),
       adminPhoto: await import("./app/api/admin/feedback/[id]/photo/[n]/route.ts"),
+      myPhoto: await import("./app/api/feedback/[id]/photo/[n]/route.ts"),
       adminStats: await import("./app/api/admin/stats/route.ts"),
       dataImport: await import("./app/api/data/import/route.ts"),
       dataExport: await import("./app/api/data/export/route.ts"),
@@ -2261,6 +2263,14 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(photo.status, 200);
     assert.equal(photo.headers.get("content-type"), "image/jpeg");
     assert.equal((await routes.adminPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${user.token}` } }), { params: Promise.resolve({ id: fid, n: "1" }) })).status, 403);
+    // A pessoa que enviou vê as próprias fotos; outra conta e foto inexistente respondem 404.
+    const myGet = (token: string, n: string) => routes.myPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${token}` } }), { params: Promise.resolve({ id: fid, n }) });
+    const mine1 = await myGet(user.token, "1");
+    assert.equal(mine1.status, 200);
+    assert.equal(mine1.headers.get("content-type"), "image/jpeg");
+    assert.equal((await myGet(user.token, "2")).status, 404);
+    assert.equal((await myGet(admin.token, "1")).status, 404, "a foto é só de quem enviou");
+    assert.equal((await routes.myPhoto.GET(new Request("http://test/api"), { params: Promise.resolve({ id: fid, n: "1" }) })).status, 401);
     assert.equal((await routes.adminReply.POST(json({ text: "" }, admin.token), idParams(fid))).status, 400);
     assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, user.token), idParams(fid))).status, 403);
     assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, admin.token), idParams(fid))).status, 201);
