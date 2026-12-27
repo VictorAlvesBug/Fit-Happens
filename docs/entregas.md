@@ -191,3 +191,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 68 — "Lançar no Diário" da receita com o seletor grande
 - O painel "Lançar no Diário" da tela da receita usa o mesmo seletor de refeição e dia do lançamento (cada campo com metade da largura), no lugar das etiquetas e do botão de dia pequenos.
+
+## Entrega 69 — medidas do Corpo em um campo de seleção
+- Na tela Corpo, a fileira de etiquetas (Peso, BF, Massa magra e medidas personalizadas) vira um campo de seleção: toque no campo, escolha a medida numa lista (a atual vem marcada). Funciona com qualquer número de medidas personalizadas.

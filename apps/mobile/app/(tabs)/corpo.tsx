@@ -8,7 +8,7 @@ import { BodyChart } from "@/components/BodyChart";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { brDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Card, Chip, Screen, SectionLabel, SkeletonChart, SkeletonRows } from "@/ui";
+import { Button, Card, Icon, Screen, SectionLabel, Sheet, SkeletonChart, SkeletonRows } from "@/ui";
 
 /** Aba Corpo: gráfico dos registros (peso, BF ou massa magra), lista e comparar fotos. */
 
@@ -51,6 +51,7 @@ export default function CorpoScreen() {
   ];
   const { logs, error, loading, reload } = useBodyLogs();
   const [metric, setMetric] = useState<Metric>("weightKg");
+  const [metricOpen, setMetricOpen] = useState(false);
   const [period, setPeriod] = useState<Period>("3m");
 
   // Recarrega ao voltar para a aba (registros feitos em outro aparelho, por exemplo).
@@ -81,6 +82,7 @@ export default function CorpoScreen() {
     : `Sem registros de ${info.name} no período`;
 
   return (
+    <>
       <Screen
         title="Corpo"
         right={
@@ -90,11 +92,16 @@ export default function CorpoScreen() {
         }
       >
         <Card style={{ gap: 10 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {allMetrics.map((m) => (
-              <Chip key={m.value} label={m.label} selected={metric === m.value} onPress={() => setMetric(m.value)} />
-            ))}
-          </ScrollView>
+          <Pressable
+            onPress={() => setMetricOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Medida: ${info.label}`}
+            accessibilityHint="Escolher outra medida"
+            style={({ pressed }) => [s.metricSelect, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={s.metricSelectText} numberOfLines={1}>{info.label}</Text>
+            <Icon name="chevronDown" size={18} color={c.textMuted} />
+          </Pressable>
           <View style={s.periods}>
             {PERIODS.map((p) => {
               const on = p.value === period;
@@ -161,6 +168,28 @@ export default function CorpoScreen() {
           )}
         </View>
       </Screen>
+
+      <Sheet visible={metricOpen} onClose={() => setMetricOpen(false)} title="Medida">
+        <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
+          {allMetrics.map((m) => (
+            <Pressable
+              key={m.value}
+              onPress={() => {
+                setMetric(m.value);
+                setMetricOpen(false);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: metric === m.value }}
+              accessibilityLabel={m.label}
+              style={s.metricOption}
+            >
+              <Text style={{ fontSize: 15, color: metric === m.value ? c.primary : c.text, fontWeight: metric === m.value ? "700" : "400" }}>{m.label}</Text>
+              {metric === m.value && <Icon name="check" size={18} color={c.primary} />}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Sheet>
+    </>
   );
 }
 
@@ -202,6 +231,9 @@ const styles = (c: Palette) =>
   StyleSheet.create({
     addBtn: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.primary, justifyContent: "center" },
     addText: { color: c.onPrimary, fontSize: 14, fontWeight: "600" },
+    metricSelect: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, gap: 8 },
+    metricSelectText: { flex: 1, fontSize: 15, fontWeight: "600", color: c.text },
+    metricOption: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: c.surfaceAlt },
     periods: { flexDirection: "row", gap: 6 },
     period: { flex: 1, minHeight: 36, borderRadius: 18, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", backgroundColor: c.surface },
     periodText: { fontSize: 12, color: c.textMuted },

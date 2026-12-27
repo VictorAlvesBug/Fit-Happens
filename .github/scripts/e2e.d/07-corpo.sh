@@ -226,9 +226,14 @@ wait_for "Café da manhã" 60
 tap "Corpo"
 c7_top
 wait_for "Registro de $C7_TODAY_BR"
+tap "Medida: Peso"
+wait_for "Abdômen"
 tap "Abdômen"
+wait_for "Medida: Abdômen"
 wait_for "84,5 cm"
 shot medida-personalizada
+tap "Medida: Abdômen"
+wait_for "Peso"
 tap "Peso"
 
 echo "-- Volta ao Diário"
