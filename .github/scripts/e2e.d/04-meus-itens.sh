@@ -251,7 +251,7 @@ echo "-- 4.8 Receita lançada fica desatualizada: atualizar e criar uma receita 
 api_patch() { curl -sf -X PATCH -H "Authorization: Bearer $E2E_TOKEN" -H "content-type: application/json" -d "$2" "$API$1"; }
 api_delete() { curl -sf -X DELETE -H "Authorization: Bearer $E2E_TOKEN" "$API$1" >/dev/null; }
 sid="$(api_post /api/recipes '{"name":"Sopa e2e","servings":1,"ingredients":[{"type":"food","refId":"taco:3","grams":100}]}' | jq_py "d['recipe']['_id']")" || fail "Não consegui criar a receita pela API."
-eid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"jantar\",\"type\":\"recipe\",\"refId\":\"$sid\",\"grams\":100,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
+eid="$(api_post /api/diary "{\"date\":\"$TODAY\",\"mealSlotId\":\"almoco\",\"type\":\"recipe\",\"refId\":\"$sid\",\"grams\":100,\"serving\":{\"name\":\"porção\",\"quantity\":1}}" | jq_py "d['entry']['_id']")" || fail "Não consegui lançar a receita pela API."
 # Só o nome muda: o lançamento acompanha e não fica desatualizado.
 api_patch "/api/recipes/$sid" '{"name":"Sopa leve e2e"}' >/dev/null || fail "Não consegui renomear a receita."
 # Só a quantidade do mesmo alimento não muda a composição por 100 g (não desatualiza); somar o feijão muda.
