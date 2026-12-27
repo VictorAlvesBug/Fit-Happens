@@ -5,7 +5,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions,
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
-import { CalendarSheet, ConfirmDeleteSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
+import { ConfirmDeleteSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
@@ -18,6 +18,7 @@ import { dayName, entryNutrients, quantityLabel } from "@/format";
 import { useMealContext } from "@/mealContext";
 import { QualityCard } from "@/components/ItemForm";
 import { usePalette, type Palette } from "@/theme";
+import { PlaceSelector } from "@/components/PlaceSelector";
 import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
 import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
 import { ExpandedNutrients } from "@/components/ExpandedNutrients";
@@ -53,7 +54,7 @@ export default function EntryScreen() {
   const [date, setDate] = useState(entry?.date ?? "");
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const mealContext = useMealContext(date, meal, entry?._id);
-  const [sheet, setSheet] = useState<"actions" | "meal" | "day" | "delete" | DestinationMode | null>(null);
+  const [sheet, setSheet] = useState<"actions" | "delete" | DestinationMode | null>(null);
   const [askOthers, setAskOthers] = useState(false);
   // Pede confirmação ao voltar com alterações não salvas (o resultado é calculado mais abaixo).
   const unsavedRef = useRef(false);
@@ -422,11 +423,7 @@ export default function EntryScreen() {
             />
 
             <Text style={s.label}>Refeição e dia</Text>
-            <View style={s.placeRow}>
-              <Chip label={`${mealName(meal)} ▾`} onPress={() => setSheet("meal")} selected={meal !== entry.mealSlotId} />
-              <Text style={{ color: c.textMuted }}>de</Text>
-              <Chip label={`${dayName(date)} ▾`} onPress={() => setSheet("day")} selected={date !== entry.date} />
-            </View>
+            <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
 
             {error && <Text style={s.error}>{error}</Text>}
             <Button
@@ -485,33 +482,6 @@ export default function EntryScreen() {
           if (entry) void run(() => deleteWithUndo([entry]));
         }}
       />
-      <Sheet visible={sheet === "meal"} onClose={() => setSheet(null)} title="Refeição">
-        <View style={s.placeRow}>
-          {meals.map((m) => (
-            <Chip
-              key={m.id}
-              label={m.name}
-              selected={m.id === meal}
-              onPress={() => {
-                setMeal(m.id);
-                setSheet(null);
-              }}
-            />
-          ))}
-        </View>
-      </Sheet>
-
-      <CalendarSheet
-        visible={sheet === "day"}
-        value={date}
-        confirmLabel="Usar este dia"
-        onClose={() => setSheet(null)}
-        onPick={(d) => {
-          setDate(d);
-          setSheet(null);
-        }}
-      />
-
       <DestinationSheet
         visible={sheet === "move" || sheet === "copy"}
         mode={sheet === "copy" ? "copy" : "move"}
@@ -537,7 +507,6 @@ const styles = (c: Palette) =>
     source: { color: c.textSubtle, fontSize: 12, marginTop: 2 },
     more: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     label: { color: c.textMuted, fontSize: 13, fontWeight: "600" },
-    placeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     hint: { color: c.textMuted, fontSize: 13, lineHeight: 19 },
     details: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
