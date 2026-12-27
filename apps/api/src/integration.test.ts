@@ -2401,7 +2401,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       const res = await rpc(key, { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }, route);
       assert.equal(res.status, 200, await res.clone().text());
       const out = (await res.json()) as { result: { isError?: boolean; content: { text: string }[] } };
-      return { isError: out.result.isError === true, data: JSON.parse(out.result.content[0]!.text) as unknown, text: out.result.content[0]!.text };
+      return { isError: out.result.isError === true, data: (out.result.isError ? null : JSON.parse(out.result.content[0]!.text)) as unknown, text: out.result.content[0]!.text };
     };
 
     // Autenticação: sem chave, chave errada, token de sessão e chave da outra conta não passam.
