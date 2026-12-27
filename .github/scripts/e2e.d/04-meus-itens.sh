@@ -149,7 +149,10 @@ got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' || '.join(' | '.join(r.get('
 
 echo "-- 4.4 Lança a receita no Diário de depois de amanhã"
 tap "Arroz com feijao e2e"
-scroll_to "Lançar no Diário"
+wait_for "Visualizando..."
+read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
+for _ in 1 2 3 4; do adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 300; sleep 1; done
+find_node "Lançar no Diário" >/dev/null || fail "Diagnóstico: depois de rolar até o fim da receita (só para ver), o botão Lançar no Diário não está na tela."
 tap "Lançar no Diário"
 wait_for "Escolher dia do lançamento"
 tap "Almoço"

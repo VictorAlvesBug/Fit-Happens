@@ -49,9 +49,9 @@ tap "Só os macros, sem cadastrar nada"
 wait_for "Calorias"
 type_into "Descrição" "Bolo%sda%sfesta"
 type_into "Carboidratos em gramas" "10"
-scroll_to "Gorduras em gramas"
+hide_keyboard   # com o teclado aberto o painel é curto e a próxima linha fica atrás dele
 type_into "Gorduras em gramas" "5"
-scroll_to "Proteínas em gramas"
+hide_keyboard
 type_into "Proteínas em gramas" "20"
 hide_keyboard
 wait_for "165 kcal"   # 4×10 + 9×5 + 4×20
@@ -64,7 +64,7 @@ q="$(quick_entries "$TODAY")"
 
 echo "-- edita os macros da adição rápida no painel do item"
 tap "Bolo da festa · C 10 g · G 5 g · P 20 g"
-scroll_to "Proteínas em gramas"
+wait_for "Proteínas em gramas"
 type_into "Proteínas em gramas" "25"
 hide_keyboard
 wait_for "185 kcal"
