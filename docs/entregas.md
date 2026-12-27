@@ -212,3 +212,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 75 — primeiro toque nos painéis com o teclado aberto
 - Nos painéis (Sheet) a rolagem passa a `keyboardShouldPersistTaps="always"`: com o teclado aberto, o primeiro toque num botão (por exemplo Salvar do nome de usuário) age na hora, em vez de só recolher o teclado e exigir um segundo toque. Tocar num espaço vazio do painel continua recolhendo o teclado: o fundo do painel é um toque que o fecha, e botões e campos ficam com o próprio toque.
+
+## Entrega 76 — card "Qualidade" também para receitas
+- No painel ampliado de uma receita (Quantidade, aberta pela busca) e de um lançamento de receita (detalhes do item no Diário), o card "Qualidade" agora aparece abaixo dos nutrientes, como já acontecia nos alimentos.
+- Para receitas o card é só leitura e mostra o que foi calculado pelos ingredientes: proteína (com a explicação, por exemplo "cereal e leguminosa se completam"), carboidrato e gorduras. Não tem a linha de categoria nem as sugestões pelo nome, que não fazem sentido numa receita; os alertas por 100 g continuam.
+- No lançamento a qualidade vem dos ingredientes congelados no momento do lançamento.

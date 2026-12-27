@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { QUICK_ADD_NAME, scaleNutrients } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, recipeQuality, scaleNutrients, type Nutrients, type ResolvedIngredient } from "@fit-happens/shared";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,6 +27,12 @@ import { ExpandedNutrients } from "@/components/ExpandedNutrients";
  * Item lançado (painel sobre o Diário): quantidade, refeição e dia.
  * Trocar refeição/dia aqui edita o lançamento; copiar e o resto ficam no "⋯".
  */
+/** Qualidade de um lançamento de receita: calculada pelos ingredientes congelados no lançamento. */
+function RecipeQualityCard({ ingredients, per100g }: { ingredients: ResolvedIngredient[]; per100g: Nutrients }) {
+  const q = recipeQuality(ingredients.filter((i) => !i.missing), per100g);
+  return <QualityCard readOnly recipe quality={{ protein: q.protein, carbSpeed: q.carbSpeed, fat: q.fat }} note={q.proteinNote} per100g={per100g} />;
+}
+
 export default function EntryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
@@ -419,7 +425,13 @@ export default function EntryScreen() {
             {/* Puxar o painel para cima mostra todos os nutrientes da quantidade escolhida. */}
             <ExpandedNutrients
               n={isQuick ? entryNutrients(entry) : scaleNutrients(entry.snapshot.per100g, value?.grams ?? entry.grams)} expanded={panelExpanded}
-              tags={!isQuick && !isRecipe ? <QualityCard readOnly quality={cachedFood(entry.refId)?.quality ?? {}} per100g={entry.snapshot.per100g} name={entry.snapshot.name} /> : undefined}
+              tags={
+                isQuick ? undefined : isRecipe ? (
+                  recipeSnap ? <RecipeQualityCard ingredients={recipeSnap.ingredients} per100g={entry.snapshot.per100g} /> : undefined
+                ) : (
+                  <QualityCard readOnly quality={cachedFood(entry.refId)?.quality ?? {}} per100g={entry.snapshot.per100g} name={entry.snapshot.name} />
+                )
+              }
             />
 
             <Text style={s.label}>Refeição e dia</Text>

@@ -304,6 +304,8 @@ export function QualityCard({
   name,
   onChange,
   readOnly,
+  recipe,
+  note,
 }: {
   quality: FoodQuality;
   per100g: Nutrients;
@@ -311,10 +313,22 @@ export function QualityCard({
   name?: string;
   onChange?: (q: FoodQuality) => void;
   readOnly?: boolean;
+  /** Receita: a qualidade já vem calculada pelos ingredientes (só leitura, sem categoria nem sugestões). */
+  recipe?: boolean;
+  /** Explicação da proteína da receita (ex.: "cereal e leguminosa se completam"). */
+  note?: string;
 }) {
   const c = usePalette();
   const [pickCategory, setPickCategory] = useState(false);
-  const eff = effectiveQuality({ quality, per100g, name });
+  const eff = recipe
+    ? {
+        category: undefined,
+        protein: quality.protein ?? null,
+        carbSpeed: quality.carbSpeed ?? null,
+        fat: quality.fat ?? null,
+        estimated: { category: false, protein: false, carbSpeed: false, fat: false },
+      }
+    : effectiveQuality({ quality, per100g, name });
   const set = <K extends keyof FoodQuality>(key: K, value: FoodQuality[K] | undefined) => {
     const next = { ...quality };
     if (value === undefined) delete next[key];
@@ -322,14 +336,16 @@ export function QualityCard({
     onChange?.(next);
   };
   const tip =
-    eff.protein && eff.protein !== "complete" && (eff.category === "cereais" || eff.category === "leguminosas")
-      ? "Cereal + leguminosa (ex.: arroz e feijão) se completam."
-      : null;
+    recipe
+      ? note ? `Proteína: ${note}.` : null
+      : eff.protein && eff.protein !== "complete" && (eff.category === "cereais" || eff.category === "leguminosas")
+        ? "Cereal + leguminosa (ex.: arroz e feijão) se completam."
+        : null;
   const anySuggested = !readOnly && (eff.estimated.category || eff.estimated.protein || eff.estimated.carbSpeed || eff.estimated.fat);
   return (
     <FormCard>
-      <CardTitle title="Qualidade" right={<Text style={{ fontSize: 12, color: c.textMuted }}>opcional</Text>} />
-      <Pressable
+      <CardTitle title="Qualidade" right={recipe ? undefined : <Text style={{ fontSize: 12, color: c.textMuted }}>opcional</Text>} />
+      {!recipe && <Pressable
         onPress={readOnly ? undefined : () => setPickCategory(true)}
         accessibilityRole="button"
         accessibilityLabel="Categoria do alimento"
@@ -341,14 +357,15 @@ export function QualityCard({
           {eff.estimated.category && <Text style={{ fontSize: 12, color: c.textSubtle }}> · sugerida pelo nome</Text>}
         </Text>
         {!readOnly && <Text style={{ color: c.textMuted }}>▾</Text>}
-      </Pressable>
+      </Pressable>}
       <ChoiceRow<ProteinQuality> label="Proteína" labels={PROTEIN_LABELS} value={eff.protein} suggested={!readOnly && eff.estimated.protein && eff.protein != null} onChange={(v) => set("protein", v)} readOnly={readOnly} />
       <ChoiceRow<CarbSpeed> label="Carboidrato" labels={CARB_LABELS} value={eff.carbSpeed} suggested={!readOnly && eff.estimated.carbSpeed && eff.carbSpeed != null} onChange={(v) => set("carbSpeed", v)} readOnly={readOnly} />
       <ChoiceRow<FatQuality> label="Gorduras" labels={FAT_LABELS} value={eff.fat} suggested={!readOnly && eff.estimated.fat && eff.fat != null} onChange={(v) => set("fat", v)} readOnly={readOnly} />
       {tip && <Text style={{ fontSize: 12, color: c.textMuted }}>{tip}</Text>}
       <Text style={{ fontSize: 12, color: c.textSubtle }}>
-        {anySuggested ? "As sugestões vêm do nome, da categoria e dos nutrientes; nada é salvo até você tocar. " : ""}
-        Sempre uma estimativa: carboidrato pela categoria e pela fibra; gordura pela proporção saturada/mono/poli/trans.
+        {recipe
+          ? "Qualidade estimada: proteína ponderada pela proteína de cada ingrediente."
+          : `${anySuggested ? "As sugestões vêm do nome, da categoria e dos nutrientes; nada é salvo até você tocar. " : ""}Sempre uma estimativa: carboidrato pela categoria e pela fibra; gordura pela proporção saturada/mono/poli/trans.`}
       </Text>
       <AlertsLine per100g={per100g} category={eff.category} />
 
