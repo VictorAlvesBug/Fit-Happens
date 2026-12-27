@@ -1,9 +1,16 @@
 import { requireUser } from "@/lib/auth";
 import { createFeedback } from "@/lib/feedback";
 import { HttpError, handle } from "@/lib/http";
+import { listMyFeedback } from "@/lib/inbox";
 import { getDb } from "@/lib/mongodb";
 
 export const dynamic = "force-dynamic";
+
+/** GET /api/feedback: o que a pessoa enviou, com o status e a resposta da equipe ({ feedback }). Só os dela. */
+export const GET = handle(async (req: Request) => {
+  const userId = await requireUser(req);
+  return Response.json({ feedback: await listMyFeedback(await getDb(), userId) });
+});
 
 /** A Vercel recusa corpos acima de 4,5 MB: o app reduz as fotos antes de enviar. */
 const MAX_BODY_BYTES = 4.4 * 1024 * 1024;

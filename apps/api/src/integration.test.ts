@@ -54,6 +54,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     bodyPhotos: typeof import("./app/api/body/photos/route.ts");
     bodyPhoto: typeof import("./app/api/body/photos/[id]/route.ts");
     feedback: typeof import("./app/api/feedback/route.ts");
+    feedbackRead: typeof import("./app/api/feedback/read/route.ts");
+    notices: typeof import("./app/api/notices/route.ts");
+    noticesRead: typeof import("./app/api/notices/read/route.ts");
+    inbox: typeof import("./app/api/inbox/route.ts");
     dataImport: typeof import("./app/api/data/import/route.ts");
     dataExport: typeof import("./app/api/data/export/route.ts");
   };
@@ -105,6 +109,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       bodyPhotos: await import("./app/api/body/photos/route.ts"),
       bodyPhoto: await import("./app/api/body/photos/[id]/route.ts"),
       feedback: await import("./app/api/feedback/route.ts"),
+      feedbackRead: await import("./app/api/feedback/read/route.ts"),
+      notices: await import("./app/api/notices/route.ts"),
+      noticesRead: await import("./app/api/notices/read/route.ts"),
+      inbox: await import("./app/api/inbox/route.ts"),
       dataImport: await import("./app/api/data/import/route.ts"),
       dataExport: await import("./app/api/data/export/route.ts"),
     };
@@ -2097,6 +2105,52 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.me.DELETE(json({ confirm: "EXCLUIR" }, token, "DELETE"))).status, 200);
     assert.equal(await c.feedback.countDocuments({ ownerId: user._id }), 0);
     assert.equal(await (await db.getDb()).collection("photoFiles").countDocuments({ _id: { $in: saved!.photos.map((p) => p.key) } } as never), 0);
+  });
+
+  test("avisos e mensagens: avisos publicados, não lidos, status do feedback e resposta só do dono", async () => {
+    const a = await login("google-inbox-a", "inbox-a@example.com");
+    const b = await login("google-inbox-b", "inbox-b@example.com");
+    const get = (route: { GET: (r: Request) => Promise<Response> }, t: string | null) => route.GET(new Request("http://test/api", { headers: t ? { authorization: `Bearer ${t}` } : {} }));
+    const post = (route: { POST: (r: Request) => Promise<Response> }, t: string | null) => route.POST(new Request("http://test/api", { method: "POST", headers: t ? { authorization: `Bearer ${t}` } : {} }));
+    for (const r of [await get(routes.inbox, null), await get(routes.notices, null), await get(routes.feedback, null), await post(routes.noticesRead, null), await post(routes.feedbackRead, null)]) assert.equal(r.status, 401);
+
+    const c = db.collections(await db.getDb());
+    const now = Date.now();
+    await c.notices.insertMany([
+      { _id: randomUUID(), title: "Antigo", text: "de antes do cadastro", status: "published", createdAt: new Date(now - 86400000 * 30).toISOString(), publishedAt: new Date(now - 86400000 * 30).toISOString() },
+      { _id: randomUUID(), title: "Novo", text: "depois do cadastro", status: "published", createdAt: new Date(now + 1000).toISOString(), publishedAt: new Date(now + 1000).toISOString() },
+      { _id: randomUUID(), title: "Rascunho", text: "ninguém vê", status: "draft", createdAt: new Date(now + 2000).toISOString() },
+    ]);
+    // Só o aviso publicado depois do cadastro conta como não lido; rascunho nunca aparece.
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 1, replies: 0 });
+    let list = (await (await get(routes.notices, a.token)).json()) as { notices: { title: string; unread: boolean }[] };
+    assert.deepEqual(list.notices.map((n) => [n.title, n.unread]), [["Novo", true], ["Antigo", false]]);
+    assert.equal((await post(routes.noticesRead, a.token)).status, 200);
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 0 });
+    assert.deepEqual(await (await get(routes.inbox, b.token)).json(), { notices: 1, replies: 0 }); // o de B continua não lido
+
+    // Feedback: Enviado -> Visto pela equipe -> Respondido; a resposta é só do dono e some do contador ao abrir.
+    const form = new FormData();
+    form.append("type", "bug");
+    form.append("text", "o botão sumiu");
+    assert.equal((await routes.feedback.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${a.token}` }, body: form }))).status, 201);
+    let mine = (await (await get(routes.feedback, a.token)).json()) as { feedback: { _id: string; status: string; photos: number; reply?: { text: string; unread: boolean } }[] };
+    assert.equal(mine.feedback.length, 1);
+    assert.equal(mine.feedback[0]!.status, "sent");
+    assert.equal(((await (await get(routes.feedback, b.token)).json()) as { feedback: unknown[] }).feedback.length, 0);
+    const fid = mine.feedback[0]!._id;
+    await c.feedback.updateOne({ _id: fid }, { $set: { seenAt: new Date().toISOString() } });
+    mine = await (await get(routes.feedback, a.token)).json();
+    assert.equal(mine.feedback[0]!.status, "seen");
+    await c.feedback.updateOne({ _id: fid }, { $set: { handledAt: new Date().toISOString(), reply: { text: "Corrigimos na 0.1.70.", createdAt: new Date().toISOString() } } });
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 1 });
+    assert.deepEqual(await (await get(routes.inbox, b.token)).json(), { notices: 1, replies: 0 });
+    mine = await (await get(routes.feedback, a.token)).json();
+    assert.deepEqual([mine.feedback[0]!.status, mine.feedback[0]!.reply?.text, mine.feedback[0]!.reply?.unread], ["answered", "Corrigimos na 0.1.70.", true]);
+    assert.equal((await post(routes.feedbackRead, a.token)).status, 200);
+    assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 0 });
+    mine = await (await get(routes.feedback, a.token)).json();
+    assert.equal(mine.feedback[0]!.reply?.unread, false);
   });
 
   test("exportar tudo: CSV no formato da importação, lançamentos um por linha", async () => {
