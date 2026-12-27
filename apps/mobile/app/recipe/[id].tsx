@@ -65,6 +65,9 @@ export default function RecipeScreen() {
   const [description, setDescription] = useState("");
   // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
   const myNames = useMyNames();
+  // A lista de nomes pode já estar carregada quando a receita chega: o nome da cópia precisa dela na hora.
+  const myNamesRef = useRef(myNames);
+  myNamesRef.current = myNames;
   const copyBase = useRef<string | null>(null);
   const autoCopyName = useRef<string | null>(null);
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
@@ -145,7 +148,7 @@ export default function RecipeScreen() {
         if (!firstOriginal.current) firstOriginal.current = recipe;
         if (isNew) {
           copyBase.current = recipe.name;
-          autoCopyName.current = copyNameFor(null, "recipe", recipe.name, "");
+          autoCopyName.current = copyNameFor(myNamesRef.current, "recipe", recipe.name, "");
           setName(autoCopyName.current);
         } else {
           setName(recipe.name);

@@ -84,6 +84,9 @@ export default function FoodScreen() {
   const [portion, setPortion] = useState<{ index: number | null } | null>(null);
   // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
   const myNames = useMyNames();
+  // A lista de nomes pode já estar carregada quando o alimento chega: o nome da cópia precisa dela na hora.
+  const myNamesRef = useRef(myNames);
+  myNamesRef.current = myNames;
   const copyBase = useRef<{ name: string; brand: string } | null>(null);
   const autoCopyName = useRef<string | null>(null);
 
@@ -141,7 +144,7 @@ export default function FoodScreen() {
           fill(food);
           if (copyOf) {
             copyBase.current = { name: food.name, brand: food.brand ?? "" };
-            autoCopyName.current = copyNameFor(null, "food", food.name, food.brand ?? "");
+            autoCopyName.current = copyNameFor(myNamesRef.current, "food", food.name, food.brand ?? "");
             setName(autoCopyName.current);
           }
           setBarcode("");
