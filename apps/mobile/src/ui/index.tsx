@@ -386,7 +386,8 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           maxHeight: windowHeight - insets.top - 24,
         }}>
         {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
+        {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo). */}
+        <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
           {children}
         </ScrollView>
         {/* Teclado aberto: o painel sobe acima dele. */}
