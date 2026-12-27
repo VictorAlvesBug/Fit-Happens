@@ -194,3 +194,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 69 — medidas do Corpo em um campo de seleção
 - Na tela Corpo, a fileira de etiquetas (Peso, BF, Massa magra e medidas personalizadas) vira um campo de seleção: toque no campo, escolha a medida numa lista (a atual vem marcada). Funciona com qualquer número de medidas personalizadas.
+
+## Entrega 70 — caixa de seleção por refeição no Diário
+- No modo de seleção do Diário, cada refeição com itens ganha uma caixa antes do nome: tocar marca todos os itens dela (ou desmarca todos, se já estiverem marcados). A soma e o contador do topo acompanham.

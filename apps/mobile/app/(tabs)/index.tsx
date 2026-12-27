@@ -184,6 +184,21 @@ export default function DiaryScreen() {
     [setSelection],
   );
 
+  // Caixa da refeição: marca ou desmarca de uma vez todos os itens dela.
+  const setMany = useCallback(
+    (ids: string[], on: boolean) => {
+      const next = new Set(selectionRef.current ?? []);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      const arr = [...next];
+      selectionRef.current = arr;
+      setSelection(arr);
+    },
+    [setSelection],
+  );
+
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
     try {
@@ -300,6 +315,7 @@ export default function DiaryScreen() {
             selection={d === date ? selection : null}
             onRetry={() => load(d, true)}
             onToggle={toggle}
+            onSetMany={setMany}
             onLongPress={(id) => setSelection([id])}
             onDeleteOne={deleteOne}
             onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
@@ -451,6 +467,7 @@ const DayPage = memo(function DayPage({
   selection,
   onRetry,
   onToggle,
+  onSetMany,
   onLongPress,
   onDeleteOne,
   onDropTo,
@@ -469,6 +486,7 @@ const DayPage = memo(function DayPage({
   selection: string[] | null;
   onRetry: () => void;
   onToggle: (id: string) => void;
+  onSetMany: (ids: string[], on: boolean) => void;
   onLongPress: (id: string) => void;
   onDeleteOne: (id: string) => void;
   /** Soltou um item (arrastado pela alça da linha) sobre uma refeição. */
@@ -720,6 +738,7 @@ const DayPage = memo(function DayPage({
           settings={settings}
           selection={selection}
           onToggle={onToggle}
+          onSetMany={onSetMany}
           onLongPress={onLongPress}
           onDeleteOne={onDeleteOne}
           dragHandlers={pan.panHandlers}
@@ -850,6 +869,7 @@ function MealCard({
   settings,
   selection,
   onToggle,
+  onSetMany,
   onLongPress,
   onDeleteOne,
   dragHandlers,
@@ -869,6 +889,7 @@ function MealCard({
   settings: UserSettings;
   selection: string[] | null;
   onToggle: (id: string) => void;
+  onSetMany: (ids: string[], on: boolean) => void;
   onLongPress: (id: string) => void;
   onDeleteOne: (id: string) => void;
   dragHandlers: GestureResponderHandlers;
@@ -903,6 +924,8 @@ function MealCard({
       </View>
     );
   }
+  const allOn = !!selection && items.length > 0 && items.every((e) => selection.includes(e._id));
+  const someOn = !!selection && items.some((e) => selection.includes(e._id));
   const total = sumNutrients(items.map(entryNutrients));
   const left = meal.goals ? remaining(meal.goals, total, settings.carbDisplay) : null;
   const view = macroViewOf(settings, "mealMacroView");
@@ -913,8 +936,22 @@ function MealCard({
   ];
   return (
     <View ref={cardRef} collapsable={false} style={[s.card, dropTarget && s.dropTarget]}>
-      <View style={s.mealHeader}>
-        <Text style={s.mealName}>{meal.name}</Text>
+      <View style={[s.mealHeader, !!selection && { alignItems: "center" }]}>
+        {selection ? (
+          <Pressable
+            onPress={() => onSetMany(items.map((e) => e._id), !allOn)}
+            hitSlop={8}
+            accessibilityRole="checkbox"
+            accessibilityLabel={`Selecionar todos os itens de ${meal.name}`}
+            accessibilityState={{ checked: someOn && !allOn ? "mixed" : allOn }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}
+          >
+            <Checkbox on={allOn} c={c} />
+            <Text style={s.mealName}>{meal.name}</Text>
+          </Pressable>
+        ) : (
+          <Text style={s.mealName}>{meal.name}</Text>
+        )}
         <Text style={s.mealKcal}>
           {fmt(total.kcal, 0)}
           {meal.goals?.kcal != null ? ` / ${fmt(meal.goals.kcal, 0)}` : ""} kcal
