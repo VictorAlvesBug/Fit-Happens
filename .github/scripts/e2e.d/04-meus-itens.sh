@@ -351,7 +351,7 @@ aid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entri
 # O arrasto por toque simulado às vezes não pega na primeira vez no emulador: tenta até 3 vezes.
 got=""
 for attempt in 1 2 3; do
-  reveal "Arroz, tipo 1, cozido · 100 g"
+  reveal "Arrastar Arroz, tipo 1, cozido"
   read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
   read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
   [ "$attempt" = 1 ] && shot arrastar
