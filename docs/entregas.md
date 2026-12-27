@@ -231,4 +231,4 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 ## Entrega 79 — micronutrientes do Progresso sem o tracejado de meta
 - Saiu a linha tracejada de meta dos mini gráficos de micronutrientes e o item "meta" da legenda: a cor (verde dentro, vermelho listrado fora) já diz se o dia ficou dentro da referência.
 - A barra cheia é a referência atingida e acima dela não cresce mais (só muda a cor/hachura), como nos gráficos de calorias e macros. Abaixo da referência a barra é proporcional. Nutrientes sem referência (cinza) seguem escalados pelo maior valor.
-- Nova nota abaixo da legenda: "Barra cheia = referência atingida; acima dela a barra não cresce, só muda a cor."
+- Nova nota abaixo da legenda: "Barra cheia = referência atingida; acima dela a barra não cresce, só muda a cor."- Cada coluna dos mini gráficos de micronutrientes ganhou um trilho cinza no fundo, como nas barras de calorias e macros: a barra ocupa parte ou todo o trilho (cheia quando a referência é atingida). Dias sem lançamento mostram só o trilho.

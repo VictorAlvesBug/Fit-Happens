@@ -801,20 +801,22 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
               <View style={[s.microChart, { height: 22, flexDirection: "row", alignItems: "flex-end", gap: 1 }]}>
                 {values.map((x, i) => (
                   <View key={i} style={{ flex: 1, alignItems: "center" }}>
-                    {x.v != null && (
-                      <View
-                        style={{
-                          width: "100%",
-                          maxWidth: 6,
-                          height: Math.max(2, Math.round((ref && x.goal != null && x.goal > 0 ? Math.min(1, x.v / x.goal) : x.v / max) * 22)),
-                          borderRadius: 3,
-                          overflow: "hidden",
-                          backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.borderStrong,
-                        }}
-                      >
-                        {ref && x.goal != null && outOfReference(x.v, x.goal, ref.kind) && <HatchFill c={c} stripe={2} />}
-                      </View>
-                    )}
+                    {/* Trilho cinza (como nas barras de calorias e macros): a barra ocupa parte ou todo o trilho. */}
+                    <View style={{ width: "100%", maxWidth: 6, height: 22, borderRadius: 3, overflow: "hidden", justifyContent: "flex-end", backgroundColor: c.surfaceAlt }}>
+                      {x.v != null && (
+                        <View
+                          style={{
+                            width: "100%",
+                            height: Math.max(2, Math.round((ref && x.goal != null && x.goal > 0 ? Math.min(1, x.v / x.goal) : x.v / max) * 22)),
+                            borderRadius: 3,
+                            overflow: "hidden",
+                            backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.borderStrong,
+                          }}
+                        >
+                          {ref && x.goal != null && outOfReference(x.v, x.goal, ref.kind) && <HatchFill c={c} stripe={2} />}
+                        </View>
+                      )}
+                    </View>
                   </View>
                 ))}
               </View>
