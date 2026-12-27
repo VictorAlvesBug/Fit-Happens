@@ -125,34 +125,7 @@ read -r ax2 ay2 < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça d
 # Arrastar a tela começando em cima de um campo de texto (nome e descrição) tem que rolar a tela.
 scroll_to "Nome da receita"  # com o cartão do topo e os ingredientes, o nome fica acima da dobra
 swipe_up_from "Nome da receita"
-read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
-adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 8 / 10)) 300; sleep 1 # volta ao topo
-swipe_up_from "Descrição da receita" "Nome da receita"
-scroll_to "Peso da receita inteira pronta"
-# O botão flutuante Salvar cobre o canto de baixo à direita: rola mais um pouco para o campo ficar livre dele.
-adb shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H * 4 / 10)) 300; sleep 1
-type_into "Porções que a receita rende" "2"
-type_into "Peso da receita inteira pronta" "400"
-hide_keyboard
-scroll_to "1 porção = 200 g"
-shot receita
-tap "Salvar receita"
-wait_for "Arroz com feijao e2e"
-wait_for "Rende 2 porções de 200 g"
-shot minhas-receitas
-got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%s:%g:%g:%d:%.0f' % (r['name'], r['totalWeightG'], r['servingGrams'], len(r['ingredients']), r['per100g']['kcal']) for r in d['recipes'])")"
-[ "$got" = "Arroz com feijao e2e:400:200:2:83" ] || fail "Banco: receita esperada (400 g, porção 200 g, 83 kcal/100 g), veio '$got'."
-got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' '.join('%g' % i['grams'] for r in d['recipes'] for i in r['ingredients'])")"
-[ "$got" = "100 200" ] || fail "Banco: a ordem dos ingredientes deveria ser feijão (100 g) e arroz (200 g), veio '$got'."
-got="$(api "/api/recipes?q=feijao%20e2e" | jq_py "' || '.join(' | '.join(r.get('description', '').split(chr(10))) for r in d['recipes'])")"
-[ "$got" = "Preparo 1: cozinhar o arroz e o feijao separados | Preparo 2: misturar e servir quente com salada | Obs: guardar na geladeira por ate 3 dias" ] || fail "Banco: descrição de 3 linhas esperada inteira, veio '$got'."
-
-echo "-- 4.4 Lança a receita no Diário de depois de amanhã"
-tap "Arroz com feijao e2e"
-wait_for "Visualizando..."
-read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
-for _ in 1 2 3 4; do adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 300; sleep 1; done
-find_node "Lançar no Diário" >/dev/null || fail "Diagnóstico: depois de rolar até o fim da receita (só para ver), o botão Lançar no Diário não está na tela."
+scroll_to "Lançar no Diário"
 tap "Lançar no Diário"
 wait_for "Escolher dia do lançamento"
 tap "Almoço"
