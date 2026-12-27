@@ -62,8 +62,6 @@ const PERIODS: { value: Period; label: string; hint: string }[] = [
   { value: "custom", label: "Personalizado", hint: "Escolha o primeiro e o último dia · até 31 dias mostra cada dia, até 6 meses cada semana, acima disso cada mês" },
 ];
 
-/** Posição da meta na coluna: sobra 1/4 para mostrar o quanto passou. */
-const GOAL_AT = 0.75;
 
 interface Range {
   from?: string;
@@ -605,8 +603,8 @@ function Chart({
               const goal = r.goals[m.goal];
               const st = goalStatus(v ?? 0, goal);
               const ratio = goal > 0 ? (v ?? 0) / goal : 0;
-              // Acima da meta a barra vai até o fim da trilha (não cresce mais); só a cor e a hachura contam o resto.
-              const width = r.daysLogged && v ? (st === "over" ? 1 : Math.max(0.04, Math.min(1, ratio * GOAL_AT))) : 0;
+              // Barra cheia = meta atingida (100%); cheia e listrada = meta excedida. Abaixo da meta é proporcional.
+              const width = r.daysLogged && v ? (st === "over" ? 1 : Math.max(0.04, Math.min(1, ratio))) : 0;
               return (
                 <View key={m.key} style={[s.track, { backgroundColor: on ? c.surface : c.surfaceAlt }]}>
                   {width > 0 && (

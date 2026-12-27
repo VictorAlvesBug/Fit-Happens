@@ -162,4 +162,4 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Também: o teste de integração do progresso passa a esperar "Açúcares adicionados" entre os parciais (12 micronutrientes).
 
 ## Entrega 60 — Progresso sem o tracinho da meta
-- Saiu o tracinho vertical perto do fim das barras de calorias e macros, e o item "meta" da legenda. A cor (laranja, verde, vermelho listrado) e o comprimento da barra seguem iguais.
+- Saiu o tracinho vertical perto do fim das barras de calorias e macros, e o item "meta" da legenda. Nova escala: a barra cheia é a meta atingida (100%) e a barra cheia com listras é a meta excedida; abaixo da meta a barra é proporcional.
