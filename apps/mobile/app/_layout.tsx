@@ -79,6 +79,7 @@ function Routes() {
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen name="scan" options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="camera" options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen
             name="entry/[id]"
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}

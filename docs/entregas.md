@@ -255,3 +255,10 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Números e contas:** cadastros, ativos em 7 dias, lançamentos de hoje e feedbacks novos (o cartão azul abre a caixa já filtrada por Novos), mais lista básica de contas com e-mail mascarado.
 - API: `GET /api/admin`, `/api/admin/notices` (+`/:id`), `/api/admin/feedback` (+`/:id`, `/handle`, `/reply`, `/photo/:n`) e `/api/admin/stats`. Teste de integração de ponta a ponta.
 
+## Entrega 84 — câmera com foto de referência
+- "Tirar foto" no registro do Corpo abre a **câmera do app** (a galeria continua igual). A primeira foto da mesma pose aparece transparente por cima (40% por padrão; controle de **Transparência** de 0 a 100%), para você se encaixar no mesmo lugar.
+- No topo: **✕**, o nome da pose e **trocar câmera**. Abaixo, a etiqueta "Referência: 19/11/2026 (primeira) ▾" com um **liga/desliga** (a escolha é lembrada) e, ao tocar na etiqueta, o painel para **trocar a foto de referência**, com "Usar sempre esta para a pose" e "Voltar para a primeira foto". Sem foto da pose: "Sem foto de referência para esta pose".
+- **Timer** só com o ícone: tocar alterna desligado (riscado), 3, 5 e 10 s, com contagem grande na tela; tocar no botão durante a contagem cancela.
+- Ajustes › Corpo › "Foto de referência na câmera" deixa a referência desligada por padrão (valem as preferências guardadas no aparelho).
+- As fotos continuam reduzidas (JPEG, até 1600 px) e enviadas como antes. Só uso da câmera do aparelho: não há como testar no emulador do teste automático.
+

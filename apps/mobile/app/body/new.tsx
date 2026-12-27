@@ -22,7 +22,8 @@ import {
   type BodyPose,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { kg, parseNumber, pickPhoto, uploadPhoto, useBodyLogs } from "@/body";
+import { kg, parseNumber, pickPhoto, shrinkPhoto, uploadPhoto, useBodyLogs } from "@/body";
+import { takePhotoInApp } from "@/cameraRef";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { LongText } from "@/components/ItemForm";
@@ -159,7 +160,14 @@ export default function NewBodyLogScreen() {
     // Deixa o painel fechar antes de abrir a câmera ou a galeria.
     await new Promise((r) => setTimeout(r, 300));
     try {
-      const uri = await pickPhoto(source);
+      let uri: string | null;
+      if (source === "camera") {
+        // Câmera do app, com a foto de referência da mesma pose por cima.
+        const raw = await takePhotoInApp(pose);
+        uri = raw ? await shrinkPhoto(raw.uri, raw.width, raw.height) : null;
+      } else {
+        uri = await pickPhoto(source);
+      }
       if (!uri) return;
       setPhotos((p) => ({ ...p, [pose]: { localUri: uri, uploading: true } }));
       const photoId = await uploadPhoto(uri, token);

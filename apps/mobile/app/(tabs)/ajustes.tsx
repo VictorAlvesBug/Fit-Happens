@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useAdminSummary } from "@/admin";
+import { getRefOn, setRefOn } from "@/cameraRef";
 import { useInboxSummary } from "@/inbox";
 import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
@@ -25,6 +26,10 @@ export default function AjustesScreen() {
   const inbox = useInboxSummary();
   const unread = inbox.notices + inbox.replies;
   const admin = useAdminSummary();
+  const [camRef, setCamRef] = useState(true);
+  useEffect(() => {
+    void getRefOn().then(setCamRef);
+  }, []);
 
   return (
     <Screen title="Ajustes">
@@ -78,6 +83,21 @@ export default function AjustesScreen() {
         />
         <Text style={{ fontSize: 12, color: c.textMuted, paddingHorizontal: 4, paddingTop: 6 }}>
           Vale para o Diário e para os ingredientes de receita. Desligado, as linhas mostram só as calorias. A busca sempre mostra os macros.
+        </Text>
+      </View>
+
+      <View>
+        <SectionLabel>Corpo</SectionLabel>
+        <ToggleRow
+          value={camRef}
+          onChange={(v) => {
+            setCamRef(v);
+            void setRefOn(v);
+          }}
+          label="Foto de referência na câmera"
+        />
+        <Text style={{ fontSize: 12, color: c.textMuted, paddingHorizontal: 4, paddingTop: 6 }}>
+          Na câmera do registro do Corpo, a primeira foto da mesma pose aparece transparente por cima, para você se encaixar no mesmo lugar. Dá para ligar e desligar na própria câmera.
         </Text>
       </View>
 
