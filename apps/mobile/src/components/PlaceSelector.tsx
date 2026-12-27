@@ -7,7 +7,7 @@ import { Chip, Sheet } from "@/ui";
 import { CalendarSheet } from "./DiarySheets";
 
 /**
- * Refeição e dia numa linha só, metade para cada um ("Almoço ▾" · "Hoje ▾"): escolhe onde
+ * Refeição e dia numa linha só, metade para cada um, com "de" no meio ("Almoço ▾" de "Hoje ▾"): escolhe onde
  * lançar. Abre o painel de refeições ou o calendário. Fica no topo dos painéis, logo depois
  * do cabeçalho do item. `compact` é aceito por compatibilidade e tem o mesmo desenho.
  */
@@ -62,6 +62,7 @@ export function PlaceSelector({
     <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "stretch", width: "100%" }}>
         {button(mealName, () => setSheet("meal"), "Escolher a refeição")}
+        <Text style={{ color: c.textMuted, fontSize: 14 }}>de</Text>
         {button(dayName(date), () => setSheet("day"), "Escolher o dia")}
       </View>
 

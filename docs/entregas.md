@@ -281,3 +281,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - "Mostrar macros nos itens" (Ajustes › Exibição) passa a depender do plano. Sem o plano pago o interruptor aparece **desligado e travado, com cadeado**, e tocar abre o convite **"Quer ver os macros em cada item?"** com "Ver planos" e "Agora não". Os itens do Diário e dos ingredientes mostram só as calorias; macros seguem nos totais, nos gráficos e na busca.
 - Como ainda não há cobrança, **toda conta conta como paga**: nada fica travado hoje. Quando o plano existir basta mudar `isPaid` em `apps/mobile/src/plan.ts` (o resto já pergunta por ele; `useShowItemMacros` junta plano e interruptor). "Ver planos" mostra por enquanto "Os planos chegam em breve".
 - Novo ícone de cadeado (`lock`).
+
+## Entrega 88 — "de" entre refeição e dia
+- O seletor de refeição e dia volta a ter a palavra **"de"** entre os dois campos ("Almoço ▾ de Hoje ▾"), cada campo com metade da linha.
+- Todos os painéis o trazem no topo: o da tabela nutricional (rótulo), que ainda o tinha na base, passa a abrir o rodapé com ele.

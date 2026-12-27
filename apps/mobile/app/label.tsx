@@ -241,6 +241,7 @@ export default function LabelScreen() {
       </ScrollView>
 
       <View style={[s.footer, { paddingBottom: 10 + insets.bottom }]}>
+        <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ flex: 1, color: c.text, fontSize: 14 }}>Quanto você vai consumir agora?</Text>
           {eatPreview && <Text style={{ color: c.textMuted, fontSize: 12 }}>{`${fmt(eatPreview.kcal, 0)} kcal`}</Text>}
@@ -256,7 +257,6 @@ export default function LabelScreen() {
             <Text style={s.valueUnit}>{unit}</Text>
           </View>
         </View>
-        <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button label="Apenas salvar" kind="secondary" onPress={() => void save(false)} busy={busy === "save"} disabled={busy != null} style={{ flex: 1 }} />
           <Button label="Salvar e adicionar ao diário" onPress={() => void save(true)} busy={busy === "add"} disabled={busy != null} style={{ flex: 1.4 }} />
