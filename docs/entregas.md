@@ -307,3 +307,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 95 — título curto em Administração › Contas
 - O título da tela ficava cortado com reticências ("Administração › Números e contas"). Agora é "Administração › Contas". A linha em Administração continua "Números e contas".
+
+## Entrega 96 — páginas legais (privacidade, termos e exclusão de conta)
+- Três páginas públicas, em português, servidas pela própria API: `/privacidade`, `/termos` e `/excluir-conta`. Base para a ficha da Play Store (política de privacidade, formulário de segurança dos dados e página de exclusão de conta).
+- A política descreve o que o app coleta de verdade (conta Google, diário, corpo e fotos, feedback, contagem de leituras) e com quem compartilha (Google, Vercel, MongoDB Atlas, Anthropic só com a foto da tabela, Open Food Facts só com o código de barras). Não há anúncios nem rastreadores.
+- **Antes de publicar na loja:** preencher o responsável e o e-mail de contato em `apps/api/src/app/_legal.tsx` (aparecem destacados), definir a seção de planos nos termos e conferir se o banco mantém cópias de segurança (informar em `/excluir-conta`). Ainda não foi feito o deploy.
