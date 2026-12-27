@@ -58,6 +58,15 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     notices: typeof import("./app/api/notices/route.ts");
     noticesRead: typeof import("./app/api/notices/read/route.ts");
     inbox: typeof import("./app/api/inbox/route.ts");
+    adminMenu: typeof import("./app/api/admin/route.ts");
+    adminNotices: typeof import("./app/api/admin/notices/route.ts");
+    adminNotice: typeof import("./app/api/admin/notices/[id]/route.ts");
+    adminFeedback: typeof import("./app/api/admin/feedback/route.ts");
+    adminFeedbackOne: typeof import("./app/api/admin/feedback/[id]/route.ts");
+    adminHandle: typeof import("./app/api/admin/feedback/[id]/handle/route.ts");
+    adminReply: typeof import("./app/api/admin/feedback/[id]/reply/route.ts");
+    adminPhoto: typeof import("./app/api/admin/feedback/[id]/photo/[n]/route.ts");
+    adminStats: typeof import("./app/api/admin/stats/route.ts");
     dataImport: typeof import("./app/api/data/import/route.ts");
     dataExport: typeof import("./app/api/data/export/route.ts");
   };
@@ -113,6 +122,15 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       notices: await import("./app/api/notices/route.ts"),
       noticesRead: await import("./app/api/notices/read/route.ts"),
       inbox: await import("./app/api/inbox/route.ts"),
+      adminMenu: await import("./app/api/admin/route.ts"),
+      adminNotices: await import("./app/api/admin/notices/route.ts"),
+      adminNotice: await import("./app/api/admin/notices/[id]/route.ts"),
+      adminFeedback: await import("./app/api/admin/feedback/route.ts"),
+      adminFeedbackOne: await import("./app/api/admin/feedback/[id]/route.ts"),
+      adminHandle: await import("./app/api/admin/feedback/[id]/handle/route.ts"),
+      adminReply: await import("./app/api/admin/feedback/[id]/reply/route.ts"),
+      adminPhoto: await import("./app/api/admin/feedback/[id]/photo/[n]/route.ts"),
+      adminStats: await import("./app/api/admin/stats/route.ts"),
       dataImport: await import("./app/api/data/import/route.ts"),
       dataExport: await import("./app/api/data/export/route.ts"),
     };
@@ -2151,6 +2169,79 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual(await (await get(routes.inbox, a.token)).json(), { notices: 0, replies: 0 });
     mine = await (await get(routes.feedback, a.token)).json();
     assert.equal(mine.feedback[0]!.reply?.unread, false);
+  });
+
+  test("administração: só o e-mail em ADMIN_EMAILS; avisos, caixa de feedback, resposta em particular e números", async () => {
+    process.env.ADMIN_EMAILS = "Admin-Teste@example.com , outro@example.com";
+    const admin = await login("google-admin", "admin-teste@example.com");
+    const user = await login("google-adm-user", "pessoa@example.com");
+    const gj = (route: { GET: (r: Request, c?: never) => Promise<Response> }, t: string | null, url = "http://test/api") => route.GET(new Request(url, { headers: t ? { authorization: `Bearer ${t}` } : {} }));
+    // Quem não é administrador (ou não está logado) é recusado em tudo.
+    assert.equal((await gj(routes.adminMenu, null)).status, 401);
+    assert.equal((await gj(routes.adminMenu, user.token)).status, 403);
+    assert.equal((await gj(routes.adminStats, user.token)).status, 403);
+    assert.equal((await routes.adminNotices.POST(json({ title: "x", text: "y" }, user.token))).status, 403);
+    assert.equal((await gj(routes.adminMenu, admin.token)).status, 200);
+
+    // Avisos: rascunho não aparece para ninguém; publicar mostra para todos; editar e apagar.
+    assert.equal((await routes.adminNotices.POST(json({ title: "", text: "y" }, admin.token))).status, 400);
+    assert.equal((await routes.adminNotices.POST(json({ title: "t", text: "a".repeat(1001) }, admin.token))).status, 400);
+    let r = await routes.adminNotices.POST(json({ title: "Nova câmera", text: "Texto do aviso" }, admin.token));
+    assert.equal(r.status, 201);
+    const nid = ((await r.json()) as { _id: string })._id;
+    assert.equal(((await (await gj(routes.notices, user.token)).json()) as { notices: unknown[] }).notices.length, 0);
+    assert.equal((await routes.adminNotice.PATCH(json({ title: "Nova câmera 2", text: "Texto do aviso", publish: true }, admin.token, "PATCH"), idParams(nid))).status, 200);
+    const shown = (await (await gj(routes.notices, user.token)).json()) as { notices: { title: string; unread: boolean }[] };
+    assert.deepEqual(shown.notices.map((n) => [n.title, n.unread]), [["Nova câmera 2", true]]);
+    assert.equal(((await (await gj(routes.inbox, user.token)).json()) as { notices: number }).notices, 1);
+    assert.equal((await routes.noticesRead.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${user.token}` } }))).status, 200);
+    const listed = (await (await gj(routes.adminNotices, admin.token)).json()) as { notices: { status: string; reads: number }[] };
+    assert.deepEqual([listed.notices[0]!.status, listed.notices[0]!.reads], ["published", 1]);
+    assert.equal((await routes.adminNotice.DELETE(new Request("http://test/api", { method: "DELETE", headers: { authorization: `Bearer ${admin.token}` } }), idParams(nid))).status, 200);
+    assert.equal(((await (await gj(routes.notices, user.token)).json()) as { notices: unknown[] }).notices.length, 0);
+
+    // Feedback: novo -> abrir marca como visto -> responder em particular (tratado, só a conta que enviou vê).
+    const fb = new FormData();
+    fb.append("type", "bug");
+    fb.append("text", "o botão sumiu");
+    const jpeg = new Uint8Array(new ArrayBuffer(500)).fill(7);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+    fb.append("photo", new Blob([jpeg], { type: "image/jpeg" }), "foto.jpg");
+    assert.equal((await routes.feedback.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${user.token}` }, body: fb }))).status, 201);
+    type Item = { _id: string; handle: string; isNew: boolean; handled: boolean; photos: number };
+    let box = (await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=new")).json()) as { feedback: Item[] };
+    assert.equal(box.feedback.length, 1);
+    assert.equal(box.feedback[0]!.isNew, true);
+    assert.equal(box.feedback[0]!.photos, 1);
+    assert.equal((await gj(routes.adminFeedback, admin.token, "http://test/api?filter=zzz")).status, 400);
+    const fid = box.feedback[0]!._id;
+    assert.equal(((await (await gj(routes.feedback, user.token)).json()) as { feedback: { status: string }[] }).feedback[0]!.status, "sent");
+    assert.equal((await routes.adminFeedbackOne.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${admin.token}` } }), idParams(fid))).status, 200);
+    box = await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=new")).json();
+    assert.equal(box.feedback.length, 0);
+    assert.equal(((await (await gj(routes.feedback, user.token)).json()) as { feedback: { status: string }[] }).feedback[0]!.status, "seen");
+    const photo = await routes.adminPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${admin.token}` } }), { params: Promise.resolve({ id: fid, n: "1" }) });
+    assert.equal(photo.status, 200);
+    assert.equal(photo.headers.get("content-type"), "image/jpeg");
+    assert.equal((await routes.adminPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${user.token}` } }), { params: Promise.resolve({ id: fid, n: "1" }) })).status, 403);
+    assert.equal((await routes.adminReply.POST(json({ text: "" }, admin.token), idParams(fid))).status, 400);
+    assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, user.token), idParams(fid))).status, 403);
+    assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, admin.token), idParams(fid))).status, 201);
+    assert.equal((await routes.adminReply.POST(json({ text: "de novo" }, admin.token), idParams(fid))).status, 409);
+    box = await (await gj(routes.adminFeedback, admin.token, "http://test/api?filter=handled")).json();
+    assert.deepEqual(box.feedback.map((f) => f.handled), [true]);
+    const mine = (await (await gj(routes.feedback, user.token)).json()) as { feedback: { status: string; reply?: { text: string; unread: boolean } }[] };
+    assert.deepEqual([mine.feedback[0]!.status, mine.feedback[0]!.reply?.text, mine.feedback[0]!.reply?.unread], ["answered", "Corrigimos na 0.1.70.", true]);
+    assert.equal((await routes.adminHandle.POST(new Request("http://test/api", { method: "POST", headers: { authorization: `Bearer ${admin.token}` } }), idParams(fid))).status, 200);
+
+    // Números: contagens e e-mail mascarado; nada de dados de saúde.
+    const stats = (await (await gj(routes.adminStats, admin.token)).json()) as { signups: number; accounts: { emailMasked: string }[] };
+    assert.ok(stats.signups >= 2);
+    assert.ok(stats.accounts.every((a) => /^.•••@•••(\.[a-z]+)?$/.test(a.emailMasked)), JSON.stringify(stats.accounts));
+    assert.ok(!JSON.stringify(stats).includes("pessoa@example.com"));
+    // Toda consulta fica registrada.
+    assert.ok((await (await db.getDb()).collection("adminLog").countDocuments({})) >= 10);
+    delete process.env.ADMIN_EMAILS;
   });
 
   test("exportar tudo: CSV no formato da importação, lançamentos um por linha", async () => {

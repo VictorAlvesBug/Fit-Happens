@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CUSTOM_METRIC_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { CUSTOM_METRIC_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -385,3 +385,9 @@ export const applyEntry = z.object({ entryId: id }).strict();
 
 /** "Atualizar" vários lançamentos de uma vez com a receita atual. */
 export const refreshMany = z.object({ ids: z.array(id).min(1).max(200) }).strict();
+
+/** Administração: aviso (título e texto) e resposta em particular a um feedback. */
+export const adminNoticeBody = z
+  .object({ title: z.string().trim().min(1).max(NOTICE_TITLE_MAX), text: z.string().trim().min(1), publish: z.boolean().optional() })
+  .strict();
+export const adminReplyBody = z.object({ text: z.string().trim().min(1) }).strict();

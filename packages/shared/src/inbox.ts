@@ -33,3 +33,50 @@ export interface InboxSummary {
   /** Respostas da equipe que a pessoa ainda não viu. */
   replies: number;
 }
+
+/** ---- Administração (só a conta administradora; ver apps/api/src/lib/admin.ts) ---- */
+export type AdminFeedbackFilter = "all" | "new" | "bug" | "suggestion" | "handled" | "opinion";
+
+export interface AdminNoticeView {
+  _id: string;
+  title: string;
+  text: string;
+  status: "draft" | "published";
+  createdAt: string;
+  publishedAt?: string;
+  /** Quantas pessoas já abriram a aba Avisos depois da publicação. */
+  reads: number;
+}
+
+export interface AdminFeedbackView {
+  _id: string;
+  type: "suggestion" | "bug" | "opinion";
+  /** Nome de usuário de quem enviou (sem @). */
+  handle: string;
+  text: string;
+  photos: number;
+  createdAt: string;
+  /** Ainda não aberto pela administração. */
+  isNew: boolean;
+  handled: boolean;
+}
+
+export interface AdminFeedbackDetail extends AdminFeedbackView {
+  appVersion: string;
+  device: string;
+  reply?: { text: string; createdAt: string };
+}
+
+export interface AdminSummary {
+  notices: { published: number; drafts: number };
+  feedback: { total: number; news: number };
+}
+
+export interface AdminStats {
+  signups: number;
+  signupsThisWeek: number;
+  active7d: number;
+  entriesToday: number;
+  newFeedback: number;
+  accounts: { handle: string; emailMasked: string; createdAt: string; lastAccess?: string }[];
+}
