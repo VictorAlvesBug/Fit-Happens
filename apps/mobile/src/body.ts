@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import type { BodyLog } from "@fit-happens/shared";
@@ -106,8 +107,13 @@ export async function shrinkPhoto(uri: string, width: number, height: number): P
 /** Envia a foto (arquivo local) e devolve o id dela na API. */
 export async function uploadPhoto(uri: string, token: string | null): Promise<string> {
   const form = new FormData();
-  // React Native aceita { uri, name, type } como arquivo no FormData.
-  form.append("file", { uri, name: "foto.jpg", type: "image/jpeg" } as unknown as Blob);
+  if (Platform.OS === "web") {
+    // Na web o FormData só aceita Blob: lê a foto (blob: ou data:) do endereço local.
+    form.append("file", await (await fetch(uri)).blob(), "foto.jpg");
+  } else {
+    // React Native aceita { uri, name, type } como arquivo no FormData.
+    form.append("file", { uri, name: "foto.jpg", type: "image/jpeg" } as unknown as Blob);
+  }
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api/body/photos`, {
