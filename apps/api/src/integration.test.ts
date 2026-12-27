@@ -1419,7 +1419,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     await patchRecipe({ servings: 3 }); // não muda os valores por 100 g, mas muda o rendimento
     await patchRecipe({ cookedWeightG: 350 });
     const statuses = (await day()).map((x) => [x.refId === outer._id ? "prato" : "feijoada", x.recipeStatus]);
-    assert.deepEqual(statuses, [["feijoada", "outdated"], ["prato", "outdated"]]);
+    assert.deepEqual(statuses, [["feijoada", "custom"], ["prato", "custom"]]);
 
     // Salvar versão lançada: receita nova com a composição do lançamento, lançamento ligado a ela.
     r = await routes.fromEntry.POST(json({ entryId: entry._id, name: "Feijoada (21/12)" }, token));
