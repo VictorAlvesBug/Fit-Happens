@@ -2400,7 +2400,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const call = async (key: string, name: string, args: unknown, route: "header" | "path" = "header") => {
       const res = await rpc(key, { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }, route);
       assert.equal(res.status, 200, await res.clone().text());
-      const out = (await res.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+      const out = (await res.json()) as { result?: { isError?: boolean; content: { text: string }[] }; error?: { message: string } };
+      if (!out.result) return { isError: true, data: null as unknown, text: out.error?.message ?? "" };
       return { isError: out.result.isError === true, data: (out.result.isError ? null : JSON.parse(out.result.content[0]!.text)) as unknown, text: out.result.content[0]!.text };
     };
 
