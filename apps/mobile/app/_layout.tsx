@@ -89,7 +89,7 @@ function Routes() {
           <Stack.Screen name="admin" options={{ title: "Administração" }} />
           <Stack.Screen name="admin-avisos" options={{ title: "Administração › Avisos" }} />
           <Stack.Screen name="admin-feedback" options={{ title: "Administração › Feedback" }} />
-          <Stack.Screen name="admin-numeros" options={{ title: "Administração › Números e contas" }} />
+          <Stack.Screen name="admin-numeros" options={{ title: "Administração › Contas" }} />
           <Stack.Screen name="feedback" options={{ title: "Enviar feedback" }} />
           <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
           <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />

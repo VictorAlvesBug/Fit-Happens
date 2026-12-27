@@ -304,3 +304,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 ## Entrega 94 — abrir a mensagem enviada num painel
 - Em Ajustes › Avisos e mensagens › Mensagens, tocar numa mensagem abre um painel com o **texto inteiro**, as **fotos** anexadas (uma abaixo da outra) e a **resposta da equipe** com a data. O cartão da lista continua resumido; quem tem foto mostra "Toque para abrir". Sem internet o painel mostra o texto e "Fotos disponíveis com internet". Mensagem ainda guardada no aparelho (aguardando envio) mostra as fotos locais.
 - API: `GET /api/feedback/:id/photo/:n` devolve a foto de uma mensagem **sua** (de outra conta ou inexistente: 404). Precisa de deploy da API para as fotos aparecerem.
+
+## Entrega 95 — título curto em Administração › Contas
+- O título da tela ficava cortado com reticências ("Administração › Números e contas"). Agora é "Administração › Contas". A linha em Administração continua "Números e contas".
