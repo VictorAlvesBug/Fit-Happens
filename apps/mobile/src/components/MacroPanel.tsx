@@ -1,5 +1,6 @@
 import { useContext, useRef } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput as RNTextInput, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { fit4 } from "@/format";
 import { usePalette } from "@/theme";
 import { MACRO_COLORS, MacroRing } from "@/components/MacroRing";
@@ -80,7 +81,7 @@ export function MacroBox({
   a11yLabel: string;
 }) {
   const c = usePalette();
-  const ref = useRef<TextInput>(null);
+  const ref = useRef<RNTextInput>(null);
   const editable = !!onChange;
   const shown = fit4(value);
   return (

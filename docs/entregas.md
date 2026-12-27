@@ -181,3 +181,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 ## Entrega 65 — refeição por horário também em Nutrientes e na leitura de tabela
 - Nutrientes: a aba "Por refeição" abre na refeição do horário atual (antes, sempre na primeira).
 - Leitura de tabela nutricional aberta sem refeição definida: sugere a refeição do horário (antes, a primeira da lista). Em ambos dá para trocar.
+
+## Entrega 66 — primeiro dígito nos campos coloridos
+- Os campos coloridos de calorias e macros (alimento, receita, quantidade e adição rápida) agora usam o campo de texto do app, que corrige o Android selecionando o primeiro caractere digitado (o seguinte o apagava, visto em Gorduras e Proteínas da adição rápida).
