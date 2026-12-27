@@ -169,3 +169,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 62 — esqueleto de alimento e receita com o desenho real
 - Ao abrir um alimento ou uma receita, o carregamento mostra o desenho da tela: cartão do nome, cartão de calorias e macros com quatro campos à esquerda e o anel do gráfico (círculo vazado pulsando) à direita, e um cartão de linhas.
+
+## Entrega 63 — "Lançar no Diário" só nas telas de visualização
+- Receita: o botão "Lançar no Diário" aparece só na visualização; editando, ele some (e o aviso "Salve as mudanças..." também).
+- Alimento: a visualização ganha o botão "Lançar no Diário", que abre o painel de quantidade (hoje, na primeira refeição; refeição e dia dá para trocar no painel). Editando, o botão não aparece.

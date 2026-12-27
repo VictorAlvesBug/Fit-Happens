@@ -525,8 +525,9 @@ export default function RecipeScreen() {
           </View>
         )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
-        {!isNew && original && !dirty && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
-        {!isNew && original && !readOnly && dirty && <Text style={[s.small, { color: c.textSubtle }]}>Salve as mudanças para lançar esta receita no Diário.</Text>}
+        {/* Só na visualização: editando, o botão sai (salve primeiro e volte a ver a receita para lançar). */}
+        {!isNew && original && readOnly && !dirty && <Button label="Lançar no Diário" kind="secondary" onPress={() => setLogOpen(true)} />}
+        
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
 
