@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   Modal,
+  Image,
   Keyboard,
   Pressable,
   ScrollView,
@@ -431,8 +432,10 @@ export function InfoTip({ text, label }: { text: string; label: string }) {
 }
 
 /** Círculo com as iniciais do nome. */
-export function Avatar({ name, size }: { name: string; size: number }) {
+export function Avatar({ name, size, uri }: { name: string; size: number; uri?: string }) {
   const c = usePalette();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [uri]);
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -440,8 +443,10 @@ export function Avatar({ name, size }: { name: string; size: number }) {
     .map((p) => p[0]!.toUpperCase())
     .join("");
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
       <Text style={{ color: c.textMuted, fontWeight: "700", fontSize: size * 0.36 }}>{initials}</Text>
+      {/* Foto da conta Google por cima das iniciais; se não carregar (sem rede), ficam as iniciais. */}
+      {uri && !failed && <Image source={{ uri }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors style={{ position: "absolute", width: size, height: size }} />}
     </View>
   );
 }

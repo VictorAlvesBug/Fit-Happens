@@ -39,7 +39,7 @@ export default function AjustesScreen() {
           opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Avatar name={user!.name} size={44} />
+        <Avatar name={user!.name} size={44} uri={user!.picture} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>{user!.name}</Text>
           <Text style={{ fontSize: 12, color: c.textMuted }}>Conta Google</Text>

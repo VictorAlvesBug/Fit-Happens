@@ -7,13 +7,14 @@ import { collections } from "./mongodb.ts";
 
 /**
  * Encontra o usuário pela conta Google ou cria um novo com as configurações
- * padrão. Nome e e-mail são atualizados a cada login.
+ * padrão. Nome, e-mail e foto da conta são atualizados a cada login (sem foto no token, a anterior sai).
  */
 export async function findOrCreateUser(db: Db, identity: GoogleIdentity): Promise<User> {
   const user = await collections(db).users.findOneAndUpdate(
     { googleId: identity.googleId },
     {
-      $set: { email: identity.email, name: identity.name },
+      $set: { email: identity.email, name: identity.name, ...(identity.picture ? { picture: identity.picture } : {}) },
+      ...(identity.picture ? {} : { $unset: { picture: "" as const } }),
       $setOnInsert: {
         _id: randomUUID(),
         googleId: identity.googleId,

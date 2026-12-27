@@ -232,3 +232,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Saiu a linha tracejada de meta dos mini gráficos de micronutrientes e o item "meta" da legenda: a cor (verde dentro, vermelho listrado fora) já diz se o dia ficou dentro da referência.
 - A barra cheia é a referência atingida e acima dela não cresce mais (só muda a cor/hachura), como nos gráficos de calorias e macros. Abaixo da referência a barra é proporcional. Nutrientes sem referência (cinza) seguem escalados pelo maior valor.
 - Nova nota abaixo da legenda: "Barra cheia = referência atingida; acima dela a barra não cresce, só muda a cor."- Cada coluna dos mini gráficos de micronutrientes ganhou um trilho cinza no fundo, como nas barras de calorias e macros: a barra ocupa parte ou todo o trilho (cheia quando a referência é atingida). Dias sem lançamento mostram só o trilho.
+
+## Entrega 80 — foto da conta Google nos Ajustes
+- A foto da conta Google (que já vem no token do login) aparece no lugar das iniciais no cartão da conta em Ajustes e na tela da conta. Sem foto, ou se ela não carregar (sem internet), ficam as iniciais, como antes.
+- A API guarda só o endereço (https, servido pelo Google) e o atualiza a cada login; se o token vier sem foto, a anterior sai. Qualquer endereço que não seja https do googleusercontent.com é ignorado.
+- Quem já está logado ganha a foto no próximo login (sair e entrar de novo).

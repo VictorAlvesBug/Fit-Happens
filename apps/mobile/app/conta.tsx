@@ -45,7 +45,7 @@ export default function ContaScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 12, gap: 16 }}>
       <Card style={{ alignItems: "center", gap: 6 }}>
-        <Avatar name={user.name} size={64} />
+        <Avatar name={user.name} size={64} uri={user.picture} />
         <Text style={{ fontSize: 17, fontWeight: "700", color: c.text }}>{user.name}</Text>
         <Text style={{ fontSize: 13, color: c.textMuted }}>{user.email} · Conta Google</Text>
         <Text style={{ fontSize: 12, color: c.textSubtle }}>Usando desde {since}</Text>
