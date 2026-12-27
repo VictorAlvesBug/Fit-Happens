@@ -391,7 +391,7 @@ export default function ProgressoScreen() {
 
 type Styles = ReturnType<typeof styles>;
 
-/** Faixa de datas livre: escolhe o primeiro e o último dia (o calendário edita o campo marcado). */
+/** Faixa de datas livre: um calendário só, que pinta a faixa. Toca o primeiro dia, depois o último (e de novo, intercalando). */
 function CustomRangeSheet({
   visible,
   value,
@@ -406,19 +406,57 @@ function CustomRangeSheet({
   const c = usePalette();
   const [from, setFrom] = useState(value.from);
   const [to, setTo] = useState(value.to);
+  /** Qual ponta o próximo toque define: o primeiro dia ("from") ou o último ("to"). */
   const [editing, setEditing] = useState<"from" | "to">("from");
+  /** Último dia tocado: o calendário abre no mês dele. */
+  const [focus, setFocus] = useState(value.from);
+  /** Tocou direto no campo De/Até: o próximo dia muda só aquela ponta, sem limpar a outra. */
+  const [direct, setDirect] = useState(false);
   useEffect(() => {
     if (visible) {
       setFrom(value.from);
       setTo(value.to);
       setEditing("from");
+      setFocus(value.from);
+      setDirect(false);
     }
   }, [visible, value.from, value.to]);
   const invalid = from > to;
+  const pick = (d: string) => {
+    setFocus(d);
+    if (direct) {
+      // Campo De/Até tocado de propósito: muda só aquela ponta (a outra acompanha se ficasse invertida).
+      if (editing === "from") {
+        setFrom(d);
+        if (d > to) setTo(d);
+      } else {
+        setTo(d);
+        if (d < from) setFrom(d);
+      }
+      setDirect(false);
+      setEditing("from");
+    } else if (editing === "from") {
+      // Começa uma faixa nova: o primeiro toque limpa a anterior e o próximo define o último dia.
+      setFrom(d);
+      setTo(d);
+      setEditing("to");
+    } else if (d < from) {
+      // Tocou antes do primeiro dia: ele vira o novo primeiro dia e continua esperando o último.
+      setFrom(d);
+      setTo(d);
+    } else {
+      setTo(d);
+      setEditing("from");
+    }
+  };
   const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
   const box = (which: "from" | "to", label: string, iso: string) => (
     <Pressable
-      onPress={() => setEditing(which)}
+      onPress={() => {
+        setEditing(which);
+        setDirect(true);
+        setFocus(which === "from" ? from : to);
+      }}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${brDate(iso)}`}
       accessibilityState={{ selected: editing === which }}
@@ -434,11 +472,13 @@ function CustomRangeSheet({
         {box("from", "De", from)}
         {box("to", "Até", to)}
       </View>
-      <CalendarPicker value={editing === "from" ? from : to} onChange={(d) => (editing === "from" ? setFrom(d) : setTo(d))} />
+      <CalendarPicker value={focus} onChange={pick} range={{ from, to }} />
       {invalid ? (
         <Text style={{ color: c.negative, fontSize: 13 }}>O primeiro dia precisa ser antes do último.</Text>
       ) : (
-        <Text style={{ color: c.textMuted, fontSize: 13 }}>{daysInclusive(from, to)} dias selecionados</Text>
+        <Text style={{ color: c.textMuted, fontSize: 13 }}>
+          {editing === "to" ? "Agora toque no último dia" : `${daysInclusive(from, to)} ${daysInclusive(from, to) === 1 ? "dia selecionado" : "dias selecionados"}. Toque num dia para começar outra faixa`}
+        </Text>
       )}
       <Button label="Ver período" onPress={() => onApply({ from, to })} disabled={invalid} />
     </Sheet>

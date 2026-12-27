@@ -25,7 +25,18 @@ const MONTHS = [
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Atalhos Ontem/Hoje/Amanhã + grade do mês. Sem modal: é encaixado nos painéis. */
-export function CalendarPicker({ value, onChange, weekEndsOnValue }: { value: string; onChange: (iso: string) => void; weekEndsOnValue?: boolean }) {
+export function CalendarPicker({
+  value,
+  onChange,
+  weekEndsOnValue,
+  range,
+}: {
+  value: string;
+  onChange: (iso: string) => void;
+  weekEndsOnValue?: boolean;
+  /** Faixa de dias pintada no calendário (os dois extremos em destaque, os dias do meio em tom suave). */
+  range?: { from: string; to: string };
+}) {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const today = todayISO();
@@ -111,10 +122,16 @@ export function CalendarPicker({ value, onChange, weekEndsOnValue }: { value: st
               <Pressable
                 onPress={() => onChange(iso)}
                 accessibilityLabel={brDate(iso)}
-                accessibilityState={{ selected: iso === value }}
-                style={[s.day, weekFrom && iso >= weekFrom && iso <= value && s.dayInWeek, iso === today && s.dayToday, iso === value && s.daySelected]}
+                accessibilityState={{ selected: range ? iso >= range.from && iso <= range.to : iso === value }}
+                style={[
+                  s.day,
+                  weekFrom && iso >= weekFrom && iso <= value && s.dayInWeek,
+                  range && iso >= range.from && iso <= range.to && s.dayInWeek,
+                  iso === today && s.dayToday,
+                  (range ? iso === range.from || iso === range.to : iso === value) && s.daySelected,
+                ]}
               >
-                <Text style={[s.dayText, iso === value && { color: c.onPrimary, fontWeight: "700" }]}>{Number(iso.slice(8))}</Text>
+                <Text style={[s.dayText, (range ? iso === range.from || iso === range.to : iso === value) && { color: c.onPrimary, fontWeight: "700" }]}>{Number(iso.slice(8))}</Text>
               </Pressable>
             )}
           </View>

@@ -217,3 +217,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - No painel ampliado de uma receita (Quantidade, aberta pela busca) e de um lançamento de receita (detalhes do item no Diário), o card "Qualidade" agora aparece abaixo dos nutrientes, como já acontecia nos alimentos.
 - Para receitas o card é só leitura e mostra o que foi calculado pelos ingredientes: proteína (com a explicação, por exemplo "cereal e leguminosa se completam"), carboidrato e gorduras. Não tem a linha de categoria nem as sugestões pelo nome, que não fazem sentido numa receita; os alertas por 100 g continuam.
 - No lançamento a qualidade vem dos ingredientes congelados no momento do lançamento.
+
+## Entrega 77 — período personalizado com a faixa pintada no calendário
+- Progresso › Personalizado: um calendário só, que pinta a faixa inteira (como a seleção de semana pinta os 7 dias). Toca o primeiro dia, depois o último, e de novo, intercalando: o primeiro toque limpa a faixa anterior, o segundo fecha a faixa. Tocar antes do primeiro dia faz dele o novo primeiro dia. Extremos em destaque, dias do meio em tom suave.
+- Os campos De/Até continuam: tocar num deles muda só aquela ponta no próximo toque, sem limpar a outra. O texto de baixo diz "Agora toque no último dia" ou quantos dias estão selecionados.
