@@ -182,7 +182,7 @@ export default function RecipeScreen() {
   const unsaved = !readOnly && (original && !isNew ? dirty : !!name.trim() || !!description.trim() || ingredients.length > 0);
   // Rascunho no aparelho: se o app for para segundo plano com alterações, elas voltam ao reabrir esta tela.
   const clearDraft = useFormDraft({
-    screenKey: `recipe:${isNew ? "new" : id}`,
+    screenKey: `recipe:${isNew ? (copyOf ? `copy:${copyOf}` : fromEntry ? `entry:${fromEntry}` : "new") : id}`,
     ready: !loading && !readOnly,
     dirty: !!unsaved,
     get: () => ({ name, description, ingredients, servingsText, cookedText }),

@@ -196,7 +196,7 @@ export default function FoodScreen() {
   const foodDirty = !readOnly && baseline !== null && formKey !== baseline;
   // Rascunho no aparelho: se o app for para segundo plano com alterações, elas voltam ao reabrir esta tela.
   const clearDraft = useFormDraft({
-    screenKey: `food:${isNew ? "new" : id}`,
+    screenKey: `food:${isNew ? (copyOf ? `copy:${copyOf}` : fromEntry ? `entry:${fromEntry}` : "new") : id}`,
     ready: baseline !== null && !readOnly,
     dirty: foodDirty,
     get: () => [name, brand, barcode, refText, values, servings, defaultServing ?? null, quality],

@@ -206,3 +206,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 73 — card de Minhas receitas com calorias e macros
 - O card de receita em Meus itens passa a mostrar, como o de alimento, as calorias à direita e C, G e P embaixo (valores por porção).
+
+## Entrega 74 — cópia de alimento e de receita não herda rascunho antigo
+- O rascunho guardado no aparelho (ao ir para segundo plano com o formulário alterado) usava a mesma chave para "novo", "cópia" e "do Diário". Um rascunho velho de "novo alimento" ou "nova receita" (por exemplo com o nome repetido, de um teste) era restaurado por cima da cópia, que abria com o mesmo nome do original e o aviso de nome já usado. Agora cada origem tem seu próprio rascunho: novo, cópia de tal item, a partir de tal lançamento.
