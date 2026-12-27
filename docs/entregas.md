@@ -291,3 +291,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 90 — micronutrientes sem meta em laranja amarelado
 - Em Progresso › Micronutrientes, as barras dos nutrientes **sem meta de referência** (açúcares adicionados e gorduras mono e poli-insaturadas) deixam de ser cinza e usam o mesmo laranja amarelado de "Abaixo" do Calorias e macros. A legenda do final da tela ganha o item **"Sem meta"** com essa cor.
+
+## Entrega 91 — título 3 do Markdown
+- Os títulos do Markdown agora têm três tamanhos: `#` (20), `##` (17) e `###` (16), todos acima do texto comum (15). Antes o `##` e o `###` saíam do mesmo tamanho. O bloco ganha o campo `level` (testado em `markdown.test.ts`).

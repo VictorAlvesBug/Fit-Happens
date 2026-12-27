@@ -10,7 +10,13 @@ const openUrl = (url: string) => {
 };
 
 const SIZE = 15;
-const titleStyle = (kind: Block["kind"]): TextStyle => (kind === "title" ? { fontSize: 20, fontWeight: "700", lineHeight: 28 } : { fontSize: 17, fontWeight: "700", lineHeight: 24 });
+// # = 20, ## = 17, ### = 16 (texto comum = 15): cada nível um pouco menor, o último ainda acima do texto.
+const titleStyle = (b: Block): TextStyle =>
+  b.level === 3
+    ? { fontSize: 16, fontWeight: "700", lineHeight: 23 }
+    : b.kind === "title"
+      ? { fontSize: 20, fontWeight: "700", lineHeight: 28 }
+      : { fontSize: 17, fontWeight: "700", lineHeight: 24 };
 
 // ---------- Leitura ----------
 
@@ -53,7 +59,7 @@ export function MarkdownText({ text, maxBlocks, color }: { text: string; maxBloc
           );
         }
         return (
-          <Text key={i} style={[base, b.kind === "para" ? null : titleStyle(b.kind)]}>
+          <Text key={i} style={[base, b.kind === "para" ? null : titleStyle(b)]}>
             <Inline tokens={b.tokens} c={c} />
           </Text>
         );
@@ -100,7 +106,7 @@ function editorSpans(value: string, c: Palette): ReactNode[] {
       out.push(
         <Text key={`l${li}`}>
           <Text style={faint}>{b.marker}</Text>
-          <Text style={titleStyle(b.kind)}>{inline(b.tokens)}</Text>
+          <Text style={titleStyle(b)}>{inline(b.tokens)}</Text>
         </Text>,
       );
     } else if (b.kind === "item") {
