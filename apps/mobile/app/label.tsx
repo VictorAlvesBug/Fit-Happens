@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { TextInput } from "@/components/TextInput";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type Nutrients, type Serving } from "@fit-happens/shared";

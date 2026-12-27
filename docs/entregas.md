@@ -184,3 +184,4 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 66 — primeiro dígito nos campos coloridos
 - Os campos coloridos de calorias e macros (alimento, receita, quantidade e adição rápida) agora usam o campo de texto do app, que corrige o Android selecionando o primeiro caractere digitado (o seguinte o apagava, visto em Gorduras e Proteínas da adição rápida).
+- Revisão no app inteiro: a leitura de tabela nutricional era o único lugar que ainda usava o campo padrão do sistema; passou para o campo do app. Todos os outros campos de texto já usavam o corrigido.
