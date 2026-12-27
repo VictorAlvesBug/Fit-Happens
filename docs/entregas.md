@@ -240,3 +240,11 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 81 — teste automático da receita restaurado
 - Só teste (nada muda no app): a troca de rolagens por "rolar até Lançar no Diário", feita na entrega 72, apagou por engano um trecho do roteiro (salvar a receita e conferir no banco). Sem salvar, a receita continuava nova e o botão "Lançar no Diário" nunca aparecia; era isso que derrubava o grupo g2 do APK, não um defeito do app. O trecho foi restaurado.
+
+## Entrega 82 — Avisos e mensagens (lado do usuário)
+- Ajustes ganha "Avisos e mensagens", com ponto vermelho e a contagem de avisos e respostas não lidos.
+- A tela tem duas abas: **Avisos** (da equipe para todos, do mais novo ao mais antigo, com "novo") e **Mensagens** (tudo o que você enviou em Enviar feedback, mesmo sem resposta, com o selo Aguardando envio, Enviado, Visto pela equipe ou Respondido; a resposta aparece dentro da própria mensagem). Abrir uma aba marca o que ela mostra como lido.
+- API: `GET /api/inbox`, `GET /api/notices`, `POST /api/notices/read`, `GET /api/feedback` e `POST /api/feedback/read` (só os dados do próprio usuário). Teste de integração do ciclo Enviado, Visto e Respondido.
+- O texto da tela de feedback deixa de prometer aviso nas novidades e passa a apontar para Ajustes › Avisos e mensagens.
+- Os avisos e as respostas são criados na administração (entrega 83); até lá as abas aparecem vazias.
+

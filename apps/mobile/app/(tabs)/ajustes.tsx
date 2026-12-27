@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { useInboxSummary } from "@/inbox";
 import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
@@ -20,6 +21,8 @@ export default function AjustesScreen() {
   const [exportOpen, setExportOpen] = useState(false);
   const settings = user!.settings;
   const update = useUpdateSettings();
+  const inbox = useInboxSummary();
+  const unread = inbox.notices + inbox.replies;
 
   return (
     <Screen title="Ajustes">
@@ -81,6 +84,12 @@ export default function AjustesScreen() {
         <ListGroup>
           {/* Idioma fica escondido enquanto o app só tem português. */}
           <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} />
+          <ListRow
+            label="Avisos e mensagens"
+            hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Novidades do app e respostas da equipe"}
+            dot={unread > 0}
+            onPress={() => router.push("/avisos")}
+          />
           <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last />
         </ListGroup>
       </View>

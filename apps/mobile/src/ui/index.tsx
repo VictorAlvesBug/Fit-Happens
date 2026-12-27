@@ -107,6 +107,7 @@ export function ListRow({
   last,
   disabled,
   valueColor,
+  dot,
 }: {
   label: string;
   hint?: string;
@@ -115,6 +116,8 @@ export function ListRow({
   last?: boolean;
   disabled?: boolean;
   valueColor?: string;
+  /** Ponto vermelho de "tem novidade" ao lado do nome. */
+  dot?: boolean;
 }) {
   const c = usePalette();
   return (
@@ -134,7 +137,10 @@ export function ListRow({
       })}
     >
       <View style={{ flex: 1, paddingVertical: 8, gap: 2 }}>
-        <Text style={{ fontSize: 15, color: c.text }}>{label}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={{ fontSize: 15, color: c.text }}>{label}</Text>
+          {dot && <View accessibilityLabel="Novidade" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.negative }} />}
+        </View>
         {hint && <Text style={{ fontSize: 12, color: c.textMuted }}>{hint}</Text>}
       </View>
       {value != null && <Text style={{ fontSize: 13, color: valueColor ?? c.textMuted, fontWeight: valueColor ? "600" : "400" }}>{value}</Text>}
