@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { deliverScannedFood } from "@/items";
@@ -14,6 +14,7 @@ import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
 import { E2E_SAMPLE_JPEG, preparePhoto, setLabelDraft, type LabelReading } from "@/label";
 import { usePalette } from "@/theme";
+import { barcodeDetectorAvailable, detectBarcode } from "@/webBarcode";
 import { Button, Icon, Sheet } from "@/ui";
 
 /** Cores fixas da câmera (fundo escuro nos dois temas, como no wireframe). */
@@ -86,6 +87,31 @@ export default function ScanScreen() {
     if (!validCode(code) || code === notFound) return;
     void lookup(code);
   };
+
+  // Web: o expo-camera não lê código de barras de forma confiável no navegador; tira fotos em sequência e
+  // procura o código com a API BarcodeDetector. Sem ela (ex.: Firefox, Safari), vale digitar o código.
+  const webScan = Platform.OS === "web" && !!permission?.granted && !cameraError && mode === "barcode" && !busy && !notFound;
+  useEffect(() => {
+    if (!webScan || !barcodeDetectorAvailable()) return;
+    let stop = false;
+    const tick = async () => {
+      while (!stop) {
+        try {
+          const shot = await camera.current?.takePictureAsync({ quality: 0.5, skipProcessing: true });
+          const code = shot ? await detectBarcode(shot.uri) : null;
+          if (code && !stop) onScanned({ data: code } as BarcodeScanningResult);
+        } catch {
+          // câmera ainda abrindo: tenta de novo
+        }
+        await new Promise((r) => setTimeout(r, 600));
+      }
+    };
+    void tick();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webScan]);
 
   /** Abre a conferência (com a leitura, ou vazia para preencher à mão). */
   const openLabel = (label: LabelReading | null, photoUri: string | null, why?: string) => {
@@ -162,7 +188,7 @@ export default function ScanScreen() {
             <Text style={s.body}>
               Para ler códigos de barras e tabelas, permita o uso da câmera nos ajustes do celular (Apps › Fit Happens › Permissões).
             </Text>
-            <Button label="Abrir ajustes" onPress={() => void Linking.openSettings()} style={{ alignSelf: "stretch" }} />
+            {Platform.OS !== "web" && <Button label="Abrir ajustes" onPress={() => void Linking.openSettings()} style={{ alignSelf: "stretch" }} />}
           </View>
         ) : permission && !permission.granted ? (
           <View style={s.message}>
