@@ -330,3 +330,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Código de barras na web**: a tela de scan tira fotos em sequência e procura o código com a API `BarcodeDetector` (Chrome, Edge, Android). Em navegadores sem ela (Firefox, Safari), use **Digitar o código**. A tabela nutricional pode ser fotografada ou escolhida da galeria; no celular o seletor de arquivo abre a câmera.
 - **Exportar e importar CSV na web**: os arquivos são baixados pelo navegador e a importação usa o seletor de arquivo comum.
 - **Ainda não conferido na web** (próximas partes): fotos do corpo com a câmera de referência, layout para tela larga, instalar como app (PWA). Só foi verificado que o site compila; falta testar no navegador.
+
+## Entrega 99 — "Ler tabela" no cabeçalho de Novo alimento
+- Em **Novo alimento** (do zero, não em cópia nem a partir de um lançamento) entra no cabeçalho, à direita, o botão **Ler tabela** (ícone de câmera). Ele abre a câmera já no modo Tabela nutricional (o mesmo de "Fotografar a tabela nutricional" da busca) e segue o fluxo existente: "Confira os valores lidos" e salvar. Nada mais muda na tela (opção C aprovada).
+- Hoje o fluxo termina na tela "Confira os valores lidos", que cria o alimento; não volta ao formulário preenchido como sugeria o desenho. Se for desejado, é uma mudança à parte.
+- Código: `apps/mobile/app/food/[id].tsx` (`headerRight`).
+

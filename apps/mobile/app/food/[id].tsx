@@ -308,7 +308,19 @@ export default function FoodScreen() {
           </View>
         ) : undefined,
         headerRight:
-          !isNew && original
+          isNew && !copyOf && !fromEntry
+            ? () => (
+                <Pressable
+                  onPress={() => router.push({ pathname: "/scan", params: { date: todayISO(), meal: mealForNow(user?.settings.mealSlots ?? []), mode: "label" } })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ler tabela nutricional"
+                  style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 999, paddingHorizontal: 12 }}
+                >
+                  <Icon name="camera" size={16} color={c.text} />
+                  <Text style={{ color: c.text, fontSize: 13, fontWeight: "600" }}>Ler tabela</Text>
+                </Pressable>
+              )
+            : !isNew && original
             ? () => (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <FavoriteStar id={original._id} name={original.name} />
