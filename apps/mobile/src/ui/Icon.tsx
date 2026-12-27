@@ -18,6 +18,7 @@ export type IconName =
   | "copy"
   | "group"
   | "trash"
+  | "lock"
   | "note"
   | "more"
   | "menu"
@@ -138,6 +139,7 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
           <Rect x={6} y={11} width={10} height={10} rx={2} {...p} />
         </>
       )}
+      {name === "lock" && <Path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" {...p} />}
       {name === "trash" && <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {...p} />}
       {name === "note" && <Path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h6" {...p} />}
       {name === "barcode" && <Path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8M18 8v8" {...p} />}

@@ -10,6 +10,7 @@ import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
 import { useUpdateSettings } from "@/settings";
+import { isPaid } from "@/plan";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
 
@@ -21,6 +22,9 @@ export default function AjustesScreen() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [invite, setInvite] = useState(false);
+  const toast = useToast();
+  const paid = isPaid(user);
   const settings = user!.settings;
   const update = useUpdateSettings();
   const inbox = useInboxSummary();
@@ -76,11 +80,29 @@ export default function AjustesScreen() {
 
       <View>
         <SectionLabel>Exibição</SectionLabel>
-        <ToggleRow
-          value={settings.showItemMacros !== false}
-          onChange={(v) => void update({ showItemMacros: v })}
-          label="Mostrar macros nos itens"
-        />
+        {paid ? (
+          <ToggleRow
+            value={settings.showItemMacros !== false}
+            onChange={(v) => void update({ showItemMacros: v })}
+            label="Mostrar macros nos itens"
+          />
+        ) : (
+          // Sem o plano pago: interruptor desligado e travado; tocar abre o convite.
+          <Pressable
+            onPress={() => setInvite(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Mostrar macros nos itens, bloqueado"
+            style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 44 }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Icon name="lock" size={16} color={c.textMuted} />
+              <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>Mostrar macros nos itens</Text>
+            </View>
+            <View style={{ width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: "center", alignItems: "flex-start", backgroundColor: c.borderStrong, opacity: 0.5 }}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: c.surface }} />
+            </View>
+          </Pressable>
+        )}
         <Text style={{ fontSize: 12, color: c.textMuted, paddingHorizontal: 4, paddingTop: 6 }}>
           Vale para o Diário e para os ingredientes de receita. Desligado, as linhas mostram só as calorias. A busca sempre mostra os macros.
         </Text>
@@ -128,6 +150,19 @@ export default function AjustesScreen() {
       <Button label="Sair" kind="danger" onPress={signOut} />
 
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
+      <Sheet visible={invite} onClose={() => setInvite(false)} title="Quer ver os macros em cada item?">
+        <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>
+          Com o plano pago você liga carboidratos, gorduras e proteínas em cada item do Diário e dos ingredientes. Os macros já aparecem nos totais, nos gráficos e na busca.
+        </Text>
+        <Button
+          label="Ver planos"
+          onPress={() => {
+            setInvite(false);
+            toast({ message: "Os planos chegam em breve" });
+          }}
+        />
+        <Button label="Agora não" kind="link" onPress={() => setInvite(false)} />
+      </Sheet>
       <ImportSheet visible={importOpen} onClose={() => setImportOpen(false)} />
       <ExportSheet visible={exportOpen} onClose={() => setExportOpen(false)} />
     </Screen>

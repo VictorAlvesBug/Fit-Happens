@@ -276,3 +276,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Refeição e dia** viram uma linha cheia, metade para cada (sem o "de"), e ficam no **topo** de todos os painéis, logo depois do cabeçalho do item.
 - API: `recipeStatus` agora é `"custom"` (era `"outdated"`) e `recipeChanged` indica que a receita salva mudou; lançar com `ingredients` já nasce Personalizado.
 - Código: `apps/mobile/src/components/AdjustIngredients.tsx` (hook `useAdjustIngredients` e componente), `PlaceSelector.tsx`, `Tag` (tom azul e ícone) em `ui/index.tsx`.
+
+## Entrega 87 — macros nos itens por plano
+- "Mostrar macros nos itens" (Ajustes › Exibição) passa a depender do plano. Sem o plano pago o interruptor aparece **desligado e travado, com cadeado**, e tocar abre o convite **"Quer ver os macros em cada item?"** com "Ver planos" e "Agora não". Os itens do Diário e dos ingredientes mostram só as calorias; macros seguem nos totais, nos gráficos e na busca.
+- Como ainda não há cobrança, **toda conta conta como paga**: nada fica travado hoje. Quando o plano existir basta mudar `isPaid` em `apps/mobile/src/plan.ts` (o resto já pergunta por ele; `useShowItemMacros` junta plano e interruptor). "Ver planos" mostra por enquanto "Os planos chegam em breve".
+- Novo ícone de cadeado (`lock`).

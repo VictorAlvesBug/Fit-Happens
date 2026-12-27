@@ -34,6 +34,7 @@ import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
+import { useShowItemMacros } from "@/plan";
 import { Icon, InfoTip, Tag, useToast, SkeletonCard } from "@/ui";
 
 /**
@@ -1091,7 +1092,7 @@ function EntryRowImpl({
   onToggleExpanded?: (id: string) => void;
 }) {
   const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
-  const showMacros = useAuth().user?.settings.showItemMacros !== false;
+  const showMacros = useShowItemMacros();
   return (
             <Pressable
               style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}

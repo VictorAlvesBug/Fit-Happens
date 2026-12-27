@@ -27,6 +27,7 @@ import { useAuth } from "@/auth";
 import { PlaceSelector } from "@/components/PlaceSelector";
 import { AdjustIngredients, useAdjustIngredients } from "@/components/AdjustIngredients";
 import { useMealContext } from "@/mealContext";
+import { useShowItemMacros } from "@/plan";
 import { AlertsLine, CardTitle, Field, FormCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
@@ -49,6 +50,7 @@ export default function RecipeScreen() {
   const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; fromEntry?: string }>();
   const { id, copyOf, fromEntry } = params;
   const { call, user } = useAuth();
+  const showItemMacros = useShowItemMacros();
   const toast = useToast();
   const isNew = id === "new";
 
@@ -380,7 +382,7 @@ export default function RecipeScreen() {
                   {originText(originParts(ing.type, ing.origin, user)) && <Text style={s.small}>{originText(originParts(ing.type, ing.origin, user))}</Text>}
                   <Text style={s.ingQty}>{ingredientQty(ing)}</Text>
                   <Text style={s.small}>
-                    {fmt(n.kcal, 0)} kcal{user?.settings.showItemMacros !== false ? ` · ${macroLine(n)}` : ""}
+                    {fmt(n.kcal, 0)} kcal{showItemMacros ? ` · ${macroLine(n)}` : ""}
                   </Text>
                 </View>
                 {!readOnly && (
