@@ -203,3 +203,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 72 — ponto vira vírgula em todo campo numérico
 - O campo de texto do app converte o ponto digitado em vírgula em todos os campos com decimais (calorias e macros, quantidade, medidas do Corpo, metas, receita, leitura de tabela...), não só nos campos coloridos.
+
+## Entrega 73 — card de Minhas receitas com calorias e macros
+- O card de receita em Meus itens passa a mostrar, como o de alimento, as calorias à direita e C, G e P embaixo (valores por porção).
