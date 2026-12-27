@@ -288,3 +288,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 89 — nome da cópia da cópia
 - Copiar um alimento ou receita quando a lista dos seus nomes já estava carregada calculava o nome sem ela e repetia "X (cópia)". Agora a cópia ganha o primeiro nome livre: "X (cópia)", "X (cópia 2)", "X (cópia 3)"... Vale ao copiar o original ou uma cópia (com "teste" e "teste (cópia)" existentes, qualquer um dos dois vira "teste (cópia 2)").
+
+## Entrega 90 — micronutrientes sem meta em laranja amarelado
+- Em Progresso › Micronutrientes, as barras dos nutrientes **sem meta de referência** (açúcares adicionados e gorduras mono e poli-insaturadas) deixam de ser cinza e usam o mesmo laranja amarelado de "Abaixo" do Calorias e macros. A legenda do final da tela ganha o item **"Sem meta"** com essa cor.

@@ -810,7 +810,7 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
                             height: Math.max(2, Math.round((ref && x.goal != null && x.goal > 0 ? Math.min(1, x.v / x.goal) : x.v / max) * 22)),
                             borderRadius: 3,
                             overflow: "hidden",
-                            backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.borderStrong,
+                            backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.chartUnder,
                           }}
                         >
                           {ref && x.goal != null && outOfReference(x.v, x.goal, ref.kind) && <HatchFill c={c} stripe={2} />}
@@ -834,6 +834,10 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
             <HatchFill c={c} stripe={2} />
           </View>
           <Text style={s.legendText}>Fora</Text>
+        </View>
+        <View style={s.legendItem}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.chartUnder }} />
+          <Text style={s.legendText}>Sem meta</Text>
         </View>
       </View>
       <View style={{ paddingHorizontal: 4, gap: 4 }}>
