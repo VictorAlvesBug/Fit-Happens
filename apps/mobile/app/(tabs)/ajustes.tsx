@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { useAdminSummary } from "@/admin";
 import { useInboxSummary } from "@/inbox";
 import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
@@ -23,6 +24,7 @@ export default function AjustesScreen() {
   const update = useUpdateSettings();
   const inbox = useInboxSummary();
   const unread = inbox.notices + inbox.replies;
+  const admin = useAdminSummary();
 
   return (
     <Screen title="Ajustes">
@@ -90,7 +92,8 @@ export default function AjustesScreen() {
             dot={unread > 0}
             onPress={() => router.push("/avisos")}
           />
-          <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last />
+          <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last={!admin} />
+          {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} onPress={() => router.push("/admin")} last />}
         </ListGroup>
       </View>
 

@@ -248,3 +248,10 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - O texto da tela de feedback deixa de prometer aviso nas novidades e passa a apontar para Ajustes › Avisos e mensagens.
 - Os avisos e as respostas são criados na administração (entrega 83); até lá as abas aparecem vazias.
 
+## Entrega 83 — Administração
+- Só a conta cujo e-mail está em `ADMIN_EMAILS` (variável do servidor, fora do código e do repositório) vê a linha **Administração** em Ajustes; o servidor confere em toda chamada (as demais contas recebem 403). O administrador não vê diário, medidas, metas nem fotos do corpo de ninguém, e toda consulta fica registrada (`adminLog`).
+- **Avisos:** lista (rascunhos e publicados, com quantas pessoas leram), botão flutuante "+ Novo aviso" e editor em painel de baixo (título até 80 e texto até 1.000 caracteres; Publicar pede confirmação, porque todos recebem; apagar também).
+- **Caixa de feedback:** filtros Todos, Novos, Problemas, Sugestões, Tratados e Opiniões; **abrir já marca como visto** (a pessoa passa a ver "Visto pela equipe"); Marcar como tratado; **Responder em particular** (só a conta que enviou vê, na aba Mensagens; uma resposta por mensagem; marca como tratado); fotos do feedback pela API.
+- **Números e contas:** cadastros, ativos em 7 dias, lançamentos de hoje e feedbacks novos (o cartão azul abre a caixa já filtrada por Novos), mais lista básica de contas com e-mail mascarado.
+- API: `GET /api/admin`, `/api/admin/notices` (+`/:id`), `/api/admin/feedback` (+`/:id`, `/handle`, `/reply`, `/photo/:n`) e `/api/admin/stats`. Teste de integração de ponta a ponta.
+
