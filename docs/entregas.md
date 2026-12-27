@@ -176,4 +176,4 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 64 — refeição sugerida pelo horário
 - Ao lançar pelo botão "Lançar no Diário" do alimento e da receita, a refeição já vem marcada conforme o horário, mas é só a sugestão inicial: dá para trocar no painel antes de lançar.
-- Refeições padrão: 0h às 5h jantar; até 10h30 café da manhã; até 15h almoço; até 18h30 lanche; depois jantar. Com refeições próprias, o dia (das 5h à meia-noite) é dividido em partes iguais, na ordem da lista.
+- Cada refeição tem um horário típico, reconhecido pelo nome: café ~7h30, colação ~10h, almoço ~12h30, lanche (e café da tarde) ~16h, jantar ~20h, ceia ~22h30. Vale a de horário mais próximo; de madrugada (antes das 5h) conta como o fim do dia anterior. Refeições com nome desconhecido ficam entre as vizinhas, pela ordem da lista; sem nenhuma conhecida, o dia das 5h à meia-noite é dividido em partes iguais.

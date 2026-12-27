@@ -37,21 +37,53 @@ export function dayLabel(iso: string): string {
 export const fmt = (n: number, decimals = 1) =>
   n.toLocaleString("pt-BR", { maximumFractionDigits: decimals, minimumFractionDigits: 0 });
 
+/** Horário típico de cada refeição pelo nome (sem acento, minúsculas); quem não bate com nenhum é encaixado pela ordem. */
+const MEAL_HOURS: [RegExp, number][] = [
+  [/cafe|desjejum/, 7.5],
+  [/colacao|brunch|lanche da manha|lanchinho da manha/, 10],
+  [/almoco/, 12.5],
+  [/lanche|merenda|cafe da tarde/, 16],
+  [/jantar|janta/, 20],
+  [/ceia|lanche da noite/, 22.5],
+];
+const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 /**
- * Refeição provável agora, pelo horário do dia. Com as refeições padrão (café, almoço, lanche, jantar) usa
- * faixas fixas (0h às 5h jantar, até 10h30 café, até 15h almoço, até 18h30 lanche, depois jantar); com refeições próprias,
- * divide o dia (das 5h à meia-noite) em partes iguais, na ordem da lista. É só a sugestão inicial: o painel sempre deixa trocar.
+ * Refeição provável agora, pelo horário do dia, só como sugestão inicial (o painel sempre deixa trocar).
+ * Cada refeição tem um horário típico, reconhecido pelo nome (café, colação, almoço, lanche, jantar, ceia) ou
+ * pelo id das padrão; as que não têm nome conhecido ficam entre as vizinhas, na ordem da lista (sem nenhuma
+ * conhecida, o dia das 5h à meia-noite é dividido em partes iguais). Vale a refeição de horário mais próximo;
+ * de madrugada (antes das 5h) conta como o fim do dia anterior.
  */
-export function mealForNow(slots: { id: string; order: number }[], now: Date = new Date()): string {
+export function mealForNow(slots: { id: string; name?: string; order: number }[], now: Date = new Date()): string {
   const list = [...slots].sort((a, b) => a.order - b.order);
   if (!list.length) return "";
-  const hour = now.getHours() + now.getMinutes() / 60;
-  const ids = new Set(list.map((m) => m.id));
-  if (["cafe", "almoco", "lanche", "jantar"].every((id) => ids.has(id))) {
-    return hour < 5 ? "jantar" : hour < 10.5 ? "cafe" : hour < 15 ? "almoco" : hour < 18.5 ? "lanche" : "jantar";
-  }
-  const part = Math.min(list.length - 1, Math.max(0, Math.floor(((hour - 5 + 24) % 24) / (19 / list.length))));
-  return list[part]!.id;
+  let hour = now.getHours() + now.getMinutes() / 60;
+  if (hour < 5) hour += 24;
+  const known = list.map((m) => {
+    const key = plain(`${m.id} ${m.name ?? ""}`);
+    // Os nomes compostos primeiro: "café da tarde" é lanche; "lanche da manhã" é colação; "lanche da noite" é ceia.
+    if (/cafe da tarde/.test(key)) return 16;
+    if (/lanche da manha|lanchinho da manha/.test(key)) return 10;
+    if (/lanche da noite/.test(key)) return 22.5;
+    return MEAL_HOURS.find(([re]) => re.test(key))?.[1] ?? null;
+  });
+  const times = known.map((t, i) => {
+    if (t != null) return t;
+    let prev = -1;
+    let next = -1;
+    for (let j = i - 1; j >= 0; j--) if (known[j] != null) { prev = j; break; }
+    for (let j = i + 1; j < known.length; j++) if (known[j] != null) { next = j; break; }
+    if (prev >= 0 && next >= 0) return known[prev]! + ((known[next]! - known[prev]!) * (i - prev)) / (next - prev);
+    if (prev >= 0) return Math.min(known[prev]! + 2.5 * (i - prev), 23.5);
+    if (next >= 0) return Math.max(known[next]! - 2.5 * (next - i), 5.5);
+    return 5 + ((i + 0.5) * 19) / list.length;
+  });
+  let best = 0;
+  times.forEach((t, i) => {
+    if (Math.abs(t - hour) < Math.abs(times[best]! - hour)) best = i;
+  });
+  return list[best]!.id;
 }
 
 /**
