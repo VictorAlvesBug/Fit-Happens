@@ -33,7 +33,7 @@ import { cachedFood } from "@/foodCache";
 import { createdDate, dayName, fit4, fmt, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, SkeletonCard, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, SkeletonItemScreen, useToast } from "@/ui";
 
 /**
  * Receita: ingredientes (alimentos ou outras receitas), rendimento, peso da
@@ -308,9 +308,7 @@ export default function RecipeScreen() {
       <View style={{ flex: 1, backgroundColor: c.background }}>
         {header}
         <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }} scrollEnabled={false}>
-          <SkeletonCard lines={2} />
-          <SkeletonCard lines={4} />
-          <SkeletonCard lines={3} />
+          <SkeletonItemScreen />
         </ScrollView>
       </View>
     );

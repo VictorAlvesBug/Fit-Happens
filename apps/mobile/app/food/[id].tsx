@@ -12,7 +12,7 @@ import { rememberFoods } from "@/foodCache";
 import { createdDate, fmt, userHandle } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, SkeletonCard, Tag, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, SkeletonItemScreen, Tag, useToast } from "@/ui";
 import { MacroPanel } from "@/components/MacroPanel";
 import { useDoubleTap } from "@/useDoubleTap";
 import { Checkbox } from "@/components/DiarySheets";
@@ -324,9 +324,7 @@ export default function FoodScreen() {
       <View style={{ flex: 1, backgroundColor: c.background }}>
         {header}
         <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }} scrollEnabled={false}>
-          <SkeletonCard lines={2} />
-          <SkeletonCard lines={4} />
-          <SkeletonCard lines={3} />
+          <SkeletonItemScreen />
         </ScrollView>
       </View>
     );

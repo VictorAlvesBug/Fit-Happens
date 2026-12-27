@@ -254,6 +254,57 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
   );
 }
 
+/** Anel do gráfico de macros carregando: um círculo pulsando com o miolo vazado. */
+export function SkeletonRing({ size = 128 }: { size?: number }) {
+  const c = usePalette();
+  const hole = Math.round(size * 0.6);
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Skeleton w={size} h={size} r={size / 2} />
+      <View style={{ position: "absolute", width: hole, height: hole, borderRadius: hole / 2, backgroundColor: c.surface }} />
+    </View>
+  );
+}
+
+/**
+ * Tela de alimento ou receita carregando, com o desenho de verdade: cartão do nome, cartão de
+ * calorias e macros (quatro campos à esquerda e o anel à direita) e um cartão de linhas.
+ */
+export function SkeletonItemScreen() {
+  const c = usePalette();
+  const card = { borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 16, gap: 12, backgroundColor: c.surface } as const;
+  return (
+    <View accessibilityLabel="Carregando" accessibilityRole="progressbar" style={{ gap: 12 }}>
+      <View style={card}>
+        <Skeleton w="64%" h={20} r={8} />
+        <Skeleton w="38%" h={10} />
+      </View>
+      <View style={card}>
+        <Skeleton w="46%" h={14} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ width: 164, gap: 6 }}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Skeleton w={58} h={10} />
+                <Skeleton w={94} h={40} r={10} />
+              </View>
+            ))}
+          </View>
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <SkeletonRing />
+          </View>
+        </View>
+      </View>
+      <View style={card}>
+        <Skeleton w="40%" h={14} />
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} w={i % 2 ? "72%" : "100%"} h={10} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** Colunas de gráfico carregando. */
 export function SkeletonChart({ h = 110 }: { h?: number }) {
   return (

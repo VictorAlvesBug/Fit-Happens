@@ -166,3 +166,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 61 — esqueleto das refeições no Diário
 - Enquanto o dia carrega, o Diário mostra um esqueleto por refeição abaixo do esqueleto do resumo; os cartões das refeições (vazios) só aparecem depois que o dia chega.
+
+## Entrega 62 — esqueleto de alimento e receita com o desenho real
+- Ao abrir um alimento ou uma receita, o carregamento mostra o desenho da tela: cartão do nome, cartão de calorias e macros com quatro campos à esquerda e o anel do gráfico (círculo vazado pulsando) à direita, e um cartão de linhas.
