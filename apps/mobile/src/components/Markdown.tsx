@@ -157,6 +157,7 @@ export function MarkdownInput({
   maxHeight = 320,
   toolbar = true,
   borderColor,
+  onCaret,
 }: {
   value: string;
   onChangeText: (t: string) => void;
@@ -168,11 +169,14 @@ export function MarkdownInput({
   maxHeight?: number;
   toolbar?: boolean;
   borderColor?: string;
+  /** Chamado quando o cursor muda de lugar; `atEnd` = está no fim do texto. */
+  onCaret?: (atEnd: boolean) => void;
 }) {
   const c = usePalette();
   const sel = useRef<Sel>({ start: value.length, end: value.length });
   const onSel = (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
     sel.current = e.nativeEvent.selection;
+    onCaret?.(e.nativeEvent.selection.end >= value.length);
   };
   const act = (a: "title" | "bold" | "link" | "list") => {
     const next = applyMarkdown(a, value, sel.current);

@@ -294,3 +294,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 91 — título 3 do Markdown
 - Os títulos do Markdown agora têm três tamanhos: `#` (20), `##` (17) e `###` (16), todos acima do texto comum (15). Antes o `##` e o `###` saíam do mesmo tamanho. O bloco ganha o campo `level` (testado em `markdown.test.ts`).
+
+## Entrega 92 — editor de texto longo
+- Ao editar um texto longo em tela própria (ex.: descrição da receita), o campo parava em cerca de 15 linhas e o que passava disso ficava fora da vista ou debaixo do teclado. Agora o painel **rola**, é limitado ao espaço acima do teclado e **acompanha o cursor** quando você digita no fim do texto; o campo cresce com o texto em vez de parar em 320 pontos. Novo `useKeyboardHeight`.
