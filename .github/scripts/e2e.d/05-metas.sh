@@ -94,7 +94,7 @@ hide_keyboard
 tap "Mais 1 g de carboidratos"
 shot metas
 tap "Salvar metas"
-wait_for "Tema"
+wait_for "Metas do dia"
 sleep 2
 got="$(setting "[s['goals']['daily'][k] for k in ('kcal','carbs','fat')]")"
 [ "$got" = "[2400, $EXPECTED_C, $EXPECTED_F]" ] || fail "Banco: esperado [2400, $EXPECTED_C, $EXPECTED_F], veio $got."
@@ -108,7 +108,7 @@ swipe_up  # em telas baixas o interruptor fica abaixo da dobra
 tap_last "Metas por refeição"
 scroll_to "Dividir entre as 4 refeições"
 tap "Salvar metas"
-wait_for "Tema"
+wait_for "Metas do dia"
 sleep 2
 [ "$(setting "sum(m['goals']['kcal'] for m in s['mealSlots'])")" = "2400" ] || fail "Banco: soma das refeições deveria ser 2400: $(setting "s['mealSlots']")."
 # Saldo do Lanche hoje, calculado como o app (meta − consumido, 1 casa, exibido sem casas).
@@ -167,7 +167,7 @@ type_into "Nome da refeição" "Merenda"
 hide_keyboard
 shot renomear
 tap "Salvar"
-wait_for "Tema"
+wait_for "Metas do dia"
 [ "$(setting "next(m['name'] for m in s['mealSlots'] if m['id']=='lanche')")" = "Merenda" ] || fail "Banco: Lanche deveria se chamar Merenda."
 tap "Desfazer" 8
 sleep 2

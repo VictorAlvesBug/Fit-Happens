@@ -152,13 +152,18 @@ tap "Arroz com feijao e2e"
 wait_for "Visualizando..."
 scroll_to "Lançar no Diário"
 tap "Lançar no Diário"
-wait_for "Escolher dia do lançamento"
+wait_for "Hoje ▾"
+# A refeição vem sugerida pelo horário: abre o seletor por qualquer nome e escolhe Almoço.
+for m in "Café da manhã" "Almoço" "Lanche" "Jantar" "Ceia" "Colação"; do
+  if find_node "$m ▾" >/dev/null; then tap "$m ▾"; break; fi
+done
 tap "Almoço"
-tap "Escolher dia do lançamento"
+tap "Hoje ▾"
 pick_d2
+tap "Usar este dia"
 scroll_to "Lançar"   # com o gráfico no painel, o botão fica abaixo da dobra
 tap "Lançar"
-wait_gone "Escolher dia do lançamento"
+sleep 3
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%s:%g' % (e['type'], e['mealSlotId'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"
 [ "$got" = "recipe:almoco:Arroz com feijao e2e:200" ] || fail "Banco: receita lançada esperada em $D2, veio '$got'."
 adb shell input keyevent KEYCODE_BACK
