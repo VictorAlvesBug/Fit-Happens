@@ -257,14 +257,14 @@ api_patch "/api/recipes/$sid" '{"name":"Sopa leve e2e"}' >/dev/null || fail "Nã
 # Só a quantidade do mesmo alimento não muda a composição por 100 g (não desatualiza); somar o feijão muda.
 api_patch "/api/recipes/$sid" '{"ingredients":[{"type":"food","refId":"taco:3","grams":100},{"type":"food","refId":"taco:561","grams":100}]}' >/dev/null || fail "Não consegui alterar a receita."
 status_of() { api "/api/diary?date=$TODAY" | jq_py "' '.join('%s:%s:%s' % (e['snapshot']['name'], e.get('recipeStatus'), e['refId'] == '$sid') for e in d['entries'] if e['_id'] == '$eid')"; }
-[ "$(status_of)" = "Sopa leve e2e:outdated:True" ] || fail "Banco: esperado lançamento renomeado e desatualizado, veio '$(status_of)'."
+[ "$(status_of)" = "Sopa leve e2e:custom:True" ] || fail "Banco: esperado lançamento renomeado e personalizado, veio '$(status_of)'."
 # Sai e volta para a aba: o Diário recarrega o dia.
 tap "Meus itens"
 tap "Diário"
 scroll_to "Sopa leve e2e"
 reveal "Sopa leve e2e"
 tap "Sopa leve e2e"
-wait_for "Este lançamento difere da receita salva"
+wait_for "Este lançamento difere da receita salva. Os valores dele continuam como estão."
 shot receita-desatualizada
 tap "Atualizar lançamento com a receita"
 wait_for "Hoje ▾"
@@ -278,7 +278,7 @@ tap "Diário"
 scroll_to "Sopa leve e2e"
 reveal "Sopa leve e2e"
 tap "Sopa leve e2e"
-wait_for "Este lançamento difere da receita salva"
+wait_for "Este lançamento difere da receita salva. Os valores dele continuam como estão."
 tap "Criar nova receita a partir deste lançamento"
 wait_for "Nova receita"
 shot rascunho-receita

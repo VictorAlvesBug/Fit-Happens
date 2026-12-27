@@ -277,8 +277,11 @@ export function recipeHash(r: { servings: number; totalWeightG: number; ingredie
 }
 
 /**
- * Marca os lançamentos de receita cuja receita original mudou de valores
- * ("outdated") ou foi excluída ("deleted"). Não grava nada: é calculado na leitura.
+ * Marca os lançamentos de receita "personalizados" ("custom": a composição do lançamento difere da
+ * receita salva, seja porque foi ajustada ao lançar ou depois, seja porque a receita salva mudou
+ * depois do lançamento) ou cuja receita original foi excluída ("deleted"). `recipeChanged` indica
+ * que a receita salva mudou desde o lançamento (é ele que "Atualizar lançamentos" lista).
+ * Não grava nada: é calculado na leitura.
  */
 export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEntry[]): Promise<DiaryEntry[]> {
   const recipeEntries = entries.filter((e) => e.type === "recipe" && e.snapshot.recipe);
@@ -300,7 +303,10 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
     // Só a composição por 100 g conta (macros e micronutrientes). Lançamentos antigos, sem o selo,
     // usam os valores guardados; um já ajustado "só neste lançamento" e sem selo não é marcado.
     const launched = e.snapshot.recipe.compositionHash ?? (e.snapshot.recipe.customized ? current : nutrientsHash(e.snapshot.per100g));
-    return launched === current ? e : { ...e, recipeStatus: "outdated" };
+    const changed = launched !== current;
+    const adjusted = !!e.snapshot.recipe.customized;
+    if (!changed && !adjusted) return e;
+    return { ...e, recipeStatus: "custom", ...(changed ? { recipeChanged: true } : {}) };
   });
   return withFoodStatus(db, userId, mapped);
 }
@@ -547,8 +553,11 @@ export interface UsageRow {
   name: string;
   /** Quando o item entrou por dentro de uma receita lançada: o nome dela. */
   viaRecipe?: string;
-  status?: "outdated" | "deleted";
+  /** "outdated": alimento cujos valores mudaram; "custom": receita personalizada; "deleted": item original excluído. */
+  status?: "outdated" | "custom" | "deleted";
   customized?: boolean;
+  /** Receita lançada cuja receita salva mudou depois do lançamento. */
+  recipeChanged?: boolean;
 }
 
 /**
@@ -586,8 +595,10 @@ export async function itemUsage(
     ...(e.type === "recipe" && e.refId !== q.id ? { viaRecipe: e.snapshot.name } : {}),
     ...(e.recipeStatus || e.foodStatus ? { status: (e.recipeStatus ?? e.foodStatus)! } : {}),
     ...(e.snapshot.recipe?.customized ? { customized: true } : {}),
+    ...(e.recipeChanged ? { recipeChanged: true } : {}),
   }));
-  if (q.onlyOutdated) rows = rows.filter((r) => r.status === "outdated");
+  // "Atualizar lançamentos": só os que ficaram para trás (alimento com valores novos ou receita que mudou).
+  if (q.onlyOutdated) rows = rows.filter((r) => r.status === "outdated" || r.recipeChanged);
   const more = !q.onlyOutdated && rows.length > q.limit;
   return { rows: more ? rows.slice(0, q.limit) : rows, more };
 }

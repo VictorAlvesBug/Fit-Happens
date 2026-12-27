@@ -25,6 +25,8 @@ import {
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { PlaceSelector } from "@/components/PlaceSelector";
+import { AdjustIngredients, useAdjustIngredients } from "@/components/AdjustIngredients";
+import { useMealContext } from "@/mealContext";
 import { AlertsLine, CardTitle, Field, FormCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
@@ -611,8 +613,14 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initial = useMemo(() => ({ grams: recipe.servingGrams, serving: { name: "porção", quantity: 1 } }), [recipe.servingGrams]);
+  // "Ajustar ingredientes": o prato pode diferir da receita só neste lançamento (vira "Personalizado").
+  const adj = useAdjustIngredients(visible ? recipe : null);
+  const mealContext = useMealContext(date, meal);
   useEffect(() => {
     if (!visible) return;
+    adj.reset(initial.grams);
+    adj.onQuantity(initial.grams);
+    adj.setOpen(false);
     setValue(initial);
     setMeal(mealForNow(meals));
     setDate(todayISO());
@@ -620,12 +628,21 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   }, [visible, initial]);
   const mealName = meals.find((m) => m.id === meal)?.name ?? "";
 
+  const launch = adj.launch;
   const submit = async () => {
     if (!value) return;
     setBusy(true);
     setError(null);
     try {
-      await add({ date, mealSlotId: meal, type: "recipe", refId: recipe._id, grams: value.grams, ...(value.serving ? { serving: value.serving } : {}) });
+      await add({
+        date,
+        mealSlotId: meal,
+        type: "recipe",
+        refId: recipe._id,
+        grams: launch ? launch.grams : value.grams,
+        ...(!launch && value.serving ? { serving: value.serving } : {}),
+        ...(launch?.ingredients ? { ingredients: launch.ingredients } : {}),
+      });
       toast({ message: `${recipe.name} lançada em ${mealName} de ${dayName(date)}` });
       onClose();
     } catch (e) {
@@ -639,9 +656,30 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
     <Sheet visible={visible} onClose={onClose} title="Lançar no Diário">
       <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
         <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
-        {visible && <QuantityEditor per100g={recipe.per100g} servings={[{ name: "porção", grams: recipe.servingGrams }]} initial={initial} onChange={setValue} />}
+        {visible && (
+          <QuantityEditor
+            key={adj.quantityKey}
+            per100g={adj.per100g ?? recipe.per100g}
+            servings={adj.servingsOverride ?? [{ name: "porção", grams: recipe.servingGrams }]}
+            initial={adj.initialOverride ?? initial}
+            onChange={(v) => {
+              setValue(v);
+              if (v) adj.onQuantity(v.grams);
+            }}
+            meal={mealContext}
+          />
+        )}
+        {visible && (
+          <AdjustIngredients
+            adj={adj}
+            onReset={() => {
+              adj.reset(initial.grams);
+              setValue(initial);
+            }}
+          />
+        )}
         {error && <Text style={{ color: c.negative, textAlign: "center" }}>{error}</Text>}
-        <Button label="Lançar" onPress={submit} busy={busy} disabled={!value || !meal} />
+        <Button label="Lançar" onPress={submit} busy={busy} disabled={!value || !meal || (!!launch && !adj.valid)} />
       </ScrollView>
     </Sheet>
   );

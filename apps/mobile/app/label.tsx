@@ -243,6 +243,7 @@ export default function LabelScreen() {
       <View style={[s.footer, { paddingBottom: 10 + insets.bottom }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ flex: 1, color: c.text, fontSize: 14 }}>Quanto você vai consumir agora?</Text>
+          {eatPreview && <Text style={{ color: c.textMuted, fontSize: 12 }}>{`${fmt(eatPreview.kcal, 0)} kcal`}</Text>}
           <View style={[s.valueBox, { minWidth: 96 }]}>
             <TextInput
               value={eatText}
@@ -255,10 +256,7 @@ export default function LabelScreen() {
             <Text style={s.valueUnit}>{unit}</Text>
           </View>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} compact />
-          {eatPreview && <Text style={{ color: c.textMuted, fontSize: 12, marginLeft: "auto" }}>{`${fmt(eatPreview.kcal, 0)} kcal`}</Text>}
-        </View>
+        <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button label="Apenas salvar" kind="secondary" onPress={() => void save(false)} busy={busy === "save"} disabled={busy != null} style={{ flex: 1 }} />
           <Button label="Salvar e adicionar ao diário" onPress={() => void save(true)} busy={busy === "add"} disabled={busy != null} style={{ flex: 1.4 }} />

@@ -34,7 +34,7 @@ import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, InfoTip, useToast, SkeletonCard } from "@/ui";
+import { Icon, InfoTip, Tag, useToast, SkeletonCard } from "@/ui";
 
 /**
  * Diário:
@@ -1143,6 +1143,12 @@ function EntryRowImpl({
                 )}
               </View>
               <View style={{ flex: 1 }}>
+                {/* Receita lançada com composição diferente da salva: etiqueta "Personalizado" (lápis) logo acima do nome. */}
+                {e.recipeStatus === "custom" && (
+                  <View style={{ flexDirection: "row", marginBottom: 2 }}>
+                    <Tag label="Personalizado" tone="info" icon="edit" />
+                  </View>
+                )}
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   {/* Alteração ainda sem conexão: relógio pequeno antes do nome e texto mais fraco. */}
                   {unsynced && <Icon name="clock" size={12} color={c.textSubtle} />}

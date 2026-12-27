@@ -324,13 +324,24 @@ export function SkeletonChart({ h = 110 }: { h?: number }) {
   );
 }
 
-export function Tag({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "positive" | "negative" | "warning" }) {
+export function Tag({
+  label,
+  tone = "neutral",
+  icon,
+}: {
+  label: string;
+  tone?: "neutral" | "positive" | "negative" | "warning" | "info";
+  icon?: IconName;
+}) {
   const c = usePalette();
-  const bg = { neutral: c.surfaceAlt, positive: c.positiveSoft, negative: c.negativeSoft, warning: c.warningSoft }[tone];
-  const fg = { neutral: c.textMuted, positive: c.positive, negative: c.negative, warning: c.warning }[tone];
+  const bg = { neutral: c.surfaceAlt, positive: c.positiveSoft, negative: c.negativeSoft, warning: c.warningSoft, info: c.primarySoft }[tone];
+  const fg = { neutral: c.textMuted, positive: c.positive, negative: c.negative, warning: c.warning, info: c.primary }[tone];
   return (
-    <View style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-      <Text style={{ fontSize: 12, color: fg }}>{label}</Text>
+    <View
+      style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2, flexDirection: "row", alignItems: "center", gap: 4 }}
+    >
+      {icon && <Icon name={icon} size={12} color={fg} />}
+      <Text style={{ fontSize: 12, color: fg, fontWeight: icon ? "700" : "400" }}>{label}</Text>
     </View>
   );
 }

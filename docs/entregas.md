@@ -269,3 +269,10 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Na leitura (receita, Corpo, avisos) o texto sai formatado; a prévia da nota do dia, no Diário, mostra o texto sem os símbolos.
 - Código: `packages/shared/src/markdown.ts` (leitor, com testes) e `apps/mobile/src/components/Markdown.tsx` (`MarkdownText`, `MarkdownInput`).
 
+
+## Entrega 86 — "Personalizado" e ajuste de ingredientes ao lançar
+- **Personalizado** (azul, com lápis) substitui "Desatualizado" nas **receitas**: o lançamento difere da receita salva quando foi ajustado ao lançar, foi ajustado depois, ou a receita mudou depois. Aparece como etiqueta acima do nome no Diário, na lista "Onde foi usado" e num aviso azul na tela do lançamento ("Este lançamento difere da receita salva. Os valores dele continuam como estão."), com as mesmas ações de antes. **Desatualizado** fica só para **alimentos** cujos valores por 100 g mudaram (mudar só as porções não conta).
+- **Ajustar ingredientes** ao lançar uma receita (painel "Lançar no Diário" da receita e painel de quantidade vindo da busca): o botão abre a lista com o peso de cada ingrediente (kcal e macros do peso), **+ Adicionar ingrediente** (o extra leva lixeira vermelha à esquerda) e **↺ Voltar ao original**. Cada item mexido leva a etiqueta Personalizado numa linha própria, acima do nome. Mexer na quantidade com o prato ajustado escala todos os ingredientes juntos. A tabela "Este lançamento × <Refeição> fica" acompanha o prato. A receita salva não muda.
+- **Refeição e dia** viram uma linha cheia, metade para cada (sem o "de"), e ficam no **topo** de todos os painéis, logo depois do cabeçalho do item.
+- API: `recipeStatus` agora é `"custom"` (era `"outdated"`) e `recipeChanged` indica que a receita salva mudou; lançar com `ingredients` já nasce Personalizado.
+- Código: `apps/mobile/src/components/AdjustIngredients.tsx` (hook `useAdjustIngredients` e componente), `PlaceSelector.tsx`, `Tag` (tom azul e ícone) em `ui/index.tsx`.

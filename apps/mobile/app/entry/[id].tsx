@@ -136,11 +136,12 @@ export default function EntryScreen() {
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
   const compositionChanged = !!composition?.dirty;
   unsavedRef.current = quantityChanged || quickChanged || placeChanged || compositionChanged;
-  const recipeOutdated = isRecipe && entry.recipeStatus === "outdated";
+  const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
+  // "Personalizado": a composição do lançamento difere da receita salva (ajustada ao lançar, depois, ou a receita mudou).
+  const recipeCustom = isRecipe && (entry.recipeStatus === "custom" || recipeAdjusted);
   const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
   const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
-  const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
-  const divergedRecipe = recipeOutdated || recipeAdjusted;
+  const divergedRecipe = recipeCustom;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
   // Receita lançada que difere da salva ou alimento já excluído: não há o que abrir em "Detalhes".
   const noDetails = foodDeleted || divergedRecipe;
@@ -326,17 +327,22 @@ export default function EntryScreen() {
               </Pressable>
             </View>
 
-            {(recipeOutdated || recipeDeleted || recipeAdjusted) && (
-              <View style={s.outdated}>
-                <Text style={s.outdatedTitle}>
-                  {recipeDeleted ? "Receita original excluída" : recipeOutdated ? "Este lançamento difere da receita salva" : "Composição ajustada neste lançamento"}
-                </Text>
+            <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
+
+            {(recipeCustom || recipeDeleted) && (
+              <View style={recipeDeleted ? s.outdated : s.custom}>
+                {recipeDeleted ? (
+                  <Text style={s.outdatedTitle}>Receita original excluída</Text>
+                ) : (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Icon name="edit" size={18} color={c.primary} />
+                    <Text style={s.customTitle}>Personalizado</Text>
+                  </View>
+                )}
                 <Text style={s.outdatedText}>
                   {recipeDeleted
                     ? "Este lançamento guarda a composição da época. Você pode criar uma receita nova a partir dele."
-                    : recipeOutdated
-                      ? "A receita foi alterada depois deste lançamento (ou ele foi ajustado). Os valores aqui são os da época."
-                      : "Os ingredientes aqui foram ajustados só para este dia. A receita salva continua como estava."}
+                    : "Este lançamento difere da receita salva. Os valores dele continuam como estão."}
                 </Text>
                 <View style={s.outdatedActions}>
                   {!recipeDeleted && (
@@ -434,9 +440,6 @@ export default function EntryScreen() {
               }
             />
 
-            <Text style={s.label}>Refeição e dia</Text>
-            <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
-
             {error && <Text style={s.error}>{error}</Text>}
             <Button
               label="Salvar"
@@ -523,6 +526,8 @@ const styles = (c: Palette) =>
     details: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
     outdatedTitle: { color: c.warning, fontSize: 14, fontWeight: "700" },
+    custom: { backgroundColor: c.primarySoft, borderRadius: 12, padding: 12, gap: 6 },
+    customTitle: { color: c.primary, fontSize: 14, fontWeight: "700" },
     outdatedText: { color: c.text, fontSize: 13, lineHeight: 19 },
     outdatedActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
     error: { color: c.negative, textAlign: "center" },

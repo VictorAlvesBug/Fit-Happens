@@ -339,10 +339,13 @@ export interface DiaryEntry {
   /** Só na adição rápida: macros digitados (inclui o álcool, que não está em Nutrients). */
   quick?: QuickMacros;
   /**
-   * Só nas respostas da API, para receitas: "outdated" quando a receita original
-   * mudou de valores depois do lançamento; "deleted" quando foi excluída.
+   * Só nas respostas da API, para receitas: "custom" (Personalizado) quando a composição do
+   * lançamento difere da receita salva (ajustada ao lançar, ajustada depois, ou a receita mudou
+   * depois do lançamento); "deleted" quando a receita foi excluída.
    */
-  recipeStatus?: "outdated" | "deleted";
+  recipeStatus?: "custom" | "deleted";
+  /** Só nas respostas da API: a receita salva mudou desde o lançamento (o lançamento tem os valores da época). */
+  recipeChanged?: boolean;
   /** Idem para alimentos do próprio usuário: valores mudaram depois do lançamento, ou o alimento foi excluído. */
   foodStatus?: "outdated" | "deleted";
   /** Só nas respostas da API, para alimentos: origem e marca do alimento lançado. */

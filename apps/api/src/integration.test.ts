@@ -1226,6 +1226,37 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.explode.POST(json({}, token), idParams("nao-existe"))).status, 404);
   });
 
+  test("receita ajustada ao lançar já nasce Personalizada; alimento com valores novos continua desatualizado", async () => {
+    const { token } = await login("google-custom-launch", "customlaunch@example.com");
+    type CEntry = Entry & { recipeStatus?: string; recipeChanged?: boolean; foodStatus?: string };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato ajuste ao lançar", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    // Lançado do jeito da receita: sem etiqueta.
+    r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const plain = ((await r.json()) as { entry: CEntry }).entry;
+    // Lançado com ingredientes ajustados: Personalizado desde o início.
+    r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150, ingredients: [{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const adjusted = ((await r.json()) as { entry: CEntry }).entry;
+    const dayOf = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-24"))).json()) as { entries: CEntry[] }).entries;
+    let rows = await dayOf();
+    assert.equal(rows.find((x) => x._id === plain._id)!.recipeStatus, undefined);
+    let a = rows.find((x) => x._id === adjusted._id)!;
+    assert.equal(a.recipeStatus, "custom");
+    assert.equal(a.recipeChanged, undefined);
+    // A receita salva muda: o lançamento simples vira Personalizado (e "mudou"); o ajustado também.
+    r = await routes.recipe.PATCH(json({ ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] }, token, "PATCH"), idParams(recipe._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    rows = await dayOf();
+    const p = rows.find((x) => x._id === plain._id)!;
+    assert.equal(p.recipeStatus, "custom");
+    assert.equal(p.recipeChanged, true);
+    a = rows.find((x) => x._id === adjusted._id)!;
+    assert.equal(a.recipeStatus, "custom");
+  });
+
   test("voltar à composição da receita religa o lançamento (sem personalizado nem desatualizado)", async () => {
     const { token } = await login("google-relink-plate", "relinkplate@example.com");
     type PEntry = Entry & { recipeStatus?: string; grams: number; snapshot: { recipe?: { customized?: boolean; ingredients: { refId: string; grams: number }[] } } };
@@ -1242,6 +1273,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Prato diferente: personalizado.
     let e = await patch([{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }]);
     assert.equal(e.snapshot.recipe!.customized, true);
+    assert.equal(e.recipeStatus, "custom"); // ajustado depois do lançamento: Personalizado, sem a receita ter mudado
     // Volta às proporções da receita (qualquer escala): religa.
     e = await patch([{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 50 }]);
     assert.equal(e.snapshot.recipe!.customized, undefined);
@@ -1364,11 +1396,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Valores mudaram: desatualizado, e os valores do lançamento não mudam.
     await patchRecipe({ ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] });
     [e] = await day();
-    assert.equal(e!.recipeStatus, "outdated");
+    assert.equal(e!.recipeStatus, "custom");
     close(e!.snapshot.per100g.kcal, entry.snapshot.per100g.kcal);
     // Editar a quantidade mantém o aviso.
     r = await routes.entry.PATCH(json({ grams: 200 }, token, "PATCH"), idParams(entry._id));
-    assert.equal(((await r.json()) as { entry: SEntry }).entry.recipeStatus, "outdated");
+    assert.equal(((await r.json()) as { entry: SEntry }).entry.recipeStatus, "custom");
 
     // Atualizar o lançamento: composição da receita atual, mesmos gramas.
     r = await routes.refreshRecipe.POST(json({}, token), idParams(entry._id));
@@ -1427,7 +1459,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     await foodPatch({ per100g: { kcal: 40, carbsTotal: 4, fiber: 0, fat: 2, protein: 2 } });
     d22 = await day22();
     sopaNow = d22.find((x) => x._id === sopaEntry._id)!;
-    assert.equal(sopaNow.recipeStatus, "outdated");
+    assert.equal(sopaNow.recipeStatus, "custom");
     await routes.entry.DELETE(del(token), idParams(sopaEntry._id));
     assert.equal((await routes.recipe.DELETE(del(token), idParams(sopa._id))).status, 204);
 
