@@ -353,6 +353,8 @@ export interface DiaryEntry {
   /** Posição escolhida dentro da refeição (arrastar para reordenar); sem ela vale a hora do lançamento. */
   sortKey?: number;
   createdAt: string;
+  /** Última alteração (quantidade, dia, refeição). Lançamentos antigos não têm. */
+  updatedAt?: string;
 }
 
 /**

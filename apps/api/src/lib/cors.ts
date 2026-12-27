@@ -19,7 +19,7 @@ export function corsHeaders(origin: string | null, allowed: string[] = allowedOr
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, X-Changed-At, X-Base",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };

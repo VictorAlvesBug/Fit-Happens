@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { fakeGoogle } from "./test-utils.ts";
+import { textFingerprint } from "@fit-happens/shared";
 
 const uri = process.env.MONGODB_URI_TEST;
 
@@ -2472,5 +2473,57 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Limite de chaves ativas por conta.
     for (let i = 0; i < 5; i++) assert.equal((await routes.assistantKeys.POST(json({ name: `k${i}` }, token))).status, 201);
     assert.equal((await routes.assistantKeys.POST(json({ name: "demais" }, token))).status, 409);
+  });
+  test("alterações feitas sem conexão: conflito entre aparelhos (cabeçalhos opcionais)", async () => {
+    const { token } = await login("google-conflito", "conflito@example.com");
+    const r0 = await routes.diary.POST(json({ date: "2026-12-10", mealSlotId: "almoco", refId: "taco:3", grams: 150 }, token));
+    const { entry } = (await r0.json()) as { entry: Entry };
+    const offline = (body: unknown, at: number, base: unknown) => {
+      const req = json(body, token, "PATCH");
+      req.headers.set("x-changed-at", String(at));
+      req.headers.set("x-base", encodeURIComponent(JSON.stringify(base)));
+      return routes.entry.PATCH(req, idParams(entry._id));
+    };
+    const read = async (r: Response) => (await r.json()) as { entry: Entry; conflict?: { winner: string; fields: { key: string; mine: unknown; theirs: unknown }[] } };
+
+    // Aparelho sem conexão fez a alteração às 10:00; o outro aparelho mudou a quantidade para 180 depois.
+    const offlineAt = Date.now() - 60_000;
+    assert.equal((await routes.entry.PATCH(json({ grams: 180 }, token, "PATCH"), idParams(entry._id))).status, 200);
+
+    // Sem cabeçalhos (app antigo): vale a última a chegar, como sempre.
+    let r = await routes.entry.PATCH(json({ grams: 170 }, token, "PATCH"), idParams(entry._id));
+    assert.equal((await read(r)).entry.grams, 170);
+    assert.equal((await read(await routes.entry.PATCH(json({ grams: 180 }, token, "PATCH"), idParams(entry._id)))).conflict, undefined);
+
+    // Campo mudado em outro aparelho depois da alteração: vale o outro, e o campo não é gravado.
+    let body = await read(await offline({ grams: 200 }, offlineAt, { grams: 150 }));
+    assert.equal(body.conflict?.winner, "theirs");
+    assert.deepEqual(body.conflict?.fields, [{ key: "grams", mine: 200, theirs: 180 }]);
+    assert.equal(body.entry.grams, 180);
+
+    // Alteração mais nova que a do outro aparelho: grava a sua e avisa.
+    body = await read(await offline({ grams: 210 }, Date.now() + 60_000, { grams: 150 }));
+    assert.equal(body.conflict?.winner, "mine");
+    assert.equal(body.entry.grams, 210);
+
+    // Campos diferentes não conflitam: grava só o que o outro aparelho não tocou.
+    body = await read(await offline({ mealSlotId: "jantar" }, offlineAt, { mealSlotId: "almoco" }));
+    assert.equal(body.conflict, undefined);
+    assert.equal(body.entry.mealSlotId, "jantar");
+
+    // Nota do dia: o mesmo critério, com o texto de antes como base.
+    const note = (text: string, at: number, base: string) => {
+      const req = json({ date: "2026-12-10", text }, token, "PUT");
+      req.headers.set("x-changed-at", String(at));
+      req.headers.set("x-base", encodeURIComponent(JSON.stringify({ text: textFingerprint(base) })));
+      return routes.note.PUT(req);
+    };
+    await routes.note.PUT(json({ date: "2026-12-10", text: "do outro aparelho" }, token, "PUT"));
+    let n = (await (await note("minha nota", offlineAt, "")).json()) as { note: string; conflict?: { winner: string; theirs: string } };
+    assert.equal(n.conflict?.winner, "theirs");
+    assert.equal(n.note, "do outro aparelho");
+    n = (await (await note("minha nota", Date.now() + 60_000, "")).json()) as typeof n;
+    assert.equal(n.conflict?.winner, "mine");
+    assert.equal(n.note, "minha nota");
   });
 });

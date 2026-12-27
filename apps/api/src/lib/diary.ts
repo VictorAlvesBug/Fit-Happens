@@ -156,6 +156,7 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
   if (patch.mealSlotId) await assertMealSlot(db, userId, patch.mealSlotId);
   const { serving, name, carbs, fat, protein, alcohol, ingredients, ...rest } = patch;
   const update: { $set: Partial<DiaryEntry>; $unset?: { serving: "" } } = { $set: rest };
+  const changedAt = new Date().toISOString();
 
   const touchesQuick = QUICK_KEYS.some((k) => patch[k] !== undefined);
   const touchesQuantity = patch.grams !== undefined || serving !== undefined;
@@ -209,6 +210,7 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
   } else if (serving === null) update.$unset = { serving: "" };
   else if (serving) update.$set.serving = serving;
   if (Object.keys(update.$set).length === 0 && !update.$unset) throw new HttpError(400, "Nada para alterar");
+  update.$set.updatedAt = changedAt;
 
   const entry = await collections(db).diaryEntries.findOneAndUpdate({ _id: id, ownerId: userId }, update, {
     returnDocument: "after",
@@ -310,7 +312,7 @@ export async function moveEntries(
   const siblings = (await c.find({ ownerId: userId, date: target.date, mealSlotId: target.mealSlotId }).toArray()).filter((e) => !moving.has(e._id));
   const keys = placeKeys(siblings, ids.length, beforeId);
   // Cada item recebe a sua posição, na ordem em que foram enviados.
-  await Promise.all(ids.map((id, i) => c.updateOne({ _id: id, ownerId: userId }, { $set: { ...target, sortKey: keys[i]! } })));
+  await Promise.all(ids.map((id, i) => c.updateOne({ _id: id, ownerId: userId }, { $set: { ...target, sortKey: keys[i]!, updatedAt: new Date().toISOString() } })));
   return (await c.find({ _id: { $in: ids }, ownerId: userId }).toArray()).sort(byEntryOrder);
 }
 
