@@ -200,3 +200,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 71 — marcação parcial na caixa da refeição
 - Com só alguns itens da refeição marcados, a caixa dela mostra um traço no meio (parcial). Um toque marca todos.
+
+## Entrega 72 — ponto vira vírgula em todo campo numérico
+- O campo de texto do app converte o ponto digitado em vírgula em todos os campos com decimais (calorias e macros, quantidade, medidas do Corpo, metas, receita, leitura de tabela...), não só nos campos coloridos.

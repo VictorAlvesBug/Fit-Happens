@@ -34,14 +34,17 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
   const text = useRef(value ?? defaultValue ?? "");
   if (value != null) text.current = value;
 
+  // Campo numérico com decimais: o ponto digitado vira vírgula (padrão brasileiro), em todo o app.
+  const decimal = rest.keyboardType === "decimal-pad" || rest.keyboardType === "numeric";
   const handleChange = useCallback(
-    (t: string) => {
+    (raw: string) => {
+      const t = decimal ? raw.replace(/\./g, ",") : raw;
       lastTyped.current = Date.now();
       text.current = t;
       setSelection(undefined);
       onChangeText?.(t);
     },
-    [onChangeText],
+    [onChangeText, decimal],
   );
 
   const handleSelection = useCallback(
