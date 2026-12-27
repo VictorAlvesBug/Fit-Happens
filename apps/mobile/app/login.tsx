@@ -1,13 +1,14 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
+import { GoogleWebButton } from "@/components/GoogleWebButton";
 import { Logo } from "@/components/Logo";
 import { usePalette, type Palette } from "@/theme";
 
 export default function LoginScreen() {
   const c = usePalette();
   const s = styles(c);
-  const { signIn, retry, busy, error } = useAuth();
+  const { signIn, signInWithIdToken, retry, busy, error } = useAuth();
   const connectionError = error?.startsWith("Sem conexão");
 
   return (
@@ -21,6 +22,9 @@ export default function LoginScreen() {
       <View style={s.actions}>
         {error && <Text style={s.error}>{error}</Text>}
 
+        {Platform.OS === "web" && !connectionError ? (
+          busy ? <ActivityIndicator color={c.primary} /> : <GoogleWebButton onCredential={signInWithIdToken} />
+        ) : (
         <Pressable
           style={({ pressed }) => [s.button, (pressed || busy) && s.buttonPressed]}
           onPress={connectionError ? retry : signIn}
@@ -33,7 +37,8 @@ export default function LoginScreen() {
             <Text style={s.buttonText}>{connectionError ? "Tentar de novo" : "Entrar com Google"}</Text>
           )}
         </Pressable>
-        {connectionError && (
+        )}
+        {connectionError && Platform.OS !== "web" && (
           <Pressable onPress={signIn} disabled={busy} hitSlop={8}>
             <Text style={s.link}>Entrar com Google</Text>
           </Pressable>

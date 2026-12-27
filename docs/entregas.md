@@ -320,3 +320,11 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - Novo pacote no app: `expo-clipboard` (copiar a chave). **Precisa de deploy da API** para o assistente conseguir conectar.
 - Como testar: gere uma chave, copie, adicione um conector MCP personalizado no assistente com o endereço `https://fit-happens-api.vercel.app/api/mcp` e a chave no cabeçalho; pergunte "o que comi hoje?".
 
+
+## Entrega 98 — versão web (parte 1: API e login)
+- **Versão web do app** (Expo web, mesmo código do Android) para hospedar como segundo projeto na Vercel: raiz `apps/mobile`, `vercel.json` com `expo export --platform web` (saída `dist`) e rewrite para `index.html`. `npm run web -w @fit-happens/mobile` roda localmente em `http://localhost:8081`.
+- **CORS na API** (`apps/api/src/middleware.ts`): só as origens da variável `WEB_ORIGINS` (ex.: `https://fit-happens.vercel.app`) recebem permissão, nunca `*`; em desenvolvimento, `localhost:8081`. **Precisa de deploy da API** e de definir `WEB_ORIGINS` na Vercel.
+- **Login com Google na web**: botão oficial do Google (Google Identity Services) na tela de login; o ID token vai para o mesmo `POST /api/auth/google`. No Android nada muda.
+- **Sessão no navegador**: token e usuário em `localStorage` (`secureStorage.web.ts`).
+- **Google Cloud (você precisa fazer):** no client OAuth do tipo **Aplicativo da Web** (o mesmo `googleWebClientId`), em **Origens JavaScript autorizadas**, cadastrar o endereço do site (ex.: `https://fit-happens.vercel.app`) e `http://localhost:8081` para testes. Sem URI de redirecionamento.
+- **Ainda não adaptado na web** (próximas partes): leitura de código de barras e da tabela pela câmera, exportar/importar CSV, fotos do corpo, layout para tela larga, instalar como app (PWA).

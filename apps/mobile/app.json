@@ -49,6 +49,11 @@
     "extra": {
       "apiUrl": "https://fit-happens-api.vercel.app",
       "googleWebClientId": "533746197195-j4vj7699pl12epuj6i0fl944l2mne8nh.apps.googleusercontent.com"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png"
     }
   }
 }
