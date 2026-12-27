@@ -1,12 +1,9 @@
 import type { ReactNode } from "react";
 
-/**
- * Dados de quem responde pelo app. PREENCHER antes de publicar na loja:
- * as páginas /privacidade, /termos e /excluir-conta mostram estes valores.
- */
+/** Quem responde pelo app (pessoa física) e o contato. As páginas /privacidade, /termos e /excluir-conta mostram estes valores. */
 export const LEGAL = {
-  responsavel: "[PREENCHER: nome ou razão social de quem responde pelo app]",
-  email: "[PREENCHER: e-mail de contato]",
+  responsavel: "Victor Alves Bugueño",
+  email: "victoralvesbug@gmail.com",
   atualizadoEm: "27/12/2026",
 };
 

@@ -27,12 +27,13 @@ export default function ExcluirConta() {
         <li>Diário, alimentos e receitas que você criou, anotações do dia e itens excluídos aguardando o "Desfazer".</li>
         <li>Registros do corpo e todas as fotos do corpo.</li>
         <li>Mensagens de feedback que você enviou e as fotos anexadas a elas.</li>
+        <li>Chaves de acesso para assistente (elas deixam de funcionar na hora).</li>
       </ul>
       <p>
         Dados que não são seus, como a tabela de alimentos pública (TACO), não fazem parte da sua conta e continuam no app para as outras pessoas.
       </p>
       <p>
-        <mark>[CONFERIR antes de publicar: se o banco de dados mantém cópias de segurança automáticas, informar aqui por quanto tempo.]</mark>
+        A exclusão é definitiva: o banco de dados não mantém cópias de segurança automáticas, então os dados apagados não podem ser recuperados.
       </p>
     </Doc>
   );
