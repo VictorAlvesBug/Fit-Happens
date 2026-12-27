@@ -221,3 +221,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 ## Entrega 77 — período personalizado com a faixa pintada no calendário
 - Progresso › Personalizado: um calendário só, que pinta a faixa inteira (como a seleção de semana pinta os 7 dias). Toca o primeiro dia, depois o último, e de novo, intercalando: o primeiro toque limpa a faixa anterior, o segundo fecha a faixa. Tocar antes do primeiro dia faz dele o novo primeiro dia. Extremos em destaque, dias do meio em tom suave.
 - Os campos De/Até continuam: tocar num deles muda só aquela ponta no próximo toque, sem limpar a outra. O texto de baixo diz "Agora toque no último dia" ou quantos dias estão selecionados.
+
+## Entrega 78 — atualizar lançamento de receita mantém as porções, não os gramas
+- Antes: "Atualizar lançamento" trocava a composição pela da receita atual e mantinha os gramas. Um lançamento de 1 porção (310 g) de uma receita que passou a pesar 295 g ficava com 310 g, e o prato mostrava cada ingrediente na proporção do peso da receita nova vezes 310 g: 200, 85 e 10 g viravam 210, 89 e 11 g.
+- Agora: se o lançamento era exatamente N porções da receita, ele continua sendo N porções da receita nova (os gramas acompanham o novo peso da porção: 295 g) e o prato mostra os ingredientes da receita (200, 85 e 10 g). Lançamentos por gramas (por exemplo 150 g) mantêm os gramas, como antes.
+- Vale para o painel "Atualizar outros lançamentos?" (ao salvar a receita) e para o botão Atualizar do lançamento. Ao aplicar o lançamento à receita ("Atualizar a receita com este lançamento") os gramas do prato continuam como estavam.
+- Teste de integração novo cobrindo 1 porção e lançamento por gramas.

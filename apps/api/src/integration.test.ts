@@ -1267,6 +1267,34 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.contributors.GET(get(undefined, `http://test/api/progress/contributors?from=${day}&to=${day}&nutrient=protein`))).status, 401);
   });
 
+  test("atualizar lançamento de 1 porção: continua sendo 1 porção da receita nova (200, 85 e 10 g, não 210, 89 e 11 g)", async () => {
+    const { token } = await login("google-rec-porcao", "recporcao@example.com");
+    type PEntry2 = Entry & { snapshot: { recipe?: { servingGrams: number; ingredients: { grams: number }[] } } };
+    const ings = (kiwi: number) => [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: kiwi }, { type: "food", refId: "taco:3", grams: 10 }];
+    let r = await routes.recipes.POST(json({ name: "Receita de uma porção", servings: 1, ingredients: ings(100) }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    // Lançada como 1 porção (310 g).
+    r = await routes.diary.POST(json({ date: "2026-12-26", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 310, serving: { name: "porção", quantity: 1 } }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const portion = ((await r.json()) as { entry: PEntry2 }).entry;
+    // Também um lançamento por gramas (sem porção): mantém os gramas.
+    r = await routes.diary.POST(json({ date: "2026-12-26", mealSlotId: "jantar", type: "recipe", refId: recipe._id, grams: 150 }, token));
+    const byGrams = ((await r.json()) as { entry: PEntry2 }).entry;
+    r = await routes.recipe.PATCH(json({ ingredients: ings(85) }, token, "PATCH"), idParams(recipe._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    const day = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-26"))).json()) as { entries: PEntry2[] }).entries;
+    r = await routes.refreshMany.POST(json({ ids: [portion._id, byGrams._id] }, token));
+    assert.equal(((await r.json()) as { updated: number }).updated, 2);
+    const entries = await day();
+    const p = entries.find((x) => x._id === portion._id)!;
+    const g = entries.find((x) => x._id === byGrams._id)!;
+    // 1 porção da receita nova: o prato é a receita (a soma dos ingredientes), não 310 g de uma receita de 295 g.
+    close(p.grams, p.snapshot.recipe!.servingGrams);
+    close(p.grams, 295);
+    assert.deepEqual(p.snapshot.recipe!.ingredients.map((i) => i.grams), [200, 85, 10]);
+    assert.equal(g.grams, 150);
+  });
+
   test("receita lançada: nome acompanha, valores deixam desatualizado, atualizar e salvar versão lançada", async () => {
     const { token } = await login("google-rec-status", "recstatus@example.com");
     type SEntry = Entry & {
