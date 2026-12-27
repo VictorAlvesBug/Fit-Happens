@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   Modal,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -386,9 +387,12 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           maxHeight: windowHeight - insets.top - 24,
         }}>
         {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
-        {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo). */}
+        {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo).
+            O toque num espaço vazio continua recolhendo o teclado: o fundo é um Pressable que o fecha, e botões e campos filhos ficam com o próprio toque. */}
         <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
-          {children}
+          <Pressable onPress={Keyboard.dismiss} accessible={false} android_ripple={null} style={{ gap: 4 }}>
+            {children}
+          </Pressable>
         </ScrollView>
         {/* Teclado aberto: o painel sobe acima dele. */}
         <KeyboardSpacer minus={8 + insets.bottom} />
