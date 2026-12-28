@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import type { DiaryEntry, FavoriteMeal, FavoriteMealItem } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { entryNutrients } from "@/format";
+import { findSameName } from "@/favoriteMealsLogic";
 import { useUpdateSettings } from "@/settings";
 
 /** Itens de uma refeição favorita a partir de lançamentos do Diário (adição rápida não entra: não tem origem). */
@@ -28,20 +29,7 @@ export function favoriteItemsFromEntries(entries: DiaryEntry[]): FavoriteMealIte
     });
 }
 
-/** Quantidade de um item da favorita escalada para `qty` (na unidade da porção, se houver, ou em gramas). */
-export function scaledItem(item: FavoriteMealItem, qty: number): FavoriteMealItem {
-  const base = item.serving ? item.serving.quantity : item.grams;
-  const f = base > 0 ? qty / base : 1;
-  return {
-    ...item,
-    grams: Math.round(item.grams * f * 10) / 10,
-    ...(item.serving ? { serving: { ...item.serving, quantity: qty } } : {}),
-    kcal: Math.round(item.kcal * f),
-    ...(item.ingredients ? { ingredients: item.ingredients.map((i) => ({ ...i, grams: Math.round(i.grams * f * 100) / 100 })) } : {}),
-  };
-}
-
-export const favoriteMealKcal = (m: Pick<FavoriteMeal, "items">) => m.items.reduce((t, i) => t + i.kcal, 0);
+export { favoriteMealKcal, findSameName, scaledItem } from "@/favoriteMealsLogic";
 
 const newId = () => `fm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -55,7 +43,7 @@ export function useFavoriteMeals() {
     async (name: string, items: FavoriteMealItem[]) => {
       const clean = name.trim();
       const current = user?.settings.favoriteMeals ?? [];
-      const same = current.find((m) => m.name.toLowerCase() === clean.toLowerCase());
+      const same = findSameName(current, clean);
       const meal: FavoriteMeal = { id: same?.id ?? newId(), name: clean, items: items.slice(0, 50) };
       await update({ favoriteMeals: same ? current.map((m) => (m.id === same.id ? meal : m)) : [...current, meal] });
       return meal;

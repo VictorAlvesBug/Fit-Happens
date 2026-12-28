@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import type { DiaryEntry, FavoriteMeal, FavoriteMealItem, MealSlot } from "@fit-happens/shared";
 import { TextInput } from "@/components/TextInput";
 import { ApiError } from "@/api";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
-import { favoriteItemsFromEntries, favoriteMealKcal, scaledItem, useFavoriteMeals } from "@/favoriteMeals";
+import { favoriteItemsFromEntries, favoriteMealKcal, findSameName, scaledItem, useFavoriteMeals } from "@/favoriteMeals";
 import { dayName, fmt, quantityLabel, todayISO } from "@/format";
 import { usePalette } from "@/theme";
 import { Button, Sheet, useToast } from "@/ui";
@@ -69,27 +69,36 @@ export function SaveFavoriteMealSheet({
   const skipped = entries.length - items.length;
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  // As favoritas de antes de abrir a folha: o aviso "já existe" olha só para elas. Se olhasse a lista viva,
+  // a favorita recém-salva (que entra antes de a folha fechar) apareceria como repetida dela mesma.
+  const [before, setBefore] = useState<FavoriteMeal[]>([]);
   useEffect(() => {
     if (!visible) return;
+    setBefore(fav.meals);
+    saving.current = false;
     const first = entries[0];
     const sameMeal = first && entries.every((e) => e.mealSlotId === first.mealSlotId);
     setName(((sameMeal && meals.find((m) => m.id === first.mealSlotId)?.name) || first?.snapshot.name || "").slice(0, 60));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
   const clean = name.trim();
-  const replaces = !!clean && fav.meals.some((m) => m.name.toLowerCase() === clean.toLowerCase());
+  const replaces = !!findSameName(before, clean);
   const first = entries[0];
   const sameMeal = first && entries.every((e) => e.mealSlotId === first.mealSlotId && e.date === first.date);
   const where = sameMeal ? ` · do ${meals.find((m) => m.id === first.mealSlotId)?.name ?? "dia"} de ${dayName(first.date)}` : "";
   const total = items.reduce((t, i) => t + i.kcal, 0);
 
   const confirm = async () => {
+    if (saving.current) return; // um segundo toque não salva de novo
+    saving.current = true;
     setBusy(true);
     try {
       await fav.save(clean, items);
       toast({ message: `Salva em Refeições Favoritas: ${clean}` });
       onSaved();
     } catch (e) {
+      saving.current = false; // deu erro: pode tentar de novo
       toast({ message: errorMessage(e) });
     } finally {
       setBusy(false);
@@ -275,7 +284,7 @@ export function ManageFavoriteMealSheet({ meal, onClose }: { meal: FavoriteMeal 
     setItems(meal?.items ?? []);
   }, [meal]);
   const clean = name.trim();
-  const clash = !!meal && fav.meals.some((m) => m.id !== meal.id && m.name.toLowerCase() === clean.toLowerCase());
+  const clash = !!meal && !!findSameName(fav.meals, clean, meal.id);
 
   const save = async () => {
     if (!meal) return;
