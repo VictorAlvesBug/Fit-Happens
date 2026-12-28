@@ -694,18 +694,25 @@ const DayPage = memo(function DayPage({
       onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
     >
       {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
-      <Pressable
-        onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
-        accessibilityRole="button"
-        accessibilityLabel="Nutrientes do dia"
-        style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
-          <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
-        </View>
-        <Icon name="chevronRight" size={18} color={c.textSubtle} />
-      </Pressable>
+      {/* Carregando: o cartão Nutrientes também aparece como esqueleto, como os outros. */}
+      {!entries && !error ? (
+        <SkeletonCard lines={1} />
+      ) : (
+        <>
+        <Pressable
+          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+          accessibilityRole="button"
+          accessibilityLabel="Nutrientes do dia"
+          style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
+          </View>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </Pressable>
+        </>
+      )}
 
       {error && !entries && (
         <Pressable onPress={onRetry} style={s.errorBox}>

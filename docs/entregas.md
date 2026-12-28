@@ -369,3 +369,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Causa:** o balão do botão "i" abria dentro do cartão do resumo, que é seguido por outro cartão; o seguinte o cobria e a palavra "proteínas" aparecia pela metade. Valia também para o "i" do Progresso e do registro do Corpo.
 - **Agora:** o balão abre numa camada por cima de tudo, logo abaixo do botão e alinhado à direita; toque em qualquer lugar fecha.
 - **Precisa de APK novo** (a API não muda). Código: `InfoTip` em `apps/mobile/src/ui/index.tsx`. Não conferido no aparelho.
+
+## Entrega 105 — cartão Nutrientes do Diário aparece como esqueleto ao carregar
+- Enquanto o dia carrega, o cartão **Nutrientes** é um bloco de esqueleto (como o resumo e as refeições) e só vira o cartão de verdade quando o dia chega. Se o carregamento falha, o cartão volta a aparecer normal. Só o app muda; **precisa de APK novo**. Junto com o balão do "i" (entrega 104), no mesmo APK.
