@@ -391,3 +391,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 110 — marca de tema escolhido não fica cortada
 - Em Ajustes › Tema, a bolinha com o "certo" da opção escolhida ficava meio para fora do cartão (canto superior direito) e a rolagem do painel a cortava, principalmente na opção da direita (Escuro). Agora ela fica dentro do cartão, no canto, com um anel na cor do fundo. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
+
+## Entrega 111 — "Onde foi usado" e texto do Exportar CSV
+- **Onde foi usado (receita):** o painel mostrava Personalizado num lançamento ajustado que já era igual à receita porque o app somava a marca "ajustado" ao status. O app já usa só o status do servidor (entrega 106), e a API agora só envia a marca "ajustado" quando o lançamento ainda difere da receita; assim o APK 97 também fica certo só com a API. Teste de integração cobre o painel.
+- **Exportar tudo (CSV):** o botão dizia "Salvar os 3 numa pasta", mas o painel lista quatro arquivos (alimentos, receitas, lançamentos e peso) e o salvamento já gravava todos os que a API devolve. Era só o texto: agora o botão mostra a quantidade real ("Salvar os 4 numa pasta") e a frase acima cita os pesos.

@@ -614,7 +614,8 @@ export async function itemUsage(
     name: e.snapshot.name,
     ...(e.type === "recipe" && e.refId !== q.id ? { viaRecipe: e.snapshot.name } : {}),
     ...(e.recipeStatus || e.foodStatus ? { status: (e.recipeStatus ?? e.foodStatus)! } : {}),
-    ...(e.snapshot.recipe?.customized ? { customized: true } : {}),
+    // Só marca "ajustado" quando ainda difere da receita de agora (o app antigo usava este campo para a etiqueta).
+    ...(e.snapshot.recipe?.customized && e.recipeStatus === "custom" ? { customized: true } : {}),
     ...(e.recipeChanged ? { recipeChanged: true } : {}),
   }));
   // "Atualizar lançamentos": só os que ficaram para trás (alimento com valores novos ou receita que mudou).

@@ -1321,6 +1321,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const entry = ((await r.json()) as { entry: CEntry }).entry;
     const rows = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-25"))).json()) as { entries: CEntry[] }).entries;
     assert.equal(rows.find((x) => x._id === entry._id)!.recipeStatus, undefined);
+    // "Onde foi usado": o mesmo lançamento também não vem como Personalizado (nem como ajustado).
+    const used = (await (await routes.usage.GET(get(token, `http://test/api/usage?type=recipe&id=${recipe._id}&from=2026-12-31&dir=past&limit=10`))).json()) as { rows: { _id: string; status?: string; customized?: boolean }[] };
+    const row = used.rows.find((x) => x._id === entry._id)!;
+    assert.equal(row.status, undefined);
+    assert.equal(row.customized, undefined);
   });
 
   test("voltar digitando pesos com uma casa decimal religa o lançamento (pesos pequenos)", async () => {
