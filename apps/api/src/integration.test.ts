@@ -2621,7 +2621,9 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(favs.length, 1);
     assert.deepEqual([favs[0]!.id, favs[0]!.name, favs[0]!.items.length], [fid, "lanche novo", 1]);
     // Alterar uma favorita pelo MCP não apaga as refeições aplicáveis (nem os macros dos itens que não mudaram).
-    await routes.settings.PATCH(json({ favoriteMeals: [{ ...(favs[0] as object), mealIds: ["almoco"] }] }, token, "PATCH"));
+    const { id: favId, name: favName, items: favItems } = favs[0]!;
+    const patched = await routes.settings.PATCH(json({ favoriteMeals: [{ id: favId, name: favName, items: favItems, mealIds: ["almoco"] }] }, token, "PATCH"));
+    assert.equal(patched.status, 200, await patched.clone().text());
     assert.equal((await call(w.key, "save_favorite_meal", { id: fid, name: "Lanche renomeado" })).isError, false);
     assert.equal((await call(w.key, "save_favorite_meal", { name: "lanche renomeado", items: [{ type: "food", refId: foodId, grams: 20 }] })).isError, false);
     const kept = ((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { id: string; mealIds?: string[]; items: { carbs?: number }[] }[] }).favoriteMeals[0]!;
