@@ -152,9 +152,12 @@ export default function CameraScreen() {
         <View style={styles.row}>
           <View style={{ width: 90, flexDirection: "row" }}>
             <Pressable onPress={cycleTimer} accessibilityRole="button" accessibilityLabel={timer ? `Timer de ${timer} segundos` : "Timer desligado"} style={styles.timerChip}>
-              <Icon name="timer" size={20} color="#fff" />
+              {/* O risco de "desligado" fica centrado no ícone (caixa 24 × 24), na diagonal de 45°. */}
+              <View style={styles.timerIcon}>
+                <Icon name="timer" size={20} color="#fff" />
+                {timer === 0 && <View style={styles.timerSlash} />}
+              </View>
               {timer > 0 && <Text style={styles.timerText}>{timer} s</Text>}
-              {timer === 0 && <View style={styles.timerSlash} />}
             </Pressable>
           </View>
           <Pressable onPress={onShutter} accessibilityRole="button" accessibilityLabel={count != null ? "Cancelar contagem" : "Tirar foto"} style={styles.shutterOuter}>
@@ -263,7 +266,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   timerChip: { borderWidth: 1, borderColor: "#FFFFFF88", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 6 },
   timerText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  timerSlash: { position: "absolute", left: 9, right: 9, top: "50%", height: 2, backgroundColor: "#fff", transform: [{ rotate: "-40deg" }] },
+  timerIcon: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+  timerSlash: { position: "absolute", left: -2, top: 11, width: 28, height: 2, borderRadius: 1, backgroundColor: "#fff", transform: [{ rotate: "45deg" }] },
   shutterOuter: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
   shutterInner: { width: 54, height: 54, borderRadius: 27, backgroundColor: "#fff" },
 });
