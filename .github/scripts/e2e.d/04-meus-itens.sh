@@ -350,11 +350,13 @@ aid="$(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['_id'] for e in d['entri
 [ -n "$aid" ] || fail "Banco: esperado o arroz de hoje."
 # O arrasto por toque simulado às vezes não pega na primeira vez no emulador: tenta até 3 vezes.
 got=""
+echo "   refeição inicial do arroz: $(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')"), hora do aparelho: $(adb shell date +%H:%M | tr -d '\r')"
 for attempt in 1 2 3; do
   reveal "Arrastar Arroz, tipo 1, cozido"
   read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
   read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
   [ "$attempt" = 1 ] && shot arrastar
+  echo "   tentativa $attempt: alça ($hx,$hy) -> Jantar ($jx,$jy), tela $(adb shell wm size | tr -d '\r' | tail -1)"
   drag_hold "$hx" "$hy" "$jx" "$jy"
   # O aviso some em poucos segundos; o que vale é o banco (espera até 8 s).
   for _ in $(seq 1 8); do
@@ -363,6 +365,8 @@ for attempt in 1 2 3; do
     sleep 1
   done
   [ "$got" = "jantar" ] && break
+  echo "   tentativa $attempt: o arroz ficou em '$got'"
+  shot "arrastar-falhou-$attempt"
   sleep 2
 done
 [ "$got" = "jantar" ] || fail "Banco: o arroz deveria ter ido para o jantar, veio '$got'."
