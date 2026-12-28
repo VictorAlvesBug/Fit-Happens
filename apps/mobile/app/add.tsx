@@ -477,12 +477,17 @@ export default function AddFoodScreen() {
               </Text>
             }
             renderItem={({ item: m }) => (
-              <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} onPress={() => setLaunching(m)} accessibilityRole="button" accessibilityLabel={`Lançar ${m.name}`}>
-                <Text style={s.name} numberOfLines={1}>
-                  {m.name}
-                </Text>
-                <Text style={[s.meta, { color: c.primary }]}>{favLine(m)}</Text>
-              </Pressable>
+              <View style={s.rowWrap}>
+                <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => setLaunching(m)} accessibilityRole="button" accessibilityLabel={`Lançar ${m.name}`}>
+                  <Text style={s.name} numberOfLines={1}>
+                    {m.name}
+                  </Text>
+                  <Text style={s.macros}>{favLine(m)}</Text>
+                </Pressable>
+                <Pressable onPress={() => setLaunching(m)} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Lançar ${m.name}`} style={({ pressed }) => [s.plus, pressed && { opacity: 0.5 }]}>
+                  <Icon name="plus" size={22} color={c.primary} />
+                </Pressable>
+              </View>
             )}
           />
         ) : noResults ? (
