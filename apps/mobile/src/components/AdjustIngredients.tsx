@@ -8,7 +8,11 @@ import { fmt } from "@/format";
 import { macroLine, onIngredientPicked } from "@/items";
 import { usePalette } from "@/theme";
 import { Icon, Tag } from "@/ui";
-import { plateGrams, type PlateItem } from "./RecipeComposition";
+import { plateAmount, plateIsValid, plateNutrientsPer100g } from "@/plate";
+import type { PlateItem } from "./RecipeComposition";
+
+/** Gramas do ingrediente no prato: campo em branco = 0 (fora do prato). */
+const plateGrams = (item: PlateItem) => plateAmount(item.text);
 
 const key = (i: { type: string; refId: string }) => `${i.type}:${i.refId}`;
 const asText = (g: number) => fmt(g, 1).replace(/\./g, "");
@@ -68,7 +72,7 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
   const items = state?.items ?? [];
   const base = state?.base ?? [];
   const parsed = items.map((i) => plateGrams(i));
-  const valid = items.length > 0 && parsed.every((g) => g != null) && parsed.some((g) => (g ?? 0) > 0);
+  const valid = plateIsValid(items.map((i) => i.text));
   const plateWeight = Math.round(parsed.reduce<number>((t, g) => t + (g ?? 0), 0) * cookFactor * 10) / 10;
   const dirty = !!state && (items.length !== base.length || items.some((it, i) => key(it) !== key(base[i]) || it.text !== base[i].text));
 
@@ -122,7 +126,6 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
             .map((i) => ({ type: i.type, refId: i.refId, grams: Math.round((plateGrams(i) ?? 0) * 10) / 10 })),
         }
       : { grams: plateWeight };
-  const plateTotal = touched && plateWeight > 0 ? sumNutrients(items.map((i) => scaleNutrients(i.per100g, plateGrams(i) ?? 0))) : null;
 
   return {
     open,
@@ -148,7 +151,7 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
     quantityKey: String(rev),
     servingsOverride: touched ? [] : null,
     initialOverride: touched ? { grams: plateWeight } : null,
-    per100g: plateTotal ? scaleNutrients(plateTotal, 100 / plateWeight) : null,
+    per100g: touched ? plateNutrientsPer100g(items, plateWeight) : null,
   };
 }
 
