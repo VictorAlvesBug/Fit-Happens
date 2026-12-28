@@ -40,6 +40,29 @@ check_alive() {
 find_node() {
   adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 || return 1
   adb shell cat /sdcard/tela.xml > "$OUT/tela.xml"
+  # A folha "Conquista: …" abre sozinha quando um marco é atingido e cobre a tela: dispensa e olha de novo.
+  if [ "$1" != "Agora não" ] && [ "$1" != "Ver conquistas" ] && grep -q 'text="Ver conquistas"' "$OUT/tela.xml"; then
+    local dismiss
+    dismiss=$(python3 - "$OUT/tela.xml" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+try:
+    for n in ET.parse(sys.argv[1]).iter("node"):
+        if n.get("text", "") == "Agora não":
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "")))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+except ET.ParseError:
+    pass
+PY
+)
+    if [ -n "$dismiss" ]; then
+      adb shell input tap $dismiss
+      sleep 1
+      adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 || return 1
+      adb shell cat /sdcard/tela.xml > "$OUT/tela.xml"
+    fi
+  fi
   python3 - "$OUT/tela.xml" "$1" "$SCREEN_W" <<'PY'
 import re, sys
 import xml.etree.ElementTree as ET
