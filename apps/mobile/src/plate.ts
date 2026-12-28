@@ -24,3 +24,33 @@ export function plateNutrientsPer100g(items: { per100g: Nutrients; text: string 
   // scaleNutrients(n, g) multiplica por g/100: o fator para "por 100 g" é (100 × 100) ÷ peso.
   return scaleNutrients(total, (100 * 100) / plateWeight);
 }
+
+interface PlateLike {
+  type: "food" | "recipe";
+  refId: string;
+  name: string;
+  per100g: Nutrients;
+  text: string;
+  off?: boolean;
+}
+
+/**
+ * Compara o prato de um lançamento com a receita salva: os ingredientes da receita vêm primeiro
+ * (os que não estão no prato, desmarcados, para poder marcar de novo) e o que não é da receita vem
+ * depois, como extra. `scale` converte gramas da receita em gramas do prato.
+ */
+export function plateAgainstRecipe<T extends PlateLike>(
+  items: T[],
+  recipe: { type: "food" | "recipe"; refId: string; name: string; per100g: Nutrients; grams: number }[],
+  scale: number,
+  format: (grams: number) => string,
+): { items: T[]; baseCount: number } {
+  const k = (i: { type: string; refId: string }) => `${i.type}:${i.refId}`;
+  const inPlate = new Map(items.map((i) => [k(i), i]));
+  const inRecipe = new Set(recipe.map(k));
+  const base = recipe.map(
+    (r) => inPlate.get(k(r)) ?? ({ type: r.type, refId: r.refId, name: r.name, per100g: r.per100g, text: format(Math.round(r.grams * scale * 10) / 10), off: true } as T),
+  );
+  const extras = items.filter((i) => !inRecipe.has(k(i)));
+  return { items: [...base, ...extras], baseCount: base.length };
+}

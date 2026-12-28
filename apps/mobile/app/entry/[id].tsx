@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { QUICK_ADD_NAME, recipeQuality, scaleNutrients, type Nutrients, type ResolvedIngredient } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, recipeQuality, scaleNutrients, type Nutrients, type ResolvedIngredient, type ResolvedRecipe } from "@fit-happens/shared";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,13 +9,13 @@ import { ConfirmDeleteSheet, DestinationSheet, type DestinationMode } from "@/co
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
-import { plateAmount, plateIsValid } from "@/plate";
+import { plateAgainstRecipe, plateAmount, plateIsValid } from "@/plate";
 import { initialComposition, plateGrams, RecipeComposition, type CompositionState } from "@/components/RecipeComposition";
 import type { Food } from "@fit-happens/shared";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
-import { dayName, entryNutrients, quantityLabel } from "@/format";
+import { dayName, entryNutrients, fmt, quantityLabel } from "@/format";
 import { useMealContext } from "@/mealContext";
 import { QualityCard } from "@/components/ItemForm";
 import { usePalette, type Palette } from "@/theme";
@@ -74,6 +74,27 @@ export default function EntryScreen() {
   // Remonta o editor de quantidade quando a composição muda o peso do prato.
   const [quantityKey, setQuantityKey] = useState(0);
   const [composition, setComposition] = useState<CompositionState | null>(() => (entry && isRecipe ? initialComposition(entry) : null));
+  // Compara com a receita salva: ingredientes dela que não estão neste lançamento aparecem desmarcados.
+  // Sem receita (excluída ou sem conexão) fica só o que foi lançado.
+  useEffect(() => {
+    if (!entry || !isRecipe || entry.recipeStatus === "deleted") return;
+    let live = true;
+    call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(entry.refId)}`)
+      .then(({ recipe }) => {
+        if (!live || !recipe.ingredients.length || recipe.totalWeightG <= 0) return;
+        const scale = entry.grams / recipe.totalWeightG;
+        setComposition((cur) => {
+          if (!cur || cur.dirty) return cur;
+          const merged = plateAgainstRecipe(cur.items, recipe.ingredients, scale, (g) => fmt(g, 1).replace(/\./g, ""));
+          return { ...cur, items: merged.items, baseCount: merged.baseCount };
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry?._id, entry?.refId]);
   // Alimento de origem: porções e se é meu (para "Editar alimento" ou "Criar cópia").
   const [food, setFood] = useState<Food | null>(() => (entry?.type === "food" ? (cachedFood(entry.refId) ?? null) : null));
   useEffect(() => {
