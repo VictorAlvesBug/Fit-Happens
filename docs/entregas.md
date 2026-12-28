@@ -364,3 +364,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Causa:** ao copiar um alimento ou receita, o formulário abre com "(cópia)" e troca para "(cópia 2)" quando a lista dos seus nomes chega. A troca só valia se o nome ainda fosse o sugerido, mas essa conferência rodava depois de a sugestão já ter sido atualizada e nunca batia; o nome ficava "(cópia)" no formulário. Vale para copiar o original (com cópia já existente) e para copiar a própria cópia.
 - **Agora:** a conferência usa a sugestão anterior, então o formulário mostra "(cópia 2)", "(cópia 3)"… Quem já digitou outro nome não é afetado. Ao salvar, a API sempre escolhe o primeiro nome livre (já era assim; testes novos cobrem copiar a cópia, em alimentos e receitas).
 - **Precisa de APK novo** (a API não muda).
+
+## Entrega 104 — balão do "i" (C, G e P) não fica mais por baixo do cartão
+- **Causa:** o balão do botão "i" abria dentro do cartão do resumo, que é seguido por outro cartão; o seguinte o cobria e a palavra "proteínas" aparecia pela metade. Valia também para o "i" do Progresso e do registro do Corpo.
+- **Agora:** o balão abre numa camada por cima de tudo, logo abaixo do botão e alinhado à direita; toque em qualquer lugar fecha.
+- **Precisa de APK novo** (a API não muda). Código: `InfoTip` em `apps/mobile/src/ui/index.tsx`. Não conferido no aparelho.
