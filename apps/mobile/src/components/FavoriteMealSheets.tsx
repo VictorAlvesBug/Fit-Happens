@@ -243,22 +243,29 @@ export function LaunchFavoriteMealSheet({
   );
 }
 
-/** Faixa de favoritas na refeição vazia do Diário: um toque abre o lançamento. */
-export function FavoriteMealStrip({ onPick }: { onPick: (m: FavoriteMeal) => void }) {
+/** Quantas favoritas a faixa mostra; o resto fica em "Ver todas" (a busca, na aba Refeições Favoritas). */
+const STRIP_MAX = 6;
+
+/**
+ * Favoritas na refeição vazia do Diário: um toque abre o lançamento. Os cards quebram em linhas (sem rolagem
+ * lateral: ela brigava com o deslizar entre os dias, que também é lateral).
+ */
+export function FavoriteMealStrip({ onPick, onMore }: { onPick: (m: FavoriteMeal) => void; onMore: () => void }) {
   const c = usePalette();
   const { meals } = useFavoriteMeals();
   if (meals.length === 0) return null;
+  const shown = meals.slice(0, STRIP_MAX);
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ color: c.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.4 }}>REFEIÇÕES FAVORITAS</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
-        {meals.map((m) => (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {shown.map((m) => (
           <Pressable
             key={m.id}
             onPress={() => onPick(m)}
             accessibilityRole="button"
             accessibilityLabel={`Lançar ${m.name}, ${favoriteMealSummary(m)}`}
-            style={({ pressed }) => ({ backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.6 : 1, maxWidth: 200 })}
+            style={({ pressed }) => ({ backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.6 : 1, maxWidth: "100%" })}
           >
             <Text style={{ color: c.text, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>
               {m.name}
@@ -266,7 +273,17 @@ export function FavoriteMealStrip({ onPick }: { onPick: (m: FavoriteMeal) => voi
             <Text style={{ color: c.textMuted, fontSize: 11 }}>{favoriteMealSummary(m)}</Text>
           </Pressable>
         ))}
-      </ScrollView>
+        {meals.length > STRIP_MAX && (
+          <Pressable
+            onPress={onMore}
+            accessibilityRole="button"
+            accessibilityLabel={`Ver todas as ${meals.length} refeições favoritas`}
+            style={({ pressed }) => ({ borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingHorizontal: 12, justifyContent: "center", minHeight: 44, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Text style={{ color: c.primary, fontSize: 13, fontWeight: "600" }}>Ver todas ({meals.length})</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }

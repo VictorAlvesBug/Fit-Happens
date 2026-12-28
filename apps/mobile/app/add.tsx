@@ -80,10 +80,10 @@ export default function AddFoodScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const { call, user } = useAuth();
-  const params = useLocalSearchParams<{ date: string; meal: string }>();
+  const params = useLocalSearchParams<{ date: string; meal: string; tab?: string }>();
   const [date, setDate] = useState(params.date);
   const [meal, setMeal] = useState(params.meal);
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<Tab>(params.tab === "meals" ? "meals" : "all");
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [reload, setReload] = useState(0);

@@ -1104,7 +1104,7 @@ function MealCard({
         );
       })}
       {lineBefore === null && <Gap h={gapH} c={c} />}
-      {!selection && items.length === 0 && <FavoriteMealStrip onPick={(m) => onPickFavorite(m, meal.id)} />}
+      {!selection && items.length === 0 && <FavoriteMealStrip onPick={(m) => onPickFavorite(m, meal.id)} onMore={() => router.push({ pathname: "/add", params: { date, meal: meal.id, tab: "meals" } })} />}
       {!selection && (
         <Pressable
           hitSlop={8}
