@@ -80,6 +80,8 @@ export interface AssistantKey {
   expiresAt: string | null;
   lastUsedAt: string | null;
   includeBody: boolean;
+  /** Chaves antigas não têm o campo: valem como só leitura. */
+  allowWrite?: boolean;
 }
 
 /** Aviso da equipe para todos os usuários. Rascunho só a administração vê; publicado todos veem. */

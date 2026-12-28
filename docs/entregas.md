@@ -395,3 +395,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 ## Entrega 111 — "Onde foi usado" e texto do Exportar CSV
 - **Onde foi usado (receita):** o painel mostrava Personalizado num lançamento ajustado que já era igual à receita porque o app somava a marca "ajustado" ao status. O app já usa só o status do servidor (entrega 106), e a API agora só envia a marca "ajustado" quando o lançamento ainda difere da receita; assim o APK 97 também fica certo só com a API. Teste de integração cobre o painel.
 - **Exportar tudo (CSV):** o botão dizia "Salvar os 3 numa pasta", mas o painel lista quatro arquivos (alimentos, receitas, lançamentos e peso) e o salvamento já gravava todos os que a API devolve. Era só o texto: agora o botão mostra a quantidade real ("Salvar os 4 numa pasta") e a frase acima cita os pesos.
+
+## Entrega 112 — MCP agora também cria e edita (sem excluir)
+- **Chave com "Permitir criar e editar":** nova opção ao gerar a chave em Acesso para assistente (desligada por padrão; chaves antigas continuam só de leitura). Com ela o MCP ganha: `add_diary_entry`, `update_diary_entry`, `create_food`, `update_food`, `create_recipe`, `update_recipe` e `save_favorite_meal` (cria ou altera; mesmo nome substitui, como no app). **Nenhuma ferramenta exclui**, por isso não há backup.
+- **Leituras com mais detalhe:** `get_day` traz id do lançamento, id da refeição e todos os nutrientes (micronutrientes) por item e no total; `search_my_items` traz id e `nutrients`. Novas: `search_foods`, `get_food`, `get_recipe`, `get_favorite_meals`.
+- **Precisa de deploy da API** (e APK novo só para a opção no app). Teste de integração cobre criar/editar/favoritas e o isolamento entre contas; não rodou aqui (sem MongoDB), roda no CI.
