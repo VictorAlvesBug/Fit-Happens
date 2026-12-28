@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { achievementMessage, achievementTitle, type StreakResponse } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useDiary } from "@/diary";
 import { todayISO } from "@/format";
+import { useKeyboardHeight } from "@/useKeyboardHeight";
 import { usePalette } from "@/theme";
 import { Sheet, useToast } from "@/ui";
 
@@ -20,6 +21,9 @@ interface StreakState {
 
 const StreakContext = createContext<StreakState>({ data: null, reload: async () => {} });
 export const useStreak = () => useContext(StreakContext);
+
+/** Telas em que o aviso de conquista pode abrir: as abas do app. Câmera, lançamento, formulários e o login ficam de fora. */
+const SHEET_PATHS = new Set(["/", "/progresso", "/corpo", "/itens", "/ajustes", "/sequencia", "/conquistas"]);
 
 export const daysLabel = (n: number) => (n === 1 ? "1 dia" : `${n} dias`);
 
@@ -38,6 +42,10 @@ export function StreakProvider({ children }: { children: ReactNode }) {
   const [sheetKeys, setSheetKeys] = useState<string[]>([]);
   const last = useRef<StreakResponse | null>(null);
   const userId = user?._id;
+  // O aviso espera a pessoa estar numa aba e sem teclado aberto: nunca abre por cima de digitação, câmera ou lançamento.
+  const pathname = usePathname();
+  const keyboardOpen = useKeyboardHeight() > 0;
+  const canShowSheet = SHEET_PATHS.has(pathname) && !keyboardOpen;
 
   const reload = useCallback(async () => {
     if (!userId) return;
@@ -97,7 +105,7 @@ export function StreakProvider({ children }: { children: ReactNode }) {
   return (
     <StreakContext.Provider value={useMemo(() => ({ data, reload }), [data, reload])}>
       {children}
-      <AchievementSheet keys={sheetKeys} onClose={closeSheet} />
+      <AchievementSheet keys={canShowSheet ? sheetKeys : []} onClose={closeSheet} />
     </StreakContext.Provider>
   );
 }
