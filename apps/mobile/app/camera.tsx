@@ -16,7 +16,7 @@ const TIMER_STEPS = [0, 3, 5, 10] as const;
 /**
  * Câmera do app para a foto do registro do Corpo: a foto de referência da mesma pose (a primeira, por padrão)
  * aparece transparente por cima da imagem, com botão para ligar/desligar, escolher outra e ajustar a transparência;
- * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela.
+ * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela. Na frontal a foto salva sai espelhada, igual à prévia.
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
@@ -109,7 +109,7 @@ export default function CameraScreen() {
   const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
-      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} />
+      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === "front"} />
       {ref && refOn && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Image source={{ uri: photoUrl(ref.id), headers }} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
