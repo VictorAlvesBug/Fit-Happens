@@ -78,6 +78,11 @@ export const settingsPatch = z
                     grams: z.number().positive().max(10000),
                     serving: z.object({ name: z.string().trim().min(1).max(60), quantity: z.number().positive().max(1000) }).strict().optional(),
                     kcal: z.number().min(0).max(100000),
+                    ingredients: z
+                      .array(z.object({ type: z.enum(["food", "recipe"]), refId: z.string().min(1).max(100), grams: z.number().positive().max(10000) }).strict())
+                      .min(1)
+                      .max(100)
+                      .optional(),
                   })
                   .strict(),
               )

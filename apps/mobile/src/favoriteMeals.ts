@@ -8,14 +8,24 @@ import { useUpdateSettings } from "@/settings";
 export function favoriteItemsFromEntries(entries: DiaryEntry[]): FavoriteMealItem[] {
   return entries
     .filter((e) => e.type === "food" || e.type === "recipe")
-    .map((e) => ({
-      type: e.type as "food" | "recipe",
-      refId: e.refId,
-      name: e.snapshot.name,
-      grams: e.grams,
-      ...(e.serving ? { serving: e.serving } : {}),
-      kcal: Math.round(entryNutrients(e).kcal),
-    }));
+    .map((e) => {
+      const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
+      // Receita com a composição ajustada: guarda o prato (a parte do prato é grams × lançado ÷ peso total),
+      // senão lançar de novo traria a receita padrão e mudaria as calorias.
+      const plate =
+        rec && (rec.customized || e.recipeStatus === "custom") && rec.totalWeightG > 0
+          ? rec.ingredients.map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(((i.grams * e.grams) / rec.totalWeightG) * 100) / 100 })).filter((i) => i.grams > 0)
+          : [];
+      return {
+        type: e.type as "food" | "recipe",
+        refId: e.refId,
+        name: e.snapshot.name,
+        grams: e.grams,
+        ...(e.serving ? { serving: e.serving } : {}),
+        kcal: Math.round(entryNutrients(e).kcal),
+        ...(plate.length ? { ingredients: plate } : {}),
+      };
+    });
 }
 
 /** Quantidade de um item da favorita escalada para `qty` (na unidade da porção, se houver, ou em gramas). */
@@ -27,6 +37,7 @@ export function scaledItem(item: FavoriteMealItem, qty: number): FavoriteMealIte
     grams: Math.round(item.grams * f * 10) / 10,
     ...(item.serving ? { serving: { ...item.serving, quantity: qty } } : {}),
     kcal: Math.round(item.kcal * f),
+    ...(item.ingredients ? { ingredients: item.ingredients.map((i) => ({ ...i, grams: Math.round(i.grams * f * 100) / 100 })) } : {}),
   };
 }
 

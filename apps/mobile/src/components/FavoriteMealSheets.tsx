@@ -177,7 +177,15 @@ export function LaunchFavoriteMealSheet({
     for (const { now } of rows) {
       if (now.grams <= 0) continue;
       try {
-        await add({ date, mealSlotId, type: now.type, refId: now.refId, grams: now.grams, ...(now.serving ? { serving: now.serving } : {}) });
+        await add({
+          date,
+          mealSlotId,
+          type: now.type,
+          refId: now.refId,
+          grams: now.grams,
+          ...(now.serving ? { serving: now.serving } : {}),
+          ...(now.ingredients ? { ingredients: now.ingredients } : {}),
+        });
         done++;
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) missing.push(now.name);

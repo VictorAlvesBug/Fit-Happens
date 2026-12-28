@@ -304,6 +304,8 @@ export interface FavoriteMealItem {
   serving?: { name: string; quantity: number };
   /** Calorias na hora de salvar, só para mostrar na lista. */
   kcal: number;
+  /** Só receitas lançadas com a composição ajustada: o prato salvo (ingredientes e gramas), para lançar igual. */
+  ingredients?: { type: "food" | "recipe"; refId: Id; grams: number }[];
 }
 
 /** Refeição favorita: os itens salvos de uma refeição. Lançar cria itens soltos, sem vínculo com ela. */

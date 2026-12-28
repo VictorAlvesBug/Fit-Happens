@@ -345,7 +345,14 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.settings.PATCH(json({ favorites: [""] }, token, "PATCH"))).status, 400);
 
     // Refeições favoritas: itens soltos com quantidade; guarda, devolve e valida.
-    const favMeal = { id: "fm1", name: "Café reforçado", items: [{ type: "food", refId: "taco:3", name: "Pão", grams: 50, serving: { name: "fatia", quantity: 2 }, kcal: 120 }] };
+    const favMeal = {
+      id: "fm1",
+      name: "Café reforçado",
+      items: [
+        { type: "food", refId: "taco:3", name: "Pão", grams: 50, serving: { name: "fatia", quantity: 2 }, kcal: 120 },
+        { type: "recipe", refId: "r1", name: "Vitamina", grams: 300, serving: { name: "porção", quantity: 1 }, kcal: 210, ingredients: [{ type: "food", refId: "taco:3", grams: 120.5 }] },
+      ],
+    };
     let fm = await routes.settings.PATCH(json({ favoriteMeals: [favMeal] }, token, "PATCH"));
     assert.equal(fm.status, 200, await fm.clone().text());
     assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, [favMeal]);
