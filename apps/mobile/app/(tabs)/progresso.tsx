@@ -297,6 +297,7 @@ export default function ProgressoScreen() {
                   crossesYear={crossesYear}
                   selectedIndex={selectedIndex}
                   onSelect={(r) => setAnchor(r.start)}
+                  onPick={setContribKey}
                   c={c}
                   s={s}
                 />
@@ -602,6 +603,7 @@ function Chart({
   crossesYear,
   selectedIndex,
   onSelect,
+  onPick,
   c,
   s,
 }: {
@@ -610,6 +612,7 @@ function Chart({
   crossesYear: boolean;
   selectedIndex: number;
   onSelect: (r: ProgressRow) => void;
+  onPick: (key: ReportNutrient) => void;
   c: Palette;
   s: Styles;
 }) {
@@ -620,9 +623,17 @@ function Chart({
       <View style={[s.chartRow, { paddingVertical: 2 }]}>
         <View style={{ width: labelWidth }} />
         {MACRO_COLUMNS.map((m) => (
-          <Text key={m.key} style={s.columnTitle} numberOfLines={1}>
-            {m.name}
-          </Text>
+          <Pressable
+            key={m.key}
+            onPress={() => onPick(m.key)}
+            accessibilityRole="button"
+            accessibilityLabel={`${m.name}: ver o que mais contribuiu no período`}
+            style={({ pressed }) => [s.columnBtn, { borderColor: c.primary, backgroundColor: c.surfaceAlt }, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={[s.columnTitle, { flex: 0, color: c.primary }]} numberOfLines={1}>
+              {m.name} ›
+            </Text>
+          </Pressable>
         ))}
       </View>
       {rows.map((r, i) => {
@@ -875,6 +886,7 @@ const styles = (c: Palette) =>
     kcalGoal: { color: c.textMuted, fontSize: 14, fontWeight: "500" },
     muted: { color: c.textMuted, fontSize: 12, fontWeight: "400" },
     chartRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, minHeight: 32 },
+    columnBtn: { flex: 1, alignItems: "center", borderWidth: 1.5, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 2 },
     columnTitle: { flex: 1, fontSize: 11, fontWeight: "600", color: c.textSubtle },
     track: { flex: 1, height: 8, borderRadius: 4 },
     details: { gap: 6, borderTopWidth: 1, borderTopColor: c.surfaceAlt, paddingTop: 10 },
