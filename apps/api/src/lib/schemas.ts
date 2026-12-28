@@ -78,6 +78,9 @@ export const settingsPatch = z
                     grams: z.number().positive().max(10000),
                     serving: z.object({ name: z.string().trim().min(1).max(60), quantity: z.number().positive().max(1000) }).strict().optional(),
                     kcal: z.number().min(0).max(100000),
+                    carbs: z.number().min(0).max(100000).optional(),
+                    fat: z.number().min(0).max(100000).optional(),
+                    protein: z.number().min(0).max(100000).optional(),
                     ingredients: z
                       .array(z.object({ type: z.enum(["food", "recipe"]), refId: z.string().min(1).max(100), grams: z.number().positive().max(10000) }).strict())
                       .min(1)
@@ -88,6 +91,7 @@ export const settingsPatch = z
               )
               .min(1)
               .max(50),
+            mealIds: z.array(z.string().min(1).max(100)).max(30).optional(),
           })
           .strict(),
       )

@@ -184,7 +184,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "get_favorite_meals",
-    description: "Refeições favoritas salvas: id, nome e itens (tipo, id, nome, gramas, calorias).",
+    description: "Refeições favoritas salvas: id, nome, refeições aplicáveis (mealIds; vazio = qualquer) e itens (tipo, id, nome, gramas, calorias e macros).",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async run(db, auth) {
       const user = await getUser(db, auth.userId);
@@ -414,18 +414,26 @@ const TOOLS: Tool[] = [
           const base = i.type === "food" ? await getVisibleFood(db, auth.userId, i.refId) : await recipeSnapshot(db, auth.userId, i.refId);
           if (!base) throw new ToolError(`Alimento não encontrado: ${i.refId}`);
           const label = "brand" in base && base.brand ? `${base.name} (${base.brand})` : base.name;
-          items.push({ type: i.type, refId: i.refId, name: label, grams: i.grams, ...(i.serving ? { serving: i.serving } : {}), kcal: Math.round(scaleNutrients(base.per100g, i.grams).kcal) });
+          items.push({ type: i.type, refId: i.refId, name: label, grams: i.grams, ...(i.serving ? { serving: i.serving } : {}), ...favoriteNutrients(scaleNutrients(base.per100g, i.grams)) });
         }
-      } else if (found) items = found.items;
+      } else if (found) items = found.items; // sem "items": mantém os itens salvos, com macros
       else throw new ToolError("Informe os itens da refeição favorita");
       const target = found ?? sameName;
-      const meal: FavoriteMeal = { id: target?.id ?? `fm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name.trim(), items };
+      const meal: FavoriteMeal = { id: target?.id ?? `fm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name.trim(), items, ...(target?.mealIds?.length ? { mealIds: target.mealIds } : {}) };
       if (!target && current.length >= 100) throw new ToolError("Limite de 100 refeições favoritas");
       await updateSettings(db, auth.userId, { favoriteMeals: target ? current.map((m) => (m.id === target.id ? meal : m)) : [...current, meal] });
       return { id: meal.id, name: meal.name, items: meal.items.length, kcal: meal.items.reduce((t, i) => t + i.kcal, 0), replaced: !!target };
     },
   },
 ];
+
+/** kcal e macros de um item da favorita (macros arredondados a 0,1 g). */
+const favoriteNutrients = (n: Nutrients) => ({
+  kcal: Math.round(n.kcal),
+  carbs: Math.round(n.carbsTotal * 10) / 10,
+  fat: Math.round(n.fat * 10) / 10,
+  protein: Math.round(n.protein * 10) / 10,
+});
 
 const visibleTools = (auth: AssistantAuth) => TOOLS.filter((t) => (!t.body || auth.includeBody) && (!t.write || auth.allowWrite));
 

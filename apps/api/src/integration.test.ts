@@ -356,6 +356,14 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     let fm = await routes.settings.PATCH(json({ favoriteMeals: [favMeal] }, token, "PATCH"));
     assert.equal(fm.status, 200, await fm.clone().text());
     assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, [favMeal]);
+    // Refeições aplicáveis e macros por item (campos opcionais, aditivos).
+    const favMeal2 = { ...favMeal, mealIds: ["cafe", "lanche"], items: favMeal.items.map((i) => ({ ...i, carbs: 12.5, fat: 1, protein: 3.2 })) };
+    fm = await routes.settings.PATCH(json({ favoriteMeals: [favMeal2] }, token, "PATCH"));
+    assert.equal(fm.status, 200, await fm.clone().text());
+    assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, [favMeal2]);
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [{ ...favMeal2, mealIds: [""] }] }, token, "PATCH"))).status, 400);
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [{ ...favMeal2, items: [{ ...favMeal2.items[0], carbs: -1 }] }] }, token, "PATCH"))).status, 400);
+    await routes.settings.PATCH(json({ favoriteMeals: [favMeal] }, token, "PATCH"));
     assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [{ ...favMeal, items: [] }] }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [favMeal, favMeal] }, token, "PATCH"))).status, 400);
     fm = await routes.settings.PATCH(json({ favoriteMeals: [] }, token, "PATCH"));
@@ -2612,6 +2620,13 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const favs = ((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { id: string; name: string; items: unknown[] }[] }).favoriteMeals;
     assert.equal(favs.length, 1);
     assert.deepEqual([favs[0]!.id, favs[0]!.name, favs[0]!.items.length], [fid, "lanche novo", 1]);
+    // Alterar uma favorita pelo MCP não apaga as refeições aplicáveis (nem os macros dos itens que não mudaram).
+    await routes.settings.PATCH(json({ favoriteMeals: [{ ...(favs[0] as object), mealIds: ["almoco"] }] }, token, "PATCH"));
+    assert.equal((await call(w.key, "save_favorite_meal", { id: fid, name: "Lanche renomeado" })).isError, false);
+    assert.equal((await call(w.key, "save_favorite_meal", { name: "lanche renomeado", items: [{ type: "food", refId: foodId, grams: 20 }] })).isError, false);
+    const kept = ((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { id: string; mealIds?: string[]; items: { carbs?: number }[] }[] }).favoriteMeals[0]!;
+    assert.deepEqual(kept.mealIds, ["almoco"]);
+    assert.equal(typeof kept.items[0]!.carbs, "number", "o MCP já grava os macros dos itens");
     assert.equal((await call(w.key, "update_diary_entry", { id: "naoexiste", grams: 5 })).isError, true);
     // Outra conta não mexe no que não é dela.
     const ow = (await (await routes.assistantKeys.POST(json({ name: "Outra escrita", allowWrite: true }, other.token))).json()) as { key: string };

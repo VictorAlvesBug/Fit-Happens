@@ -39,3 +39,40 @@ test("scaledItem escala gramas, calorias, porção e prato de receita personaliz
 test("favoriteMealKcal soma as calorias dos itens", () => {
   assert.equal(favoriteMealKcal({ items: [item, { ...item, kcal: 30 }] }), 150);
 });
+
+const withMacros = { ...item, carbs: 20, fat: 3.5, protein: 4 };
+
+test("scaledItem escala também os macros salvos", () => {
+  const half = scaledItem(withMacros, 1);
+  assert.equal(half.carbs, 10);
+  assert.equal(half.fat, 1.8);
+  assert.equal(half.protein, 2);
+});
+
+test("favoriteMealLine: kcal e macros separados por ponto, sem contar itens; sem macros salvos ou desligados, só kcal", async () => {
+  const { favoriteMealLine } = await import("./favoriteMealsLogic");
+  const f = (n: number, d = 1) => n.toLocaleString("pt-BR", { maximumFractionDigits: d });
+  const m = { items: [withMacros, { ...withMacros, kcal: 80, carbs: 10, fat: 1.5, protein: 6 }] };
+  assert.equal(favoriteMealLine(m, true, f), "200 kcal · C 30 g · G 5 g · P 10 g");
+  assert.equal(favoriteMealLine(m, false, f), "200 kcal");
+  assert.equal(favoriteMealLine({ items: [item, withMacros] }, true, f), "240 kcal"); // favorita antiga: sem macros
+});
+
+test("appliesTo e sortForMeal: sem refeições marcadas serve para todas; as da refeição vêm primeiro", async () => {
+  const { appliesTo, sortForMeal } = await import("./favoriteMealsLogic");
+  const any = { id: "a", mealIds: undefined };
+  const cafe = { id: "b", mealIds: ["cafe"] };
+  const almoco = { id: "c", mealIds: ["almoco"] };
+  assert.equal(appliesTo(any, "cafe"), true);
+  assert.equal(appliesTo(cafe, "cafe"), true);
+  assert.equal(appliesTo(almoco, "cafe"), false);
+  assert.equal(appliesTo(almoco, null), true); // "Todas"
+  assert.deepEqual(sortForMeal([any, almoco, cafe], "cafe").map((m) => m.id), ["b", "a", "c"]);
+});
+
+test("withoutNewFields tira mealIds e macros (API antiga) e mantém o resto", async () => {
+  const { withoutNewFields } = await import("./favoriteMealsLogic");
+  const out = withoutNewFields({ id: "1", name: "Café", items: [withMacros], mealIds: ["cafe"] });
+  assert.equal("mealIds" in out, false);
+  assert.deepEqual(out.items[0], item);
+});

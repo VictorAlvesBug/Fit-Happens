@@ -304,6 +304,10 @@ export interface FavoriteMealItem {
   serving?: { name: string; quantity: number };
   /** Calorias na hora de salvar, só para mostrar na lista. */
   kcal: number;
+  /** Macros (g) na hora de salvar, para a linha "kcal · C · G · P". Favoritas antigas não têm. */
+  carbs?: number;
+  fat?: number;
+  protein?: number;
   /** Só receitas lançadas com a composição ajustada: o prato salvo (ingredientes e gramas), para lançar igual. */
   ingredients?: { type: "food" | "recipe"; refId: Id; grams: number }[];
 }
@@ -313,6 +317,8 @@ export interface FavoriteMeal {
   id: string;
   name: string;
   items: FavoriteMealItem[];
+  /** Refeições (ids) a que ela se aplica; vazio ou ausente = qualquer refeição. */
+  mealIds?: string[];
 }
 
 export interface User {

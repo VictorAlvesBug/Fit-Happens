@@ -16,8 +16,8 @@ import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
-import { useFavoriteMeals } from "@/favoriteMeals";
-import { LaunchFavoriteMealSheet, favoriteMealSummary } from "@/components/FavoriteMealSheets";
+import { appliesTo, sortForMeal, useFavoriteMeals } from "@/favoriteMeals";
+import { LaunchFavoriteMealSheet, MealFilterChips, useFavoriteMealLine } from "@/components/FavoriteMealSheets";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -284,11 +284,15 @@ export default function AddFoodScreen() {
 
   const favs = useFavorites();
   const favMeals = useFavoriteMeals();
+  const favLine = useFavoriteMealLine();
   const [launching, setLaunching] = useState<FavoriteMeal | null>(null);
+  // Filtro por refeição: começa na refeição que está sendo preenchida; "Todas" mostra tudo.
+  const [mealFilter, setMealFilter] = useState<string | null>(typeof meal === "string" && meal ? meal : null);
   const shownMeals = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return favMeals.meals.filter((m) => terms.every((t) => m.name.toLowerCase().includes(t) || m.items.some((i) => i.name.toLowerCase().includes(t))));
-  }, [favMeals.meals, q]);
+    const list = favMeals.meals.filter((m) => terms.every((t) => m.name.toLowerCase().includes(t) || m.items.some((i) => i.name.toLowerCase().includes(t))));
+    return sortForMeal(list.filter((m) => appliesTo(m, mealFilter)), mealFilter);
+  }, [favMeals.meals, q, mealFilter]);
   // Favoritos primeiro (a ordem de cada grupo se mantém).
   const foods = useMemo(() => {
     if (!favs.ids.size) return rows;
@@ -455,6 +459,13 @@ export default function AddFoodScreen() {
         {tab === "meals" ? (
           <FlatList
             data={shownMeals}
+            ListHeaderComponent={
+              favMeals.meals.length ? (
+                <View style={{ paddingTop: 4, paddingBottom: 8 }}>
+                  <MealFilterChips value={mealFilter} onChange={setMealFilter} />
+                </View>
+              ) : null
+            }
             keyExtractor={(m) => m.id}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12 }}
@@ -470,10 +481,7 @@ export default function AddFoodScreen() {
                 <Text style={s.name} numberOfLines={1}>
                   {m.name}
                 </Text>
-                <Text style={s.meta} numberOfLines={2}>
-                  {m.items.map((i) => i.name).join(", ")}
-                </Text>
-                <Text style={[s.meta, { color: c.primary }]}>{favoriteMealSummary(m)}</Text>
+                <Text style={[s.meta, { color: c.primary }]}>{favLine(m)}</Text>
               </Pressable>
             )}
           />

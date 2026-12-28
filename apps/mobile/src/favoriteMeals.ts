@@ -1,8 +1,9 @@
 import { useCallback } from "react";
 import type { DiaryEntry, FavoriteMeal, FavoriteMealItem } from "@fit-happens/shared";
+import { ApiError } from "@/api";
 import { useAuth } from "@/auth";
 import { entryNutrients } from "@/format";
-import { findSameName } from "@/favoriteMealsLogic";
+import { findSameName, withoutNewFields } from "@/favoriteMealsLogic";
 import { useUpdateSettings } from "@/settings";
 
 /** Itens de uma refeição favorita a partir de lançamentos do Diário (adição rápida não entra: não tem origem). */
@@ -24,27 +25,43 @@ export function favoriteItemsFromEntries(entries: DiaryEntry[]): FavoriteMealIte
         grams: e.grams,
         ...(e.serving ? { serving: e.serving } : {}),
         kcal: Math.round(entryNutrients(e).kcal),
+        carbs: Math.round(entryNutrients(e).carbsTotal * 10) / 10,
+        fat: Math.round(entryNutrients(e).fat * 10) / 10,
+        protein: Math.round(entryNutrients(e).protein * 10) / 10,
         ...(plate.length ? { ingredients: plate } : {}),
       };
     });
 }
 
-export { favoriteMealKcal, findSameName, scaledItem } from "@/favoriteMealsLogic";
+export { appliesTo, favoriteMealKcal, favoriteMealLine, favoriteMealTotals, findSameName, scaledItem, sortForMeal } from "@/favoriteMealsLogic";
 
 const newId = () => `fm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** Refeições favoritas (guardadas nas configurações): salvar, trocar e excluir. */
 export function useFavoriteMeals() {
   const { user } = useAuth();
-  const update = useUpdateSettings();
+  const updateRaw = useUpdateSettings();
+  // Uma API que ainda não conhece mealIds/macros recusa a lista (400): tenta de novo sem esses campos (a favorita
+  // continua funcionando, só sem as refeições aplicáveis e os macros), até a API nova ser publicada.
+  const update = useCallback(
+    async (patch: { favoriteMeals: FavoriteMeal[] }) => {
+      try {
+        return await updateRaw(patch);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 400) return updateRaw({ favoriteMeals: patch.favoriteMeals.map(withoutNewFields) });
+        throw e;
+      }
+    },
+    [updateRaw],
+  );
   const meals = user?.settings.favoriteMeals ?? [];
   /** Salva uma favorita nova; se já existe uma com o mesmo nome, ela é substituída. */
   const save = useCallback(
-    async (name: string, items: FavoriteMealItem[]) => {
+    async (name: string, items: FavoriteMealItem[], mealIds?: string[]) => {
       const clean = name.trim();
       const current = user?.settings.favoriteMeals ?? [];
       const same = findSameName(current, clean);
-      const meal: FavoriteMeal = { id: same?.id ?? newId(), name: clean, items: items.slice(0, 50) };
+      const meal: FavoriteMeal = { id: same?.id ?? newId(), name: clean, items: items.slice(0, 50), ...(mealIds?.length ? { mealIds } : {}) };
       await update({ favoriteMeals: same ? current.map((m) => (m.id === same.id ? meal : m)) : [...current, meal] });
       return meal;
     },

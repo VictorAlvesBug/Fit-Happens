@@ -1,48 +1,137 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import type { DiaryEntry, FavoriteMeal, FavoriteMealItem, MealSlot } from "@fit-happens/shared";
+import { router } from "expo-router";
+import { scaleNutrients, type DiaryEntry, type FavoriteMeal, type FavoriteMealItem, type MealSlot } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
+import { MacroPanel } from "@/components/MacroPanel";
+import { PlaceSelector } from "@/components/PlaceSelector";
+import { onIngredientPicked } from "@/items";
+import { mealForNow, parseQuantity } from "@/format";
+import { useShowItemMacros } from "@/plan";
 import { TextInput } from "@/components/TextInput";
 import { ApiError } from "@/api";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
-import { favoriteItemsFromEntries, favoriteMealKcal, findSameName, scaledItem, useFavoriteMeals } from "@/favoriteMeals";
+import { appliesTo, favoriteItemsFromEntries, favoriteMealLine, favoriteMealTotals, findSameName, scaledItem, sortForMeal, useFavoriteMeals } from "@/favoriteMeals";
 import { dayName, fmt, quantityLabel, todayISO } from "@/format";
 import { usePalette } from "@/theme";
-import { Button, Sheet, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
 
-/** "2 itens · 300 kcal". */
-export const favoriteMealSummary = (m: Pick<FavoriteMeal, "items">) => `${m.items.length} ${m.items.length === 1 ? "item" : "itens"} · ${fmt(favoriteMealKcal(m), 0)} kcal`;
+/** "300 kcal · C 30 g · G 9 g · P 25 g": nome à parte; sem contagem de itens. Sem macros salvos ou com macros desligados, só as calorias. */
+export function useFavoriteMealLine() {
+  const showMacros = useShowItemMacros();
+  return (m: Pick<FavoriteMeal, "items">) => favoriteMealLine(m, showMacros, fmt);
+}
 
 const itemLabel = (i: FavoriteMealItem) => quantityLabel({ grams: i.grams, ...(i.serving ? { serving: i.serving } : {}) });
 
-/** Passo do ajuste: 1 porção (0,5 se a porção salva é fracionada) ou 10 g. */
-const stepOf = (i: FavoriteMealItem) => (i.serving ? (Number.isInteger(i.serving.quantity) ? 1 : 0.5) : 10);
 const qtyOf = (i: FavoriteMealItem) => (i.serving ? i.serving.quantity : i.grams);
 const roundQty = (n: number) => Math.round(n * 100) / 100;
+const qtyText = (n: number) => String(roundQty(n)).replace(".", ",");
 
-function Stepper({ item, qty, onChange }: { item: FavoriteMealItem; qty: number; onChange: (q: number) => void }) {
+/** Quantidade digitável (gramas, ou a unidade da porção salva): vazio ou 0 conta como "sem quantidade". */
+function QtyField({ item, qty, onChange }: { item: FavoriteMealItem; qty: number; onChange: (q: number) => void }) {
   const c = usePalette();
-  const step = stepOf(item);
-  const btn = {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: c.border,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  };
+  const [text, setText] = useState(qtyText(qty));
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <Pressable onPress={() => onChange(Math.max(0, roundQty(qty - step)))} style={btn} accessibilityRole="button" accessibilityLabel={`Diminuir ${item.name}`}>
-        <Text style={{ color: c.text, fontSize: 18 }}>−</Text>
-      </Pressable>
-      <Text style={{ minWidth: 46, textAlign: "center", color: c.text, fontSize: 14 }}>{fmt(qty, 2)}</Text>
-      <Pressable onPress={() => onChange(roundQty(qty + step))} style={btn} accessibilityRole="button" accessibilityLabel={`Aumentar ${item.name}`}>
-        <Text style={{ color: c.text, fontSize: 18 }}>+</Text>
-      </Pressable>
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          onChange(parseQuantity(t) ?? 0);
+        }}
+        keyboardType="decimal-pad"
+        selectTextOnFocus
+        accessibilityLabel={`Quantidade de ${item.name}`}
+        style={{ width: 76, minHeight: 44, borderWidth: 1, borderColor: qty > 0 ? c.borderStrong : c.negative, borderRadius: 10, textAlign: "center", color: c.text, fontSize: 15 }}
+      />
+      <Text style={{ color: c.textMuted, minWidth: 28 }} numberOfLines={1}>
+        {item.serving ? item.serving.name : "g"}
+      </Text>
     </View>
   );
+}
+
+function TrashButton({ name, onPress, disabled }: { name: string; onPress: () => void; disabled?: boolean }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={`Tirar ${name}`}
+      style={{ width: 36, height: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.3 : 1 }}
+    >
+      <Icon name="trash" size={20} color={c.negative} />
+    </Pressable>
+  );
+}
+
+/** Calorias e macros (empilhados) com o gráfico circular à direita, como nas telas de alimento e receita. */
+function FavoritePanel({ items }: { items: FavoriteMealItem[] }) {
+  const c = usePalette();
+  const showMacros = useShowItemMacros();
+  const t = favoriteMealTotals({ items });
+  if (!showMacros || !t.macros) {
+    return (
+      <View style={{ backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 12, flexDirection: "row", justifyContent: "space-between" }}>
+        <Text style={{ color: c.text, fontWeight: "700" }}>Total</Text>
+        <Text style={{ color: c.text, fontWeight: "700" }}>{fmt(t.kcal, 0)} kcal</Text>
+      </View>
+    );
+  }
+  return (
+    <MacroPanel
+      rows={[
+        { key: "kcal", label: "Calorias", unit: "kcal", value: fmt(t.kcal, 0) },
+        { key: "carbsTotal", label: "Carboidratos", unit: "g", value: fmt(t.carbs) },
+        { key: "fat", label: "Gorduras", unit: "g", value: fmt(t.fat) },
+        { key: "protein", label: "Proteínas", unit: "g", value: fmt(t.protein) },
+      ]}
+      ring={{ kcal: t.kcal, carbs: t.carbs, fat: t.fat, protein: t.protein }}
+    />
+  );
+}
+
+/** Refeições aplicáveis: marque as refeições em que a favorita faz sentido (nenhuma marcada = qualquer refeição). */
+function ApplicableMeals({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+  const c = usePalette();
+  const { user } = useAuth();
+  const slots = [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order);
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: c.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 0.4 }}>REFEIÇÕES APLICÁVEIS</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {slots.map((m) => (
+          <Chip key={m.id} label={m.name} compact selected={ids.includes(m.id)} onPress={() => onChange(ids.includes(m.id) ? ids.filter((x) => x !== m.id) : [...ids, m.id])} />
+        ))}
+      </View>
+      <Text style={{ color: c.textMuted, fontSize: 12 }}>Sem nenhuma marcada, serve para qualquer refeição.</Text>
+    </View>
+  );
+}
+
+/** Filtro por refeição no topo das listas de favoritas: "Todas" e uma etiqueta para cada refeição. Quebra em linhas (sem rolagem lateral). */
+export function MealFilterChips({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
+  const { user } = useAuth();
+  const slots = [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order);
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <Chip label="Todas" compact selected={value === null} onPress={() => onChange(null)} />
+      {slots.map((m) => (
+        <Chip key={m.id} label={m.name} compact selected={value === m.id} onPress={() => onChange(value === m.id ? null : m.id)} />
+      ))}
+    </View>
+  );
+}
+
+/** Item novo (escolhido na busca) no formato da favorita, com calorias e macros da quantidade escolhida. */
+function itemFromIngredient(ing: { type: "food" | "recipe"; refId: string; name: string; grams: number; per100g: Parameters<typeof scaleNutrients>[0] }): FavoriteMealItem {
+  const n = scaleNutrients(ing.per100g, ing.grams);
+  const grams = Math.round(ing.grams * 10) / 10;
+  return { type: ing.type, refId: ing.refId, name: ing.name, grams, kcal: Math.round(n.kcal), carbs: Math.round(n.carbsTotal * 10) / 10, fat: Math.round(n.fat * 10) / 10, protein: Math.round(n.protein * 10) / 10 };
 }
 
 /**
@@ -67,7 +156,9 @@ export function SaveFavoriteMealSheet({
   const fav = useFavoriteMeals();
   const items = useMemo(() => favoriteItemsFromEntries(entries), [entries]);
   const skipped = entries.length - items.length;
+  const line = useFavoriteMealLine();
   const [name, setName] = useState("");
+  const [mealIds, setMealIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   // As favoritas de antes de abrir a folha: o aviso "já existe" olha só para elas. Se olhasse a lista viva,
@@ -80,6 +171,8 @@ export function SaveFavoriteMealSheet({
     const first = entries[0];
     const sameMeal = first && entries.every((e) => e.mealSlotId === first.mealSlotId);
     setName(((sameMeal && meals.find((m) => m.id === first.mealSlotId)?.name) || first?.snapshot.name || "").slice(0, 60));
+    // Itens de uma refeição só: ela já vem marcada como a refeição aplicável (dá para mudar).
+    setMealIds(sameMeal && first ? [first.mealSlotId] : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
   const clean = name.trim();
@@ -87,14 +180,13 @@ export function SaveFavoriteMealSheet({
   const first = entries[0];
   const sameMeal = first && entries.every((e) => e.mealSlotId === first.mealSlotId && e.date === first.date);
   const where = sameMeal ? ` · do ${meals.find((m) => m.id === first.mealSlotId)?.name ?? "dia"} de ${dayName(first.date)}` : "";
-  const total = items.reduce((t, i) => t + i.kcal, 0);
 
   const confirm = async () => {
     if (saving.current) return; // um segundo toque não salva de novo
     saving.current = true;
     setBusy(true);
     try {
-      await fav.save(clean, items);
+      await fav.save(clean, items, mealIds);
       toast({ message: `Salva em Refeições Favoritas: ${clean}` });
       onSaved();
     } catch (e) {
@@ -118,7 +210,8 @@ export function SaveFavoriteMealSheet({
           style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingHorizontal: 12, minHeight: 46, color: c.text, fontSize: 15 }}
         />
         <Text style={{ color: c.textMuted, fontSize: 13 }}>
-          {items.length} {items.length === 1 ? "item" : "itens"} · {fmt(total, 0)} kcal{where}
+          {line({ items })}
+          {where}
         </Text>
         <View style={{ backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 10, gap: 6 }}>
           {items.map((i, n) => (
@@ -130,6 +223,7 @@ export function SaveFavoriteMealSheet({
             </View>
           ))}
         </View>
+        <ApplicableMeals ids={mealIds} onChange={setMealIds} />
         {skipped > 0 && (
           <Text style={{ color: c.textMuted, fontSize: 12 }}>
             {skipped} {skipped === 1 ? "lançamento de adição rápida" : "lançamentos de adição rápida"} não {skipped === 1 ? "entra" : "entram"}: não {skipped === 1 ? "tem" : "têm"} alimento de origem.
@@ -144,15 +238,17 @@ export function SaveFavoriteMealSheet({
 }
 
 /**
- * Lançar uma refeição favorita: cada item já na quantidade salva, com ajuste antes de confirmar
- * (vale só para este lançamento). Os itens entram soltos no Diário, sem vínculo com a favorita.
- * Item que foi excluído depois de salvar é pulado, com aviso.
+ * Lançar uma refeição favorita: cada item já na quantidade salva, com a quantidade digitável (vale só para este
+ * lançamento) e a lixeira para não lançar um item. Os itens entram soltos no Diário, sem vínculo com a favorita.
+ * Item que foi excluído depois de salvar é pulado, com aviso. Com `choose`, a folha traz o par Refeição/Dia
+ * (usado em Meus itens, onde não há uma refeição já escolhida).
  */
 export function LaunchFavoriteMealSheet({
   meal,
   date,
   mealSlotId,
   mealName,
+  choose,
   onClose,
   onDone,
 }: {
@@ -160,21 +256,42 @@ export function LaunchFavoriteMealSheet({
   date: string;
   mealSlotId: string;
   mealName: string;
+  choose?: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
   const c = usePalette();
   const toast = useToast();
+  const { user } = useAuth();
   const { add } = useDiary();
   const [qty, setQty] = useState<number[]>([]);
+  const [off, setOff] = useState<boolean[]>([]);
   const [busy, setBusy] = useState(false);
+  const [pickDate, setPickDate] = useState(date);
+  const [pickMeal, setPickMeal] = useState(mealSlotId);
+  const slots = user?.settings.mealSlots ?? [];
   useEffect(() => {
     setQty(meal ? meal.items.map(qtyOf) : []);
+    setOff(meal ? meal.items.map(() => false) : []);
+    if (meal && choose) {
+      setPickDate(todayISO());
+      // Hoje, na primeira refeição aplicável; sem refeições marcadas, a refeição do horário.
+      const ordered = [...slots].sort((a, b) => a.order - b.order);
+      const fit = ordered.find((m) => meal.mealIds?.includes(m.id));
+      setPickMeal(fit?.id ?? mealForNow(ordered) ?? ordered[0]?.id ?? "");
+    } else {
+      setPickDate(date);
+      setPickMeal(mealSlotId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meal]);
+  const useDate = choose ? pickDate : date;
+  const useSlot = choose ? pickMeal : mealSlotId;
+  const useName = choose ? (slots.find((m) => m.id === pickMeal)?.name ?? mealName) : mealName;
 
-  const rows = meal ? meal.items.map((item, n) => ({ item, now: scaledItem(item, qty[n] ?? qtyOf(item)) })) : [];
-  const total = rows.reduce((t, r) => t + r.now.kcal, 0);
-  const count = rows.filter((r) => r.now.grams > 0).length;
+  const rows = meal ? meal.items.map((item, n) => ({ item, on: !off[n], now: scaledItem(item, qty[n] ?? qtyOf(item)) })) : [];
+  const active = rows.filter((r) => r.on && r.now.grams > 0);
+  const count = active.length;
 
   const launch = async () => {
     if (!meal) return;
@@ -183,12 +300,11 @@ export function LaunchFavoriteMealSheet({
     const missing: string[] = [];
     const failed: string[] = [];
     // Um de cada vez, para os itens ficarem na ordem da favorita.
-    for (const { now } of rows) {
-      if (now.grams <= 0) continue;
+    for (const { now } of active) {
       try {
         await add({
-          date,
-          mealSlotId,
+          date: useDate,
+          mealSlotId: useSlot,
           type: now.type,
           refId: now.refId,
           grams: now.grams,
@@ -202,7 +318,7 @@ export function LaunchFavoriteMealSheet({
       }
     }
     setBusy(false);
-    const where = `${mealName}${date !== todayISO() ? ` de ${dayName(date)}` : ""}`;
+    const where = `${useName}${useDate !== todayISO() ? ` de ${dayName(useDate)}` : ""}`;
     const parts = [done ? `${done} ${done === 1 ? "item lançado" : "itens lançados"} em ${where}` : "Nada foi lançado"];
     if (missing.length) parts.push(`${missing.join(", ")} não ${missing.length === 1 ? "foi lançado" : "foram lançados"} porque ${missing.length === 1 ? "foi excluído" : "foram excluídos"}`);
     if (failed.length) parts.push(failed[0]!);
@@ -213,29 +329,29 @@ export function LaunchFavoriteMealSheet({
 
   return (
     <Sheet visible={!!meal} onClose={onClose} title={meal?.name ?? ""}>
-      <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.textMuted, fontSize: 13 }}>
-          Lançar em {mealName}
-          {date !== todayISO() ? ` · ${dayName(date)}` : ""}. Mude as quantidades se precisar: vale só para este lançamento.
-        </Text>
-        {rows.map(({ item, now }, n) => (
-          <View key={`${item.refId}-${n}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 6, opacity: now.grams > 0 ? 1 : 0.45 }}>
+      <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+        {choose ? (
+          <PlaceSelector date={pickDate} meal={pickMeal} onChangeDate={setPickDate} onChangeMeal={setPickMeal} />
+        ) : (
+          <Text style={{ color: c.textMuted, fontSize: 13 }}>
+            Lançar em {mealName}
+            {date !== todayISO() ? ` · ${dayName(date)}` : ""}.
+          </Text>
+        )}
+        <Text style={{ color: c.textMuted, fontSize: 12 }}>Mude as quantidades se precisar: vale só para este lançamento.</Text>
+        {rows.map(({ item, now, on }, n) => (
+          <View key={`${item.refId}-${n}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 6, opacity: on && now.grams > 0 ? 1 : 0.45 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: c.text, fontSize: 14 }} numberOfLines={1}>
                 {item.name}
               </Text>
-              <Text style={{ color: c.textMuted, fontSize: 12 }}>
-                {item.serving ? `${item.serving.name} · ` : "g · "}
-                {itemLabel(now)} · {fmt(now.kcal, 0)} kcal
-              </Text>
+              <Text style={{ color: c.textMuted, fontSize: 12 }}>{fmt(now.kcal, 0)} kcal</Text>
             </View>
-            <Stepper item={item} qty={qty[n] ?? qtyOf(item)} onChange={(v) => setQty((cur) => cur.map((x, i) => (i === n ? v : x)))} />
+            <QtyField item={item} qty={qty[n] ?? qtyOf(item)} onChange={(v) => setQty((cur) => cur.map((x, i) => (i === n ? v : x)))} />
+            <TrashButton name={item.name} onPress={() => setOff((cur) => cur.map((x, i) => (i === n ? !x : x)))} />
           </View>
         ))}
-        <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}>
-          <Text style={{ color: c.text, fontWeight: "700" }}>Total</Text>
-          <Text style={{ color: c.text, fontWeight: "700" }}>{fmt(total, 0)} kcal</Text>
-        </View>
+        <FavoritePanel items={active.map((r) => r.now)} />
         <Button label="Lançar tudo" onPress={() => void launch()} busy={busy} disabled={count === 0} />
         <Button label="Cancelar" kind="link" onPress={onClose} />
       </ScrollView>
@@ -247,14 +363,17 @@ export function LaunchFavoriteMealSheet({
 const STRIP_MAX = 3;
 
 /**
- * Favoritas na refeição vazia do Diário: um toque abre o lançamento. Os cards quebram em linhas (sem rolagem
- * lateral: ela brigava com o deslizar entre os dias, que também é lateral).
+ * Favoritas na refeição vazia do Diário: um toque abre o lançamento. No máximo 3 sugestões (as aplicáveis a essa
+ * refeição primeiro; as marcadas só para outras refeições não entram). Os cards quebram em linhas (sem rolagem
+ * lateral: ela brigava com o deslizar entre os dias, que também é lateral). Cada card: nome, calorias e macros.
  */
-export function FavoriteMealStrip({ onPick, onMore }: { onPick: (m: FavoriteMeal) => void; onMore: () => void }) {
+export function FavoriteMealStrip({ mealSlotId, onPick, onMore }: { mealSlotId: string; onPick: (m: FavoriteMeal) => void; onMore: () => void }) {
   const c = usePalette();
+  const line = useFavoriteMealLine();
   const { meals } = useFavoriteMeals();
-  if (meals.length === 0) return null;
-  const shown = meals.slice(0, STRIP_MAX);
+  const fits = sortForMeal(meals.filter((m) => appliesTo(m, mealSlotId)), mealSlotId);
+  if (fits.length === 0) return null;
+  const shown = fits.slice(0, STRIP_MAX);
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ color: c.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.4 }}>REFEIÇÕES FAVORITAS</Text>
@@ -264,23 +383,23 @@ export function FavoriteMealStrip({ onPick, onMore }: { onPick: (m: FavoriteMeal
             key={m.id}
             onPress={() => onPick(m)}
             accessibilityRole="button"
-            accessibilityLabel={`Lançar ${m.name}, ${favoriteMealSummary(m)}`}
+            accessibilityLabel={`Lançar ${m.name}, ${line(m)}`}
             style={({ pressed }) => ({ backgroundColor: c.surfaceAlt, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.6 : 1, maxWidth: "100%" })}
           >
             <Text style={{ color: c.text, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>
               {m.name}
             </Text>
-            <Text style={{ color: c.textMuted, fontSize: 11 }}>{favoriteMealSummary(m)}</Text>
+            <Text style={{ color: c.textMuted, fontSize: 11 }}>{line(m)}</Text>
           </Pressable>
         ))}
-        {meals.length > STRIP_MAX && (
+        {fits.length > STRIP_MAX && (
           <Pressable
             onPress={onMore}
             accessibilityRole="button"
-            accessibilityLabel={`Ver todas as ${meals.length} refeições favoritas`}
+            accessibilityLabel={`Ver todas as ${fits.length} refeições favoritas`}
             style={({ pressed }) => ({ borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingHorizontal: 12, justifyContent: "center", minHeight: 44, opacity: pressed ? 0.6 : 1 })}
           >
-            <Text style={{ color: c.primary, fontSize: 13, fontWeight: "600" }}>Ver todas ({meals.length})</Text>
+            <Text style={{ color: c.primary, fontSize: 13, fontWeight: "600" }}>Ver todas ({fits.length})</Text>
           </Pressable>
         )}
       </View>
@@ -288,26 +407,38 @@ export function FavoriteMealStrip({ onPick, onMore }: { onPick: (m: FavoriteMeal
   );
 }
 
-/** Editar uma favorita (em Meus itens): nome, quantidades, tirar itens ou excluir. */
+/**
+ * Abrir uma favorita (em Meus itens): nome, refeições aplicáveis e cada item com a quantidade digitável e a lixeira,
+ * "+ Adicionar item" (busca) e o painel de calorias e macros. Salvar grava; Excluir favorita tem Desfazer.
+ */
 export function ManageFavoriteMealSheet({ meal, onClose }: { meal: FavoriteMeal | null; onClose: () => void }) {
   const c = usePalette();
   const toast = useToast();
   const fav = useFavoriteMeals();
   const [name, setName] = useState("");
-  const [items, setItems] = useState<FavoriteMealItem[]>([]);
+  const [rows, setRows] = useState<{ item: FavoriteMealItem; qty: number }[]>([]);
+  const [mealIds, setMealIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setName(meal?.name ?? "");
-    setItems(meal?.items ?? []);
+    setRows((meal?.items ?? []).map((item) => ({ item, qty: qtyOf(item) })));
+    setMealIds(meal?.mealIds ?? []);
   }, [meal]);
   const clean = name.trim();
   const clash = !!meal && !!findSameName(fav.meals, clean, meal.id);
+  const scaled = rows.map((r) => scaledItem(r.item, r.qty));
+  const invalid = rows.some((r) => !(r.qty > 0));
+
+  const addItem = () => {
+    onIngredientPicked((ing) => setRows((cur) => (cur.length >= 50 ? cur : [...cur, { item: itemFromIngredient(ing), qty: Math.round(ing.grams * 10) / 10 }])));
+    router.push({ pathname: "/pick-ingredient", params: { title: "Adicionar item" } });
+  };
 
   const save = async () => {
     if (!meal) return;
     setBusy(true);
     try {
-      await fav.replace({ id: meal.id, name: clean, items });
+      await fav.replace({ id: meal.id, name: clean, items: scaled, ...(mealIds.length ? { mealIds } : {}) });
       onClose();
     } catch (e) {
       toast({ message: errorMessage(e) });
@@ -346,38 +477,26 @@ export function ManageFavoriteMealSheet({ meal, onClose }: { meal: FavoriteMeal 
           accessibilityLabel="Nome da refeição favorita"
           style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingHorizontal: 12, minHeight: 46, color: c.text, fontSize: 15 }}
         />
-        {items.map((item, n) => {
-          const now = item;
-          return (
-            <View key={`${item.refId}-${n}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 6 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontSize: 14 }} numberOfLines={1}>
-                  {now.name}
-                </Text>
-                <Text style={{ color: c.textMuted, fontSize: 12 }}>
-                  {itemLabel(now)} · {fmt(now.kcal, 0)} kcal
-                </Text>
-              </View>
-              <Stepper
-                item={item}
-                qty={qtyOf(now)}
-                onChange={(v) => setItems((cur) => cur.map((x, i) => (i === n ? scaledItem(x, Math.max(v, stepOf(x))) : x)))}
-              />
-              <Pressable
-                onPress={() => setItems((cur) => cur.filter((_, i) => i !== n))}
-                disabled={items.length <= 1}
-                accessibilityRole="button"
-                accessibilityLabel={`Tirar ${now.name}`}
-                hitSlop={6}
-                style={{ opacity: items.length <= 1 ? 0.3 : 1 }}
-              >
-                <Text style={{ color: c.negative, fontSize: 20 }}>×</Text>
-              </Pressable>
+        <ApplicableMeals ids={mealIds} onChange={setMealIds} />
+        {rows.map((r, n) => (
+          <View key={`${r.item.refId}-${n}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.text, fontSize: 14 }} numberOfLines={1}>
+                {r.item.name}
+              </Text>
+              <Text style={{ color: c.textMuted, fontSize: 12 }}>{fmt(scaled[n]!.kcal, 0)} kcal</Text>
             </View>
-          );
-        })}
+            <QtyField item={r.item} qty={r.qty} onChange={(v) => setRows((cur) => cur.map((x, i) => (i === n ? { ...x, qty: v } : x)))} />
+            <TrashButton name={r.item.name} onPress={() => setRows((cur) => cur.filter((_, i) => i !== n))} disabled={rows.length <= 1} />
+          </View>
+        ))}
+        <Pressable onPress={addItem} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: c.primary, fontWeight: "600" }}>+ Adicionar item</Text>
+        </Pressable>
+        <FavoritePanel items={scaled} />
         {clash && <Text style={{ color: c.warning, fontSize: 12 }}>Já existe outra favorita com esse nome.</Text>}
-        <Button label="Salvar" onPress={() => void save()} busy={busy} disabled={!clean || clash || items.length === 0} />
+        {invalid && <Text style={{ color: c.warning, fontSize: 12 }}>Informe a quantidade de todos os itens, ou tire o item com a lixeira.</Text>}
+        <Button label="Salvar" onPress={() => void save()} busy={busy} disabled={!clean || clash || rows.length === 0 || invalid} />
         <Button label="Excluir favorita" kind="danger" onPress={() => void del()} busy={busy} />
         <Button label="Cancelar" kind="link" onPress={onClose} />
       </ScrollView>
