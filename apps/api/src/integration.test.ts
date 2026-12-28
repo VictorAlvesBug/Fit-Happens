@@ -238,9 +238,10 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const c1 = await post(a.token, food("Granola", { copiedFrom: foodId }));
     assert.equal(((await c1.json()) as { food: { name: string } }).food.name, "Granola (cópia)");
     const c2 = await post(a.token, food("Granola", { copiedFrom: foodId }));
-    assert.equal(((await c2.json()) as { food: { name: string } }).food.name, "Granola (cópia 2)");
+    const c2Food = ((await c2.json()) as { food: { _id: string; name: string } }).food;
+    assert.equal(c2Food.name, "Granola (cópia 2)");
     // Copiar a própria cópia (o formulário manda o nome "Granola (cópia)"): continua a fila, sem repetir.
-    const c2Id = ((await c2.json()) as { food: { _id: string } }).food._id;
+    const c2Id = c2Food._id;
     const c3 = await post(a.token, food("Granola (cópia 2)", { copiedFrom: c2Id }));
     assert.equal(((await c3.json()) as { food: { name: string } }).food.name, "Granola (cópia 3)");
     const c4 = await post(a.token, food("Granola (cópia)", { copiedFrom: c2Id }));
