@@ -17,6 +17,8 @@ export interface PlateItem {
   per100g: Nutrients;
   /** Texto do campo (gramas no prato). */
   text: string;
+  /** Desmarcado: o ingrediente fica fora do prato (o peso digitado é guardado para quando voltar). */
+  off?: boolean;
 }
 
 export interface CompositionState {
