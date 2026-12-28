@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Image, LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,7 +16,7 @@ const TIMER_STEPS = [0, 3, 5, 10] as const;
 /**
  * Câmera do app para a foto do registro do Corpo: a foto de referência da mesma pose (a primeira, por padrão)
  * aparece transparente por cima da imagem, com botão para ligar/desligar, escolher outra e ajustar a transparência;
- * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela; a última câmera e o último timer ficam guardados no aparelho. Na frontal a foto salva sai espelhada, igual à prévia.
+ * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela; a última câmera e o último timer ficam guardados no aparelho. Na frontal a foto salva sai espelhada, igual à prévia. A prévia mostra o quadro inteiro (3:4).
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
@@ -33,6 +33,11 @@ export default function CameraScreen() {
   const [refOn, setRefOnState] = useState(true);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [opacity, setOpacity] = useState(0.4);
+  const [zoom, setZoom] = useState(0);
+  const { width: screenW } = useWindowDimensions();
+  // Quadro inteiro da foto (3:4), sem cortar as laterais; os controles ficam nas faixas pretas.
+  const frameTop = insets.top + 56;
+  const frameH = Math.round((screenW * 4) / 3);
   const [timer, setTimer] = useState<(typeof TIMER_STEPS)[number]>(0);
   const [count, setCount] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -120,12 +125,14 @@ export default function CameraScreen() {
   const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
-      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === "front"} />
-      {ref && refOn && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Image source={{ uri: photoUrl(ref.id), headers }} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
-        </View>
-      )}
+      <View style={{ position: "absolute", top: frameTop, left: 0, width: screenW, height: frameH }}>
+        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === "front"} ratio="4:3" zoom={zoom} />
+        {ref && refOn && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Image source={{ uri: photoUrl(ref.id), headers }} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
+          </View>
+        )}
+      </View>
 
       <View style={[styles.top, { paddingTop: insets.top + 10 }]}>
         <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Fechar câmera" hitSlop={12}>
@@ -137,7 +144,7 @@ export default function CameraScreen() {
         </Pressable>
       </View>
 
-      <View style={[styles.refTagWrap, { top: insets.top + 56 }]} pointerEvents="box-none">
+      <View style={[styles.refTagWrap, { top: frameTop + 8 }]} pointerEvents="box-none">
         <View style={styles.refTag}>
           {ref ? (
             <>
@@ -159,7 +166,8 @@ export default function CameraScreen() {
       )}
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 22 }]}>
-        {ref && refOn && <OpacitySlider value={opacity} onChange={setOpacity} />}
+        {ref && refOn && <OpacitySlider label="Transparência" value={opacity} onChange={setOpacity} />}
+        <OpacitySlider label="Zoom" value={zoom} onChange={setZoom} />
         <View style={styles.row}>
           <View style={{ width: 90, flexDirection: "row" }}>
             <Pressable onPress={cycleTimer} accessibilityRole="button" accessibilityLabel={timer ? `Timer de ${timer} segundos` : "Timer desligado"} style={styles.timerChip}>
@@ -228,8 +236,8 @@ function ReferencePicker({ refs, current, poseLabel, token, onUse, onFirst }: { 
   );
 }
 
-/** Controle de transparência da referência (0 a 100%). */
-function OpacitySlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+/** Controle deslizante de 0 a 100% (transparência da referência e zoom). */
+function OpacitySlider({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   const width = useRef(1);
   const left = useRef(0);
   const set = (pageX: number) => onChange(Math.round(Math.min(1, Math.max(0, (pageX - left.current) / width.current)) * 100) / 100);
@@ -250,8 +258,8 @@ function OpacitySlider({ value, onChange }: { value: number; onChange: (v: numbe
   };
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <Text style={{ color: "#fff", fontSize: 12 }}>Transparência</Text>
-      <View ref={track} onLayout={onLayout} {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel="Transparência da referência" accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }} style={{ flex: 1, height: 36, justifyContent: "center" }}>
+      <Text style={{ color: "#fff", fontSize: 12, width: 84 }}>{label}</Text>
+      <View ref={track} onLayout={onLayout} {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }} style={{ flex: 1, height: 36, justifyContent: "center" }}>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: "#FFFFFF55" }}>
           <View style={{ width: `${value * 100}%`, height: 4, borderRadius: 2, backgroundColor: "#fff" }} />
         </View>
