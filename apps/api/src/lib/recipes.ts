@@ -304,7 +304,9 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
     // usam os valores guardados; um já ajustado "só neste lançamento" e sem selo não é marcado.
     const launched = e.snapshot.recipe.compositionHash ?? (e.snapshot.recipe.customized ? current : nutrientsHash(e.snapshot.per100g));
     const changed = launched !== current;
-    const adjusted = !!e.snapshot.recipe.customized;
+    // Ajustado ao lançar, mas com a composição por 100 g igual à da receita salva (ex.: pesos pequenos
+    // que mudaram só no arredondamento): não há o que "personalizar".
+    const adjusted = !!e.snapshot.recipe.customized && nutrientsHash(e.snapshot.per100g) !== current;
     if (!changed && !adjusted) return e;
     return { ...e, recipeStatus: "custom", ...(changed ? { recipeChanged: true } : {}) };
   });

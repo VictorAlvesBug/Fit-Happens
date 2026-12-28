@@ -34,7 +34,8 @@ export function initialComposition(entry: DiaryEntry): CompositionState {
       refId: i.refId,
       name: i.name,
       per100g: i.per100g,
-      text: fmt(i.grams * scale, 0).replace(/\./g, ""),
+      // Uma casa decimal, como em "Ajustar ingredientes": inteiros escondiam 3,2 g como "3" e a edição salvava outro peso.
+      text: fmt(Math.round(i.grams * scale * 10) / 10, 1).replace(/\./g, ""),
     })),
     dirty: false,
   };

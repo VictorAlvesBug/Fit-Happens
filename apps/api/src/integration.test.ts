@@ -1293,6 +1293,41 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual(e.snapshot.recipe!.ingredients.map((i) => i.grams), [200, 100]); // composição da receita, na escala dela
   });
 
+  test("receita ajustada que fica com a mesma composição por 100 g deixa de ser Personalizada", async () => {
+    const { token } = await login("google-custom-same", "customsame@example.com");
+    type CEntry = Entry & { recipeStatus?: string };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato mesma composição", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    // Ajustado ao lançar, mas na mesma proporção da receita: não há diferença de composição.
+    r = await routes.diary.POST(json({ date: "2026-12-25", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150, ingredients: [{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 50 }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const entry = ((await r.json()) as { entry: CEntry }).entry;
+    const rows = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-25"))).json()) as { entries: CEntry[] }).entries;
+    assert.equal(rows.find((x) => x._id === entry._id)!.recipeStatus, undefined);
+  });
+
+  test("voltar digitando pesos com uma casa decimal religa o lançamento (pesos pequenos)", async () => {
+    const { token } = await login("google-relink-small", "relinksmall@example.com");
+    type PEntry = Entry & { recipeStatus?: string; snapshot: { recipe?: { customized?: boolean } } };
+    // 3,0 g e 4,4 g: um arredondamento de 0,1 g já passa de 1% do peso.
+    const ings = [{ type: "food", refId: "taco:3", grams: 4.4 }, { type: "food", refId: "taco:561", grams: 3 }];
+    let r = await routes.recipes.POST(json({ name: "Prato pequeno", servings: 1, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-26", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 7.4 }, token));
+    const entry = ((await r.json()) as { entry: PEntry }).entry;
+    const patch = async (plate: { type: string; refId: string; grams: number }[]) => {
+      const res = await routes.entry.PATCH(json({ ingredients: plate }, token, "PATCH"), idParams(entry._id));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { entry: PEntry }).entry;
+    };
+    let e = await patch([{ type: "food", refId: "taco:3", grams: 4.4 }, { type: "food", refId: "taco:561", grams: 3.3 }]);
+    assert.equal(e.recipeStatus, "custom");
+    e = await patch([{ type: "food", refId: "taco:3", grams: 4.5 }, { type: "food", refId: "taco:561", grams: 3 }]);
+    assert.equal(e.snapshot.recipe!.customized, undefined);
+    assert.equal(e.recipeStatus, undefined);
+  });
+
   test("última porção usada vale também como ingrediente de receita", async () => {
     const { token } = await login("google-last-used", "lastused@example.com");
     type Found = { foods: { _id: string }[]; lastUsed?: Record<string, { grams: number; serving?: { name: string; quantity: number } }> };
