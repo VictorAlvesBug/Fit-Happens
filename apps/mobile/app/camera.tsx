@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BODY_POSES, type BodyPose } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { photoUrl, useBodyLogs } from "@/body";
-import { finishCamera, getRefOn, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
+import { finishCamera, getFacing, getRefOn, getTimer, setFacing as saveFacing, setTimerPref, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
 import { usePalette } from "@/theme";
 import { Button, Icon, Sheet } from "@/ui";
 
@@ -16,7 +16,7 @@ const TIMER_STEPS = [0, 3, 5, 10] as const;
 /**
  * Câmera do app para a foto do registro do Corpo: a foto de referência da mesma pose (a primeira, por padrão)
  * aparece transparente por cima da imagem, com botão para ligar/desligar, escolher outra e ajustar a transparência;
- * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela. Na frontal a foto salva sai espelhada, igual à prévia.
+ * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela; a última câmera e o último timer ficam guardados no aparelho. Na frontal a foto salva sai espelhada, igual à prévia.
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
@@ -40,6 +40,8 @@ export default function CameraScreen() {
 
   useEffect(() => {
     void getRefOn().then(setRefOnState);
+    void getFacing().then(setFacing);
+    void getTimer().then((t) => setTimer((TIMER_STEPS as readonly number[]).includes(t) ? (t as (typeof TIMER_STEPS)[number]) : 0));
     void getRefPick(pose).then(setPickedId);
   }, [pose]);
   // Fechar sem tirar foto (✕ ou Voltar do Android) devolve "cancelado" a quem pediu a câmera.
@@ -89,7 +91,16 @@ export default function CameraScreen() {
     if (timer > 0) return setCount(timer);
     void capture();
   };
-  const cycleTimer = () => setTimer((t) => TIMER_STEPS[(TIMER_STEPS.indexOf(t) + 1) % TIMER_STEPS.length]!);
+  const cycleTimer = () => {
+    const next = TIMER_STEPS[(TIMER_STEPS.indexOf(timer) + 1) % TIMER_STEPS.length]!;
+    setTimer(next);
+    void setTimerPref(next);
+  };
+  const flipCamera = () => {
+    const next = facing === "back" ? "front" : "back";
+    setFacing(next);
+    void saveFacing(next);
+  };
   const toggleRef = (on: boolean) => {
     setRefOnState(on);
     void setRefOn(on);
@@ -121,7 +132,7 @@ export default function CameraScreen() {
           <Icon name="close" size={24} color="#fff" />
         </Pressable>
         <Text style={styles.pose}>{poseLabel}</Text>
-        <Pressable onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))} accessibilityRole="button" accessibilityLabel="Trocar câmera" hitSlop={12}>
+        <Pressable onPress={flipCamera} accessibilityRole="button" accessibilityLabel="Trocar câmera" hitSlop={12}>
           <Icon name="refresh" size={22} color="#fff" />
         </Pressable>
       </View>

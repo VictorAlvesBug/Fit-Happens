@@ -20,6 +20,29 @@ export async function getRefOn(): Promise<boolean> {
 }
 export const setRefOn = (on: boolean) => AsyncStorage.setItem(REF_ON_KEY, on ? "1" : "0").catch(() => {});
 
+const FACING_KEY = "fh:cam:facing";
+const TIMER_KEY = "fh:cam:timer";
+
+/** Última câmera usada (traseira ou frontal). Padrão: traseira. */
+export async function getFacing(): Promise<"back" | "front"> {
+  try {
+    return (await AsyncStorage.getItem(FACING_KEY)) === "front" ? "front" : "back";
+  } catch {
+    return "back";
+  }
+}
+export const setFacing = (f: "back" | "front") => AsyncStorage.setItem(FACING_KEY, f).catch(() => {});
+
+/** Último timer usado, em segundos (0 = desligado). */
+export async function getTimer(): Promise<number> {
+  try {
+    return Number(await AsyncStorage.getItem(TIMER_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+export const setTimerPref = (s: number) => AsyncStorage.setItem(TIMER_KEY, String(s)).catch(() => {});
+
 /** Foto escolhida como referência "sempre" para a pose (id da foto), ou null = a primeira. */
 export async function getRefPick(pose: BodyPose): Promise<string | null> {
   try {
