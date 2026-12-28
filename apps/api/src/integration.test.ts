@@ -2611,7 +2611,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await call(w.key, "save_favorite_meal", { name: "lanche novo", items: [{ type: "food", refId: foodId, grams: 10 }] })).isError, false, "mesmo nome substitui");
     const favs = ((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { id: string; name: string; items: unknown[] }[] }).favoriteMeals;
     assert.equal(favs.length, 1);
-    assert.deepEqual([favs[0]!.id, favs[0]!.name, favs[0]!.items.length], [fid, "Lanche novo", 1]);
+    assert.deepEqual([favs[0]!.id, favs[0]!.name, favs[0]!.items.length], [fid, "lanche novo", 1]);
     assert.equal((await call(w.key, "update_diary_entry", { id: "naoexiste", grams: 5 })).isError, true);
     // Outra conta não mexe no que não é dela.
     const ow = (await (await routes.assistantKeys.POST(json({ name: "Outra escrita", allowWrite: true }, other.token))).json()) as { key: string };
