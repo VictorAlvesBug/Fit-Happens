@@ -9,6 +9,7 @@ import { ConfirmDeleteSheet, DestinationSheet, type DestinationMode } from "@/co
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
+import { plateAmount, plateIsValid } from "@/plate";
 import { initialComposition, plateGrams, RecipeComposition, type CompositionState } from "@/components/RecipeComposition";
 import type { Food } from "@fit-happens/shared";
 import { useDiary } from "@/diary";
@@ -145,7 +146,7 @@ export default function EntryScreen() {
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
   // Receita lançada que difere da salva ou alimento já excluído: não há o que abrir em "Detalhes".
   const noDetails = foodDeleted || divergedRecipe;
-  const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
+  const compositionValid = !composition || plateIsValid(composition.items.map((i) => (i.off ? "" : i.text)));
 
   const run = async (action: () => Promise<unknown>, close = true) => {
     setBusy(true);
@@ -175,7 +176,7 @@ export default function EntryScreen() {
       const ratio = value.grams / plateWeight;
       setComposition({
         ...composition,
-        items: composition.items.map((i) => ({ ...i, text: String(Math.round((plateGrams(i) ?? 0) * ratio * 10) / 10).replace(".", ",") })),
+        items: composition.items.map((i) => ({ ...i, text: String(Math.round((plateAmount(i.text) ?? 0) * ratio * 10) / 10).replace(".", ",") })),
       });
     }
     setTab(next);
@@ -187,7 +188,9 @@ export default function EntryScreen() {
       // (Na aba Quantidade o valor foi sincronizado com o prato ao entrar; na Composição, o contrário.)
       const ratio = compositionChanged && tab === "quantity" && value && plateWeight > 0 ? value.grams / plateWeight : 1;
       const plate = compositionChanged
-        ? composition!.items.map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(plateGrams(i)! * ratio * 10) / 10 }))
+        ? composition!.items
+            .filter((i) => (plateGrams(i) ?? 0) > 0)
+            .map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(plateGrams(i)! * ratio * 10) / 10 }))
         : undefined;
       const patch = {
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
