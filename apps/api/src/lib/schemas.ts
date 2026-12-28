@@ -62,6 +62,32 @@ export const settingsPatch = z
     onboardingDone: z.boolean(),
     showItemMacros: z.boolean(),
     favorites: z.array(z.string().min(1).max(100)).max(2000),
+    favoriteMeals: z
+      .array(
+        z
+          .object({
+            id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+            name: z.string().trim().min(1).max(60),
+            items: z
+              .array(
+                z
+                  .object({
+                    type: z.enum(["food", "recipe"]),
+                    refId: z.string().min(1).max(100),
+                    name: z.string().trim().min(1).max(120),
+                    grams: z.number().positive().max(10000),
+                    serving: z.object({ name: z.string().trim().min(1).max(60), quantity: z.number().positive().max(1000) }).strict().optional(),
+                    kcal: z.number().min(0).max(100000),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(50),
+          })
+          .strict(),
+      )
+      .max(100)
+      .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Refeição favorita repetida"),
     /** Dia (do aparelho) em que as novas metas passam a valer. */
     goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })

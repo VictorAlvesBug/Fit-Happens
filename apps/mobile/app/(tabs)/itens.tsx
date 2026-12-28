@@ -18,9 +18,13 @@ import { Checkbox } from "@/components/DiarySheets";
 import { SelectionBar } from "@/components/SelectionBar";
 import { setItemsSelecting } from "@/itemsSelection";
 import { useUpdateSettings } from "@/settings";
+import { ManageFavoriteMealSheet, favoriteMealSummary } from "@/components/FavoriteMealSheets";
+import { favoriteMealKcal, useFavoriteMeals } from "@/favoriteMeals";
+import type { FavoriteMeal } from "@fit-happens/shared";
 import { Button, Icon, Sheet, useToast, SkeletonRows } from "@/ui";
 
-type Tab = "foods" | "recipes";
+type Tab = "foods" | "recipes" | "meals";
+const TAB_ORDER: Tab[] = ["foods", "recipes", "meals"];
 
 /**
  * Meus itens: "Meus Alimentos" e "Minhas Receitas", com busca. Tocar abre a
@@ -60,6 +64,8 @@ export default function ItensScreen() {
   }, [selected == null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const favMeals = useFavoriteMeals();
+  const [managing, setManaging] = useState<FavoriteMeal | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -113,7 +119,7 @@ export default function ItensScreen() {
   const pagerReady = useRef(false);
   const goTab = (t: Tab) => {
     setTab(t); // o destaque muda na hora; a página acompanha sem esperar animação
-    pager.current?.scrollTo({ x: t === "foods" ? 0 : pageW, animated: false });
+    pager.current?.scrollTo({ x: TAB_ORDER.indexOf(t) * pageW, animated: false });
   };
 
   const selectedFoods = selKind === "foods" ? (foods ?? []).filter((f) => selected?.includes(f._id)) : [];
@@ -284,6 +290,39 @@ export default function ItensScreen() {
     [recipeRows, shownRecipes.length, q, selected, closedGroups, s],
   );
 
+  const shownMeals = favMeals.meals.filter((m) => match(m.name) || m.items.some((i) => match(i.name)));
+  const mealsPage = (
+    <FlatList
+      data={shownMeals}
+      keyExtractor={(m) => m.id}
+      contentContainerStyle={s.list}
+      ListEmptyComponent={
+        <Text style={s.empty}>
+          {q ? "Nenhuma refeição favorita encontrada." : "No Diário, segure itens de uma refeição, marque os que quiser e toque em Favoritar para salvar uma refeição favorita."}
+        </Text>
+      }
+      renderItem={({ item: m }) => (
+        <Pressable onPress={() => setManaging(m)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.name}`} style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}>
+          <View style={s.cardTop}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={s.cardName} numberOfLines={1}>
+                {m.name}
+              </Text>
+              <Text style={s.cardLine} numberOfLines={2}>
+                {m.items.map((i) => i.name).join(", ")}
+              </Text>
+              <Text style={s.cardLine}>{favoriteMealSummary(m)}</Text>
+            </View>
+            <View style={{ alignItems: "flex-end", width: 76 }}>
+              <Text style={s.cardKcal}>{fmt(favoriteMealKcal(m), 0)}</Text>
+              <Text style={s.cardLine}>kcal</Text>
+            </View>
+          </View>
+        </Pressable>
+      )}
+    />
+  );
+
   const loading = foods == null || recipes == null;
   if (loading) pagerReady.current = false;
 
@@ -308,7 +347,7 @@ export default function ItensScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder={tab === "foods" ? "Buscar nos meus alimentos" : "Buscar nas minhas receitas"}
+            placeholder={tab === "foods" ? "Buscar nos meus alimentos" : tab === "meals" ? "Buscar nas refeições favoritas" : "Buscar nas minhas receitas"}
             placeholderTextColor={c.textMuted}
             accessibilityLabel="Buscar nos meus itens"
             autoCorrect={false}
@@ -325,6 +364,7 @@ export default function ItensScreen() {
             [
               { id: "foods", label: "Meus Alimentos", n: foods?.length },
               { id: "recipes", label: "Minhas Receitas", n: recipes?.length },
+              { id: "meals", label: "Refeições Favoritas", n: favMeals.meals.length },
             ] as const
           ).map((t) => (
             <Pressable
@@ -335,7 +375,7 @@ export default function ItensScreen() {
               accessibilityState={{ selected: tab === t.id }}
               style={[s.tab, tab === t.id && { borderBottomColor: c.text }]}
             >
-              <Text style={[s.tabText, tab === t.id && { color: c.text, fontWeight: "700" }]}>
+              <Text style={[s.tabText, tab === t.id && { color: c.text, fontWeight: "700" }]} numberOfLines={1} adjustsFontSizeToFit>
                 {t.label}
                 {t.n != null ? ` (${t.n})` : ""}
               </Text>
@@ -364,18 +404,19 @@ export default function ItensScreen() {
             const w = e.nativeEvent.layout.width;
             setPageW(w);
             setPageH(e.nativeEvent.layout.height);
-            pager.current?.scrollTo({ x: tabRef.current === "foods" ? 0 : w, animated: false });
+            pager.current?.scrollTo({ x: TAB_ORDER.indexOf(tabRef.current) * w, animated: false });
             setTimeout(() => (pagerReady.current = true), 60);
           }}
           scrollEventThrottle={16}
           // A aba muda assim que a outra página passa da metade, sem esperar o fim do deslize.
-          onScroll={(e) => pageW && pagerReady.current && setTab(e.nativeEvent.contentOffset.x / pageW > 0.5 ? "recipes" : "foods")}
+          onScroll={(e) => pageW && pagerReady.current && setTab(TAB_ORDER[Math.min(TAB_ORDER.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / pageW)))]!)}
           style={{ flex: 1 }}
         >
           {pageW > 0 && (
             <>
               <View style={{ width: pageW, height: pageH }}>{foodsPage}</View>
               <View style={{ width: pageW, height: pageH }}>{recipesPage}</View>
+              <View style={{ width: pageW, height: pageH }}>{mealsPage}</View>
             </>
           )}
         </ScrollView>
@@ -394,7 +435,7 @@ export default function ItensScreen() {
             { icon: "trash", label: "Excluir", onPress: () => setConfirmDelete(true), disabled: busy, danger: true },
           ]}
         />
-      ) : (
+      ) : tab === "meals" ? null : (
       <Pressable
         onPress={() => router.push(tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } })}
         accessibilityRole="button"
@@ -406,6 +447,7 @@ export default function ItensScreen() {
       </Pressable>
       )}
 
+      <ManageFavoriteMealSheet meal={managing} onClose={() => setManaging(null)} />
       <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selected?.length ?? 0} ${selKind === "foods" ? ((selected?.length ?? 0) === 1 ? "alimento" : "alimentos") : (selected?.length ?? 0) === 1 ? "receita" : "receitas"}?`}>
         <View style={{ gap: 10 }}>
           <Text style={{ color: c.textMuted, fontSize: 14 }}>

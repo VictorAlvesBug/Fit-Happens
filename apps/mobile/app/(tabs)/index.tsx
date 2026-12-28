@@ -10,6 +10,7 @@ import {
   stripMarkdown,
   sumNutrients,
   type DiaryEntry,
+  type FavoriteMeal,
   type MacroGoals,
   type MealSlot,
   type Nutrients,
@@ -25,6 +26,7 @@ import {
   NoteSheet,
   type DestinationMode,
 } from "@/components/DiarySheets";
+import { FavoriteMealStrip, LaunchFavoriteMealSheet, SaveFavoriteMealSheet } from "@/components/FavoriteMealSheets";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
@@ -85,6 +87,9 @@ export default function DiaryScreen() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [favoriteOpen, setFavoriteOpen] = useState(false);
+  // Favorita escolhida na faixa de uma refeição vazia: abre o lançamento naquele dia e refeição.
+  const [launchFavorite, setLaunchFavorite] = useState<{ meal: FavoriteMeal; date: string; mealSlotId: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Carrega o dia visível e os vizinhos (para o arrastar já mostrar os dados).
@@ -323,6 +328,7 @@ export default function DiaryScreen() {
             onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
+            onPickFavorite={(meal, mealSlotId) => setLaunchFavorite({ meal, date: d, mealSlotId })}
           />
         )}
       />
@@ -332,6 +338,7 @@ export default function DiaryScreen() {
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="group" label="Agrupar" onPress={onGroup} disabled={!selected.length} c={c} s={s} />
+          <BarButton icon="star" label="Favoritar" onPress={() => setFavoriteOpen(true)} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
@@ -392,6 +399,24 @@ export default function DiaryScreen() {
           )
         }
       />
+      <SaveFavoriteMealSheet
+        visible={favoriteOpen}
+        entries={selected}
+        meals={meals}
+        onClose={() => setFavoriteOpen(false)}
+        onSaved={() => {
+          setFavoriteOpen(false);
+          setSelection(null);
+        }}
+      />
+      <LaunchFavoriteMealSheet
+        meal={launchFavorite?.meal ?? null}
+        date={launchFavorite?.date ?? date}
+        mealSlotId={launchFavorite?.mealSlotId ?? ""}
+        mealName={meals.find((m) => m.id === launchFavorite?.mealSlotId)?.name ?? "refeição"}
+        onClose={() => setLaunchFavorite(null)}
+        onDone={() => setLaunchFavorite(null)}
+      />
       <NoteSheet
         visible={noteOpen}
         date={date}
@@ -432,7 +457,7 @@ function BarButton({
   c,
   s,
 }: {
-  icon: "move" | "copy" | "group" | "trash";
+  icon: "move" | "copy" | "group" | "star" | "trash";
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -451,7 +476,7 @@ function BarButton({
       style={[s.barButton, disabled && { opacity: 0.35 }]}
     >
       <Icon name={icon} size={22} color={color} />
-      <Text style={[s.barLabel, { color }]}>{label}</Text>
+      <Text style={[s.barLabel, { color }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -475,6 +500,7 @@ const DayPage = memo(function DayPage({
   onDropTo,
   onOpenNote,
   onCopyFrom,
+  onPickFavorite,
 }: {
   date: string;
   width: number;
@@ -496,6 +522,7 @@ const DayPage = memo(function DayPage({
   onDropTo: (entryId: string, mealSlotId: string, beforeId: string | null) => void;
   onOpenNote: () => void;
   onCopyFrom: (from: string) => void;
+  onPickFavorite: (meal: FavoriteMeal, mealSlotId: string) => void;
 }) {
   const list = entries ?? [];
 
@@ -763,6 +790,7 @@ const DayPage = memo(function DayPage({
           dropTarget={drag?.over === meal.id}
           lineBefore={drag?.over === meal.id ? drag.before : undefined}
           gapH={drag?.h ?? 0}
+          onPickFavorite={onPickFavorite}
           draggingId={drag ? dragId.current : null}
           rowRef={(id, v) => {
             if (v) rowRefs.current.set(id, v);
@@ -897,6 +925,7 @@ function MealCard({
   draggingId,
   rowRef,
   cardRef,
+  onPickFavorite,
   c,
   s,
 }: {
@@ -917,6 +946,7 @@ function MealCard({
   /** Altura do vão (a do card arrastado). */
   gapH: number;
   draggingId: string | null;
+  onPickFavorite: (meal: FavoriteMeal, mealSlotId: string) => void;
   rowRef: (id: string, v: View | null) => void;
   cardRef: (v: View | null) => void;
   c: Palette;
@@ -1053,6 +1083,7 @@ function MealCard({
         );
       })}
       {lineBefore === null && <Gap h={gapH} c={c} />}
+      {!selection && items.length === 0 && <FavoriteMealStrip onPick={(m) => onPickFavorite(m, meal.id)} />}
       {!selection && (
         <Pressable
           hitSlop={8}
@@ -1281,6 +1312,6 @@ const styles = (c: Palette) =>
       borderTopColor: c.border,
       paddingVertical: 6,
     },
-    barButton: { alignItems: "center", justifyContent: "center", minWidth: 64, minHeight: 52, gap: 2 },
-    barLabel: { fontSize: 12, fontWeight: "600" },
+    barButton: { alignItems: "center", justifyContent: "center", flex: 1, minWidth: 0, minHeight: 52, gap: 2 },
+    barLabel: { fontSize: 11, fontWeight: "600" },
   });

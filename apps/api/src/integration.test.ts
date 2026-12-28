@@ -344,6 +344,16 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual(((await fav.json()) as { user: { settings: { favorites: string[] } } }).user.settings.favorites, []);
     assert.equal((await routes.settings.PATCH(json({ favorites: [""] }, token, "PATCH"))).status, 400);
 
+    // Refeições favoritas: itens soltos com quantidade; guarda, devolve e valida.
+    const favMeal = { id: "fm1", name: "Café reforçado", items: [{ type: "food", refId: "taco:3", name: "Pão", grams: 50, serving: { name: "fatia", quantity: 2 }, kcal: 120 }] };
+    let fm = await routes.settings.PATCH(json({ favoriteMeals: [favMeal] }, token, "PATCH"));
+    assert.equal(fm.status, 200, await fm.clone().text());
+    assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, [favMeal]);
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [{ ...favMeal, items: [] }] }, token, "PATCH"))).status, 400);
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [favMeal, favMeal] }, token, "PATCH"))).status, 400);
+    fm = await routes.settings.PATCH(json({ favoriteMeals: [] }, token, "PATCH"));
+    assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, []);
+
     assert.equal((await routes.settings.PATCH(json({ theme: "roxo" }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({ macroView: "portion" }, token, "PATCH"))).status, 200);
     assert.equal((await routes.settings.PATCH(json({ macroView: "metade" }, token, "PATCH"))).status, 400);
@@ -543,6 +553,25 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const recent = await search(token, "");
     assert.equal(recent.recent, true);
     assert.deepEqual(recent.foods.map((f) => f._id).sort(), ["taco:3", "taco:561"]);
+  });
+
+  test("recentes da busca seguem a refeição que está sendo preenchida", async () => {
+    const { token } = await login("google-recentes-refeicao", "recentes-refeicao@example.com");
+    const add = async (mealSlotId: string, refId: string) => {
+      const r = await routes.diary.POST(json({ date: "2026-12-10", mealSlotId, refId, grams: 100 }, token));
+      assert.equal(r.status, 201, await r.clone().text());
+    };
+    await add("almoco", "taco:561");
+    await add("cafe", "taco:3");
+    const recents = async (qs: string) => {
+      const res = await routes.search.GET(get(token, `http://test/api/foods/search${qs}`));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { foods: { _id: string }[] }).foods.map((f) => f._id);
+    };
+    assert.deepEqual(await recents(""), ["taco:3", "taco:561"]); // gerais: o mais recente primeiro
+    assert.deepEqual(await recents("?meal=almoco"), ["taco:561", "taco:3"]); // do almoço primeiro, o resto completa
+    assert.deepEqual(await recents("?meal=cafe"), ["taco:3", "taco:561"]);
+    assert.deepEqual(await recents("?meal=jantar"), ["taco:3", "taco:561"]); // sem histórico: recentes gerais
   });
 
   test("diário: mover e excluir vários, desfazer, copiar refeições e nota do dia", async () => {

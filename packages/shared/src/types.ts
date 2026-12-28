@@ -290,6 +290,27 @@ export interface UserSettings {
   showItemMacros?: boolean;
   /** Ids de alimentos e receitas favoritos (estrelinha), para achar de novo com facilidade. */
   favorites?: string[];
+  /** Refeições favoritas: itens e quantidades salvos para lançar de novo com um toque (até 100). */
+  favoriteMeals?: FavoriteMeal[];
+}
+
+/** Item de uma refeição favorita: alimento ou receita com a quantidade salva. */
+export interface FavoriteMealItem {
+  type: "food" | "recipe";
+  refId: Id;
+  /** Nome na hora de salvar (para mostrar mesmo se o item for excluído depois). */
+  name: string;
+  grams: number;
+  serving?: { name: string; quantity: number };
+  /** Calorias na hora de salvar, só para mostrar na lista. */
+  kcal: number;
+}
+
+/** Refeição favorita: os itens salvos de uma refeição. Lançar cria itens soltos, sem vínculo com ela. */
+export interface FavoriteMeal {
+  id: string;
+  name: string;
+  items: FavoriteMealItem[];
 }
 
 export interface User {
