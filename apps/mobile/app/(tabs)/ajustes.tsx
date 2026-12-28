@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Constants from "expo-constants";
 import { router } from "expo-router";
 import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -13,6 +14,13 @@ import { useUpdateSettings } from "@/settings";
 import { isPaid } from "@/plan";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
+
+/** Versão do app instalado, lida da configuração da build (sem texto fixo): "0.1.0 (build 123)". */
+function appVersionLabel(): string {
+  const version = Constants.expoConfig?.version ?? "";
+  const build = (Constants.expoConfig?.extra as { build?: number } | undefined)?.build;
+  return build ? `${version} (build ${build})` : version;
+}
 
 const THEME_LABEL: Record<ThemePreference, string> = { system: "Automático", light: "Claro", dark: "Escuro" };
 
@@ -162,6 +170,7 @@ export default function AjustesScreen() {
       </View>
 
       <Button label="Sair" kind="danger" onPress={signOut} />
+      <Text selectable style={{ fontSize: 12, color: c.textMuted, textAlign: "center" }}>{`Fit Happens ${appVersionLabel()}`}</Text>
 
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
       <Sheet visible={invite} onClose={() => setInvite(false)} title="Quer ver os macros em cada item?">
