@@ -381,3 +381,7 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 107 — rolar a tela de alimento/receita começando num campo, na visualização
 - **Causa:** na tela só para ver (alimento ou receita), os campos de texto desabilitados ainda eram campos nativos do Android, que seguram o gesto e impediam a tela de rolar quando o dedo começava neles; na edição já funcionava (os campos numéricos já usavam a mesma proteção). Agora os campos só para ver não recebem o toque, então arrastar rola a tela e o duplo toque para editar também vale sobre eles. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
+
+## Entrega 108 — Salvar do nome de usuário age no primeiro toque
+- **Causa provável:** o botão Salvar ficava desabilitado enquanto o app ainda não tinha o texto final do campo (o teclado do Android entrega os últimos caracteres só quando fecha). Desabilitado, o toque caía no fundo do painel, que apenas fecha o teclado; no segundo toque o texto já estava completo. Relato: "no primeiro toque o teclado só fecha; no segundo envia".
+- **Agora:** o botão nunca fica desabilitado (só ocupado ao enviar). Ao tocar, o teclado fecha, o app espera um instante pelo texto final, confere (3 a 20 letras, números ou _; já em uso) e envia, com a mensagem de erro no lugar quando não vale. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
