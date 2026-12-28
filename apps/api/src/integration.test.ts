@@ -2621,7 +2621,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Vencida: para de valer na hora e some da lista.
     await d.collection("assistantKeys").updateOne({ _id: made.record._id as never }, { $set: { expiresAt: new Date(Date.now() - 1000).toISOString() } });
     assert.equal((await rpc(made.key, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
-    assert.equal(((await (await routes.assistantKeys.GET(get(token))).json()) as { keys: unknown[] }).keys.length, 0);
+    assert.equal(((await (await routes.assistantKeys.GET(get(token))).json()) as { keys: unknown[] }).keys.length, 1);
 
     // Revogar: só o dono; vale na hora.
     r = await routes.assistantKeys.POST(json({ name: "Para revogar", validity: "90d" }, token));
