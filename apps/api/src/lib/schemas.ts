@@ -342,6 +342,12 @@ export const progressQuery = z
   })
   .strict();
 
+/** GET /api/streak: hoje, no fuso do aparelho. */
+export const streakQuery = z.object({ today: isoDate }).strict();
+
+/** POST /api/streak/seen */
+export const achievementsSeen = z.object({ keys: z.array(z.string().max(40)).max(50) }).strict();
+
 /** GET /api/progress/contributors */
 export const contributorsQuery = z
   .object({

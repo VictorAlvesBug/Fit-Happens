@@ -15,3 +15,4 @@ export * from "./assistant.ts";
 export * from "./markdown.ts";
 export * from "./names.ts";
 export * from "./fingerprint.ts";
+export * from "./streak.ts";

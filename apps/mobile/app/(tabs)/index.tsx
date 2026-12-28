@@ -31,6 +31,7 @@ import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
 import { useDiary } from "@/diary";
+import { streakBanner, useStreak } from "@/streak";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
@@ -850,6 +851,7 @@ function Summary({
   return (
     // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
     <Pressable onPress={() => router.push("/metas")} accessible={false} focusable={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
+      {date === todayISO() && <StreakStrip c={c} />}
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
@@ -875,6 +877,23 @@ function Summary({
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />
       </View>
+    </Pressable>
+  );
+}
+
+/** Sequência de dias registrados: faixa no topo do resumo de hoje; toque abre a tela Sequência. */
+function StreakStrip({ c }: { c: Palette }) {
+  const { data } = useStreak();
+  if (!data) return null;
+  const b = streakBanner(data);
+  const color = b.tone === "ok" ? c.positive : b.tone === "risk" ? c.warning : c.textMuted;
+  return (
+    <Pressable onPress={() => router.push("/sequencia")} accessibilityRole="button" accessibilityLabel={`Sequência: ${b.text}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Text style={{ color, fontWeight: "700", fontSize: 14, flex: 1 }}>
+        {b.tone !== "none" ? "🔥 " : ""}
+        {b.text}
+      </Text>
+      <Icon name="chevronRight" size={16} color={c.textSubtle} />
     </Pressable>
   );
 }
