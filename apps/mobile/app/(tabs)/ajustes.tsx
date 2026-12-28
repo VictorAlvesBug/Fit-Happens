@@ -245,8 +245,8 @@ function ThemeSheet({ visible, onClose, current: saved }: { visible: boolean; on
               <Text style={{ fontSize: 14, color: on ? c.primary : c.text, fontWeight: "700" }}>{THEME_LABEL[value]}</Text>
               <Text style={{ fontSize: 11, color: c.textMuted }}>{THEME_HINT[value]}</Text>
               {on && (
-                <View style={{ position: "absolute", top: -8, right: -8, width: 22, height: 22, borderRadius: 11, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="check" size={14} color="#FFFFFF" />
+                <View style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: c.surface, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="check" size={12} color="#FFFFFF" />
                 </View>
               )}
             </Pressable>

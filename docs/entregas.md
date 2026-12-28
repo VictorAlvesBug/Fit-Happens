@@ -388,3 +388,6 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 109 — ícone do timer desligado na câmera do Corpo
 - O risco que cortava o relógio do timer era uma barra solta, torta e fora do centro. Agora são dois ícones parecidos: **relógio** (timer ligado, com os segundos ao lado) e **relógio riscado** (desligado), com o risco desenhado dentro do próprio ícone. Só o app muda; **precisa de APK novo**. Não conferido no aparelho. Código: `Icon.tsx` (`timerOff`) e `apps/mobile/app/camera.tsx`.
+
+## Entrega 110 — marca de tema escolhido não fica cortada
+- Em Ajustes › Tema, a bolinha com o "certo" da opção escolhida ficava meio para fora do cartão (canto superior direito) e a rolagem do painel a cortava, principalmente na opção da direita (Escuro). Agora ela fica dentro do cartão, no canto, com um anel na cor do fundo. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
