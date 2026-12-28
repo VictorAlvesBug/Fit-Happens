@@ -31,6 +31,19 @@ export default function AjustesScreen() {
   const unread = inbox.notices + inbox.replies;
   const admin = useAdminSummary();
   const [camRef, setCamRef] = useState(true);
+  // O interruptor muda na hora; trocar a configuração do usuário refaz o app inteiro (Diário, receitas...),
+  // então isso fica para depois do primeiro desenho e, se a gravação falhar, volta com aviso.
+  const savedMacros = settings.showItemMacros !== false;
+  const [macros, setMacros] = useState<boolean | null>(null);
+  const showMacros = macros ?? savedMacros;
+  const changeMacros = (v: boolean) => {
+    setMacros(v);
+    setTimeout(() => {
+      update({ showItemMacros: v })
+        .catch(() => toast({ message: "Não foi possível salvar. Tente de novo." }))
+        .finally(() => setMacros(null));
+    }, 0);
+  };
   useEffect(() => {
     void getRefOn().then(setCamRef);
   }, []);
@@ -82,8 +95,8 @@ export default function AjustesScreen() {
         <SectionLabel>Exibição</SectionLabel>
         {paid ? (
           <ToggleRow
-            value={settings.showItemMacros !== false}
-            onChange={(v) => void update({ showItemMacros: v })}
+            value={showMacros}
+            onChange={changeMacros}
             label="Mostrar macros nos itens"
           />
         ) : (
@@ -188,13 +201,21 @@ function MiniScreen({ dark }: { dark: boolean }) {
 }
 
 /** Painel de tema: Automático, Claro ou Escuro, com uma mini-tela de prévia de cada. */
-function ThemeSheet({ visible, onClose, current }: { visible: boolean; onClose: () => void; current: ThemePreference }) {
+function ThemeSheet({ visible, onClose, current: saved }: { visible: boolean; onClose: () => void; current: ThemePreference }) {
   const c = usePalette();
   const update = useUpdateSettings();
   const toast = useToast();
   const options: ThemePreference[] = ["system", "light", "dark"];
+  // A escolha aparece marcada na hora; o tema do app todo troca logo em seguida e, se falhar, volta com aviso.
+  const [picked, setPicked] = useState<ThemePreference | null>(null);
+  const current = picked ?? saved;
   const choose = (value: ThemePreference) => {
-    update({ theme: value }).catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }));
+    setPicked(value);
+    setTimeout(() => {
+      update({ theme: value })
+        .catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }))
+        .finally(() => setPicked(null));
+    }, 0);
   };
   return (
     <Sheet visible={visible} onClose={onClose} title="Tema">

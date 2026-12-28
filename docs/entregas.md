@@ -353,3 +353,9 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Lançamentos já afetados** (como o de 28/12): ao abrir o lançamento e digitar os pesos da receita, ou usar o botão de atualizar conforme a receita, ele é religado.
 - Testes: `apps/api/src/lib/diary.test.ts` e dois casos em `integration.test.ts`.
 - **Etiqueta por lançamento:** o status é calculado a cada leitura do Diário, comparando cada lançamento com a receita **de agora** (igual: sem etiqueta; diferente: Personalizado). Antes, um lançamento ajustado só nele ficava Personalizado para sempre, mesmo quando a receita passava a ser igual a ele; agora a etiqueta troca de lado quando a receita muda (60 g ↔ 80 g de kiwi). Os botões de atualizar receita não mudaram. Teste de integração com esses passos. O Diário recarrega o dia ao voltar para a aba.
+
+## Entrega 102 — chaves de Ajustes respondem na hora
+- **Causa:** o interruptor "Mostrar macros nos itens" só mudava depois de a configuração do usuário ser trocada no app todo (o que refaz o Diário e as receitas), então o toque parecia demorar. O mesmo valia para a escolha do tema.
+- **Agora:** o interruptor e o tema escolhido mudam no mesmo toque; a gravação vem logo em seguida, em segundo plano, e se falhar o valor volta com o aviso "Não foi possível salvar". Antes, no interruptor de macros, a falha era silenciosa.
+- As outras chaves de Ajustes: "Foto de referência na câmera" já usava estado local (sem atraso); os botões de visão de macros (Itens e Progresso) são ícones e trocam o conteúdo da tela, não uma chave.
+- **Precisa de APK novo** (só o app muda; a API não).
