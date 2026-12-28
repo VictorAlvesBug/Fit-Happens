@@ -244,7 +244,7 @@ export function LaunchFavoriteMealSheet({
 }
 
 /** Quantas favoritas a faixa mostra; o resto fica em "Ver todas" (a busca, na aba Refeições Favoritas). */
-const STRIP_MAX = 6;
+const STRIP_MAX = 3;
 
 /**
  * Favoritas na refeição vazia do Diário: um toque abre o lançamento. Os cards quebram em linhas (sem rolagem
