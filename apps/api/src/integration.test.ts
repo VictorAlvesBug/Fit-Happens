@@ -1266,6 +1266,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150, ingredients: [{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }] }, token));
     assert.equal(r.status, 201, await r.clone().text());
     const adjusted = ((await r.json()) as { entry: CEntry }).entry;
+    assert.equal(adjusted.recipeStatus, "custom"); // a resposta de lançar já traz a etiqueta (a tela do lançamento usa o mesmo status)
     const dayOf = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-24"))).json()) as { entries: CEntry[] }).entries;
     let rows = await dayOf();
     assert.equal(rows.find((x) => x._id === plain._id)!.recipeStatus, undefined);

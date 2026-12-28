@@ -120,7 +120,7 @@ export default function EntryScreen() {
   const source = isQuick
     ? "Adição rápida"
     : isRecipe
-      ? `Receita${recipeSnap?.customized ? " · ajustada neste lançamento" : ""}`
+      ? `Receita${entry.recipeStatus === "custom" && recipeSnap?.customized ? " · ajustada neste lançamento" : ""}`
       : mine
         ? "Meu alimento"
         : entry.refId.startsWith("taco:")
@@ -136,9 +136,9 @@ export default function EntryScreen() {
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
   const compositionChanged = !!composition?.dirty;
   unsavedRef.current = quantityChanged || quickChanged || placeChanged || compositionChanged;
-  const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
-  // "Personalizado": a composição do lançamento difere da receita salva (ajustada ao lançar, depois, ou a receita mudou).
-  const recipeCustom = isRecipe && (entry.recipeStatus === "custom" || recipeAdjusted);
+  // "Personalizado": a composição do lançamento difere da receita salva agora. Quem decide é o servidor, com a
+  // mesma comparação do Diário; ter sido ajustado um dia não basta (voltou a ficar igual: sem etiqueta).
+  const recipeCustom = isRecipe && entry.recipeStatus === "custom";
   const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
   const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
   const divergedRecipe = recipeCustom;

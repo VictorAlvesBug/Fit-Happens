@@ -114,7 +114,7 @@ export function UsageSheet({ visible, onClose, type, id, title }: { visible: boo
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Text style={{ color: c.text, fontWeight: "600" }}>{dayName(r.date)}</Text>
         {r.status === "outdated" && <Tag label="Desatualizado" tone="warning" />}
-        {(r.status === "custom" || r.customized) && <Tag label="Personalizado" tone="info" icon="edit" />}
+        {r.status === "custom" && <Tag label="Personalizado" tone="info" icon="edit" />}
         {r.status === "deleted" && <Tag label="Original excluída" tone="warning" />}
       </View>
       <Text style={{ color: c.textMuted, fontSize: 13 }}>

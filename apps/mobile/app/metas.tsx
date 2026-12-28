@@ -10,7 +10,7 @@ import { errorMessage } from "@/diaryActions";
 import { leaveScreen, mealSlotsFor } from "@/goals";
 import { useUpdateSettings } from "@/settings";
 import { usePalette } from "@/theme";
-import { Button, Card, Chip, Icon, Segmented, KeyboardSpacer, useToast } from "@/ui";
+import { Button, Card, Icon, Segmented, KeyboardSpacer, useToast } from "@/ui";
 
 /**
  * Metas do dia: calorias e divisão C/G/P, igual todo dia ou por dia da semana,
@@ -18,13 +18,13 @@ import { Button, Card, Chip, Icon, Segmented, KeyboardSpacer, useToast } from "@
  */
 
 const WEEKDAYS: { value: Weekday; short: string; name: string }[] = [
-  { value: 0, short: "Dom", name: "domingo" },
-  { value: 1, short: "Seg", name: "segunda" },
-  { value: 2, short: "Ter", name: "terça" },
-  { value: 3, short: "Qua", name: "quarta" },
-  { value: 4, short: "Qui", name: "quinta" },
-  { value: 5, short: "Sex", name: "sexta" },
-  { value: 6, short: "Sáb", name: "sábado" },
+  { value: 0, short: "D", name: "domingo" },
+  { value: 1, short: "S", name: "segunda" },
+  { value: 2, short: "T", name: "terça" },
+  { value: 3, short: "Q", name: "quarta" },
+  { value: 4, short: "Q", name: "quinta" },
+  { value: 5, short: "S", name: "sexta" },
+  { value: 6, short: "S", name: "sábado" },
 ];
 
 type Mode = "same" | "weekday";
@@ -81,10 +81,25 @@ export default function MetasScreen() {
 
         {mode === "weekday" && (
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {WEEKDAYS.map((d) => (
-                <Chip key={d.value} label={d.short} selected={d.value === day} onPress={() => setDay(d.value)} />
-              ))}
+            {/* Sete círculos numa linha só, repartindo a largura (como o relógio do Android); o nome do dia vem no texto abaixo e no leitor de tela. */}
+            <View style={{ flexDirection: "row", gap: 6 }} accessibilityRole="radiogroup">
+              {WEEKDAYS.map((d) => {
+                const on = d.value === day;
+                return (
+                  <Pressable
+                    key={d.value}
+                    onPress={() => setDay(d.value)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={d.name}
+                    accessibilityState={{ selected: on, checked: on }}
+                    style={{ flex: 1, aspectRatio: 1, minHeight: 40, maxHeight: 56, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.primary : c.surface, borderWidth: 1, borderColor: on ? c.primary : c.borderStrong }}
+                  >
+                    <Text allowFontScaling={false} style={{ fontSize: 15, fontWeight: "700", color: on ? "#FFFFFF" : c.text }}>
+                      {d.short}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             <Pressable
               onPress={() => setWeek(Object.fromEntries(WEEKDAYS.map((d) => [d.value, week[day]])) as Record<Weekday, MacroGoals>)}

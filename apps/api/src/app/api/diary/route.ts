@@ -20,6 +20,8 @@ export const GET = handle(async (req: Request) => {
 export const POST = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const input = await readJson(req, newEntry);
-  const entry = await createEntry(await getDb(), userId, input);
+  const db = await getDb();
+  // Com o status (Personalizado) já na resposta: o lançamento recém-feito abre com a mesma etiqueta do Diário.
+  const [entry] = await withRecipeStatus(db, userId, [await createEntry(db, userId, input)]);
   return Response.json({ entry }, { status: 201 });
 });
