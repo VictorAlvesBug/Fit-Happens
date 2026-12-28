@@ -1328,6 +1328,34 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(e.recipeStatus, undefined);
   });
 
+  test("a etiqueta Personalizado compara cada lançamento com a receita de agora (troca de lado quando a receita muda)", async () => {
+    const { token } = await login("google-custom-side", "customside@example.com");
+    type CEntry = Entry & { recipeStatus?: string };
+    const withKiwi = (g: number) => [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: g }];
+    let r = await routes.recipes.POST(json({ name: "Prato lado a lado", servings: 1, ingredients: withKiwi(60) }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    const launch = async (extra: object) => {
+      const res = await routes.diary.POST(json({ date: "2026-12-27", mealSlotId: "lanche", type: "recipe", refId: recipe._id, grams: 260, ...extra }, token));
+      assert.equal(res.status, 201, await res.clone().text());
+      return ((await res.json()) as { entry: CEntry }).entry;
+    };
+    const a = await launch({}); // do jeito da receita (60)
+    const b = await launch({ ingredients: withKiwi(80) }); // ajustado para 80 só neste lançamento
+    const status = async () => {
+      const rows = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-27"))).json()) as { entries: CEntry[] }).entries;
+      return [rows.find((x) => x._id === a._id)!.recipeStatus, rows.find((x) => x._id === b._id)!.recipeStatus];
+    };
+    const setKiwi = async (g: number) => {
+      const res = await routes.recipe.PATCH(json({ ingredients: withKiwi(g) }, token, "PATCH"), idParams(recipe._id));
+      assert.equal(res.status, 200, await res.clone().text());
+    };
+    assert.deepEqual(await status(), [undefined, "custom"]);
+    await setKiwi(80); // a receita passa a 80: o de 60 difere, o de 80 não
+    assert.deepEqual(await status(), ["custom", undefined]);
+    await setKiwi(60); // volta a 60: troca de lado de novo
+    assert.deepEqual(await status(), [undefined, "custom"]);
+  });
+
   test("última porção usada vale também como ingrediente de receita", async () => {
     const { token } = await login("google-last-used", "lastused@example.com");
     type Found = { foods: { _id: string }[]; lastUsed?: Record<string, { grams: number; serving?: { name: string; quantity: number } }> };

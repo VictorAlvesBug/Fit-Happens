@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { samePlateAsRecipe } from "./diary.ts";
 
-const food = (refId: string, grams: number) => ({ type: "food", refId, grams });
+const food = (refId: string, grams: number) => ({ type: "food" as const, refId, grams });
 
 test("samePlateAsRecipe: mesma proporção em qualquer escala", () => {
   assert.equal(samePlateAsRecipe([food("a", 200), food("b", 100)], [food("a", 100), food("b", 50)]), true);
