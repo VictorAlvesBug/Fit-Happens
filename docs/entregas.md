@@ -372,3 +372,4 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 
 ## Entrega 105 — cartão Nutrientes do Diário aparece como esqueleto ao carregar
 - Enquanto o dia carrega, o cartão **Nutrientes** é um bloco de esqueleto (como o resumo e as refeições) e só vira o cartão de verdade quando o dia chega. Se o carregamento falha, o cartão volta a aparecer normal. Só o app muda; **precisa de APK novo**. Junto com o balão do "i" (entrega 104), no mesmo APK.
+- **Balão cortado (Corpo):** o balão do "i" de um campo na metade esquerda da tela (Gordura visceral no DEXA) crescia para a esquerda e saía da tela. Agora, no lado esquerdo ele cresce para a direita e, no direito, para a esquerda, sempre dentro da tela.

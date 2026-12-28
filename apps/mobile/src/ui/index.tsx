@@ -438,9 +438,13 @@ export function InfoTip({ text, label }: { text: string; label: string }) {
   const c = usePalette();
   const { width: windowWidth } = useWindowDimensions();
   const button = useRef<View>(null);
-  const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+  const [at, setAt] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const open = () =>
-    button.current?.measureInWindow((x, y, w, h) => setAt({ top: y + h + 4, right: Math.max(8, windowWidth - (x + w)) }));
+    button.current?.measureInWindow((x, y, w, h) => {
+      // Botão na metade esquerda da tela: o balão cresce para a direita; senão, para a esquerda (nunca fora da tela).
+      const leftHalf = x + w / 2 < windowWidth / 2;
+      setAt(leftHalf ? { top: y + h + 4, left: Math.max(8, x) } : { top: y + h + 4, right: Math.max(8, windowWidth - (x + w)) });
+    });
   return (
     <View>
       <Pressable ref={button} onPress={open} hitSlop={10} accessibilityRole="button" accessibilityLabel={label} style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
@@ -449,7 +453,7 @@ export function InfoTip({ text, label }: { text: string; label: string }) {
       <Modal visible={!!at} transparent animationType="fade" onRequestClose={() => setAt(null)} statusBarTranslucent>
         <Pressable style={{ flex: 1 }} onPress={() => setAt(null)} accessibilityLabel="Fechar explicação">
           {at && (
-            <View style={{ position: "absolute", top: at.top, right: at.right, backgroundColor: c.toast, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 180, maxWidth: windowWidth - 16 }}>
+            <View style={{ position: "absolute", top: at.top, left: at.left, right: at.right, backgroundColor: c.toast, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 180, maxWidth: windowWidth - 16 }}>
               <Text style={{ color: c.onToast, fontSize: 12, lineHeight: 18 }}>{text}</Text>
             </View>
           )}
