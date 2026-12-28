@@ -239,6 +239,20 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(((await c1.json()) as { food: { name: string } }).food.name, "Granola (cópia)");
     const c2 = await post(a.token, food("Granola", { copiedFrom: foodId }));
     assert.equal(((await c2.json()) as { food: { name: string } }).food.name, "Granola (cópia 2)");
+    // Copiar a própria cópia (o formulário manda o nome "Granola (cópia)"): continua a fila, sem repetir.
+    const c2Id = ((await c2.json()) as { food: { _id: string } }).food._id;
+    const c3 = await post(a.token, food("Granola (cópia 2)", { copiedFrom: c2Id }));
+    assert.equal(((await c3.json()) as { food: { name: string } }).food.name, "Granola (cópia 3)");
+    const c4 = await post(a.token, food("Granola (cópia)", { copiedFrom: c2Id }));
+    assert.equal(((await c4.json()) as { food: { name: string } }).food.name, "Granola (cópia 4)");
+    // Receitas: a mesma fila, copiando a original e a cópia.
+    const rOrig = await routes.recipes.POST(json(recipeBody("Granola caseira 2"), a.token));
+    const rId = ((await rOrig.json()) as { recipe: { _id: string } }).recipe._id;
+    const rc1 = await routes.recipes.POST(json({ ...recipeBody("Granola caseira 2"), copiedFrom: rId }, a.token));
+    const rc1Body = (await rc1.json()) as { recipe: { _id: string; name: string } };
+    assert.equal(rc1Body.recipe.name, "Granola caseira 2 (cópia)");
+    const rc2 = await routes.recipes.POST(json({ ...recipeBody("Granola caseira 2 (cópia)"), copiedFrom: rc1Body.recipe._id }, a.token));
+    assert.equal(((await rc2.json()) as { recipe: { name: string } }).recipe.name, "Granola caseira 2 (cópia 2)");
     // Renomear para um nome usado é recusado; para o próprio nome, não.
     const listed = (await (await routes.foods.GET(get(a.token))).json()) as { foods: { _id: string; name: string }[] };
     const other = listed.foods.find((f) => f.name === "granola")!;

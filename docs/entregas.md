@@ -359,3 +359,8 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Agora:** o interruptor e o tema escolhido mudam no mesmo toque; a gravação vem logo em seguida, em segundo plano, e se falhar o valor volta com o aviso "Não foi possível salvar". Antes, no interruptor de macros, a falha era silenciosa.
 - As outras chaves de Ajustes: "Foto de referência na câmera" já usava estado local (sem atraso); os botões de visão de macros (Itens e Progresso) são ícones e trocam o conteúdo da tela, não uma chave.
 - **Precisa de APK novo** (só o app muda; a API não).
+
+## Entrega 103 — nome da cópia já abre com o primeiro livre
+- **Causa:** ao copiar um alimento ou receita, o formulário abre com "(cópia)" e troca para "(cópia 2)" quando a lista dos seus nomes chega. A troca só valia se o nome ainda fosse o sugerido, mas essa conferência rodava depois de a sugestão já ter sido atualizada e nunca batia; o nome ficava "(cópia)" no formulário. Vale para copiar o original (com cópia já existente) e para copiar a própria cópia.
+- **Agora:** a conferência usa a sugestão anterior, então o formulário mostra "(cópia 2)", "(cópia 3)"… Quem já digitou outro nome não é afetado. Ao salvar, a API sempre escolhe o primeiro nome livre (já era assim; testes novos cobrem copiar a cópia, em alimentos e receitas).
+- **Precisa de APK novo** (a API não muda).

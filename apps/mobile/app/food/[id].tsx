@@ -127,7 +127,9 @@ export default function FoodScreen() {
     const base = copyBase.current;
     if (!base || !myNames) return;
     const better = copyNameFor(myNames, "food", base.name, base.brand);
-    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    // Guarda o nome sugerido antes: a função de setName roda depois e já veria o novo valor da referência.
+    const suggested = autoCopyName.current;
+    setName((cur) => (cur === suggested ? better : cur));
     autoCopyName.current = better;
   }, [myNames]);
 
