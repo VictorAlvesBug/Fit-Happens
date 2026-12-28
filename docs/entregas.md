@@ -386,5 +386,5 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Causa provável:** o botão Salvar ficava desabilitado enquanto o app ainda não tinha o texto final do campo (o teclado do Android entrega os últimos caracteres só quando fecha). Desabilitado, o toque caía no fundo do painel, que apenas fecha o teclado; no segundo toque o texto já estava completo. Relato: "no primeiro toque o teclado só fecha; no segundo envia".
 - **Agora:** o botão nunca fica desabilitado (só ocupado ao enviar). Ao tocar, o teclado fecha, o app espera um instante pelo texto final, confere (3 a 20 letras, números ou _; já em uso) e envia, com a mensagem de erro no lugar quando não vale. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
 
-## Entrega 109 — risco do timer desligado na câmera do Corpo
-- O risco que corta o ícone do timer (desligado) estava solto no botão, torto e fora do centro do ícone. Agora fica centrado no ícone, na diagonal de 45°, com o ícone numa caixa de 24 × 24. Só o app muda; **precisa de APK novo**. Não conferido no aparelho. Código: `apps/mobile/app/camera.tsx`.
+## Entrega 109 — ícone do timer desligado na câmera do Corpo
+- O risco que cortava o relógio do timer era uma barra solta, torta e fora do centro. Agora são dois ícones parecidos: **relógio** (timer ligado, com os segundos ao lado) e **relógio riscado** (desligado), com o risco desenhado dentro do próprio ícone. Só o app muda; **precisa de APK novo**. Não conferido no aparelho. Código: `Icon.tsx` (`timerOff`) e `apps/mobile/app/camera.tsx`.

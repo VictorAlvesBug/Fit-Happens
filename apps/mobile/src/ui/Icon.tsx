@@ -36,6 +36,7 @@ export type IconName =
   | "edit"
   | "bolt"
   | "timer"
+  | "timerOff"
   | "refresh"
   | "recipe"
   | "food";
@@ -113,6 +114,13 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
         <>
           <Circle cx={12} cy={13} r={8} {...p} />
           <Path d="M12 9v4l2.5 2M9.5 2h5M12 2v3" {...p} />
+        </>
+      )}
+      {name === "timerOff" && (
+        <>
+          <Circle cx={12} cy={13} r={8} {...p} />
+          <Path d="M12 9v4l2.5 2M9.5 2h5M12 2v3" {...p} />
+          <Path d="M3 3l18 18" {...p} />
         </>
       )}
       {name === "refresh" && <Path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" {...p} />}

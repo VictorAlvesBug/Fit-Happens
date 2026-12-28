@@ -152,11 +152,8 @@ export default function CameraScreen() {
         <View style={styles.row}>
           <View style={{ width: 90, flexDirection: "row" }}>
             <Pressable onPress={cycleTimer} accessibilityRole="button" accessibilityLabel={timer ? `Timer de ${timer} segundos` : "Timer desligado"} style={styles.timerChip}>
-              {/* O risco de "desligado" fica centrado no ícone (caixa 24 × 24), na diagonal de 45°. */}
-              <View style={styles.timerIcon}>
-                <Icon name="timer" size={20} color="#fff" />
-                {timer === 0 && <View style={styles.timerSlash} />}
-              </View>
+              {/* Dois ícones parecidos: relógio (timer ligado) e relógio riscado (desligado). */}
+              <Icon name={timer > 0 ? "timer" : "timerOff"} size={20} color="#fff" />
               {timer > 0 && <Text style={styles.timerText}>{timer} s</Text>}
             </Pressable>
           </View>
@@ -266,8 +263,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   timerChip: { borderWidth: 1, borderColor: "#FFFFFF88", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 6 },
   timerText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  timerIcon: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
-  timerSlash: { position: "absolute", left: -2, top: 11, width: 28, height: 2, borderRadius: 1, backgroundColor: "#fff", transform: [{ rotate: "45deg" }] },
   shutterOuter: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
   shutterInner: { width: 54, height: 54, borderRadius: 27, backgroundColor: "#fff" },
 });
