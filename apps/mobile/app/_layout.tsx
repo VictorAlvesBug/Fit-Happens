@@ -86,7 +86,8 @@ function Routes() {
           />
           <Stack.Screen name="conta" options={{ title: "Conta" }} />
           <Stack.Screen name="review" options={{ title: "Para revisar" }} />
-          <Stack.Screen name="avisos" options={{ title: "Avisos e mensagens" }} />
+          <Stack.Screen name="avisos" options={{ title: "Notificações" }} />
+          <Stack.Screen name="lembretes" options={{ title: "Lembretes de refeição" }} />
           <Stack.Screen name="acesso-assistente" options={{ title: "Acesso para assistente" }} />
           <Stack.Screen name="admin" options={{ title: "Administração" }} />
           <Stack.Screen name="admin-avisos" options={{ title: "Administração › Avisos" }} />
