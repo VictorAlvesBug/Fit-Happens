@@ -1,5 +1,6 @@
-import { Alert, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
+import { showAlert } from "@/alert";
 import { useDiary } from "@/diary";
 import { usePalette } from "@/theme";
 import { queueNotice, reviewNotice } from "@/writeQueue";
@@ -29,7 +30,7 @@ export function OfflineQueueBanner() {
   if (!text) return review;
   const refused = queue.refused;
   const showRefused = () =>
-    Alert.alert(
+    showAlert(
       "Alterações recusadas",
       refused.map((w) => `• ${w.label}: ${w.error}`).join("\n"),
       [
