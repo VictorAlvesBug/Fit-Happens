@@ -1,3 +1,4 @@
+import { withPlan } from "@/lib/billing";
 import { signSession, verifyGoogleIdToken } from "@/lib/auth";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
@@ -16,5 +17,5 @@ export const POST = handle(async (req: Request) => {
   const identity = await verifyGoogleIdToken(idToken);
   const user = await findOrCreateUser(await getDb(), identity);
   const token = await signSession(user._id);
-  return Response.json({ token, user });
+  return Response.json({ token, user: withPlan(user) });
 });

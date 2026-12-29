@@ -1,3 +1,4 @@
+import { withPlan } from "@/lib/billing";
 import { requireUser } from "@/lib/auth";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
@@ -15,5 +16,5 @@ export const PATCH = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const { goalsFrom, ...patch } = await readJson(req, settingsPatch);
   const user = await updateSettings(await getDb(), userId, patch, goalsFrom);
-  return Response.json({ user });
+  return Response.json({ user: withPlan(user) });
 });
