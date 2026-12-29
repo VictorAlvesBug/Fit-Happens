@@ -6,6 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   goalsAt,
   goalsForDate,
+  sortMealsByOrder,
   remaining,
   stripMarkdown,
   sumNutrients,
@@ -708,7 +709,8 @@ const DayPage = memo(function DayPage({
   const goalsOnDate = useMemo(() => goalsAt(settings, date), [settings, date]);
   const mealsOnDate = useMemo(
     () =>
-      meals.map((m) => {
+      // Também a ordem é a que valia naquele dia.
+      sortMealsByOrder(meals, goalsOnDate.mealOrder).map((m) => {
         const { goals: _atual, ...rest } = m;
         const goals = goalsOnDate.mealGoals[m.id];
         return goals ? { ...rest, goals } : rest;

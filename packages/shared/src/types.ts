@@ -255,6 +255,8 @@ export interface GoalBlock {
   goals: GoalsConfig;
   /** Meta de cada refeição (id da refeição → meta), se havia meta por refeição. */
   mealGoals?: Record<string, Partial<MacroGoals>>;
+  /** Ids das refeições na ordem em que valia no período. Ausente: usa a ordem atual. */
+  mealOrder?: string[];
 }
 
 export interface UserSettings {
