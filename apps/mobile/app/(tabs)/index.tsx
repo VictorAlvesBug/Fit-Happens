@@ -38,7 +38,7 @@ import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/
 import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
-import { useAppWidth } from "@/useAppWidth";
+import { useAppWidth, useIsWide } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
 import { useShowItemMacros } from "@/plan";
 import { Icon, InfoTip, Tag, useToast, SkeletonCard } from "@/ui";
@@ -543,6 +543,7 @@ const DayPage = memo(function DayPage({
   const [drag, setDrag] = useState<{ y: number; over: string | null; before: string | null; h: number; w: number; x: number } | null>(null);
   const dragId = useRef<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const wide = useIsWide();
   const scrollY = useRef(0);
   const rootH = useRef(0);
   const dragYRef = useRef(0);
@@ -732,11 +733,109 @@ const DayPage = memo(function DayPage({
     <ScrollView
       ref={scrollRef}
       style={{ width }}
-      contentContainerStyle={s.page}
+      contentContainerStyle={[s.page, wide && s.pageWide]}
       scrollEnabled={!drag}
       scrollEventThrottle={16}
       onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
     >
+      {/* Layout largo (web ≥ 900 px): refeições à esquerda; resumo, Nutrientes e Nota do dia à direita, fixos ao rolar. */}
+      {wide ? (
+        <>
+          <View style={s.colLeft}>
+      {error && !entries && (
+        <Pressable onPress={onRetry} style={s.errorBox}>
+          <Text style={s.errorText}>{error}</Text>
+          <Text style={s.retry}>Tentar de novo</Text>
+        </Pressable>
+      )}
+      {/* Carregando: um esqueleto por refeição no lugar dos cartões (as refeições vazias só aparecem depois que o dia chega). */}
+      {!entries && !error && mealsOnDate.map((m) => <SkeletonCard key={m.id} lines={2} />)}
+
+      {entries && list.length === 0 && (
+        <View style={s.emptyCard}>
+          <Text style={s.emptyTitle}>Nada lançado neste dia ainda</Text>
+          <Text style={s.emptyText}>Come parecido todo dia? Copie as refeições de outro dia e ajuste o que mudou.</Text>
+          <View style={{ flexDirection: "row", gap: 16, marginTop: 4 }}>
+            <Pressable onPress={() => onCopyFrom(copySource)} hitSlop={8} accessibilityRole="button">
+              <Text style={s.link}>Copiar de {dayName(copySource)}</Text>
+            </Pressable>
+            <Pressable onPress={() => onCopyFrom(addDays(copySource, -1))} hitSlop={8} accessibilityRole="button">
+              <Text style={s.link}>Copiar de outro dia</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {entries && mealsOnDate.map((meal) => (
+        <MealCard
+          key={meal.id}
+          meal={meal}
+          showFavorites={meal.id === firstEmptyMealId}
+          date={date}
+          items={list.filter((e) => e.mealSlotId === meal.id)}
+          settings={settings}
+          selection={selection}
+          onToggle={onToggle}
+          onSetMany={onSetMany}
+          onLongPress={onLongPress}
+          onDeleteOne={onDeleteOne}
+          dragHandlers={pan.panHandlers}
+          onDragStart={(id) => (dragId.current = id)}
+          dropTarget={drag?.over === meal.id}
+          lineBefore={drag?.over === meal.id ? drag.before : undefined}
+          gapH={drag?.h ?? 0}
+          onPickFavorite={onPickFavorite}
+          draggingId={drag ? dragId.current : null}
+          rowRef={(id, v) => {
+            if (v) rowRefs.current.set(id, v);
+            else rowRefs.current.delete(id);
+          }}
+          cardRef={(v) => {
+            if (v) cardRefs.current.set(meal.id, v);
+            else cardRefs.current.delete(meal.id);
+          }}
+          c={c}
+          s={s}
+        />
+      ))}
+
+          </View>
+          <View style={s.colRight}>
+      {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
+      {/* Carregando: o cartão Nutrientes também aparece como esqueleto, como os outros. */}
+      {!entries && !error ? (
+        <SkeletonCard lines={1} />
+      ) : (
+        <>
+        <Pressable
+          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+          accessibilityRole="button"
+          accessibilityLabel="Nutrientes do dia"
+          style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
+          </View>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </Pressable>
+        </>
+      )}
+
+      {entries && !selection && (
+        <Pressable onPress={onOpenNote} style={s.noteCard} accessibilityRole="button" accessibilityLabel="Nota do dia">
+          <Icon name="note" size={20} color={c.textMuted} />
+          <Text style={{ flex: 1, color: c.text }} numberOfLines={2}>
+            <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
+            <Text style={{ color: c.textMuted }}>{note ? ` · ${stripMarkdown(note)}` : " · toque para escrever"}</Text>
+          </Text>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </Pressable>
+      )}
+          </View>
+        </>
+      ) : (
+        <>
       {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
       {/* Carregando: o cartão Nutrientes também aparece como esqueleto, como os outros. */}
       {!entries && !error ? (
@@ -824,6 +923,8 @@ const DayPage = memo(function DayPage({
           </Text>
           <Icon name="chevronRight" size={18} color={c.textSubtle} />
         </Pressable>
+      )}
+        </>
       )}
     </ScrollView>
       {drag && ghostEntry && (
@@ -1269,6 +1370,10 @@ const styles = (c: Palette) =>
     headerTitle: { color: c.text, fontSize: 17, fontWeight: "700" },
     headerSub: { color: c.textMuted, fontSize: 12, marginTop: 1 },
     page: { padding: 16, paddingTop: 4, gap: 12, paddingBottom: 96 },
+    // Layout largo: duas colunas; a da direita acompanha a rolagem (sticky só existe na web).
+    pageWide: { flexDirection: "row", alignItems: "flex-start", gap: 20, paddingTop: 12 },
+    colLeft: { flex: 1, minWidth: 0, gap: 12 },
+    colRight: { width: 400, gap: 12, ...({ position: "sticky", top: 12 } as object) },
     card: { backgroundColor: c.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: c.border },
     kcalBig: { color: c.text, fontSize: 28, fontWeight: "700" },
     kcalGoal: { color: c.textMuted, fontSize: 15, fontWeight: "400" },

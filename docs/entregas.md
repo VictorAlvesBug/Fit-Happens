@@ -409,3 +409,11 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Fotos:** envio como arquivo de verdade (`formPhoto.web.ts`) e fotos privadas baixadas com o token (`PrivateImage.web.tsx`), porque a tag de imagem do navegador não envia o cabeçalho de autorização.
 - **Tela larga:** o app fica numa coluna central de 600 px (`public/index.html` e `useAppWidth.ts`).
 - **Testado** no Chrome com a API simulada: login, abas, alimento, busca, metas e descarte de alterações. **Falta conferir** com a API real: login com Google, câmera e envio de fotos.
+
+## Versão web — layout largo, parte 1 (login, menu lateral e Diário)
+- **A partir de 900 px (só na web)** o app ocupa a janela inteira: o menu inferior vira um **menu lateral fixo** à esquerda (Diário, Progresso, Corpo, Meus itens, Ajustes), como no desenho aprovado. Entre 640 e 899 px continua a coluna central de 600 px; no celular nada muda.
+- **Login** vira um cartão centralizado de 420 px.
+- **Diário** em duas colunas: refeições à esquerda; resumo, Nutrientes e Nota do dia à direita, fixos ao rolar. A seleção de itens mantém o menu lateral.
+- Código: `src/useAppWidth.ts` (`useIsWide`, `WIDE_MIN`, `SIDEBAR_WIDTH`), `src/components/SideMenu.tsx`, `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`, `app/login.tsx`, `public/index.html`.
+- **Conferido no navegador** (Chromium, 390, 760 e 1280 px, API simulada): login, menu lateral e Diário vazio. Typecheck e testes passam.
+- **Falta (próximas partes):** painéis laterais em vez de telas cheias (lançamento, Alimento, Receita, Nutrientes), Progresso, Corpo, Meus itens e Ajustes em colunas, menu destacando "Meus itens" ao editar alimento/receita, setas do teclado nos sliders de Metas.

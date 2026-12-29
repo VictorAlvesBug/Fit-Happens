@@ -5,6 +5,8 @@ import { useDiary } from "@/diary";
 import { useItemsSelecting } from "@/itemsSelection";
 import { Icon, type IconName } from "@/ui";
 import { usePalette } from "@/theme";
+import { SideMenu } from "@/components/SideMenu";
+import { useIsWide } from "@/useAppWidth";
 
 /** Menu inferior com as 5 áreas do app. */
 const TABS: { name: string; title: string; icon: IconName }[] = [
@@ -25,15 +27,19 @@ export default function TabsLayout() {
   const diarySelecting = useDiary().selection != null;
   const itemsSelecting = useItemsSelecting();
   const selecting = diarySelecting || itemsSelecting;
+  const wide = useIsWide();
   const needsOnboarding = useAuth().user?.settings.onboardingDone === false;
   if (needsOnboarding) return <Redirect href="/onboarding" />;
   return (
     <Tabs
+      // Layout largo (web ≥ 900 px): menu lateral fixo no lugar do menu inferior.
+      tabBar={wide ? (props) => <SideMenu {...props} /> : undefined}
       screenOptions={{
         headerShown: false,
+        tabBarPosition: wide ? "left" : "bottom",
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.textMuted,
-        tabBarStyle: { display: selecting ? "none" : "flex", backgroundColor: c.surface, borderTopColor: c.border, height: 64 + bottomInset, paddingTop: 6, paddingBottom: bottomInset },
+        tabBarStyle: { display: selecting && !wide ? "none" : "flex", backgroundColor: c.surface, borderTopColor: c.border, height: 64 + bottomInset, paddingTop: 6, paddingBottom: bottomInset },
         tabBarLabelStyle: { fontSize: 11 },
         sceneStyle: { backgroundColor: c.background },
       }}

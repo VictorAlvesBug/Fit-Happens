@@ -12,14 +12,18 @@
       /* Campos: sem a largura mínima e o contorno do navegador (estouravam os cartões);
          field-sizing dá a largura do conteúdo, como no Android. */
       input, textarea { min-width: 0; outline: none; field-sizing: content; }
-      /* Tela larga: o app fica numa coluna central (WEB_MAX_WIDTH em src/useAppWidth.ts).
+      /* Telas médias (640 a 899 px): o app fica numa coluna central (WEB_MAX_WIDTH em src/useAppWidth.ts).
          O transform faz os painéis, que são position: fixed, respeitarem a coluna. */
-      @media (min-width: 640px) {
+      @media (min-width: 640px) and (max-width: 899px) {
         html { background: #e4e4e7; }
         body { width: 600px; margin: 0 auto; transform: translateZ(0); }
       }
-      @media (min-width: 640px) and (prefers-color-scheme: dark) {
+      @media (min-width: 640px) and (max-width: 899px) and (prefers-color-scheme: dark) {
         html { background: #09090b; }
+      }
+      /* A partir de 900 px (WIDE_MIN) o app ocupa a janela inteira, com menu lateral. */
+      @media (min-width: 900px) {
+        body { width: 100%; transform: translateZ(0); }
       }
     </style>
   </head>
