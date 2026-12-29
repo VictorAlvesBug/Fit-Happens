@@ -6,12 +6,9 @@ import {
   type TextInputSelectionChangeEventData,
 } from "react-native";
 
-type Selection = { start: number; end: number };
+import { shouldUndoSelectAll } from "@/textSelection";
 
-/** Tempo em que uma seleção do texto inteiro logo depois de digitar é tratada como um engano do Android. */
-const TYPED_WINDOW_MS = 400;
-/** Idem logo depois de o campo de várias linhas mudar de altura (o Android refaz a seleção ao crescer). */
-const GREW_WINDOW_MS = 1200;
+type Selection = { start: number; end: number };
 
 /**
  * Campo de texto do app. Corrige o primeiro caractere digitado em cada campo:
@@ -25,12 +22,14 @@ const GREW_WINDOW_MS = 1200;
  *   tem texto; em campo vazio é desligado, porque era ele que deixava o primeiro caractere selecionado.
  */
 export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput(
-  { selectTextOnFocus, onChangeText, onSelectionChange, onContentSizeChange, value, defaultValue, selection: _ignored, ...rest },
+  { selectTextOnFocus, onChangeText, onSelectionChange, onContentSizeChange, onFocus, onBlur, onTouchStart, value, defaultValue, selection: _ignored, ...rest },
   ref,
 ) {
   const [selection, setSelection] = useState<Selection | undefined>();
   const lastTyped = useRef(0);
   const lastGrew = useRef(0);
+  const lastTouch = useRef(0);
+  const typedSinceFocus = useRef(false);
   const text = useRef(value ?? defaultValue ?? "");
   if (value != null) text.current = value;
 
@@ -40,6 +39,7 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
     (raw: string) => {
       const t = decimal ? raw.replace(/\./g, ",") : raw;
       lastTyped.current = Date.now();
+      typedSinceFocus.current = true;
       text.current = t;
       setSelection(undefined);
       onChangeText?.(t);
@@ -51,16 +51,46 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
     (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
       const sel = e.nativeEvent.selection;
       const len = text.current.length;
-      const now = Date.now();
-      // Campo de várias linhas que acabou de crescer: o texto inteiro selecionado também é engano.
-      const typedNow = now - lastTyped.current < TYPED_WINDOW_MS || (!!rest.multiline && now - lastGrew.current < GREW_WINDOW_MS && now - lastTyped.current < 5000);
-      if (typedNow && len > 0 && sel.start === 0 && sel.end === len && sel.start !== sel.end) {
-        setSelection({ start: len, end: len }); // seleção indevida logo após digitar: desfaz
+      if (
+        shouldUndoSelectAll({
+          now: Date.now(),
+          lastTyped: lastTyped.current,
+          lastGrew: lastGrew.current,
+          lastTouch: lastTouch.current,
+          typedSinceFocus: typedSinceFocus.current,
+          multiline: !!rest.multiline,
+          textLength: len,
+          selection: sel,
+        })
+      ) {
+        setSelection({ start: len, end: len }); // seleção indevida depois de digitar: desfaz
         setTimeout(() => setSelection(undefined), 60); // e devolve o controle ao sistema
       }
       onSelectionChange?.(e);
     },
     [onSelectionChange, rest.multiline],
+  );
+
+  const handleFocus = useCallback(
+    (e: Parameters<NonNullable<TextInputProps["onFocus"]>>[0]) => {
+      typedSinceFocus.current = false;
+      onFocus?.(e);
+    },
+    [onFocus],
+  );
+  const handleBlur = useCallback(
+    (e: Parameters<NonNullable<TextInputProps["onBlur"]>>[0]) => {
+      typedSinceFocus.current = false;
+      onBlur?.(e);
+    },
+    [onBlur],
+  );
+  const handleTouch = useCallback(
+    (e: Parameters<NonNullable<TextInputProps["onTouchStart"]>>[0]) => {
+      lastTouch.current = Date.now();
+      onTouchStart?.(e);
+    },
+    [onTouchStart],
   );
 
   const handleContentSize = useCallback(
@@ -84,6 +114,9 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
       selectTextOnFocus={!!selectTextOnFocus && (value ?? defaultValue ?? "").length > 0}
       onChangeText={handleChange}
       onSelectionChange={handleSelection}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      onTouchStart={handleTouch}
       onContentSizeChange={handleContentSize}
     />
   );
