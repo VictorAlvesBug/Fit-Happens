@@ -69,6 +69,29 @@ function TrashButton({ name, onPress, disabled }: { name: string; onPress: () =>
   );
 }
 
+/** Título de seção da janela (caixa alta, discreto). */
+function SectionLabel({ children }: { children: string }) {
+  const c = usePalette();
+  return <Text style={{ color: c.textMuted, fontSize: 12, fontWeight: "700", letterSpacing: 0.4 }}>{children}</Text>;
+}
+
+/** Itens em tabela: caixa com borda, linhas separadas, nome à esquerda e gramas em negrito à direita. */
+function ItemsTable({ items }: { items: FavoriteMealItem[] }) {
+  const c = usePalette();
+  return (
+    <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, overflow: "hidden" }}>
+      {items.map((i, n) => (
+        <View key={`${i.refId}-${n}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: n === 0 ? 0 : 1, borderTopColor: c.border }}>
+          <Text style={{ flex: 1, color: c.text, fontSize: 14 }} numberOfLines={1}>
+            {i.name}
+          </Text>
+          <Text style={{ color: c.text, fontSize: 14, fontWeight: "700" }}>{fmt(i.grams)} g</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Calorias e macros (empilhados) com o gráfico circular à direita, como nas telas de alimento e receita. */
 function FavoritePanel({ items }: { items: FavoriteMealItem[] }) {
   const c = usePalette();
@@ -156,7 +179,6 @@ export function SaveFavoriteMealSheet({
   const fav = useFavoriteMeals();
   const items = useMemo(() => favoriteItemsFromEntries(entries), [entries]);
   const skipped = entries.length - items.length;
-  const line = useFavoriteMealLine();
   const [name, setName] = useState("");
   const [mealIds, setMealIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -177,9 +199,6 @@ export function SaveFavoriteMealSheet({
   }, [visible]);
   const clean = name.trim();
   const replaces = !!findSameName(before, clean);
-  const first = entries[0];
-  const sameMeal = first && entries.every((e) => e.mealSlotId === first.mealSlotId && e.date === first.date);
-  const where = sameMeal ? ` · do ${meals.find((m) => m.id === first.mealSlotId)?.name ?? "dia"} de ${dayName(first.date)}` : "";
 
   const confirm = async () => {
     if (saving.current) return; // um segundo toque não salva de novo
@@ -209,20 +228,10 @@ export function SaveFavoriteMealSheet({
           accessibilityLabel="Nome da refeição favorita"
           style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingHorizontal: 12, minHeight: 46, color: c.text, fontSize: 15 }}
         />
-        <Text style={{ color: c.textMuted, fontSize: 13 }}>
-          {line({ items })}
-          {where}
-        </Text>
-        <View style={{ backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 10, gap: 6 }}>
-          {items.map((i, n) => (
-            <View key={`${i.refId}-${n}`} style={{ flexDirection: "row", gap: 8 }}>
-              <Text style={{ flex: 1, color: c.text, fontSize: 13 }} numberOfLines={1}>
-                {i.name}
-                <Text style={{ color: c.textMuted }}> · {itemLabel(i)}</Text>
-              </Text>
-            </View>
-          ))}
-        </View>
+        <SectionLabel>{`ITENS INCLUSOS (${items.length})`}</SectionLabel>
+        <ItemsTable items={items} />
+        <SectionLabel>VALORES TOTAIS</SectionLabel>
+        <FavoritePanel items={items} />
         <ApplicableMeals ids={mealIds} onChange={setMealIds} />
         {skipped > 0 && (
           <Text style={{ color: c.textMuted, fontSize: 12 }}>
