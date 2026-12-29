@@ -56,7 +56,7 @@ export default function CompareScreen() {
         {bf != null && (
           <>
             {" e "}
-            <Text style={{ fontWeight: "700" }}>{signed(bf)} pp de BF</Text>
+            <Text style={{ fontWeight: "700" }}>{signed(bf)}% de BF</Text>
           </>
         )}
         {` em ${days} ${days === 1 ? "dia" : "dias"}`}

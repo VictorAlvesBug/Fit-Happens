@@ -58,7 +58,7 @@ export default function BodyLogScreen() {
     if (v == null) continue;
     const label = f.key === "bodyFatPct" ? "Gordura (BF)" : f.label;
     const value = f.unit === "%" ? `${num(v, f.decimals)}%` : f.unit === "nível" ? num(v, 0) : `${num(v, f.decimals)} ${f.unit}`;
-    addTile(f.key, label, value, f.decimals || 0, f.unit === "%" ? " pp" : f.unit === "nível" ? "" : ` ${f.unit}`);
+    addTile(f.key, label, value, f.decimals || 0, f.unit === "%" ? "%" : f.unit === "nível" ? "" : ` ${f.unit}`);
   }
 
   for (const d of user?.settings.bodyMetrics ?? []) {
