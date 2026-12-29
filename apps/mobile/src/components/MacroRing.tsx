@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { usePalette } from "@/theme";
 
 /** Cores dos macros no anel: carboidratos, proteínas e gorduras. */
@@ -16,34 +16,25 @@ export function MacroRing({ kcal, carbs, protein, fat, size = 92, stroke }: { kc
   ];
   const total = parts.reduce((a, p) => a + p.v, 0);
   const r = (size - stroke) / 2;
-  const len = 2 * Math.PI * r;
-  let offset = 0;
+  const cx = size / 2;
+  // Cada macro é um arco desenhado como Path (sem strokeDasharray, que no Android
+  // errava o fim do último arco e o fazia invadir o começo do primeiro).
+  const pt = (a: number) => `${cx + r * Math.sin(a)} ${cx - r * Math.cos(a)}`;
+  let acc = 0;
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.border} strokeWidth={stroke} fill="none" />
+        <Circle cx={cx} cy={cx} r={r} stroke={c.border} strokeWidth={stroke} fill="none" />
         {total > 0 &&
-          parts.map((p) => {
-            const seg = (p.v / total) * len;
-            const el = (
-              <Circle
-                key={p.color}
-                cx={size / 2}
-                cy={size / 2}
-                r={r}
-                stroke={p.color}
-                strokeWidth={stroke}
-                fill="none"
-                strokeDasharray={`${seg} ${len - seg}`}
-                strokeDashoffset={-offset}
-                rotation={-90}
-                originX={size / 2}
-                originY={size / 2}
-              />
-            );
-            offset += seg;
-            return el;
-          })}
+          parts
+            .filter((p) => p.v > 0)
+            .map((p) => {
+              const a0 = acc;
+              acc += (p.v / total) * 2 * Math.PI;
+              const a1 = acc;
+              if (a1 - a0 >= 2 * Math.PI - 1e-6) return <Circle key={p.color} cx={cx} cy={cx} r={r} stroke={p.color} strokeWidth={stroke} fill="none" />;
+              return <Path key={p.color} d={`M ${pt(a0)} A ${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pt(a1)}`} stroke={p.color} strokeWidth={stroke} fill="none" />;
+            })}
       </Svg>
       <Text style={{ color: c.text, fontSize: 18, fontWeight: "800" }}>{Math.round(kcal)}</Text>
       <Text style={{ color: c.textMuted, fontSize: 10 }}>kcal</Text>
