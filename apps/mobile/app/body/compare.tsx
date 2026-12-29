@@ -2,24 +2,28 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BODY_POSES, daysBetweenDates, type BodyLog, type BodyPose } from "@fit-happens/shared";
+import { daysBetweenDates, posesWithPhotos, type BodyLog, type BodyPose } from "@fit-happens/shared";
+import { useAuth } from "@/auth";
 import { kg, num, signed, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { brDate } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, Radio, Segmented, Sheet } from "@/ui";
+import { Chip, Icon, Radio, Sheet } from "@/ui";
 
 /** Comparar fotos: escolhe a pose e duas datas, lado a lado, com o resumo da mudança. */
 
-const POSE_NAME: Record<BodyPose, string> = { front: "de frente", side: "de lado", back: "de costas" };
+const POSE_NAME: Record<string, string> = { front: "de frente", side: "de lado", back: "de costas" };
 
 export default function CompareScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const params = useLocalSearchParams<{ after?: string }>();
   const { logs, reload } = useBodyLogs();
+  const { user } = useAuth();
+  const poses = useMemo(() => posesWithPhotos(user?.settings.bodyPoses, logs), [user?.settings.bodyPoses, logs]);
   const initial = logs?.find((l) => l._id === params.after);
   const [pose, setPose] = useState<BodyPose>(initial?.photos[0]?.pose ?? "front");
+  const poseLabel = poses.find((p) => p.value === pose)?.label ?? "";
   const [beforeId, setBeforeId] = useState<string | null>(null);
   const [afterId, setAfterId] = useState<string | null>(params.after ?? null);
   const [picking, setPicking] = useState<"before" | "after" | null>(null);
@@ -91,7 +95,12 @@ export default function CompareScreen() {
         </Text>
       </View>
       <ScrollView contentContainerStyle={s.body}>
-        <Segmented value={pose} onChange={setPose} options={BODY_POSES.map((p) => ({ value: p.value, label: p.label }))} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {poses.map((p) => {
+            const count = (logs ?? []).filter((l) => l.photos.some((x) => x.pose === p.value)).length;
+            return <Chip key={p.value} label={`${p.label} · ${count}`} selected={pose === p.value} onPress={() => setPose(p.value)} />;
+          })}
+        </ScrollView>
         {!logs ? (
           <ActivityIndicator color={c.primary} />
         ) : before && after ? (
@@ -104,7 +113,7 @@ export default function CompareScreen() {
             <Text style={s.hint}>Só aparecem datas que têm foto desta pose.</Text>
           </>
         ) : (
-          <Text style={s.hint}>Para comparar, registre fotos {POSE_NAME[pose]} em pelo menos duas datas.</Text>
+          <Text style={s.hint}>Para comparar, registre fotos {POSE_NAME[pose] ?? `de ${poseLabel.toLowerCase()}`} em pelo menos duas datas.</Text>
         )}
       </ScrollView>
 

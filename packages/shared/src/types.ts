@@ -281,6 +281,8 @@ export interface UserSettings {
   profile?: BodyProfile;
   /** Medidas do Corpo criadas pelo usuário (até 12). */
   bodyMetrics?: BodyMetricDef[];
+  /** Poses de foto do Corpo criadas pelo usuário, além de Frente, Lado e Costas (até 8 ativas). */
+  bodyPoses?: BodyPoseDef[];
   /**
    * `false` só para usuários criados depois da entrega 5 que ainda não passaram
    * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
@@ -416,8 +418,17 @@ export interface RecipeSnapshot {
 /** Tipo do registro corporal: só a balança, bioimpedância ou densitometria (DEXA). */
 export type BodyExam = "weight" | "bioimpedance" | "dexa";
 
-/** Pose da foto de progresso. */
-export type BodyPose = "front" | "side" | "back";
+/** Pose da foto de progresso: "front", "side", "back" ou o id de uma pose criada pelo usuário (`BodyPoseDef.id`). */
+export type BodyPose = string;
+
+/** Pose de foto criada pelo usuário (ex.: Bíceps). Vale para qualquer registro. */
+export interface BodyPoseDef {
+  /** Identificador estável; é o `pose` das fotos. Renomear não muda o id. */
+  id: string;
+  label: string;
+  /** Pose excluída que ainda tem fotos: some dos novos registros, mas continua em Comparar e no detalhe. */
+  archived?: boolean;
+}
 
 /** Foto ligada a um registro. A imagem fica no armazenamento privado e só sai pela API (GET /api/body/photos/:id). */
 export interface BodyLogPhoto {

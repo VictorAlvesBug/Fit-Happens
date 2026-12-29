@@ -3,7 +3,7 @@ import { MarkdownText } from "@/components/Markdown";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BODY_EXAM_FIELDS, BODY_POSES, bodyDelta, customDelta, examLabel, type BodyLog, type BodyMetric } from "@fit-happens/shared";
+import { BODY_EXAM_FIELDS, bodyDelta, customDelta, examLabel, posesWithPhotos, type BodyLog, type BodyMetric } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { kg, num, signed, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
@@ -91,7 +91,7 @@ export default function BodyLogScreen() {
     }
   };
 
-  const photos = BODY_POSES.flatMap((p) => {
+  const photos = posesWithPhotos(user?.settings.bodyPoses, logs).flatMap((p) => {
     const photo = log.photos.find((x) => x.pose === p.value);
     return photo ? [{ ...photo, label: p.label }] : [];
   });

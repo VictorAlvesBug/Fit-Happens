@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, LayoutChangeEvent, PanResponder, Pressable, S
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BODY_POSES, type BodyPose } from "@fit-happens/shared";
+import { poseName, type BodyPose } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { photoUrl, useBodyLogs } from "@/body";
 import { finishCamera, getFacing, getRefOn, getTimer, setFacing as saveFacing, setTimerPref, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
@@ -11,6 +11,7 @@ import { usePalette } from "@/theme";
 import { Button, Icon, Sheet } from "@/ui";
 
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const isFixed = (p: string) => p === "front" || p === "side" || p === "back";
 const TIMER_STEPS = [0, 3, 5, 10] as const;
 
 /**
@@ -20,10 +21,11 @@ const TIMER_STEPS = [0, 3, 5, 10] as const;
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { pose: poseParam } = useLocalSearchParams<{ pose?: string }>();
-  const pose = (BODY_POSES.some((p) => p.value === poseParam) ? poseParam : "front") as BodyPose;
-  const poseLabel = BODY_POSES.find((p) => p.value === pose)!.label;
+  const poseDefs = user?.settings.bodyPoses;
+  const pose: BodyPose = poseParam && poseName(poseDefs, poseParam) ? poseParam : "front";
+  const poseLabel = poseName(poseDefs, pose);
   const [permission, requestPermission] = useCameraPermissions();
   const { logs } = useBodyLogs();
   const cameraRef = useRef<CameraView>(null);
@@ -154,7 +156,7 @@ export default function CameraScreen() {
               <Switch value={refOn} onValueChange={toggleRef} accessibilityLabel="Mostrar foto de referência" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" />
             </>
           ) : (
-            <Text style={styles.refText}>Sem foto de referência para esta pose</Text>
+            <Text style={styles.refText}>{poseParam && pose !== "front" && !isFixed(pose) ? `Primeira foto de ${poseLabel}: ela será a referência das próximas` : "Sem foto de referência para esta pose"}</Text>
           )}
         </View>
       </View>

@@ -1961,6 +1961,17 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await readPhoto(front, other.token)).status, 404);
     assert.equal((await readPhoto(front)).status, 401);
 
+    // Poses personalizadas: precisam existir nos ajustes da pessoa.
+    const biceps = await sendPhoto(jpeg(31));
+    assert.equal((await routes.body.POST(json({ date: "2026-11-06", weightKg: 80, photos: [{ id: biceps, pose: "biceps" }] }, token))).status, 400);
+    const patchPoses = (poses: unknown) => routes.settings.PATCH(json({ bodyPoses: poses }, token, "PATCH"));
+    assert.equal((await patchPoses([{ id: "front", label: "Outra" }])).status, 400);
+    assert.equal((await patchPoses([{ id: "biceps", label: "frente" }])).status, 400);
+    assert.equal((await patchPoses([{ id: "biceps", label: "Bíceps" }, { id: "b2", label: "bíceps" }])).status, 400);
+    assert.equal((await patchPoses([{ id: "biceps", label: "Bíceps" }])).status, 200);
+    r = await routes.body.POST(json({ date: "2026-11-06", weightKg: 80, photos: [{ id: biceps, pose: "biceps" }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+
     // Foto de outro usuário não entra no registro.
     assert.equal((await routes.body.POST(json({ date: "2026-12-05", weightKg: 80, photos: [{ id: front, pose: "front" }] }, other.token))).status, 400);
     assert.equal((await routes.body.POST(json({ date: "2026-12-05", weightKg: 80, photos: [{ id: front, pose: "front" }, { id: side, pose: "front" }] }, token))).status, 400);

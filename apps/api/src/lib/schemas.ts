@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CUSTOM_METRIC_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { BODY_PHOTO_MAX, BODY_POSES, CUSTOM_POSE_MAX, CUSTOM_METRIC_MAX, POSE_LABEL_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -59,6 +59,16 @@ export const settingsPatch = z
       .max(CUSTOM_METRIC_MAX)
       .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Medida repetida")
       .refine((l) => new Set(l.map((m) => m.label.toLowerCase())).size === l.length, "Já existe uma medida com esse nome"),
+    bodyPoses: z
+      .array(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), label: z.string().trim().min(1).max(POSE_LABEL_MAX), archived: z.boolean().optional() }).strict())
+      .max(CUSTOM_POSE_MAX * 4)
+      .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Pose repetida")
+      .refine((l) => !l.some((m) => BODY_POSES.some((p) => p.value === m.id)), "Id reservado")
+      .refine((l) => l.filter((m) => !m.archived).length <= CUSTOM_POSE_MAX, `Até ${CUSTOM_POSE_MAX} poses`)
+      .refine((l) => {
+        const names = [...BODY_POSES.map((p) => p.label), ...l.filter((m) => !m.archived).map((m) => m.label)].map((n) => n.toLowerCase());
+        return new Set(names).size === names.length;
+      }, "Já existe uma pose com esse nome"),
     onboardingDone: z.boolean(),
     showItemMacros: z.boolean(),
     favorites: z.array(z.string().min(1).max(100)).max(2000),
@@ -386,8 +396,8 @@ export const bodyLogInput = z
     /** Medidas personalizadas, por id da medida (as chaves são conferidas contra as medidas do usuário). */
     custom: z.record(z.string().min(1).max(40), bodyNumber).optional(),
     photos: z
-      .array(z.object({ id, pose: z.enum(["front", "side", "back"]) }).strict())
-      .max(3)
+      .array(z.object({ id, pose: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/) }).strict())
+      .max(BODY_PHOTO_MAX)
       .refine((p) => new Set(p.map((x) => x.pose)).size === p.length, "Uma foto por pose")
       .refine((p) => new Set(p.map((x) => x.id)).size === p.length, "Foto repetida")
       .default([]),
