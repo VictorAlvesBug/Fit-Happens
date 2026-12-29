@@ -88,6 +88,7 @@ function Routes() {
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen name="conta" options={{ title: "Conta" }} />
+          <Stack.Screen name="planos" options={{ title: "Planos" }} />
           <Stack.Screen name="review" options={{ title: "Para revisar" }} />
           <Stack.Screen name="sequencia" options={{ title: "Sequência" }} />
           <Stack.Screen name="conquistas" options={{ title: "Conquistas" }} />

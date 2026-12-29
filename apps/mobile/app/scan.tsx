@@ -9,6 +9,8 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import type { Food } from "@fit-happens/shared";
 import { ApiError } from "@/api";
 import { useAuth } from "@/auth";
+import { PlanInvite } from "@/components/PlanInvite";
+import { isPaid } from "@/plan";
 import { E2E_TOKEN } from "@/config";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
@@ -38,10 +40,12 @@ export default function ScanScreen() {
   const { height: windowHeight } = useWindowDimensions();
   // Moldura alta da tabela, sem empurrar os botões para fora da tela (fora dela não recebem toque).
   const tallHeight = Math.max(160, Math.min(340, windowHeight - insets.top - insets.bottom - 400));
-  const { call } = useAuth();
+  const { call, user } = useAuth();
+  const paid = isPaid(user);
+  const [invite, setInvite] = useState(false);
   const params = useLocalSearchParams<{ date: string; meal: string; mode?: string; barcode?: string; pick?: string }>();
   const { date, meal, pick } = params;
-  const [mode, setMode] = useState<Mode>(params.mode === "label" ? "label" : "barcode");
+  const [mode, setMode] = useState<Mode>(params.mode === "label" && paid ? "label" : "barcode");
   /** Código não encontrado que vai ficar ligado ao alimento criado pela tabela. */
   const [linkBarcode, setLinkBarcode] = useState<string | null>(params.barcode && validCode(params.barcode) ? params.barcode : null);
   const [reading, setReading] = useState(false);
@@ -153,6 +157,11 @@ export default function ScanScreen() {
     });
 
   const switchMode = (next: Mode) => {
+    // A leitura da tabela por IA é do plano pago: sem ele, tocar na aba abre o convite.
+    if (next === "label" && !paid) {
+      setInvite(true);
+      return;
+    }
     setMode(next);
     setLabelError(null);
     setError(null);
@@ -164,6 +173,7 @@ export default function ScanScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: DARK.bg }}>
+      <PlanInvite feature="label" visible={invite} onClose={() => setInvite(false)} />
       <View style={s.top}>
         <Pressable onPress={() => router.back()} style={s.round} accessibilityRole="button" accessibilityLabel="Fechar">
           <Icon name="close" size={24} color="#FFFFFF" />

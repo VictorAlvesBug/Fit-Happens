@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
+import { hasMealGoals, type PlanInfo, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useAdminSummary } from "@/admin";
 import { getRefOn, setRefOn } from "@/cameraRef";
@@ -11,7 +11,8 @@ import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
 import { useUpdateSettings } from "@/settings";
-import { isPaid } from "@/plan";
+import { PlanInvite, type PaidFeature } from "@/components/PlanInvite";
+import { billingOn, isPaid, usePlan } from "@/plan";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
 
@@ -30,7 +31,8 @@ export default function AjustesScreen() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [invite, setInvite] = useState(false);
+  const [invite, setInvite] = useState<PaidFeature | null>(null);
+  const plan = usePlan();
   const toast = useToast();
   const paid = isPaid(user);
   const settings = user!.settings;
@@ -82,6 +84,15 @@ export default function AjustesScreen() {
         <Icon name="chevronRight" size={16} color={c.borderStrong} />
       </Pressable>
 
+      {billingOn(user) && (
+        <View>
+          <SectionLabel>Plano</SectionLabel>
+          <ListGroup>
+            <ListRow label="Fit Happens Pago" hint={planHint(plan)} value={planTag(plan)} onPress={() => router.push("/planos")} last />
+          </ListGroup>
+        </View>
+      )}
+
       <View>
         <SectionLabel>Diário</SectionLabel>
         <ListGroup>
@@ -110,7 +121,7 @@ export default function AjustesScreen() {
         ) : (
           // Sem o plano pago: interruptor desligado e travado; tocar abre o convite.
           <Pressable
-            onPress={() => setInvite(true)}
+            onPress={() => setInvite("macros")}
             accessibilityRole="button"
             accessibilityLabel="Mostrar macros nos itens, bloqueado"
             style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 44 }}
@@ -131,14 +142,18 @@ export default function AjustesScreen() {
 
       <View>
         <SectionLabel>Corpo</SectionLabel>
-        <ToggleRow
-          value={camRef}
-          onChange={(v) => {
-            setCamRef(v);
-            void setRefOn(v);
-          }}
-          label="Foto de referência na câmera"
-        />
+        {paid ? (
+          <ToggleRow
+            value={camRef}
+            onChange={(v) => {
+              setCamRef(v);
+              void setRefOn(v);
+            }}
+            label="Foto de referência na câmera"
+          />
+        ) : (
+          <LockedToggle label="Foto de referência na câmera" onPress={() => setInvite("cameraRef")} />
+        )}
         <Text style={{ fontSize: 12, color: c.textMuted, paddingHorizontal: 4, paddingTop: 6 }}>
           Na câmera do registro do Corpo, a primeira foto da mesma pose aparece transparente por cima, para você se encaixar no mesmo lugar. Dá para ligar e desligar na própria câmera.
         </Text>
@@ -173,24 +188,43 @@ export default function AjustesScreen() {
       <Text selectable style={{ fontSize: 12, color: c.textMuted, textAlign: "center" }}>{`Fit Happens ${appVersionLabel()}`}</Text>
 
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
-      <Sheet visible={invite} onClose={() => setInvite(false)} title="Quer ver os macros em cada item?">
-        <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>
-          Com o plano pago você liga carboidratos, gorduras e proteínas em cada item do Diário e dos ingredientes. Os macros já aparecem nos totais, nos gráficos e na busca.
-        </Text>
-        <Button
-          label="Ver planos"
-          onPress={() => {
-            setInvite(false);
-            toast({ message: "Os planos chegam em breve" });
-          }}
-        />
-        <Button label="Agora não" kind="link" onPress={() => setInvite(false)} />
-      </Sheet>
+      <PlanInvite feature={invite ?? "macros"} visible={invite !== null} onClose={() => setInvite(null)} />
       <ImportSheet visible={importOpen} onClose={() => setImportOpen(false)} />
       <ExportSheet visible={exportOpen} onClose={() => setExportOpen(false)} />
     </Screen>
   );
 }
+
+/** Interruptor desligado e travado do plano pago; tocar abre o convite. */
+function LockedToggle({ label, onPress }: { label: string; onPress: () => void }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, bloqueado`}
+      style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 44 }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Icon name="lock" size={16} color={c.textMuted} />
+        <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>{label}</Text>
+      </View>
+      <View style={{ width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: "center", alignItems: "flex-start", backgroundColor: c.borderStrong }}>
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: c.surface }} />
+      </View>
+    </Pressable>
+  );
+}
+
+const planTag = (p: PlanInfo) => ({ free: "Grátis", trial: "Teste", active: "Ativo", cancelled: "Cancelado", billing_issue: "Pendente", expired: "Grátis" })[p.status];
+const planHint = (p: PlanInfo) => {
+  const until = p.expiresAt ? new Date(p.expiresAt).toLocaleDateString("pt-BR") : "";
+  if (p.status === "trial") return `Teste grátis · termina em ${until}`;
+  if (p.status === "active") return `${p.period === "monthly" ? "Plano mensal" : "Plano anual"} · renova em ${until}`;
+  if (p.status === "cancelled") return `Cancelado · acesso até ${until}`;
+  if (p.status === "billing_issue") return "Pagamento pendente · atualize na Google Play";
+  return "Conheça o plano pago";
+};
 
 const THEME_HINT: Record<ThemePreference, string> = { system: "Segue o celular", light: "Sempre claro", dark: "Sempre escuro" };
 

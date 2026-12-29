@@ -1,4 +1,5 @@
 import { useAuth } from "@/auth";
+import type { PlanInfo } from "@fit-happens/shared";
 
 /**
  * Plano da conta: vem da API (`user.plan`, calculado no servidor a partir da assinatura da RevenueCat).
@@ -12,3 +13,12 @@ export function useShowItemMacros(): boolean {
   const { user } = useAuth();
   return isPaid(user) && user?.settings.showItemMacros !== false;
 }
+
+/** Plano da conta para as telas (a API sempre manda `plan`; sem ele, como numa cópia antiga, conta como cobrança desligada). */
+export function usePlan(): PlanInfo {
+  const { user } = useAuth();
+  return user?.plan ?? { paid: true, status: "free", billing: false };
+}
+
+/** Os cadeados e a linha de Plano só aparecem com a cobrança ligada no servidor. */
+export const billingOn = (user: { plan?: { billing: boolean } } | null | undefined): boolean => user?.plan?.billing === true;

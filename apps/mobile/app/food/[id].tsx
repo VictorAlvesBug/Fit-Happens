@@ -5,6 +5,8 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type FoodQuality, type Nutrients, type Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { PlanInvite } from "@/components/PlanInvite";
+import { isPaid } from "@/plan";
 import { CardTitle, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
@@ -63,6 +65,7 @@ export default function FoodScreen() {
   const [original, setOriginal] = useState<Food | null>(null);
   const [mine, setMine] = useState(isNew);
   const [usageOpen, setUsageOpen] = useState(false);
+  const [labelInvite, setLabelInvite] = useState(false);
   const [loading, setLoading] = useState(!isNew || !!copyOf || !!fromEntry);
   const [askOthers, setAskOthers] = useState(false);
   // Rascunho a partir de um lançamento: alimento seu com os mesmos valores, se já existir.
@@ -300,6 +303,8 @@ export default function FoodScreen() {
     [viewing, mine, toast],
   );
   const header = (
+    <>
+    <PlanInvite feature="label" visible={labelInvite} onClose={() => setLabelInvite(false)} />
     <Stack.Screen
       options={{
         title: isNew ? "Novo alimento" : (original?.name ?? "Alimento"),
@@ -313,7 +318,7 @@ export default function FoodScreen() {
           isNew && !copyOf && !fromEntry
             ? () => (
                 <Pressable
-                  onPress={() => router.push({ pathname: "/scan", params: { date: todayISO(), meal: mealForNow(user?.settings.mealSlots ?? []), mode: "label" } })}
+                  onPress={() => (isPaid(user) ? router.push({ pathname: "/scan", params: { date: todayISO(), meal: mealForNow(user?.settings.mealSlots ?? []), mode: "label" } }) : setLabelInvite(true))}
                   accessibilityRole="button"
                   accessibilityLabel="Ler tabela nutricional"
                   style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 999, paddingHorizontal: 12 }}
@@ -334,6 +339,7 @@ export default function FoodScreen() {
             : undefined,
       }}
     />
+    </>
   );
 
   if (loading) {
