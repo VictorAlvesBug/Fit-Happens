@@ -1,4 +1,5 @@
 import { DELETE_CONFIRMATION, deleteAccount } from "@/lib/account";
+import { withPlan } from "@/lib/billing";
 import { requireUser } from "@/lib/auth";
 import { handle, HttpError, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
@@ -12,7 +13,7 @@ export const GET = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const user = await getUser(await getDb(), userId);
   if (!user) throw new HttpError(401, "Usuário não encontrado");
-  return Response.json({ user });
+  return Response.json({ user: withPlan(user) });
 });
 
 /**

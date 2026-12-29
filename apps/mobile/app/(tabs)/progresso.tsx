@@ -16,6 +16,8 @@ import {
   type ReportNutrient,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { PlanInvite } from "@/components/PlanInvite";
+import { isPaid } from "@/plan";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { CalendarPicker, CalendarSheet } from "@/components/DiarySheets";
 import { errorMessage } from "@/diaryActions";
@@ -116,7 +118,8 @@ function jump(period: Period, iso: string, n: number): string {
 export default function ProgressoScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
-  const { call } = useAuth();
+  const { call, user } = useAuth();
+  const [invite, setInvite] = useState(false);
   const [tab, setTab] = useState<Tab>("macros");
   const [period, setPeriod] = useState<Period>("week");
   const [anchor, setAnchor] = useState(todayISO);
@@ -217,7 +220,8 @@ export default function ProgressoScreen() {
   const choosePeriod = (p: Period) => {
     setPeriodOpen(false);
     if (p === "custom") {
-      setCustomOpen(true);
+      if (!isPaid(user)) setInvite(true);
+      else setCustomOpen(true);
       return;
     }
     if (p === "week") {
@@ -360,6 +364,7 @@ export default function ProgressoScreen() {
           quantos dias entraram, por exemplo &quot;média de 5 de 7 dias&quot;.
         </Text>
       </Sheet>
+      <PlanInvite feature="period" visible={invite} onClose={() => setInvite(false)} />
       <CustomRangeSheet
         visible={customOpen}
         value={custom}

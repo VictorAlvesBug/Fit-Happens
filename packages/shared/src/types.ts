@@ -8,6 +8,7 @@
  * - `null` significa "não informado" (diferente de 0).
  * - Datas do diário são strings locais no formato YYYY-MM-DD.
  */
+import type { PlanInfo, Subscription } from "./plan.ts";
 
 export type Id = string;
 
@@ -333,6 +334,10 @@ export interface User {
   /** Quando a pessoa abriu a aba Avisos pela última vez (avisos publicados depois contam como não lidos). */
   noticesReadAt?: string;
   settings: UserSettings;
+  /** Assinatura do plano pago, atualizada pelo webhook da RevenueCat (ausente: nunca assinou). */
+  subscription?: Subscription;
+  /** Só nas respostas da API (calculado a cada resposta, nunca guardado): o plano da conta agora. */
+  plan?: PlanInfo;
   createdAt: string;
 }
 

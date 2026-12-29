@@ -5,6 +5,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BODY_POSES, type BodyPose } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
+import { isPaid } from "@/plan";
 import { photoUrl, useBodyLogs } from "@/body";
 import { finishCamera, getFacing, getRefOn, getTimer, setFacing as saveFacing, setTimerPref, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
 import { usePalette } from "@/theme";
@@ -20,7 +21,8 @@ const TIMER_STEPS = [0, 3, 5, 10] as const;
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const paid = isPaid(user);
   const { pose: poseParam } = useLocalSearchParams<{ pose?: string }>();
   const pose = (BODY_POSES.some((p) => p.value === poseParam) ? poseParam : "front") as BodyPose;
   const poseLabel = BODY_POSES.find((p) => p.value === pose)!.label;
@@ -58,7 +60,8 @@ export default function CameraScreen() {
   );
 
   const refs = refPhotosFor(logs, pose);
-  const ref: RefPhoto | undefined = refs.find((r) => r.id === pickedId) ?? refs[0];
+  // A foto de referência na câmera é do plano pago: sem ele a câmera abre sem a referência.
+  const ref: RefPhoto | undefined = paid ? (refs.find((r) => r.id === pickedId) ?? refs[0]) : undefined;
   const isFirst = ref != null && ref.id === refs[0]?.id;
 
   const close = () => router.back();

@@ -1,4 +1,5 @@
 export type * from "./types.ts";
+export * from "./plan.ts";
 export * from "./nutrition.ts";
 export * from "./defaults.ts";
 export * from "./recipes.ts";
