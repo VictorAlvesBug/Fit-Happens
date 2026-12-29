@@ -3,7 +3,7 @@ import { MarkdownText } from "@/components/Markdown";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BODY_EXAM_FIELDS, BODY_POSES, bodyDelta, customDelta, examLabel, type BodyLog, type BodyMetric } from "@fit-happens/shared";
+import { BODY_EXAM_FIELDS, bodyDelta, customDelta, examLabel, posesWithPhotos, type BodyLog, type BodyMetric } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { kg, num, signed, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
@@ -58,7 +58,7 @@ export default function BodyLogScreen() {
     if (v == null) continue;
     const label = f.key === "bodyFatPct" ? "Gordura (BF)" : f.label;
     const value = f.unit === "%" ? `${num(v, f.decimals)}%` : f.unit === "nível" ? num(v, 0) : `${num(v, f.decimals)} ${f.unit}`;
-    addTile(f.key, label, value, f.decimals || 0, f.unit === "%" ? " pp" : f.unit === "nível" ? "" : ` ${f.unit}`);
+    addTile(f.key, label, value, f.decimals || 0, f.unit === "%" ? "%" : f.unit === "nível" ? "" : ` ${f.unit}`);
   }
 
   for (const d of user?.settings.bodyMetrics ?? []) {
@@ -91,7 +91,7 @@ export default function BodyLogScreen() {
     }
   };
 
-  const photos = BODY_POSES.flatMap((p) => {
+  const photos = posesWithPhotos(user?.settings.bodyPoses, logs).flatMap((p) => {
     const photo = log.photos.find((x) => x.pose === p.value);
     return photo ? [{ ...photo, label: p.label }] : [];
   });
@@ -119,14 +119,14 @@ export default function BodyLogScreen() {
 
       <ScrollView contentContainerStyle={s.body}>
         {photos.length > 0 && (
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {photos.map((p) => (
               <Pressable key={p.id} onPress={() => setViewing(p.id)} accessibilityRole="imagebutton" accessibilityLabel={`Foto: ${p.label}`} style={s.photo}>
                 <BodyPhoto id={p.id} style={StyleSheet.absoluteFill} />
                 <Text style={s.photoTag}>{p.label}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         )}
         <View style={s.grid}>
           {tiles.map((t) => (

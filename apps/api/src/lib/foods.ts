@@ -125,24 +125,33 @@ export interface LastUsed {
 
 /**
  * Alimentos lançados recentemente pelo usuário (sem repetir), do mais recente ao
- * mais antigo, com a última quantidade lançada de cada um.
+ * mais antigo, com a última quantidade lançada de cada um. Com `mealSlotId`, vêm primeiro os
+ * que ele costuma lançar naquela refeição; o que faltar para `limit` completa com os recentes gerais.
  */
 export async function recentFoods(
   db: Db,
   userId: string,
   limit = 20,
+  mealSlotId?: string,
 ): Promise<{ foods: Food[]; lastUsed: Record<string, LastUsed> }> {
   const c = collections(db);
-  const recent = await c.diaryEntries
-    .aggregate<{ _id: string; grams: number; serving?: LastUsed["serving"] | null }>([
-      { $match: { ownerId: userId, type: "food" } },
-      { $sort: { createdAt: -1 } },
-      { $limit: 300 },
-      { $group: { _id: "$refId", last: { $first: "$createdAt" }, grams: { $first: "$grams" }, serving: { $first: "$serving" } } },
-      { $sort: { last: -1 } },
-      { $limit: limit },
-    ])
-    .toArray();
+  type Recent = { _id: string; grams: number; serving?: LastUsed["serving"] | null };
+  const query = (extra: Record<string, unknown>) =>
+    c.diaryEntries
+      .aggregate<Recent>([
+        { $match: { ownerId: userId, type: "food", ...extra } },
+        { $sort: { createdAt: -1 } },
+        { $limit: 300 },
+        { $group: { _id: "$refId", last: { $first: "$createdAt" }, grams: { $first: "$grams" }, serving: { $first: "$serving" } } },
+        { $sort: { last: -1 } },
+        { $limit: limit },
+      ])
+      .toArray();
+  let recent = mealSlotId ? await query({ mealSlotId }) : [];
+  if (recent.length < limit) {
+    const seen = new Set(recent.map((r) => r._id));
+    recent = [...recent, ...(await query({})).filter((r) => !seen.has(r._id))].slice(0, limit);
+  }
   const ids = recent.map((r) => r._id);
   const foods = await c.foods.find({ $and: [{ _id: { $in: ids } }, visibleTo(userId)] }).toArray();
   const byId = new Map(foods.map((f) => [f._id, f]));

@@ -20,6 +20,8 @@ export const newAssistantKey = z.object({
   name: z.string().trim().min(1, "Dê um nome à chave").max(ASSISTANT_KEY_NAME_MAX),
   validity: z.enum(ASSISTANT_KEY_VALIDITY).default("30d"),
   includeBody: z.boolean().default(false),
+  /** Também pode criar e editar (nunca excluir). */
+  allowWrite: z.boolean().default(false),
 });
 export type NewAssistantKey = z.output<typeof newAssistantKey>;
 
@@ -32,6 +34,7 @@ const view = (k: AssistantKey): AssistantKeyView => ({
   lastUsedAt: k.lastUsedAt,
   expiresAt: k.expiresAt,
   includeBody: k.includeBody,
+  allowWrite: k.allowWrite === true,
 });
 
 /** Chaves ainda válidas (vencidas somem da lista), da mais nova para a mais antiga. */
@@ -56,6 +59,7 @@ export async function createAssistantKey(db: Db, userId: string, input: NewAssis
     expiresAt: days == null ? null : new Date(now.getTime() + days * DAY_MS).toISOString(),
     lastUsedAt: null,
     includeBody: input.includeBody,
+    allowWrite: input.allowWrite,
   };
   await collections(db).assistantKeys.insertOne(doc);
   return { key, record: view(doc) };
@@ -71,6 +75,7 @@ export interface AssistantAuth {
   userId: string;
   keyId: string;
   includeBody: boolean;
+  allowWrite: boolean;
 }
 
 /** Confere a chave do assistente. Qualquer problema (formato, desconhecida, vencida) é o mesmo 401. */
@@ -83,7 +88,7 @@ export async function authenticateAssistantKey(db: Db, raw: string | null | unde
   if (!k.lastUsedAt || now.getTime() - Date.parse(k.lastUsedAt) > TOUCH_EVERY_MS) {
     await c.updateOne({ _id: k._id }, { $set: { lastUsedAt: now.toISOString() } });
   }
-  return { userId: k.ownerId, keyId: k._id, includeBody: k.includeBody };
+  return { userId: k.ownerId, keyId: k._id, includeBody: k.includeBody, allowWrite: k.allowWrite === true };
 }
 
 /** Chave do cabeçalho "Authorization: Bearer fh_live_…". */

@@ -91,7 +91,7 @@ export default function FeedbackScreen() {
         <Text style={{ fontSize: 20, fontWeight: "700", color: c.text }}>{sent ? "Recebemos, obrigado!" : "Guardado neste aparelho"}</Text>
         <Text style={{ fontSize: 14, color: c.textMuted, textAlign: "center", lineHeight: 21 }}>
           {sent
-            ? "Cada mensagem é lida. Se você deixou um problema, a gente investiga. Acompanhe em Ajustes › Avisos e mensagens."
+            ? "Cada mensagem é lida. Se você deixou um problema, a gente investiga. Acompanhe em Ajustes › Notificações."
             : "Sem conexão agora. A mensagem é enviada sozinha quando a internet voltar e você abrir o app."}
         </Text>
         <View style={{ alignSelf: "stretch", gap: 8, marginTop: 8 }}>

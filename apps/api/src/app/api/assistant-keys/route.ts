@@ -11,7 +11,7 @@ export const GET = handle(async (req: Request) => {
   return Response.json({ keys: await listAssistantKeys(await getDb(), userId) });
 });
 
-/** POST /api/assistant-keys { name, validity?, includeBody? }: gera uma chave. A chave só vem nesta resposta. */
+/** POST /api/assistant-keys { name, validity?, includeBody?, allowWrite? }: gera uma chave. A chave só vem nesta resposta. */
 export const POST = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const input = await readJson(req, newAssistantKey);

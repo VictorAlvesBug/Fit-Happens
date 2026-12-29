@@ -276,6 +276,20 @@ export function recipeHash(r: { servings: number; totalWeightG: number; ingredie
   return createHash("sha1").update(JSON.stringify(data)).digest("hex").slice(0, 16);
 }
 
+/** Mesma composição por 100 g, a menos do arredondamento do peso do prato (0,1 g) que o ajuste faz. */
+function sameComposition(a: ResolvedRecipe["per100g"], b: ResolvedRecipe["per100g"]): boolean {
+  const x = a as unknown as Record<string, number | undefined>;
+  const y = b as unknown as Record<string, number | undefined>;
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => {
+    const u = x[k];
+    const v = y[k];
+    if (typeof u !== "number" && typeof v !== "number") return true;
+    const p = typeof u === "number" ? u : 0;
+    const q = typeof v === "number" ? v : 0;
+    return Math.abs(p - q) <= Math.max(0.005 * Math.max(Math.abs(p), Math.abs(q)), 0.01);
+  });
+}
+
 /**
  * Marca os lançamentos de receita "personalizados" ("custom": a composição do lançamento difere da
  * receita salva, seja porque foi ajustada ao lançar ou depois, seja porque a receita salva mudou
@@ -289,10 +303,14 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
   const graph = await loadGraph(db, userId);
   const memo = new Map<string, ResolvedRecipe>();
   const hashes = new Map<string, string | null>();
+  const per100gs = new Map<string, ResolvedRecipe["per100g"]>();
+  const per100gOf = (id: string) => (hashOf(id), per100gs.get(id));
   const hashOf = (id: string) => {
     if (!hashes.has(id)) {
       const recipe = graph.recipes.get(id);
-      hashes.set(id, recipe ? nutrientsHash(resolve(graph, recipe, memo).per100g) : null);
+      const per100g = recipe ? resolve(graph, recipe, memo).per100g : null;
+      if (per100g) per100gs.set(id, per100g);
+      hashes.set(id, per100g ? nutrientsHash(per100g) : null);
     }
     return hashes.get(id)!;
   };
@@ -303,10 +321,12 @@ export async function withRecipeStatus(db: Db, userId: string, entries: DiaryEnt
     // Só a composição por 100 g conta (macros e micronutrientes). Lançamentos antigos, sem o selo,
     // usam os valores guardados; um já ajustado "só neste lançamento" e sem selo não é marcado.
     const launched = e.snapshot.recipe.compositionHash ?? (e.snapshot.recipe.customized ? current : nutrientsHash(e.snapshot.per100g));
-    const changed = launched !== current;
-    const adjusted = !!e.snapshot.recipe.customized;
-    if (!changed && !adjusted) return e;
-    return { ...e, recipeStatus: "custom", ...(changed ? { recipeChanged: true } : {}) };
+    const customized = !!e.snapshot.recipe.customized;
+    // Cada lançamento é comparado com a receita de agora: igual não tem etiqueta, diferente tem. Um prato
+    // ajustado só neste lançamento compara a própria composição (a receita pode ter vindo até ele depois).
+    const differs = customized ? !sameComposition(e.snapshot.per100g, per100gOf(e.refId)!) : launched !== current;
+    if (!differs) return e;
+    return { ...e, recipeStatus: "custom", ...(launched !== current ? { recipeChanged: true } : {}) };
   });
   return withFoodStatus(db, userId, mapped);
 }
@@ -594,7 +614,8 @@ export async function itemUsage(
     name: e.snapshot.name,
     ...(e.type === "recipe" && e.refId !== q.id ? { viaRecipe: e.snapshot.name } : {}),
     ...(e.recipeStatus || e.foodStatus ? { status: (e.recipeStatus ?? e.foodStatus)! } : {}),
-    ...(e.snapshot.recipe?.customized ? { customized: true } : {}),
+    // Só marca "ajustado" quando ainda difere da receita de agora (o app antigo usava este campo para a etiqueta).
+    ...(e.snapshot.recipe?.customized && e.recipeStatus === "custom" ? { customized: true } : {}),
     ...(e.recipeChanged ? { recipeChanged: true } : {}),
   }));
   // "Atualizar lançamentos": só os que ficaram para trás (alimento com valores novos ou receita que mudou).

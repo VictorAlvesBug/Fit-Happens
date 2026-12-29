@@ -1,4 +1,4 @@
-/** Acesso para assistente: chaves só de leitura que um assistente de IA usa para ler a conta (via MCP). */
+/** Acesso para assistente: chaves que um assistente de IA usa para ler (e, se a chave permitir, criar e editar) a conta (via MCP). */
 
 export const ASSISTANT_KEY_MAX = 5;
 export const ASSISTANT_KEY_VALIDITY = ["30d", "90d", "none"] as const;
@@ -16,4 +16,6 @@ export interface AssistantKeyView {
   expiresAt: string | null;
   /** Se o assistente também pode ler peso, medidas e notas do corpo (fotos do corpo nunca). */
   includeBody: boolean;
+  /** Se o assistente também pode criar e editar (lançamentos, alimentos, receitas, favoritas). Nunca exclui. */
+  allowWrite: boolean;
 }

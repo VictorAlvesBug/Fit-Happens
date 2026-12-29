@@ -35,6 +35,7 @@ export default function AcessoAssistenteScreen() {
   const [name, setName] = useState("");
   const [validity, setValidity] = useState<AssistantKeyValidity>("30d");
   const [includeBody, setIncludeBody] = useState(false);
+  const [allowWrite, setAllowWrite] = useState(false);
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<AssistantKeyView | null>(null);
@@ -57,13 +58,14 @@ export default function AcessoAssistenteScreen() {
     setName("");
     setValidity("30d");
     setIncludeBody(false);
+    setAllowWrite(false);
     setCreating(true);
   };
 
   const create = async () => {
     setBusy(true);
     try {
-      const r = await call<{ key: string }>("/api/assistant-keys", { method: "POST", body: { name: name.trim(), validity, includeBody } });
+      const r = await call<{ key: string }>("/api/assistant-keys", { method: "POST", body: { name: name.trim(), validity, includeBody, allowWrite } });
       setCreating(false);
       setCreated(r.key);
       void load();
@@ -101,7 +103,7 @@ export default function AcessoAssistenteScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} style={{ backgroundColor: c.background }} keyboardShouldPersistTaps="handled">
       <Text style={{ fontSize: 14, color: c.textMuted, lineHeight: 20 }}>
-        Deixe um assistente de IA (como o Claude) ler o seu diário, metas e progresso. A chave só lê e só enxerga a sua conta; você revoga quando quiser.
+        Deixe um assistente de IA (como o Claude) ler o seu diário, metas e progresso. A chave só enxerga a sua conta, nunca exclui nada e você revoga quando quiser.
       </Text>
       {keys === null && !error && <ActivityIndicator color={c.primary} />}
       {error && <Text style={{ color: c.negative }}>{error}</Text>}
@@ -115,6 +117,7 @@ export default function AcessoAssistenteScreen() {
           <Text style={{ fontSize: 13, color: c.textMuted }}>
             Criada em {day(k.createdAt)} · {k.lastUsedAt ? `último uso ${shortDateTime(k.lastUsedAt)}` : "nunca usada"}
             {k.includeBody ? " · inclui corpo" : ""}
+            {k.allowWrite ? " · pode editar" : ""}
           </Text>
           <Pressable onPress={() => setRevoking(k)} accessibilityRole="button" accessibilityLabel={`Revogar ${k.name}`} style={{ alignSelf: "flex-start", paddingVertical: 6 }}>
             <Text style={{ color: c.negative, fontWeight: "700" }}>Revogar</Text>
@@ -142,11 +145,15 @@ export default function AcessoAssistenteScreen() {
         </View>
         <Text style={{ fontSize: 13, fontWeight: "600", color: c.text, marginTop: 10 }}>O que o assistente pode ler</Text>
         <Text style={{ fontSize: 13, color: c.textMuted, lineHeight: 19 }}>
-          Diário, alimentos e receitas, metas, progresso e notas do dia. Nunca altera nada e nunca vê as fotos do corpo.
+          Diário, alimentos e receitas (com micronutrientes), refeições favoritas, metas, progresso e notas do dia. Nunca vê as fotos do corpo e nunca exclui nada.
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 }}>
           <Text style={{ flex: 1, fontSize: 14, color: c.text }}>Incluir dados do corpo (peso e medidas)</Text>
           <Switch value={includeBody} onValueChange={setIncludeBody} accessibilityLabel="Incluir dados do corpo" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 }}>
+          <Text style={{ flex: 1, fontSize: 14, color: c.text }}>Permitir criar e editar (lançamentos, alimentos, receitas e favoritas)</Text>
+          <Switch value={allowWrite} onValueChange={setAllowWrite} accessibilityLabel="Permitir criar e editar" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" />
         </View>
         <Button label="Gerar chave" onPress={create} busy={busy} disabled={!name.trim()} style={{ marginTop: 10 }} />
       </Sheet>

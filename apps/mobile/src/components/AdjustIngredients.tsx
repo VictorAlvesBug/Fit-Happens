@@ -8,7 +8,17 @@ import { fmt } from "@/format";
 import { macroLine, onIngredientPicked } from "@/items";
 import { usePalette } from "@/theme";
 import { Icon, Tag } from "@/ui";
-import { plateGrams, type PlateItem } from "./RecipeComposition";
+import { Checkbox } from "./DiarySheets";
+import { plateAmount, plateIsValid, plateNutrientsPer100g } from "@/plate";
+import type { PlateItem } from "./RecipeComposition";
+
+/** Gramas do ingrediente no prato: desmarcado ou campo em branco = 0 (fora do prato). */
+const plateGrams = (item: PlateItem) => (item.off ? 0 : plateAmount(item.text));
+/** Texto que vale para o prato (vazio quando o ingrediente está desmarcado). */
+const effectiveText = (item: PlateItem) => (item.off ? "" : item.text);
+/** O prato difere da receita: peso, ingrediente marcado/desmarcado, extra que entrou ou saiu. */
+const differs = (items: PlateItem[], base: PlateItem[]) =>
+  items.length !== base.length || items.some((it, i) => key(it) !== key(base[i]) || it.text !== base[i].text || !!it.off !== !!base[i].off);
 
 const key = (i: { type: string; refId: string }) => `${i.type}:${i.refId}`;
 const asText = (g: number) => fmt(g, 1).replace(/\./g, "");
@@ -68,9 +78,9 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
   const items = state?.items ?? [];
   const base = state?.base ?? [];
   const parsed = items.map((i) => plateGrams(i));
-  const valid = items.length > 0 && parsed.every((g) => g != null) && parsed.some((g) => (g ?? 0) > 0);
+  const valid = plateIsValid(items.map(effectiveText));
   const plateWeight = Math.round(parsed.reduce<number>((t, g) => t + (g ?? 0), 0) * cookFactor * 10) / 10;
-  const dirty = !!state && (items.length !== base.length || items.some((it, i) => key(it) !== key(base[i]) || it.text !== base[i].text));
+  const dirty = !!state && differs(items, base);
 
   const ensure = useCallback(
     (g: number) => {
@@ -87,7 +97,7 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
       if (!recipe) return;
       setState((cur) => {
         if (!cur) return cur;
-        const wasDirty = cur.items.length !== cur.base.length || cur.items.some((it, i) => key(it) !== key(cur.base[i]) || it.text !== cur.base[i].text);
+        const wasDirty = differs(cur.items, cur.base);
         if (!wasDirty) {
           const fresh = plateFrom(recipe, g);
           const same = fresh.length === cur.items.length && fresh.every((it, i) => it.text === cur.items[i].text);
@@ -96,7 +106,7 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
         const now = cur.items.reduce((t, i) => t + (plateGrams(i) ?? 0), 0) * cookFactor;
         if (now <= 0 || Math.abs(g - now) < 0.2) return cur;
         const k = g / now;
-        const scale = (list: PlateItem[]) => list.map((i) => ({ ...i, text: asText(Math.round((plateGrams(i) ?? 0) * k * 10) / 10) }));
+        const scale = (list: PlateItem[]) => list.map((i) => ({ ...i, text: asText(Math.round((plateAmount(i.text) ?? 0) * k * 10) / 10) }));
         return { base: scale(cur.base), items: scale(cur.items) };
       });
     },
@@ -122,7 +132,6 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
             .map((i) => ({ type: i.type, refId: i.refId, grams: Math.round((plateGrams(i) ?? 0) * 10) / 10 })),
         }
       : { grams: plateWeight };
-  const plateTotal = touched && plateWeight > 0 ? sumNutrients(items.map((i) => scaleNutrients(i.per100g, plateGrams(i) ?? 0))) : null;
 
   return {
     open,
@@ -148,7 +157,7 @@ export function useAdjustIngredients(recipe: ResolvedRecipe | null): AdjustIngre
     quantityKey: String(rev),
     servingsOverride: touched ? [] : null,
     initialOverride: touched ? { grams: plateWeight } : null,
-    per100g: plateTotal ? scaleNutrients(plateTotal, 100 / plateWeight) : null,
+    per100g: touched ? plateNutrientsPer100g(items.map((i) => ({ per100g: i.per100g, text: effectiveText(i) })), plateWeight) : null,
   };
 }
 
@@ -157,8 +166,6 @@ export function AdjustIngredients({ adj, onReset }: { adj: AdjustIngredientsStat
   const c = usePalette();
   const latest = useRef(adj.items);
   latest.current = adj.items;
-  const baseKeys = useMemo(() => new Set(adj.base.map(key)), [adj.base]);
-  const baseText = useMemo(() => new Map(adj.base.map((i) => [key(i), i.text])), [adj.base]);
 
   const addExtra = () => {
     onIngredientPicked((ing) =>
@@ -192,15 +199,30 @@ export function AdjustIngredients({ adj, onReset }: { adj: AdjustIngredientsStat
 
       {adj.open &&
         adj.items.map((item, i) => {
-          const extra = !baseKeys.has(key(item));
-          const changed = extra || item.text !== baseText.get(key(item));
+          // Os ingredientes da receita ficam nas primeiras posições; o que vem depois entrou como extra
+          // (mesmo que seja um alimento que a receita já tem).
+          const extra = i >= adj.base.length;
+          const orig = adj.base[i];
+          const changed = extra || (!!orig && (item.text !== orig.text || !!item.off !== !!orig.off));
           const g = plateGrams(item) ?? 0;
-          const n = scaleNutrients(item.per100g, g);
+          const n = scaleNutrients(item.per100g, item.off ? plateAmount(item.text) ?? 0 : g);
           return (
             <View
-              key={key(item)}
+              key={`${i}:${key(item)}`}
               style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.border, opacity: g === 0 ? 0.5 : 1 }}
             >
+              {!extra && (
+                <Pressable
+                  onPress={() => adj.edit(adj.items.map((x, j) => (j === i ? { ...x, off: !x.off } : x)))}
+                  hitSlop={6}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !item.off }}
+                  accessibilityLabel={`Incluir ${item.name}`}
+                  style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Checkbox on={!item.off} c={c} />
+                </Pressable>
+              )}
               {extra && (
                 <Pressable
                   onPress={() => adj.edit(adj.items.filter((_, j) => j !== i))}

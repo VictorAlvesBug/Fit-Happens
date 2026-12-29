@@ -80,6 +80,8 @@ export interface AssistantKey {
   expiresAt: string | null;
   lastUsedAt: string | null;
   includeBody: boolean;
+  /** Chaves antigas não têm o campo: valem como só leitura. */
+  allowWrite?: boolean;
 }
 
 /** Aviso da equipe para todos os usuários. Rascunho só a administração vê; publicado todos veem. */
@@ -97,6 +99,14 @@ export interface LabelReads {
   _id: string;
   count: number;
   createdAt: Date;
+}
+
+export interface AchievementDoc {
+  _id: string;
+  ownerId: string;
+  key: string;
+  earnedAt: string;
+  seen: boolean;
 }
 
 /** Coleções tipadas. Todos os _id são strings (UUID ou ids determinísticos como "taco:1"). */
@@ -120,6 +130,8 @@ export function collections(db: Db) {
     /** Leituras de tabela nutricional por usuário e dia (limite de uso; apagadas após 2 dias). */
     labelReads: db.collection<LabelReads>("labelReads"),
     assistantKeys: db.collection<AssistantKey>("assistantKeys"),
+    /** Conquistas ganhas (nunca se perdem, mesmo se a sequência quebrar). _id = "userId:chave". */
+    achievements: db.collection<AchievementDoc>("achievements"),
   };
 }
 
@@ -156,5 +168,6 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.labelReads.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2 * 24 * 3600 }),
     c.assistantKeys.createIndex({ hash: 1 }, { unique: true }),
     c.assistantKeys.createIndex({ ownerId: 1, createdAt: -1 }),
+    c.achievements.createIndex({ ownerId: 1, earnedAt: 1 }),
   ]);
 }

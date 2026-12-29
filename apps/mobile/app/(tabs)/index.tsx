@@ -6,10 +6,12 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   goalsAt,
   goalsForDate,
+  sortMealsByOrder,
   remaining,
   stripMarkdown,
   sumNutrients,
   type DiaryEntry,
+  type FavoriteMeal,
   type MacroGoals,
   type MealSlot,
   type Nutrients,
@@ -25,10 +27,13 @@ import {
   NoteSheet,
   type DestinationMode,
 } from "@/components/DiarySheets";
+import { FavoriteMealStrip, LaunchFavoriteMealSheet, SaveFavoriteMealSheet } from "@/components/FavoriteMealSheets";
+import { firstEmptyMealId as firstEmptyMealId_ } from "@/favoriteMealsLogic";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
 import { useDiary } from "@/diary";
+import { streakBanner, useStreak } from "@/streak";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
@@ -85,6 +90,9 @@ export default function DiaryScreen() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [favoriteOpen, setFavoriteOpen] = useState(false);
+  // Favorita escolhida na faixa de uma refeição vazia: abre o lançamento naquele dia e refeição.
+  const [launchFavorite, setLaunchFavorite] = useState<{ meal: FavoriteMeal; date: string; mealSlotId: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Carrega o dia visível e os vizinhos (para o arrastar já mostrar os dados).
@@ -323,6 +331,7 @@ export default function DiaryScreen() {
             onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
+            onPickFavorite={(meal, mealSlotId) => setLaunchFavorite({ meal, date: d, mealSlotId })}
           />
         )}
       />
@@ -332,6 +341,7 @@ export default function DiaryScreen() {
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="group" label="Agrupar" onPress={onGroup} disabled={!selected.length} c={c} s={s} />
+          <BarButton icon="star" label="Favoritar" onPress={() => setFavoriteOpen(true)} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
@@ -392,6 +402,24 @@ export default function DiaryScreen() {
           )
         }
       />
+      <SaveFavoriteMealSheet
+        visible={favoriteOpen}
+        entries={selected}
+        meals={meals}
+        onClose={() => setFavoriteOpen(false)}
+        onSaved={() => {
+          setFavoriteOpen(false);
+          setSelection(null);
+        }}
+      />
+      <LaunchFavoriteMealSheet
+        meal={launchFavorite?.meal ?? null}
+        date={launchFavorite?.date ?? date}
+        mealSlotId={launchFavorite?.mealSlotId ?? ""}
+        mealName={meals.find((m) => m.id === launchFavorite?.mealSlotId)?.name ?? "refeição"}
+        onClose={() => setLaunchFavorite(null)}
+        onDone={() => setLaunchFavorite(null)}
+      />
       <NoteSheet
         visible={noteOpen}
         date={date}
@@ -432,7 +460,7 @@ function BarButton({
   c,
   s,
 }: {
-  icon: "move" | "copy" | "group" | "trash";
+  icon: "move" | "copy" | "group" | "star" | "trash";
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -451,7 +479,7 @@ function BarButton({
       style={[s.barButton, disabled && { opacity: 0.35 }]}
     >
       <Icon name={icon} size={22} color={color} />
-      <Text style={[s.barLabel, { color }]}>{label}</Text>
+      <Text style={[s.barLabel, { color }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -475,6 +503,7 @@ const DayPage = memo(function DayPage({
   onDropTo,
   onOpenNote,
   onCopyFrom,
+  onPickFavorite,
 }: {
   date: string;
   width: number;
@@ -496,6 +525,7 @@ const DayPage = memo(function DayPage({
   onDropTo: (entryId: string, mealSlotId: string, beforeId: string | null) => void;
   onOpenNote: () => void;
   onCopyFrom: (from: string) => void;
+  onPickFavorite: (meal: FavoriteMeal, mealSlotId: string) => void;
 }) {
   const list = entries ?? [];
 
@@ -562,8 +592,14 @@ const DayPage = memo(function DayPage({
       dragReady.current = true;
     });
   };
+  // A refeição sobre a qual o dedo está agora (a que mostra o vão). As posições medidas não têm o vão; na tela, a refeição
+  // com o vão é `h` mais alta. Por isso ela vale também até `h` abaixo do fim medido: sem isso, o vão abria ao entrar na refeição,
+  // a refeição subia `h` e o dedo, no fim dela, ficava "fora", fechava o vão e a soltura não valia (refeição logo abaixo da origem).
+  const overNow = useRef<string | null>(null);
   const overAt = (pageY: number) => {
     const y = pageY + scrollY.current;
+    const cur = overNow.current ? rects.current.find((r) => r.id === overNow.current) : undefined;
+    if (cur && y >= cur.y1 && y <= cur.y2 + dragGeom.current.h) return cur.id;
     return rects.current.find((r) => y >= r.y1 && y <= r.y2)?.id ?? null;
   };
   // Posição dentro da refeição: antes do primeiro item cuja metade de baixo ainda está abaixo do dedo (nulo = no fim).
@@ -575,6 +611,7 @@ const DayPage = memo(function DayPage({
   };
   const dragState = (y: number) => {
     const over = overAt(y);
+    overNow.current = over;
     return { y, over, before: beforeAt(y, over), ...dragGeom.current };
   };
   // O arrasto só começa depois de segurar a alça por um instante (mexer antes disso cancela e deixa a lista rolar).
@@ -602,6 +639,7 @@ const DayPage = memo(function DayPage({
             armed.current = true;
             Vibration.vibrate(15);
             dragReady.current = false;
+            overNow.current = null;
             const id = dragId.current;
             void measureCards().then(() => {
               if (!armed.current || dragId.current !== id || !dragReady.current) return;
@@ -672,12 +710,17 @@ const DayPage = memo(function DayPage({
   const goalsOnDate = useMemo(() => goalsAt(settings, date), [settings, date]);
   const mealsOnDate = useMemo(
     () =>
-      meals.map((m) => {
+      // Também a ordem é a que valia naquele dia.
+      sortMealsByOrder(meals, goalsOnDate.mealOrder).map((m) => {
         const { goals: _atual, ...rest } = m;
         const goals = goalsOnDate.mealGoals[m.id];
         return goals ? { ...rest, goals } : rest;
       }),
     [meals, goalsOnDate],
+  );
+  const firstEmptyMealId = useMemo(
+    () => firstEmptyMealId_(mealsOnDate.map((m) => m.id), list.map((e) => e.mealSlotId)),
+    [mealsOnDate, list],
   );
   const goals = goalsForDate(goalsOnDate.goals, date);
   const today = todayISO();
@@ -694,18 +737,25 @@ const DayPage = memo(function DayPage({
       onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
     >
       {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
-      <Pressable
-        onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
-        accessibilityRole="button"
-        accessibilityLabel="Nutrientes do dia"
-        style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
-          <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
-        </View>
-        <Icon name="chevronRight" size={18} color={c.textSubtle} />
-      </Pressable>
+      {/* Carregando: o cartão Nutrientes também aparece como esqueleto, como os outros. */}
+      {!entries && !error ? (
+        <SkeletonCard lines={1} />
+      ) : (
+        <>
+        <Pressable
+          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+          accessibilityRole="button"
+          accessibilityLabel="Nutrientes do dia"
+          style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
+          </View>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </Pressable>
+        </>
+      )}
 
       {error && !entries && (
         <Pressable onPress={onRetry} style={s.errorBox}>
@@ -735,6 +785,7 @@ const DayPage = memo(function DayPage({
         <MealCard
           key={meal.id}
           meal={meal}
+          showFavorites={meal.id === firstEmptyMealId}
           date={date}
           items={list.filter((e) => e.mealSlotId === meal.id)}
           settings={settings}
@@ -748,6 +799,7 @@ const DayPage = memo(function DayPage({
           dropTarget={drag?.over === meal.id}
           lineBefore={drag?.over === meal.id ? drag.before : undefined}
           gapH={drag?.h ?? 0}
+          onPickFavorite={onPickFavorite}
           draggingId={drag ? dragId.current : null}
           rowRef={(id, v) => {
             if (v) rowRefs.current.set(id, v);
@@ -806,7 +858,9 @@ function Summary({
   ] as const;
   return (
     // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
-    <Pressable onPress={() => router.push("/metas")} accessible={false} focusable={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
+    <View style={s.card}>
+      {date === todayISO() && <StreakStrip c={c} />}
+      <Pressable onPress={() => router.push("/metas")} accessible={false} focusable={false} style={({ pressed }) => pressed && { opacity: 0.8 }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
@@ -832,6 +886,24 @@ function Summary({
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />
       </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Sequência de dias registrados: faixa no topo do resumo de hoje; toque abre a tela Sequência. */
+function StreakStrip({ c }: { c: Palette }) {
+  const { data } = useStreak();
+  if (!data) return null;
+  const b = streakBanner(data);
+  const color = b.tone === "ok" ? c.positive : b.tone === "risk" ? c.warning : c.textMuted;
+  return (
+    <Pressable onPress={() => router.push("/sequencia")} accessibilityRole="button" accessibilityLabel={`Sequência: ${b.text}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Text style={{ color, fontWeight: "700", fontSize: 14, flex: 1 }}>
+        {b.tone !== "none" ? "🔥 " : ""}
+        {b.text}
+      </Text>
+      <Icon name="chevronRight" size={16} color={c.textSubtle} />
     </Pressable>
   );
 }
@@ -882,9 +954,12 @@ function MealCard({
   draggingId,
   rowRef,
   cardRef,
+  onPickFavorite,
+  showFavorites,
   c,
   s,
 }: {
+  showFavorites: boolean;
   meal: MealSlot;
   date: string;
   items: DiaryEntry[];
@@ -902,6 +977,7 @@ function MealCard({
   /** Altura do vão (a do card arrastado). */
   gapH: number;
   draggingId: string | null;
+  onPickFavorite: (meal: FavoriteMeal, mealSlotId: string) => void;
   rowRef: (id: string, v: View | null) => void;
   cardRef: (v: View | null) => void;
   c: Palette;
@@ -1038,6 +1114,7 @@ function MealCard({
         );
       })}
       {lineBefore === null && <Gap h={gapH} c={c} />}
+      {!selection && showFavorites && items.length === 0 && <FavoriteMealStrip mealSlotId={meal.id} onPick={(m) => onPickFavorite(m, meal.id)} onMore={() => router.push({ pathname: "/add", params: { date, meal: meal.id, tab: "meals" } })} />}
       {!selection && (
         <Pressable
           hitSlop={8}
@@ -1266,6 +1343,6 @@ const styles = (c: Palette) =>
       borderTopColor: c.border,
       paddingVertical: 6,
     },
-    barButton: { alignItems: "center", justifyContent: "center", minWidth: 64, minHeight: 52, gap: 2 },
-    barLabel: { fontSize: 12, fontWeight: "600" },
+    barButton: { alignItems: "center", justifyContent: "center", flex: 1, minWidth: 0, minHeight: 52, gap: 2 },
+    barLabel: { fontSize: 11, fontWeight: "600" },
   });

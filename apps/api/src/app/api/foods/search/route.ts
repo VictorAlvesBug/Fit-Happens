@@ -49,7 +49,7 @@ export const GET = handle(async (req: Request) => {
     return Response.json({ foods, lastUsed: await lastUsedFor(db, userId, foods.map((f) => f._id)), mine: true });
   }
   if (!q.trim() && !hasFilters(filters)) {
-    const { foods, lastUsed } = await recentFoods(db, userId, limit);
+    const { foods, lastUsed } = await recentFoods(db, userId, limit, (url.searchParams.get("meal") ?? "").slice(0, 40) || undefined);
     // Incluir como ingrediente de uma receita também conta como "última porção usada".
     return Response.json({ foods, lastUsed: { ...lastUsed, ...(await lastUsedFor(db, userId, foods.map((f) => f._id))) }, recent: true });
   }

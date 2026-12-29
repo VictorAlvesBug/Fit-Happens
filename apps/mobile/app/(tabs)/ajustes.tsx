@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Constants from "expo-constants";
 import { router } from "expo-router";
 import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -11,8 +12,16 @@ import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
 import { useUpdateSettings } from "@/settings";
 import { isPaid } from "@/plan";
+import { useStreak } from "@/streak";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
+
+/** Versão do app instalado, lida da configuração da build (sem texto fixo): "0.1.0 (build 123)". */
+function appVersionLabel(): string {
+  const version = Constants.expoConfig?.version ?? "";
+  const build = (Constants.expoConfig?.extra as { build?: number } | undefined)?.build;
+  return build ? `${version} (build ${build})` : version;
+}
 
 const THEME_LABEL: Record<ThemePreference, string> = { system: "Automático", light: "Claro", dark: "Escuro" };
 
@@ -30,7 +39,21 @@ export default function AjustesScreen() {
   const inbox = useInboxSummary();
   const unread = inbox.notices + inbox.replies;
   const admin = useAdminSummary();
+  const streak = useStreak();
   const [camRef, setCamRef] = useState(true);
+  // O interruptor muda na hora; trocar a configuração do usuário refaz o app inteiro (Diário, receitas...),
+  // então isso fica para depois do primeiro desenho e, se a gravação falhar, volta com aviso.
+  const savedMacros = settings.showItemMacros !== false;
+  const [macros, setMacros] = useState<boolean | null>(null);
+  const showMacros = macros ?? savedMacros;
+  const changeMacros = (v: boolean) => {
+    setMacros(v);
+    setTimeout(() => {
+      update({ showItemMacros: v })
+        .catch(() => toast({ message: "Não foi possível salvar. Tente de novo." }))
+        .finally(() => setMacros(null));
+    }, 0);
+  };
   useEffect(() => {
     void getRefOn().then(setCamRef);
   }, []);
@@ -74,6 +97,7 @@ export default function AjustesScreen() {
             value={`${settings.mealSlots.length}${hasMealGoals(settings.mealSlots) ? " · com metas" : ""}`}
             onPress={() => router.push("/refeicoes")}
           />
+          <ListRow label="Conquistas" value={streak.data ? `${streak.data.achievements.length} ganhas` : undefined} onPress={() => router.push("/conquistas")} />
           <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" onPress={() => router.push("/onboarding")} last />
         </ListGroup>
       </View>
@@ -82,8 +106,8 @@ export default function AjustesScreen() {
         <SectionLabel>Exibição</SectionLabel>
         {paid ? (
           <ToggleRow
-            value={settings.showItemMacros !== false}
-            onChange={(v) => void update({ showItemMacros: v })}
+            value={showMacros}
+            onChange={changeMacros}
             label="Mostrar macros nos itens"
           />
         ) : (
@@ -129,8 +153,8 @@ export default function AjustesScreen() {
           {/* Idioma fica escondido enquanto o app só tem português. */}
           <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} />
           <ListRow
-            label="Avisos e mensagens"
-            hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Novidades do app e respostas da equipe"}
+            label="Notificações"
+            hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Avisos, mensagens e lembretes"}
             dot={unread > 0}
             onPress={() => router.push("/avisos")}
           />
@@ -149,6 +173,7 @@ export default function AjustesScreen() {
       </View>
 
       <Button label="Sair" kind="danger" onPress={signOut} />
+      <Text selectable style={{ fontSize: 12, color: c.textMuted, textAlign: "center" }}>{`Fit Happens ${appVersionLabel()}`}</Text>
 
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
       <Sheet visible={invite} onClose={() => setInvite(false)} title="Quer ver os macros em cada item?">
@@ -188,13 +213,21 @@ function MiniScreen({ dark }: { dark: boolean }) {
 }
 
 /** Painel de tema: Automático, Claro ou Escuro, com uma mini-tela de prévia de cada. */
-function ThemeSheet({ visible, onClose, current }: { visible: boolean; onClose: () => void; current: ThemePreference }) {
+function ThemeSheet({ visible, onClose, current: saved }: { visible: boolean; onClose: () => void; current: ThemePreference }) {
   const c = usePalette();
   const update = useUpdateSettings();
   const toast = useToast();
   const options: ThemePreference[] = ["system", "light", "dark"];
+  // A escolha aparece marcada na hora; o tema do app todo troca logo em seguida e, se falhar, volta com aviso.
+  const [picked, setPicked] = useState<ThemePreference | null>(null);
+  const current = picked ?? saved;
   const choose = (value: ThemePreference) => {
-    update({ theme: value }).catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }));
+    setPicked(value);
+    setTimeout(() => {
+      update({ theme: value })
+        .catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }))
+        .finally(() => setPicked(null));
+    }, 0);
   };
   return (
     <Sheet visible={visible} onClose={onClose} title="Tema">
@@ -224,8 +257,8 @@ function ThemeSheet({ visible, onClose, current }: { visible: boolean; onClose: 
               <Text style={{ fontSize: 14, color: on ? c.primary : c.text, fontWeight: "700" }}>{THEME_LABEL[value]}</Text>
               <Text style={{ fontSize: 11, color: c.textMuted }}>{THEME_HINT[value]}</Text>
               {on && (
-                <View style={{ position: "absolute", top: -8, right: -8, width: 22, height: 22, borderRadius: 11, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="check" size={14} color="#FFFFFF" />
+                <View style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: c.surface, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="check" size={12} color="#FFFFFF" />
                 </View>
               )}
             </Pressable>

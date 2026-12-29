@@ -5,7 +5,7 @@ import { TextInput } from "@/components/TextInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { useHasDraft } from "@/useFormDraft";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { scaleNutrients, type Food, type ResolvedRecipe } from "@fit-happens/shared";
+import { scaleNutrients, type FavoriteMeal, type Food, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { foodPreview, useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
@@ -16,15 +16,18 @@ import { PlaceSelector } from "@/components/PlaceSelector";
 import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor";
 import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
+import { appliesTo, sortForMeal, useFavoriteMeals } from "@/favoriteMeals";
+import { LaunchFavoriteMealSheet, MealFilterChips, useFavoriteMealLine } from "@/components/FavoriteMealSheets";
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, useToast, SkeletonRows } from "@/ui";
 
-type Tab = "all" | "mine" | "recipes";
+type Tab = "all" | "mine" | "meals" | "recipes";
 const TABS: { id: Tab; label: string }[] = [
   { id: "all", label: "Tudo" },
   { id: "mine", label: "Meus Alimentos" },
+  { id: "meals", label: "Refeições Favoritas" },
   { id: "recipes", label: "Minhas Receitas" },
 ];
 
@@ -70,17 +73,17 @@ const termsOf = (q: string) => [...new Set(q.trim().toLowerCase().split(/\s+/).f
 
 /**
  * Adicionar alimento: busca (seus alimentos, TACO e produtos já escaneados),
- * abas Recentes / Meus Alimentos / Minhas Receitas e, no topo, a refeição e o
+ * abas Tudo (recentes primeiro) / Meus Alimentos / Refeições Favoritas / Minhas Receitas e, no topo, a refeição e o
  * dia onde lançar. Tocar num item abre a Quantidade.
  */
 export default function AddFoodScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const { call, user } = useAuth();
-  const params = useLocalSearchParams<{ date: string; meal: string }>();
+  const params = useLocalSearchParams<{ date: string; meal: string; tab?: string }>();
   const [date, setDate] = useState(params.date);
   const [meal, setMeal] = useState(params.meal);
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<Tab>(params.tab === "meals" ? "meals" : "all");
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [reload, setReload] = useState(0);
@@ -115,8 +118,20 @@ export default function AddFoodScreen() {
 
   // "Recentes" não depende do texto: busca uma vez e reaproveita a cada letra digitada (um pedido a menos por busca).
   const recentCache = useRef<SearchResponse | null>(null);
+  // Trocou de refeição no topo: os recentes são outros.
+  useEffect(() => {
+    recentCache.current = null;
+  }, [meal]);
   useEffect(() => {
     const id = ++requestId.current;
+    if (tab === "meals") {
+      // As favoritas vêm das configurações do usuário, sem pedido à API.
+      setRows([]);
+      setError(null);
+      setOffline(false);
+      setLoading(false);
+      return;
+    }
     // Respostas de buscas antigas são ignoradas pelo número do pedido (não cancelamos o pedido na rede:
     // cancelar derrubava a conexão compartilhada e as buscas seguintes falhavam com "Sem conexão").
     const opt = {};
@@ -153,7 +168,8 @@ export default function AddFoodScreen() {
             const [recent, found, native, recipes] = await Promise.all([
               recentCache.current
                 ? Promise.resolve(recentCache.current)
-                : call<SearchResponse>("/api/foods/search", opt).then((r) => (recentCache.current = r)),
+                : // Os recentes seguem a refeição que está sendo preenchida (completam com os gerais se ela tem pouco histórico).
+                  call<SearchResponse>(`/api/foods/search${meal ? `?meal=${encodeURIComponent(meal)}` : ""}`, opt).then((r) => (recentCache.current = r)),
               call<SearchResponse>(`/api/foods/search?q=${enc}${foodFilters}${bare ? "&owner=mine" : ""}`, opt),
               bare ? call<SearchResponse>("/api/foods/search?owner=system&limit=30") : Promise.resolve({ foods: [] as Food[] } as SearchResponse),
               recipesReq,
@@ -213,7 +229,7 @@ export default function AddFoodScreen() {
     return () => {
       clearTimeout(timer);
     };
-  }, [q, tab, call, fq, reload, filters.from, filters.to, filters.source, user?._id]);
+  }, [q, tab, call, fq, reload, filters.from, filters.to, filters.source, user?._id, meal]);
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
@@ -267,6 +283,16 @@ export default function AddFoodScreen() {
   );
 
   const favs = useFavorites();
+  const favMeals = useFavoriteMeals();
+  const favLine = useFavoriteMealLine();
+  const [launching, setLaunching] = useState<FavoriteMeal | null>(null);
+  // Filtro por refeição: começa na refeição que está sendo preenchida; "Todas" mostra tudo.
+  const [mealFilter, setMealFilter] = useState<string | null>(typeof meal === "string" && meal ? meal : null);
+  const shownMeals = useMemo(() => {
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = favMeals.meals.filter((m) => terms.every((t) => m.name.toLowerCase().includes(t) || m.items.some((i) => i.name.toLowerCase().includes(t))));
+    return sortForMeal(list.filter((m) => appliesTo(m, mealFilter)), mealFilter);
+  }, [favMeals.meals, q, mealFilter]);
   // Favoritos primeiro (a ordem de cada grupo se mantém).
   const foods = useMemo(() => {
     if (!favs.ids.size) return rows;
@@ -430,7 +456,41 @@ export default function AddFoodScreen() {
       </View>
 
       <View style={{ flex: 1 }}>
-        {noResults ? (
+        {tab === "meals" ? (
+          <FlatList
+            data={shownMeals}
+            ListHeaderComponent={
+              favMeals.meals.length ? (
+                <View style={{ paddingTop: 4, paddingBottom: 8 }}>
+                  <MealFilterChips value={mealFilter} onChange={setMealFilter} />
+                </View>
+              ) : null
+            }
+            keyExtractor={(m) => m.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12 }}
+            ListEmptyComponent={
+              <Text style={[s.hint, { textAlign: "center", marginTop: 24 }]}>
+                {favMeals.meals.length
+                  ? `Nenhuma refeição favorita com "${q}".`
+                  : "Você ainda não tem refeições favoritas. No Diário, segure itens de uma refeição, marque os que quiser e toque em Favoritar."}
+              </Text>
+            }
+            renderItem={({ item: m }) => (
+              <View style={s.rowWrap}>
+                <Pressable style={({ pressed }) => [s.row, { flex: 1 }, pressed && { opacity: 0.6 }]} onPress={() => setLaunching(m)} accessibilityRole="button" accessibilityLabel={`Lançar ${m.name}`}>
+                  <Text style={s.name} numberOfLines={1}>
+                    {m.name}
+                  </Text>
+                  <Text style={s.macros}>{favLine(m)}</Text>
+                </Pressable>
+                <Pressable onPress={() => setLaunching(m)} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Lançar ${m.name}`} style={({ pressed }) => [s.plus, pressed && { opacity: 0.5 }]}>
+                  <Icon name="plus" size={22} color={c.primary} />
+                </Pressable>
+              </View>
+            )}
+          />
+        ) : noResults ? (
           <NoResults
             query={q}
             fewer={fewer}
@@ -469,6 +529,17 @@ export default function AddFoodScreen() {
         )}
       </View>
 
+      <LaunchFavoriteMealSheet
+        meal={launching}
+        date={date}
+        mealSlotId={meal}
+        mealName={user?.settings.mealSlots.find((m) => m.id === meal)?.name ?? "refeição"}
+        onClose={() => setLaunching(null)}
+        onDone={() => {
+          setLaunching(null);
+          router.back(); // a refeição inteira foi lançada: volta ao Diário
+        }}
+      />
       <FoodFiltersSheet
         visible={filtersOpen}
         value={filters}

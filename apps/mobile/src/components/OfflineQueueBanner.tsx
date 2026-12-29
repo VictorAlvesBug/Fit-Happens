@@ -1,7 +1,8 @@
 import { Alert, Pressable, Text, View } from "react-native";
+import { router } from "expo-router";
 import { useDiary } from "@/diary";
 import { usePalette } from "@/theme";
-import { queueNotice } from "@/writeQueue";
+import { queueNotice, reviewNotice } from "@/writeQueue";
 
 /**
  * Aviso no Diário sobre alterações feitas sem conexão: quantas esperam envio (elas vão sozinhas
@@ -11,7 +12,21 @@ export function OfflineQueueBanner() {
   const c = usePalette();
   const { queue, flushQueue, discardRefused } = useDiary();
   const text = queueNotice(queue);
-  if (!text) return null;
+  const review = queue.review.length > 0 ? (
+    <Pressable
+      onPress={() => router.push("/review")}
+      accessibilityRole="button"
+      accessibilityLabel="Para revisar"
+      style={{ marginHorizontal: 16, marginBottom: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+    >
+      <Text style={{ color: c.text, fontSize: 14 }}>
+        <Text style={{ fontWeight: "700" }}>Para revisar</Text>
+        <Text style={{ color: c.textMuted }}> · {reviewNotice(queue.review.length)}</Text>
+      </Text>
+      <Text style={{ color: c.textMuted }}>›</Text>
+    </Pressable>
+  ) : null;
+  if (!text) return review;
   const refused = queue.refused;
   const showRefused = () =>
     Alert.alert(
@@ -23,6 +38,7 @@ export function OfflineQueueBanner() {
       ],
     );
   return (
+    <>
     <View
       accessibilityRole="alert"
       style={{
@@ -49,5 +65,7 @@ export function OfflineQueueBanner() {
         </Pressable>
       )}
     </View>
+    {review}
+    </>
   );
 }

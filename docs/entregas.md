@@ -332,3 +332,73 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Conferido no navegador** (Chromium, 390 px e 1280 px, API simulada): login, Diário, Novo registro de corpo e a câmera do app. Dois defeitos achados e corrigidos: `Keyboard.metrics()` não existe na web (a tela de Corpo caía) e o envio da foto usava o formato do React Native no `FormData` (na web precisa ser um Blob).
 - **Não testado:** login real com o Google (precisa da origem cadastrada), scan de código de barras com um código real, a câmera de referência com foto anterior e o envio real das fotos ao Vercel Blob.
 - **Próximas partes:** layout para tela larga (wireframes para aprovação) e instalar como app (PWA).
+
+## Entrega 99 — "Ler tabela" no cabeçalho de Novo alimento
+- Em **Novo alimento** (do zero, não em cópia nem a partir de um lançamento) entra no cabeçalho, à direita, o botão **Ler tabela** (ícone de câmera). Ele abre a câmera já no modo Tabela nutricional (o mesmo de "Fotografar a tabela nutricional" da busca) e segue o fluxo existente: "Confira os valores lidos" e salvar. Nada mais muda na tela (opção C aprovada).
+- Hoje o fluxo termina na tela "Confira os valores lidos", que cria o alimento; não volta ao formulário preenchido como sugeria o desenho. Se for desejado, é uma mudança à parte.
+- Código: `apps/mobile/app/food/[id].tsx` (`headerRight`).
+
+
+## Entrega 100 — "Para revisar": conflito entre aparelhos nas alterações feitas sem conexão
+- **O que a tela resolve:** uma alteração feita sem conexão (quantidade, porção, dia ou refeição de um lançamento, e a nota do dia) pode chegar depois de outro aparelho ter mudado o mesmo campo. Vale **sempre a mudança mais recente de cada campo**. Campos diferentes não conflitam: os dois são aplicados.
+- **Tela Para revisar** (`apps/mobile/app/review.tsx`): cada item mostra as duas versões, com o aparelho ("Este aparelho" ou "Outro aparelho"), o horário e o valor, e a que está valendo leva a etiqueta "Valendo agora". Os botões dizem o resultado ("Ficar com 2100 g", "Usar 1900 g"; nas notas, "Ficar com a nota do outro aparelho"). Ficar com o que vale só tira o item da lista; trocar envia a outra versão para a API.
+- **Diário:** a faixa de avisos (aguardando conexão, recusadas, "Enviar agora") **continua**, como pedido. Quando há itens para revisar, aparece embaixo dela a linha "Para revisar · N mudanças".
+- **API (precisa de deploy):** `PATCH /api/diary/:id` e `PUT /api/diary/note` aceitam os cabeçalhos opcionais `X-Changed-At` (quando a alteração foi feita) e `X-Base` (valor que cada campo tinha, em JSON com `encodeURIComponent`; na nota, só uma impressão do texto). Sem os cabeçalhos tudo funciona como antes, então **versões do app já instaladas e API antiga com app novo continuam funcionando** (sem a detecção). Com conflito a resposta traz `conflict` { winner, theirsAt, fields } além do `entry` (ou `note`). O lançamento ganha `updatedAt` a cada alteração (quantidade, porção, dia, refeição, mover). CORS passa a liberar os dois cabeçalhos para a versão web.
+- **Limites desta entrega:** só a fila já existente é conferida (editar quantidade, porção, dia ou refeição de um lançamento e a nota do dia). Alimentos, receitas e metas não são editados sem conexão, então não entram aqui; mover vários, excluir e adição rápida não têm conferência. O aparelho aparece como "Este aparelho" ou "Outro aparelho": o nome do celular não é guardado. Alterações já na fila antes desta versão não têm conferência.
+- Código: `apps/api/src/lib/conflict.ts` (com testes) e `packages/shared/src/fingerprint.ts`; fila em `apps/mobile/src/writeQueueLogic.ts` (`review`, `afterConflict`); envio em `apps/mobile/src/diary.tsx` (`flush`, `keepReview`, `switchReview`).
+
+## Entrega 101 — etiqueta "Personalizado" que não sumia ao voltar os pesos à mão
+- **Causa:** ao editar um lançamento de receita, a aba Composição mostrava os pesos **arredondados para inteiros** (3,2 g aparecia como "3"). Ao digitar à mão os pesos "originais", o valor salvo diferia da receita em décimos de grama. Como a conferência "voltou à receita?" tinha tolerância de 1% e, em pesos pequenos (receita de 7,4 g), 0,1 g já passa de 1%, o lançamento não era religado e seguia Personalizado. Além disso, um lançamento marcado como ajustado ficava Personalizado para sempre, mesmo com a composição por 100 g igual à da receita. O botão de atualizar o lançamento conforme a receita funcionava; o defeito era só nos pesos digitados.
+- **App:** a composição do lançamento mostra uma casa decimal (como em "Ajustar ingredientes").
+- **API:** a tolerância para religar passa a ser 1% **ou 0,06 g** por ingrediente (o que for maior); e um lançamento ajustado só é "Personalizado" se a composição por 100 g realmente difere da receita.
+- **Precisa de:** deploy da API (corrige a etiqueta e o religar) **e** APK novo (só para a composição mostrar décimos). Só com a API, digitar os pesos exatos já religa.
+- **Lançamentos já afetados** (como o de 28/12): ao abrir o lançamento e digitar os pesos da receita, ou usar o botão de atualizar conforme a receita, ele é religado.
+- Testes: `apps/api/src/lib/diary.test.ts` e dois casos em `integration.test.ts`.
+- **Etiqueta por lançamento:** o status é calculado a cada leitura do Diário, comparando cada lançamento com a receita **de agora** (igual: sem etiqueta; diferente: Personalizado). Antes, um lançamento ajustado só nele ficava Personalizado para sempre, mesmo quando a receita passava a ser igual a ele; agora a etiqueta troca de lado quando a receita muda (60 g ↔ 80 g de kiwi). Os botões de atualizar receita não mudaram. Teste de integração com esses passos. O Diário recarrega o dia ao voltar para a aba.
+
+## Entrega 102 — chaves de Ajustes respondem na hora
+- **Causa:** o interruptor "Mostrar macros nos itens" só mudava depois de a configuração do usuário ser trocada no app todo (o que refaz o Diário e as receitas), então o toque parecia demorar. O mesmo valia para a escolha do tema.
+- **Agora:** o interruptor e o tema escolhido mudam no mesmo toque; a gravação vem logo em seguida, em segundo plano, e se falhar o valor volta com o aviso "Não foi possível salvar". Antes, no interruptor de macros, a falha era silenciosa.
+- As outras chaves de Ajustes: "Foto de referência na câmera" já usava estado local (sem atraso); os botões de visão de macros (Itens e Progresso) são ícones e trocam o conteúdo da tela, não uma chave.
+- **Precisa de APK novo** (só o app muda; a API não).
+
+## Entrega 103 — nome da cópia já abre com o primeiro livre
+- **Causa:** ao copiar um alimento ou receita, o formulário abre com "(cópia)" e troca para "(cópia 2)" quando a lista dos seus nomes chega. A troca só valia se o nome ainda fosse o sugerido, mas essa conferência rodava depois de a sugestão já ter sido atualizada e nunca batia; o nome ficava "(cópia)" no formulário. Vale para copiar o original (com cópia já existente) e para copiar a própria cópia.
+- **Agora:** a conferência usa a sugestão anterior, então o formulário mostra "(cópia 2)", "(cópia 3)"… Quem já digitou outro nome não é afetado. Ao salvar, a API sempre escolhe o primeiro nome livre (já era assim; testes novos cobrem copiar a cópia, em alimentos e receitas).
+- **Precisa de APK novo** (a API não muda).
+
+## Entrega 104 — balão do "i" (C, G e P) não fica mais por baixo do cartão
+- **Causa:** o balão do botão "i" abria dentro do cartão do resumo, que é seguido por outro cartão; o seguinte o cobria e a palavra "proteínas" aparecia pela metade. Valia também para o "i" do Progresso e do registro do Corpo.
+- **Agora:** o balão abre numa camada por cima de tudo, logo abaixo do botão e alinhado à direita; toque em qualquer lugar fecha.
+- **Precisa de APK novo** (a API não muda). Código: `InfoTip` em `apps/mobile/src/ui/index.tsx`. Não conferido no aparelho.
+
+## Entrega 105 — cartão Nutrientes do Diário aparece como esqueleto ao carregar
+- Enquanto o dia carrega, o cartão **Nutrientes** é um bloco de esqueleto (como o resumo e as refeições) e só vira o cartão de verdade quando o dia chega. Se o carregamento falha, o cartão volta a aparecer normal. Só o app muda; **precisa de APK novo**. Junto com o balão do "i" (entrega 104), no mesmo APK.
+- **Balão cortado (Corpo):** o balão do "i" de um campo na metade esquerda da tela (Gordura visceral no DEXA) crescia para a esquerda e saía da tela. Agora, no lado esquerdo ele cresce para a direita e, no direito, para a esquerda, sempre dentro da tela.
+
+## Entrega 106 — Personalizado na tela do lançamento e dias da semana em Metas
+- **Etiqueta na tela do lançamento:** ela ainda aparecia em um lançamento ajustado que já era igual à receita, porque a tela somava a marca "ajustado" ao status do servidor. Agora usa só o status do servidor, a mesma comparação do Diário (igual à receita de agora: sem etiqueta; diferente: Personalizado). O mesmo vale para "Onde foi usado" e para a resposta de lançar (`POST /api/diary` agora já traz o status). **Precisa de deploy da API e de APK novo.**
+- **Vínculo:** o lançamento guarda sempre a referência da receita (`refId`), que nenhum ajuste apaga. Mudar a receita não altera a composição nem as calorias dos lançamentos já feitos (eles guardam a própria cópia); só a etiqueta muda. Se a receita for excluída, continua "Receita original excluída" (comportamento mantido).
+- **Metas do dia › Por dia da semana:** os sete dias viram círculos em uma linha só, com a inicial (D S T Q Q S S), repartindo a largura, o escolhido preenchido. O leitor de tela lê o nome inteiro; o nome do dia escolhido já aparece em "Usar a meta de sexta em todos os dias". Só o app muda.
+
+## Entrega 107 — rolar a tela de alimento/receita começando num campo, na visualização
+- **Causa:** na tela só para ver (alimento ou receita), os campos de texto desabilitados ainda eram campos nativos do Android, que seguram o gesto e impediam a tela de rolar quando o dedo começava neles; na edição já funcionava (os campos numéricos já usavam a mesma proteção). Agora os campos só para ver não recebem o toque, então arrastar rola a tela e o duplo toque para editar também vale sobre eles. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
+
+## Entrega 108 — Salvar do nome de usuário age no primeiro toque
+- **Causa provável:** o botão Salvar ficava desabilitado enquanto o app ainda não tinha o texto final do campo (o teclado do Android entrega os últimos caracteres só quando fecha). Desabilitado, o toque caía no fundo do painel, que apenas fecha o teclado; no segundo toque o texto já estava completo. Relato: "no primeiro toque o teclado só fecha; no segundo envia".
+- **Agora:** o botão nunca fica desabilitado (só ocupado ao enviar). Ao tocar, o teclado fecha, o app espera um instante pelo texto final, confere (3 a 20 letras, números ou _; já em uso) e envia, com a mensagem de erro no lugar quando não vale. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
+
+## Entrega 109 — ícone do timer desligado na câmera do Corpo
+- O risco que cortava o relógio do timer era uma barra solta, torta e fora do centro. Agora são dois ícones parecidos: **relógio** (timer ligado, com os segundos ao lado) e **relógio riscado** (desligado), com o risco desenhado dentro do próprio ícone. Só o app muda; **precisa de APK novo**. Não conferido no aparelho. Código: `Icon.tsx` (`timerOff`) e `apps/mobile/app/camera.tsx`.
+
+## Entrega 110 — marca de tema escolhido não fica cortada
+- Em Ajustes › Tema, a bolinha com o "certo" da opção escolhida ficava meio para fora do cartão (canto superior direito) e a rolagem do painel a cortava, principalmente na opção da direita (Escuro). Agora ela fica dentro do cartão, no canto, com um anel na cor do fundo. Só o app muda; **precisa de APK novo**. Não conferido no aparelho.
+
+## Entrega 111 — "Onde foi usado" e texto do Exportar CSV
+- **Onde foi usado (receita):** o painel mostrava Personalizado num lançamento ajustado que já era igual à receita porque o app somava a marca "ajustado" ao status. O app já usa só o status do servidor (entrega 106), e a API agora só envia a marca "ajustado" quando o lançamento ainda difere da receita; assim o APK 97 também fica certo só com a API. Teste de integração cobre o painel.
+- **Exportar tudo (CSV):** o botão dizia "Salvar os 3 numa pasta", mas o painel lista quatro arquivos (alimentos, receitas, lançamentos e peso) e o salvamento já gravava todos os que a API devolve. Era só o texto: agora o botão mostra a quantidade real ("Salvar os 4 numa pasta") e a frase acima cita os pesos.
+
+## Entrega 112 — MCP agora também cria e edita (sem excluir)
+- **Chave com "Permitir criar e editar":** nova opção ao gerar a chave em Acesso para assistente (desligada por padrão; chaves antigas continuam só de leitura). Com ela o MCP ganha: `add_diary_entry`, `update_diary_entry`, `create_food`, `update_food`, `create_recipe`, `update_recipe` e `save_favorite_meal` (cria ou altera; mesmo nome substitui, como no app). **Nenhuma ferramenta exclui**, por isso não há backup.
+- **Leituras com mais detalhe:** `get_day` traz id do lançamento, id da refeição e todos os nutrientes (micronutrientes) por item e no total; `search_my_items` traz id e `nutrients`. Novas: `search_foods`, `get_food`, `get_recipe`, `get_favorite_meals`.
+- **Precisa de deploy da API** (e APK novo só para a opção no app). Teste de integração cobre criar/editar/favoritas e o isolamento entre contas; não rodou aqui (sem MongoDB), roda no CI.

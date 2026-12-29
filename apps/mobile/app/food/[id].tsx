@@ -127,7 +127,9 @@ export default function FoodScreen() {
     const base = copyBase.current;
     if (!base || !myNames) return;
     const better = copyNameFor(myNames, "food", base.name, base.brand);
-    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    // Guarda o nome sugerido antes: a função de setName roda depois e já veria o novo valor da referência.
+    const suggested = autoCopyName.current;
+    setName((cur) => (cur === suggested ? better : cur));
     autoCopyName.current = better;
   }, [myNames]);
 
@@ -308,7 +310,19 @@ export default function FoodScreen() {
           </View>
         ) : undefined,
         headerRight:
-          !isNew && original
+          isNew && !copyOf && !fromEntry
+            ? () => (
+                <Pressable
+                  onPress={() => router.push({ pathname: "/scan", params: { date: todayISO(), meal: mealForNow(user?.settings.mealSlots ?? []), mode: "label" } })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ler tabela nutricional"
+                  style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 999, paddingHorizontal: 12 }}
+                >
+                  <Icon name="camera" size={16} color={c.text} />
+                  <Text style={{ color: c.text, fontSize: 13, fontWeight: "600" }}>Ler tabela</Text>
+                </Pressable>
+              )
+            : !isNew && original
             ? () => (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <FavoriteStar id={original._id} name={original.name} />

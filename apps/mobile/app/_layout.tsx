@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/auth";
 import { DiaryProvider } from "@/diary";
+import { StreakProvider } from "@/streak";
 import { flushOutbox } from "@/feedback";
 import { ThemePreferenceProvider, useIsDark, usePalette } from "@/theme";
 import { ToastProvider } from "@/ui";
@@ -16,7 +17,9 @@ export default function RootLayout() {
       <Themed>
         <ToastProvider>
           <DiaryProvider>
-            <Routes />
+            <StreakProvider>
+              <Routes />
+            </StreakProvider>
           </DiaryProvider>
         </ToastProvider>
       </Themed>
@@ -85,7 +88,11 @@ function Routes() {
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
           <Stack.Screen name="conta" options={{ title: "Conta" }} />
-          <Stack.Screen name="avisos" options={{ title: "Avisos e mensagens" }} />
+          <Stack.Screen name="review" options={{ title: "Para revisar" }} />
+          <Stack.Screen name="sequencia" options={{ title: "Sequência" }} />
+          <Stack.Screen name="conquistas" options={{ title: "Conquistas" }} />
+          <Stack.Screen name="avisos" options={{ title: "Notificações" }} />
+          <Stack.Screen name="lembretes" options={{ title: "Lembretes de refeição" }} />
           <Stack.Screen name="acesso-assistente" options={{ title: "Acesso para assistente" }} />
           <Stack.Screen name="admin" options={{ title: "Administração" }} />
           <Stack.Screen name="admin-avisos" options={{ title: "Administração › Avisos" }} />

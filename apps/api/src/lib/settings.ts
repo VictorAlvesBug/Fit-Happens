@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import type { GoalBlock, MacroGoals, MealSlot, User, UserSettings } from "@fit-happens/shared";
+import { mealOrderOf, type GoalBlock, type MacroGoals, type MealSlot, type User, type UserSettings } from "@fit-happens/shared";
 import { HttpError } from "./http.ts";
 import { collections } from "./mongodb.ts";
 import { getUser } from "./users.ts";
@@ -46,13 +46,19 @@ function goalHistoryPatch(user: User, patch: Partial<UserSettings>, effectiveFro
   const goalsChanged = patch.goals != null && JSON.stringify(patch.goals) !== JSON.stringify(s.goals);
   const mealsChanged =
     patch.mealSlots != null && JSON.stringify(mealGoalsOf(patch.mealSlots)) !== JSON.stringify(mealGoalsOf(s.mealSlots));
-  if (!goalsChanged && !mealsChanged) return {};
+  // Ordem das refeições que continuam existindo (criar ou remover uma refeição sozinho não conta).
+  const sameIds = (ids: string[], other: string[]) => ids.filter((id) => other.includes(id));
+  const newOrder = patch.mealSlots ? mealOrderOf(patch.mealSlots) : [];
+  const oldOrder = mealOrderOf(s.mealSlots);
+  const orderChanged =
+    patch.mealSlots != null && JSON.stringify(sameIds(newOrder, oldOrder)) !== JSON.stringify(sameIds(oldOrder, newOrder));
+  if (!goalsChanged && !mealsChanged && !orderChanged) return {};
   const out: Partial<UserSettings> = { goalsSince: effectiveFrom };
   if (s.onboardingDone === false) return out;
   const from = s.goalsSince ?? user.createdAt.slice(0, 10);
   const to = dayBefore(effectiveFrom);
   if (from > to) return out; // a meta antiga não valeu nenhum dia: só substitui
-  const block: GoalBlock = { from, to, goals: s.goals, ...(Object.keys(mealGoalsOf(s.mealSlots)).length ? { mealGoals: mealGoalsOf(s.mealSlots) } : {}) };
+  const block: GoalBlock = { from, to, goals: s.goals, mealOrder: oldOrder, ...(Object.keys(mealGoalsOf(s.mealSlots)).length ? { mealGoals: mealGoalsOf(s.mealSlots) } : {}) };
   return { ...out, goalHistory: [...(s.goalHistory ?? []), block] };
 }
 

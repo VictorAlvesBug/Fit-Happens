@@ -117,20 +117,28 @@ export async function createEntry(db: Db, userId: string, input: NewEntry): Prom
   return entry;
 }
 
-/** O prato tem os mesmos ingredientes da receita, todos na mesma proporção (tolerância de 1%)? */
+/**
+ * O prato tem os mesmos ingredientes da receita, todos na mesma proporção? A tolerância é de 1% ou de
+ * 0,06 g por ingrediente (o que for maior): os pesos do prato têm uma casa decimal, e em quantidades
+ * pequenas (3,0 g de ômega 3) esse arredondamento sozinho passa de 1%.
+ */
 export function samePlateAsRecipe(recipe: { type: string; refId: string; grams: number }[], plate: PlateIngredient[]): boolean {
   if (recipe.length === 0 || recipe.length !== plate.length) return false;
   const byKey = new Map(plate.map((p) => [`${p.type}:${p.refId}`, p.grams]));
   if (byKey.size !== plate.length) return false;
-  let scale: number | null = null;
+  let recipeSum = 0;
+  let plateSum = 0;
   for (const r of recipe) {
     const g = byKey.get(`${r.type}:${r.refId}`);
     if (g === undefined || !(r.grams > 0) || !(g > 0)) return false;
-    const k = g / r.grams;
-    if (scale === null) scale = k;
-    else if (Math.abs(k - scale) > scale * 0.01) return false;
+    recipeSum += r.grams;
+    plateSum += g;
   }
-  return true;
+  const scale = plateSum / recipeSum;
+  return recipe.every((r) => {
+    const g = byKey.get(`${r.type}:${r.refId}`)!;
+    return Math.abs(g - r.grams * scale) <= Math.max(0.06, g * 0.01);
+  });
 }
 
 export interface EntryPatch {
@@ -156,6 +164,7 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
   if (patch.mealSlotId) await assertMealSlot(db, userId, patch.mealSlotId);
   const { serving, name, carbs, fat, protein, alcohol, ingredients, ...rest } = patch;
   const update: { $set: Partial<DiaryEntry>; $unset?: { serving: "" } } = { $set: rest };
+  const changedAt = new Date().toISOString();
 
   const touchesQuick = QUICK_KEYS.some((k) => patch[k] !== undefined);
   const touchesQuantity = patch.grams !== undefined || serving !== undefined;
@@ -209,6 +218,7 @@ export async function updateEntry(db: Db, userId: string, id: string, patch: Ent
   } else if (serving === null) update.$unset = { serving: "" };
   else if (serving) update.$set.serving = serving;
   if (Object.keys(update.$set).length === 0 && !update.$unset) throw new HttpError(400, "Nada para alterar");
+  update.$set.updatedAt = changedAt;
 
   const entry = await collections(db).diaryEntries.findOneAndUpdate({ _id: id, ownerId: userId }, update, {
     returnDocument: "after",
@@ -310,7 +320,7 @@ export async function moveEntries(
   const siblings = (await c.find({ ownerId: userId, date: target.date, mealSlotId: target.mealSlotId }).toArray()).filter((e) => !moving.has(e._id));
   const keys = placeKeys(siblings, ids.length, beforeId);
   // Cada item recebe a sua posição, na ordem em que foram enviados.
-  await Promise.all(ids.map((id, i) => c.updateOne({ _id: id, ownerId: userId }, { $set: { ...target, sortKey: keys[i]! } })));
+  await Promise.all(ids.map((id, i) => c.updateOne({ _id: id, ownerId: userId }, { $set: { ...target, sortKey: keys[i]!, updatedAt: new Date().toISOString() } })));
   return (await c.find({ _id: { $in: ids }, ownerId: userId }).toArray()).sort(byEntryOrder);
 }
 

@@ -276,18 +276,21 @@ function FieldBody({
   return (
     <View style={[{ gap: 4 }, style]}>
       {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={c.textSubtle}
-        keyboardType={keyboardType}
-        editable={editable}
-        autoFocus={autoFocus && editable}
-        selectTextOnFocus
-        accessibilityLabel={a11y}
-        style={[inputStyle, warning ? { borderColor: c.negative } : null]}
-      />
+      {/* Campo só para ver: o dedo não cai no campo nativo do Android, que segurava o gesto e impedia de rolar a tela. */}
+      <View pointerEvents={editable ? "auto" : "none"}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={c.textSubtle}
+          keyboardType={keyboardType}
+          editable={editable}
+          autoFocus={autoFocus && editable}
+          selectTextOnFocus
+          accessibilityLabel={a11y}
+          style={[inputStyle, warning ? { borderColor: c.negative } : null]}
+        />
+      </View>
       {warning ? (
         <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: c.negative }}>
           {warning}

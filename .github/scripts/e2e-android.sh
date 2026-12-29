@@ -40,6 +40,29 @@ check_alive() {
 find_node() {
   adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 || return 1
   adb shell cat /sdcard/tela.xml > "$OUT/tela.xml"
+  # A folha "Conquista: …" abre sozinha quando um marco é atingido e cobre a tela: dispensa e olha de novo.
+  if [ "$1" != "Agora não" ] && [ "$1" != "Ver conquistas" ] && grep -q 'text="Ver conquistas"' "$OUT/tela.xml"; then
+    local dismiss
+    dismiss=$(python3 - "$OUT/tela.xml" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+try:
+    for n in ET.parse(sys.argv[1]).iter("node"):
+        if n.get("text", "") == "Agora não":
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "")))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+except ET.ParseError:
+    pass
+PY
+)
+    if [ -n "$dismiss" ]; then
+      adb shell input tap $dismiss
+      sleep 1
+      adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 || return 1
+      adb shell cat /sdcard/tela.xml > "$OUT/tela.xml"
+    fi
+  fi
   python3 - "$OUT/tela.xml" "$1" "$SCREEN_W" <<'PY'
 import re, sys
 import xml.etree.ElementTree as ET
@@ -146,6 +169,13 @@ diary_top() {
   sleep 1
 }
 
+# Confere o resumo do dia (fica no topo do Diário; a faixa da sequência o empurra um pouco para cima ao rolar).
+wait_summary() {
+  diary_top
+  diary_top
+  wait_for "$1"
+}
+
 # Rola a tela para baixo até achar $1 (para botões abaixo da dobra).
 scroll_try() {
   local i
@@ -231,7 +261,7 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 echo "== 1. Abre logado no diário de hoje"
 wait_for "Café da manhã" 60
 wait_for "Hoje ▾"
-wait_for "0 / 2.000 kcal"   # meta padrão, nada lançado
+wait_summary "0 / 2.000 kcal"   # meta padrão, nada lançado
 wait_for "Nada lançado neste dia ainda"
 shot diario-vazio
 check_alive "abrir"
@@ -251,8 +281,9 @@ tap "Adicionar"
 # Depois de lançar, a busca continua aberta (para lançar vários itens seguidos): volta ao Diário.
 tap "Voltar"
 wait_for "Arroz, tipo 1, cozido · 150 g"
+diary_top
 wait_for "192 kcal"
-wait_for "192 / 2.000 kcal"
+wait_summary "192 / 2.000 kcal"
 shot lancado
 [ "$(meals_of_entries)" = "cafe:150" ] || fail "Banco: esperado cafe:150, veio '$(meals_of_entries)'."
 check_alive "lançar"
@@ -263,7 +294,7 @@ wait_for "Salvar"
 type_qty "100"
 hide_keyboard
 tap "Salvar"
-wait_for "128 / 2.000 kcal"
+wait_summary "128 / 2.000 kcal"
 shot editado
 [ "$(meals_of_entries)" = "cafe:100" ] || fail "Banco: esperado cafe:100, veio '$(meals_of_entries)'."
 
@@ -272,7 +303,7 @@ tap "Arroz, tipo 1, cozido · 100 g"
 tap "Café da manhã ▾"
 tap "Almoço"
 tap "Salvar"
-wait_for "128 / 2.000 kcal"
+wait_summary "128 / 2.000 kcal"
 sleep 1
 [ "$(meals_of_entries)" = "almoco:100" ] || fail "Banco: esperado almoco:100, veio '$(meals_of_entries)'."
 shot movido
@@ -284,7 +315,7 @@ shot menu-acoes
 tap "Copiar para…"
 tap "Jantar"
 tap "Copiar 1 item"
-wait_for "256 / 2.000 kcal"   # 2 × 128
+wait_summary "256 / 2.000 kcal"   # 2 × 128
 [ "$(meals_of_entries)" = "almoco:100 jantar:100" ] || fail "Banco: esperado almoco e jantar, veio '$(meals_of_entries)'."
 shot copiado
 
@@ -313,7 +344,7 @@ tap "Desfazer" 8
 sleep 2
 [ "$(count_entries)" = "2" ] || fail "Banco: esperado 2 lançamentos após desfazer, veio $(count_entries)."
 diary_top   # o resumo fica no topo; a lista foi rolada para achar o item
-wait_for "256 / 2.000 kcal"
+wait_summary "256 / 2.000 kcal"
 
 echo "== 8. Exclui um item pelo menu ⋯ (sempre com confirmação)"
 scroll_to "Arroz, tipo 1, cozido · 100 g"
@@ -323,7 +354,7 @@ tap "Excluir"
 wait_for "Excluir 1 item?"
 tap "Excluir"
 diary_top
-wait_for "128 / 2.000 kcal"
+wait_summary "128 / 2.000 kcal"
 [ "$(count_entries)" = "1" ] || fail "Banco: esperado 1 lançamento, veio $(count_entries)."
 shot excluido
 
@@ -354,12 +385,12 @@ tap "Escolher dia"
 tap "Ontem"
 tap "Ir para o dia"
 wait_for "Ontem ▾"
-wait_for "0 / 2.000 kcal"
+wait_summary "0 / 2.000 kcal"
 tap "Copiar de Hoje"
 wait_for "Lanche"
 shot copiar-refeicoes
 tap "Copiar"
-wait_for "128 / 2.000 kcal"
+wait_summary "128 / 2.000 kcal"
 YESTERDAY="$(python3 -c "import datetime; print(datetime.date.fromisoformat('$TODAY') - datetime.timedelta(days=1))")"
 n="$(api "/api/diary?date=$YESTERDAY" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['entries']))")"
 [ "$n" = "1" ] || fail "Banco: esperado 1 lançamento ontem, veio $n."
@@ -367,7 +398,7 @@ n="$(api "/api/diary?date=$YESTERDAY" | python3 -c "import json,sys; print(len(j
 echo "== 12. Arrasta de volta para hoje"
 adb shell input swipe $((SCREEN_W * 8 / 10)) $((SCREEN_H / 2)) $((SCREEN_W * 2 / 10)) $((SCREEN_H / 2)) 300
 wait_for "Hoje ▾"
-wait_for "128 / 2.000 kcal"
+wait_summary "128 / 2.000 kcal"
 
 echo "== 13. Menu inferior, Ajustes e tema"
 tap "Ajustes"

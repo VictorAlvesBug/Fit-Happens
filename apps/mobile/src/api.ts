@@ -17,7 +17,7 @@ export const isAborted = (e: unknown) => e instanceof ApiError && e.status === -
 /** Chama a API e devolve o JSON. Lança ApiError com a mensagem da API em caso de erro. */
 export async function api<T>(
   path: string,
-  options: { method?: string; body?: unknown; token?: string | null; signal?: AbortSignal } = {},
+  options: { method?: string; body?: unknown; token?: string | null; signal?: AbortSignal; headers?: Record<string, string> } = {},
 ): Promise<T> {
   const method = options.method ?? (options.body === undefined ? "GET" : "POST");
   // Leituras repetem até 2 vezes em falha de rede: uma conexão que cai de passagem (ou é reaproveitada
@@ -30,6 +30,7 @@ export async function api<T>(
         method,
         headers: {
           Accept: "application/json",
+          ...(options.headers ?? {}),
           ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
           ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
         },
