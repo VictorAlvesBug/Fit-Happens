@@ -142,8 +142,8 @@ export default function AjustesScreen() {
           {/* Idioma fica escondido enquanto o app só tem português. */}
           <ListRow label="Tema" value={THEME_LABEL[settings.theme]} onPress={() => setThemeOpen(true)} />
           <ListRow
-            label="Avisos e mensagens"
-            hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Novidades do app e respostas da equipe"}
+            label="Notificações"
+            hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Avisos, mensagens e lembretes"}
             dot={unread > 0}
             onPress={() => router.push("/avisos")}
           />

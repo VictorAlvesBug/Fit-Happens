@@ -562,8 +562,14 @@ const DayPage = memo(function DayPage({
       dragReady.current = true;
     });
   };
+  // A refeição sobre a qual o dedo está agora (a que mostra o vão). As posições medidas não têm o vão; na tela, a refeição
+  // com o vão é `h` mais alta. Por isso ela vale também até `h` abaixo do fim medido: sem isso, o vão abria ao entrar na refeição,
+  // a refeição subia `h` e o dedo, no fim dela, ficava "fora", fechava o vão e a soltura não valia (refeição logo abaixo da origem).
+  const overNow = useRef<string | null>(null);
   const overAt = (pageY: number) => {
     const y = pageY + scrollY.current;
+    const cur = overNow.current ? rects.current.find((r) => r.id === overNow.current) : undefined;
+    if (cur && y >= cur.y1 && y <= cur.y2 + dragGeom.current.h) return cur.id;
     return rects.current.find((r) => y >= r.y1 && y <= r.y2)?.id ?? null;
   };
   // Posição dentro da refeição: antes do primeiro item cuja metade de baixo ainda está abaixo do dedo (nulo = no fim).
@@ -575,6 +581,7 @@ const DayPage = memo(function DayPage({
   };
   const dragState = (y: number) => {
     const over = overAt(y);
+    overNow.current = over;
     return { y, over, before: beforeAt(y, over), ...dragGeom.current };
   };
   // O arrasto só começa depois de segurar a alça por um instante (mexer antes disso cancela e deixa a lista rolar).
@@ -602,6 +609,7 @@ const DayPage = memo(function DayPage({
             armed.current = true;
             Vibration.vibrate(15);
             dragReady.current = false;
+            overNow.current = null;
             const id = dragId.current;
             void measureCards().then(() => {
               if (!armed.current || dragId.current !== id || !dragReady.current) return;

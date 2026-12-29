@@ -77,17 +77,20 @@ tap "Hoje"
 tap "Ir para o dia"
 wait_for "Hoje ▾"
 
-echo "-- 9.3b Avisos e mensagens: a tela abre com as duas abas"
+echo "-- 9.3b Notificações: a tela abre com as três abas"
 tap "Ajustes"
-scroll_to "Avisos e mensagens"
-tap "Avisos e mensagens"
+scroll_to "Notificações"
+tap "Notificações"
 wait_for "Mensagens"
 tap "Mensagens"
+wait_for "Notificar"
+tap "Lembretes"
+wait_for "Notificar"
 sleep 1
 tap "Avisos"
 sleep 1
 shot avisos-mensagens
-check_alive "avisos e mensagens"
+check_alive "notificações"
 adb shell input keyevent KEYCODE_BACK
 wait_for "Ajustes"
 

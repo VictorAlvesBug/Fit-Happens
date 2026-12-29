@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { MarkdownText } from "@/components/Markdown";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   FEEDBACK_LABEL,
   FEEDBACK_STATUS_LABEL,
@@ -16,12 +16,16 @@ import { API_URL } from "@/config";
 import { useAuth } from "@/auth";
 import { flushOutbox, readOutbox, type FeedbackDraft } from "@/feedback";
 import { shortDateTime } from "@/inbox";
+import { NOTIFY_KEYS, useStoredPref } from "@/notifyPrefs";
 import { usePalette, type Palette } from "@/theme";
-import { Card, Sheet } from "@/ui";
+import { Card, Icon, Sheet } from "@/ui";
 
-type Tab = "notices" | "messages";
+type Tab = "notices" | "messages" | "reminders";
 
-/** Avisos da equipe (para todos) e Mensagens (o que você enviou, com o status, e as respostas da equipe). */
+/**
+ * Notificações: Avisos da equipe (para todos), Mensagens (o que você enviou, com o status, e as respostas da equipe)
+ * e Lembretes de refeição. Cada aba começa com o card "Notificar" (chave para receber no celular).
+ */
 export default function AvisosScreen() {
   const c = usePalette();
   const { user, token, call } = useAuth();
@@ -88,6 +92,7 @@ export default function AvisosScreen() {
         <View style={{ flexDirection: "row", backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 4 }}>
           <TabButton label="Avisos" count={counts.notices} on={tab === "notices"} onPress={() => open("notices")} c={c} />
           <TabButton label="Mensagens" count={counts.replies} on={tab === "messages"} onPress={() => open("messages")} c={c} />
+          <TabButton label="Lembretes" count={0} on={tab === "reminders"} onPress={() => open("reminders")} c={c} />
         </View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 14, paddingTop: 8, gap: 10 }}>
@@ -95,13 +100,18 @@ export default function AvisosScreen() {
         {loading ? (
           <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
         ) : tab === "notices" ? (
-          notices && notices.length > 0 ? (
-            notices.map((n) => <NoticeCard key={n._id} notice={n} c={c} />)
-          ) : (
-            <Empty text="Nenhum aviso por enquanto." c={c} />
-          )
+          <>
+            <NotifyCard prefKey={NOTIFY_KEYS.notices} hint="Quando a equipe publicar um aviso novo" c={c} />
+            {notices && notices.length > 0 ? notices.map((n) => <NoticeCard key={n._id} notice={n} c={c} />) : <Empty text="Nenhum aviso por enquanto." c={c} />}
+          </>
+        ) : tab === "reminders" ? (
+          <>
+            <NotifyCard prefKey={NOTIFY_KEYS.reminders} hint="Lembretes de refeição · toque para configurar" onOpen={() => router.push("/lembretes")} c={c} />
+            <Empty text="Os lembretes enviados nos últimos 7 dias aparecem aqui. Nenhum por enquanto." c={c} />
+          </>
         ) : (
           <>
+            <NotifyCard prefKey={NOTIFY_KEYS.replies} hint="Quando a equipe responder uma mensagem sua" c={c} />
             {pending && (
               <MessageCard
                 kind={pending.type}
@@ -217,6 +227,32 @@ function TabButton({ label, count, on, onPress, c }: { label: string; count: num
           <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>{count}</Text>
         </View>
       )}
+    </Pressable>
+  );
+}
+
+/** Card do topo de cada aba: chave "Notificar" e, se tiver configurações, o toque no card abre a tela delas. */
+function NotifyCard({ prefKey, hint, onOpen, c }: { prefKey: string; hint: string; onOpen?: () => void; c: Palette }) {
+  const [on, setOn] = useStoredPref(prefKey, true);
+  return (
+    <Pressable onPress={onOpen} disabled={!onOpen} accessibilityRole={onOpen ? "button" : undefined} accessibilityLabel={onOpen ? "Configurar lembretes" : undefined} accessible={!!onOpen}>
+      <Card style={{ flexDirection: "row", alignItems: "center", gap: 10, borderColor: onOpen ? c.primary : c.border }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: c.text }}>Notificar</Text>
+          <Text style={{ fontSize: 12, color: c.textMuted }}>{hint}</Text>
+        </View>
+        <Pressable
+          onPress={() => setOn(!on)}
+          accessibilityRole="switch"
+          accessibilityLabel="Notificar"
+          accessibilityState={{ checked: on }}
+          hitSlop={8}
+          style={{ width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: "center", alignItems: on ? "flex-end" : "flex-start", backgroundColor: on ? c.primary : c.borderStrong }}
+        >
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: "#FFFFFF" }} />
+        </Pressable>
+        {onOpen && <Icon name="chevronRight" size={16} color={c.borderStrong} />}
+      </Card>
     </Pressable>
   );
 }
