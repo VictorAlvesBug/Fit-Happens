@@ -119,14 +119,14 @@ export default function BodyLogScreen() {
 
       <ScrollView contentContainerStyle={s.body}>
         {photos.length > 0 && (
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {photos.map((p) => (
               <Pressable key={p.id} onPress={() => setViewing(p.id)} accessibilityRole="imagebutton" accessibilityLabel={`Foto: ${p.label}`} style={s.photo}>
                 <BodyPhoto id={p.id} style={StyleSheet.absoluteFill} />
                 <Text style={s.photoTag}>{p.label}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         )}
         <View style={s.grid}>
           {tiles.map((t) => (
