@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { FEEDBACK_LABEL, REPLY_MAX_CHARS, type AdminFeedbackDetail, type AdminFeedbackFilter, type AdminFeedbackView } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { TextInput } from "@/components/TextInput";
 import { API_URL } from "@/config";
 import { shortDateTime } from "@/inbox";
+import { PrivateImage } from "@/components/PrivateImage";
 import { usePalette } from "@/theme";
 import { Button, Card, Chip, Sheet, useToast } from "@/ui";
 
@@ -140,9 +141,10 @@ function DetailSheet({ id, onClose }: { id: string | null; onClose: () => void }
           {detail.photos > 0 && (
             <View style={{ flexDirection: "row", gap: 8 }}>
               {Array.from({ length: detail.photos }, (_, i) => (
-                <Image
+                <PrivateImage
                   key={i}
-                  source={{ uri: `${API_URL}/api/admin/feedback/${detail._id}/photo/${i + 1}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined }}
+                  uri={`${API_URL}/api/admin/feedback/${detail._id}/photo/${i + 1}`}
+                  token={token}
                   style={{ width: 90, height: 112, borderRadius: 8, backgroundColor: c.surfaceAlt }}
                   accessibilityIgnoresInvertColors
                 />
