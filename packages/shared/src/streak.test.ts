@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { computeStreak, hasCompleteMonth, monthProgress, nextStreakMilestone, streakMilestonesReached } from "./streak.ts";
+import {
+  achievementDef,
+  achievementTitle,
+  computeStreak,
+  emptyStats,
+  familyKeysReached,
+  goalStats,
+  hasCompleteMonth,
+  longestMonthRun,
+  monthProgress,
+  nextStreakMilestone,
+  streakMilestonesReached,
+} from "./streak.ts";
 
 const range = (from: number, to: number, month = "2026-12") => Array.from({ length: to - from + 1 }, (_, i) => `${month}-${String(from + i).padStart(2, "0")}`);
 
@@ -53,5 +65,56 @@ describe("sequência", () => {
     assert.equal(hasCompleteMonth(dates, "2026-12-28"), false);
     assert.equal(hasCompleteMonth(range(1, 31), "2026-12-31"), true);
     assert.equal(hasCompleteMonth(range(1, 28, "2027-02"), "2027-03-05"), true);
+  });
+});
+
+describe("conquistas por nível", () => {
+  const goals = { kcal: 2000, carbs: 250, fat: 70, protein: 120 };
+  const day = (date: string, o: Partial<{ kcal: number; carbs: number; fat: number; protein: number; fiber: number | null }> = {}) => ({
+    date,
+    kcal: 2000,
+    carbs: 250,
+    fat: 70,
+    protein: 120,
+    fiber: 25 as number | null,
+    goals,
+    ...o,
+  });
+
+  test("Na medida, Proteína, Trio e Fibra olham sequências e totais", () => {
+    const days = [day("2026-12-20"), day("2026-12-21"), day("2026-12-22", { kcal: 2300, protein: 100, fiber: null }), day("2026-12-23"), day("2026-12-24", { carbs: 100 })];
+    const s = goalStats(days, "2026-12-25");
+    assert.equal(s.onTarget, 2); // 20 e 21; 22 estoura as calorias; 23 e 24 formam outra de 2
+    assert.equal(s.protein, 2); // 20 e 21 batem, 22 não, 23 e 24 batem
+    assert.equal(s.fiber, 2);
+    assert.equal(s.trio, 3); // 20, 21 e 23 (o 24 erra os carboidratos)
+  });
+
+  test("o dia de hoje não conta em Na medida e Trio, mas conta em Proteína e Fibra", () => {
+    const s = goalStats([day("2026-12-25")], "2026-12-25");
+    assert.equal(s.onTarget, 0);
+    assert.equal(s.trio, 0);
+    assert.equal(s.protein, 1);
+    assert.equal(s.fiber, 1);
+  });
+
+  test("dias futuros e metas zeradas não contam", () => {
+    const s = goalStats([day("2026-12-30"), day("2026-12-20", { goals: { kcal: 0, carbs: 0, fat: 0, protein: 0 } })], "2026-12-25");
+    assert.deepEqual(s, { onTarget: 0, protein: 0, trio: 0, fiber: 1 });
+  });
+
+  test("meses seguidos com foto", () => {
+    assert.equal(longestMonthRun(["2026-10", "2026-11", "2026-12", "2026-08"]), 3);
+    assert.equal(longestMonthRun(["2025-12", "2026-01"]), 2);
+    assert.equal(longestMonthRun(["2026-01", "2026-03"]), 1);
+    assert.equal(longestMonthRun([]), 0);
+  });
+
+  test("chaves alcançadas e catálogo", () => {
+    assert.deepEqual(familyKeysReached({ ...emptyStats(), onTarget: 14, trio: 10, timeline: 3 }).sort(), ["on-target-14", "on-target-7", "timeline-3", "trio-10"]);
+    assert.equal(achievementDef("protein-60")?.level, "avancado");
+    assert.equal(achievementDef("streak-200")?.level, "avancado");
+    assert.equal(achievementDef("streak-7")?.level, "iniciante");
+    assert.equal(achievementTitle("fiber-14"), "Fibra em dia 14");
   });
 });
