@@ -58,3 +58,9 @@ export function withoutNewFields(m: FavoriteMeal): FavoriteMeal {
   const { mealIds: _ids, ...rest } = m;
   return { ...rest, items: m.items.map(({ carbs: _c, fat: _f, protein: _p, ...i }) => i) };
 }
+
+/** Id da primeira refeição vazia do dia (na ordem em que aparecem); só ela mostra as sugestões de favoritas. */
+export function firstEmptyMealId(mealIds: string[], filledMealIds: Iterable<string>): string | null {
+  const filled = new Set(filledMealIds);
+  return mealIds.find((id) => !filled.has(id)) ?? null;
+}
