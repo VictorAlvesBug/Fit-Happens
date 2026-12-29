@@ -70,7 +70,7 @@ describe("sequência", () => {
 
 describe("conquistas por nível", () => {
   const goals = { kcal: 2000, carbs: 250, fat: 70, protein: 120 };
-  const day = (date: string, o: Partial<{ kcal: number; carbs: number; fat: number; protein: number; fiber: number | null }> = {}) => ({
+  const day = (date: string, o: Partial<{ kcal: number; carbs: number; fat: number; protein: number; fiber: number | null; goals: typeof goals }> = {}) => ({
     date,
     kcal: 2000,
     carbs: 250,
