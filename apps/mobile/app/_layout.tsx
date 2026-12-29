@@ -9,6 +9,7 @@ import { StreakProvider } from "@/streak";
 import { flushOutbox } from "@/feedback";
 import { ThemePreferenceProvider, useIsDark, usePalette } from "@/theme";
 import { ToastProvider } from "@/ui";
+import { useIsWide } from "@/useAppWidth";
 
 export default function RootLayout() {
   return (
@@ -38,6 +39,7 @@ function Themed({ children }: { children: React.ReactNode }) {
 function Routes() {
   const c = usePalette();
   const dark = useIsDark();
+  const wide = useIsWide();
   const { status, user, token } = useAuth();
 
   // Mensagem de feedback guardada por falta de internet: tenta enviar ao abrir o app e ao voltar para ele.
@@ -59,6 +61,10 @@ function Routes() {
   }
 
   const signedIn = status === "signedIn";
+  // Layout largo (web ≥ 900 px): estas telas abrem num painel à direita, com o app (e o menu lateral) ao fundo.
+  const panel = wide
+    ? ({ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: c.background, marginLeft: "auto", width: 560, maxWidth: "100%", borderLeftWidth: 1, borderLeftColor: c.border } } as const)
+    : {};
   return (
     <>
       <StatusBar style={dark ? "light" : "dark"} />
@@ -87,31 +93,31 @@ function Routes() {
             name="entry/[id]"
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
-          <Stack.Screen name="conta" options={{ title: "Conta" }} />
-          <Stack.Screen name="review" options={{ title: "Para revisar" }} />
-          <Stack.Screen name="sequencia" options={{ title: "Sequência" }} />
-          <Stack.Screen name="conquistas" options={{ title: "Conquistas" }} />
-          <Stack.Screen name="avisos" options={{ title: "Notificações" }} />
-          <Stack.Screen name="lembretes" options={{ title: "Lembretes de refeição" }} />
-          <Stack.Screen name="acesso-assistente" options={{ title: "Acesso para assistente" }} />
+          <Stack.Screen name="conta" options={{ title: "Conta", ...panel }} />
+          <Stack.Screen name="review" options={{ title: "Para revisar", ...panel }} />
+          <Stack.Screen name="sequencia" options={{ title: "Sequência", ...panel }} />
+          <Stack.Screen name="conquistas" options={{ title: "Conquistas", ...panel }} />
+          <Stack.Screen name="avisos" options={{ title: "Notificações", ...panel }} />
+          <Stack.Screen name="lembretes" options={{ title: "Lembretes de refeição", ...panel }} />
+          <Stack.Screen name="acesso-assistente" options={{ title: "Acesso para assistente", ...panel }} />
           <Stack.Screen name="admin" options={{ title: "Administração" }} />
           <Stack.Screen name="admin-avisos" options={{ title: "Administração › Avisos" }} />
           <Stack.Screen name="admin-feedback" options={{ title: "Administração › Feedback" }} />
           <Stack.Screen name="admin-numeros" options={{ title: "Administração › Contas" }} />
-          <Stack.Screen name="feedback" options={{ title: "Enviar feedback" }} />
-          <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
-          <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />
+          <Stack.Screen name="feedback" options={{ title: "Enviar feedback", ...panel }} />
+          <Stack.Screen name="food/[id]" options={{ title: "Alimento", ...panel }} />
+          <Stack.Screen name="recipe/[id]" options={{ title: "Receita", ...panel }} />
           <Stack.Screen
             name="pick-ingredient"
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
-          <Stack.Screen name="metas" options={{ title: "Metas do dia" }} />
-          <Stack.Screen name="refeicoes" options={{ title: "Refeições" }} />
+          <Stack.Screen name="metas" options={{ title: "Metas do dia", ...panel }} />
+          <Stack.Screen name="refeicoes" options={{ title: "Refeições", ...panel }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="nutrientes" options={{ headerShown: false }} />
-          <Stack.Screen name="body/new" options={{ headerShown: false }} />
-          <Stack.Screen name="body/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="body/compare" options={{ headerShown: false }} />
+          <Stack.Screen name="nutrientes" options={{ headerShown: false, ...panel }} />
+          <Stack.Screen name="body/new" options={{ headerShown: false, ...panel }} />
+          <Stack.Screen name="body/[id]" options={{ headerShown: false, ...panel }} />
+          <Stack.Screen name="body/compare" options={{ headerShown: false, ...panel }} />
           <Stack.Screen name="importar" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
