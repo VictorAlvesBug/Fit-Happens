@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View, type GestureResponderHandlers } from "react-native";
+import { BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, Vibration, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -38,6 +38,7 @@ import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/
 import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
+import { useAppWidth } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
 import { useShowItemMacros } from "@/plan";
 import { Icon, InfoTip, Tag, useToast, SkeletonCard } from "@/ui";
@@ -67,7 +68,7 @@ type Styles = ReturnType<typeof styles>;
 export default function DiaryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
   // Janela de dias: 1 ano para trás; cresce quando se abre um dia mais antigo (ex.: "Onde foi usado").
   const [before, setBefore] = useState(DAYS_BEFORE);
   const days = useMemo(() => buildDays(before), [before]);

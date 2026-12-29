@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { MarkdownText } from "@/components/Markdown";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import {
   FEEDBACK_LABEL,
@@ -17,6 +17,7 @@ import { useAuth } from "@/auth";
 import { flushOutbox, readOutbox, type FeedbackDraft } from "@/feedback";
 import { shortDateTime } from "@/inbox";
 import { NOTIFY_KEYS, useStoredPref } from "@/notifyPrefs";
+import { PrivateImage } from "@/components/PrivateImage";
 import { usePalette, type Palette } from "@/theme";
 import { Card, Icon, Sheet } from "@/ui";
 
@@ -187,9 +188,10 @@ function MessageSheet({ message, token, onClose, c }: { message: OpenMessage | n
               <Text style={{ fontSize: 13, color: c.textMuted }}>Fotos disponíveis com internet.</Text>
             ) : (
               message.photos.map((p, i) => (
-                <Image
+                <PrivateImage
                   key={p.uri}
-                  source={{ uri: p.uri, headers: p.remote && token ? { Authorization: `Bearer ${token}` } : undefined }}
+                  uri={p.uri}
+                  token={p.remote ? token : null}
                   onError={() => setFailed(true)}
                   accessibilityLabel={`Foto ${i + 1} de ${message.photos.length}`}
                   accessibilityIgnoresInvertColors

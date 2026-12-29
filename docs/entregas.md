@@ -402,3 +402,10 @@ Dividida em três partes, uma por vez, cada uma sobre a anterior.
 - **Chave com "Permitir criar e editar":** nova opção ao gerar a chave em Acesso para assistente (desligada por padrão; chaves antigas continuam só de leitura). Com ela o MCP ganha: `add_diary_entry`, `update_diary_entry`, `create_food`, `update_food`, `create_recipe`, `update_recipe` e `save_favorite_meal` (cria ou altera; mesmo nome substitui, como no app). **Nenhuma ferramenta exclui**, por isso não há backup.
 - **Leituras com mais detalhe:** `get_day` traz id do lançamento, id da refeição e todos os nutrientes (micronutrientes) por item e no total; `search_my_items` traz id e `nutrients`. Novas: `search_foods`, `get_food`, `get_recipe`, `get_favorite_meals`.
 - **Precisa de deploy da API** (e APK novo só para a opção no app). Teste de integração cobre criar/editar/favoritas e o isolamento entre contas; não rodou aqui (sem MongoDB), roda no CI.
+
+## Versão web — correções antes de publicar
+- **Tela em branco:** o site compilava, mas não abria: `Keyboard.metrics` não existe no navegador (`useKeyboardHeight.ts`).
+- **"Descartar alterações?" e "Alterações recusadas":** o `Alert` do React Native não faz nada na web, então a tela de edição não deixava sair com alterações. Agora usa a caixa do navegador (`alert.web.ts`). No Android nada muda.
+- **Fotos:** envio como arquivo de verdade (`formPhoto.web.ts`) e fotos privadas baixadas com o token (`PrivateImage.web.tsx`), porque a tag de imagem do navegador não envia o cabeçalho de autorização.
+- **Tela larga:** o app fica numa coluna central de 600 px (`public/index.html` e `useAppWidth.ts`).
+- **Testado** no Chrome com a API simulada: login, abas, alimento, busca, metas e descarte de alterações. **Falta conferir** com a API real: login com Google, câmera e envio de fotos.

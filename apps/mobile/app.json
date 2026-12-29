@@ -53,6 +53,8 @@
     "web": {
       "bundler": "metro",
       "output": "single",
+      "name": "Fit Happens",
+      "lang": "pt-BR",
       "favicon": "./assets/icon.png"
     }
   }

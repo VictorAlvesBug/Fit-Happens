@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
-import { Alert } from "react-native";
 import { useNavigation } from "expo-router";
+import { showAlert } from "./alert";
 
 /** Pergunta se a pessoa quer descartar o que não salvou. */
 export function confirmDiscard(onDiscard: () => void) {
-  Alert.alert("Descartar alterações?", "As informações que você não salvou serão perdidas.", [
+  showAlert("Descartar alterações?", "As informações que você não salvou serão perdidas.", [
     { text: "Continuar editando", style: "cancel" },
     { text: "Descartar", style: "destructive", onPress: onDiscard },
   ]);

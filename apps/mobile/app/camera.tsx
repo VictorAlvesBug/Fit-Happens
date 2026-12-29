@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,6 +7,7 @@ import { poseName, type BodyPose } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { photoUrl, useBodyLogs } from "@/body";
 import { finishCamera, getFacing, getRefOn, getTimer, setFacing as saveFacing, setTimerPref, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
+import { PrivateImage } from "@/components/PrivateImage";
 import { usePalette } from "@/theme";
 import { Button, Icon, Sheet } from "@/ui";
 
@@ -124,14 +125,13 @@ export default function CameraScreen() {
     );
   }
 
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       <View style={{ position: "absolute", top: frameTop, left: 0, width: screenW, height: frameH }}>
         <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === "front"} ratio="4:3" zoom={zoom} />
         {ref && refOn && (
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Image source={{ uri: photoUrl(ref.id), headers }} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
+            <PrivateImage uri={photoUrl(ref.id)} token={token} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
           </View>
         )}
       </View>
@@ -211,14 +211,13 @@ function ReferencePicker({ refs, current, poseLabel, token, onUse, onFirst }: { 
   const c = usePalette();
   const [sel, setSel] = useState<string | undefined>(current);
   const [always, setAlways] = useState(false);
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   return (
     <View style={{ gap: 12 }}>
       <Text style={{ fontSize: 12, color: c.textMuted }}>Fotos de {poseLabel.toLowerCase()} dos seus registros. A escolhida aparece transparente na câmera.</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         {refs.map((r, i) => (
           <Pressable key={r.id} onPress={() => setSel(r.id)} accessibilityRole="button" accessibilityState={{ selected: sel === r.id }} accessibilityLabel={`Foto de ${brDate(r.date)}`} style={{ alignItems: "center", gap: 4 }}>
-            <Image source={{ uri: photoUrl(r.id), headers }} style={{ width: 92, height: 120, borderRadius: 10, borderWidth: sel === r.id ? 3 : 1, borderColor: sel === r.id ? c.primary : c.border, backgroundColor: c.surfaceAlt }} accessibilityIgnoresInvertColors />
+            <PrivateImage uri={photoUrl(r.id)} token={token} style={{ width: 92, height: 120, borderRadius: 10, borderWidth: sel === r.id ? 3 : 1, borderColor: sel === r.id ? c.primary : c.border, backgroundColor: c.surfaceAlt }} accessibilityIgnoresInvertColors />
             <Text style={{ fontSize: 12, color: c.text, fontWeight: sel === r.id ? "700" : "400" }}>{brDate(r.date)}</Text>
             {i === 0 && <Text style={{ fontSize: 11, color: c.textMuted }}>primeira (padrão)</Text>}
           </Pressable>

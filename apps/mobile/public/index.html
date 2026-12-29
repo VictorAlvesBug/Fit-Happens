@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <title>%WEB_TITLE%</title>
+    <style id="expo-reset">
+      html, body { height: 100%; }
+      body { margin: 0; overflow: hidden; }
+      #root { display: flex; height: 100%; flex: 1; }
+      /* Campos: sem a largura mínima e o contorno do navegador (estouravam os cartões);
+         field-sizing dá a largura do conteúdo, como no Android. */
+      input, textarea { min-width: 0; outline: none; field-sizing: content; }
+      /* Tela larga: o app fica numa coluna central (WEB_MAX_WIDTH em src/useAppWidth.ts).
+         O transform faz os painéis, que são position: fixed, respeitarem a coluna. */
+      @media (min-width: 640px) {
+        html { background: #e4e4e7; }
+        body { width: 600px; margin: 0 auto; transform: translateZ(0); }
+      }
+      @media (min-width: 640px) and (prefers-color-scheme: dark) {
+        html { background: #09090b; }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>O Fit Happens precisa do JavaScript ativado.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
