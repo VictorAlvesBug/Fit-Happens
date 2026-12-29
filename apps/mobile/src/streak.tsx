@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
 import { router, usePathname } from "expo-router";
-import { achievementMessage, achievementTitle, type StreakResponse } from "@fit-happens/shared";
+import { achievementDef, achievementMessage, achievementTitle, type StreakResponse } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useDiary } from "@/diary";
 import { todayISO } from "@/format";
@@ -119,7 +119,7 @@ function AchievementSheet({ keys, onClose }: { keys: string[]; onClose: () => vo
     <Sheet visible={keys.length > 0} onClose={onClose}>
       {main && (
         <View style={{ alignItems: "center", gap: 6, paddingVertical: 8 }}>
-          <Text style={{ fontSize: 40 }}>🏅</Text>
+          <Text style={{ fontSize: 40 }}>{achievementDef(main)?.icon ?? "🏅"}</Text>
           <Text style={{ color: c.text, fontSize: 18, fontWeight: "700", textAlign: "center" }}>Conquista: {achievementTitle(main)}</Text>
           <Text style={{ color: c.textMuted, fontSize: 14, textAlign: "center" }}>{achievementMessage(main)}</Text>
           {keys.length > 1 && <Text style={{ color: c.textMuted, fontSize: 13 }}>E mais {keys.length - 1} {keys.length - 1 === 1 ? "conquista" : "conquistas"}.</Text>}

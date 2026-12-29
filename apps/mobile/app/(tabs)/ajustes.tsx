@@ -12,6 +12,7 @@ import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
 import { useUpdateSettings } from "@/settings";
 import { isPaid } from "@/plan";
+import { useStreak } from "@/streak";
 import { usePalette } from "@/theme";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
 
@@ -38,6 +39,7 @@ export default function AjustesScreen() {
   const inbox = useInboxSummary();
   const unread = inbox.notices + inbox.replies;
   const admin = useAdminSummary();
+  const streak = useStreak();
   const [camRef, setCamRef] = useState(true);
   // O interruptor muda na hora; trocar a configuração do usuário refaz o app inteiro (Diário, receitas...),
   // então isso fica para depois do primeiro desenho e, se a gravação falhar, volta com aviso.
@@ -95,6 +97,7 @@ export default function AjustesScreen() {
             value={`${settings.mealSlots.length}${hasMealGoals(settings.mealSlots) ? " · com metas" : ""}`}
             onPress={() => router.push("/refeicoes")}
           />
+          <ListRow label="Conquistas" value={streak.data ? `${streak.data.achievements.length} ganhas` : undefined} onPress={() => router.push("/conquistas")} />
           <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" onPress={() => router.push("/onboarding")} last />
         </ListGroup>
       </View>
