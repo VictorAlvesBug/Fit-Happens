@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FavoriteMeal } from "@fit-happens/shared";
-import { favoriteMealKcal, findSameName, scaledItem } from "./favoriteMealsLogic";
+import { favoriteMealKcal, findSameName, firstEmptyMealId, scaledItem } from "./favoriteMealsLogic";
 
 const item = { type: "food" as const, refId: "a", name: "Pão", grams: 50, serving: { name: "fatia", quantity: 2 }, kcal: 120 };
 const meal = (id: string, name: string): FavoriteMeal => ({ id, name, items: [item] });
@@ -75,4 +75,11 @@ test("withoutNewFields tira mealIds e macros (API antiga) e mantém o resto", as
   const out = withoutNewFields({ id: "1", name: "Café", items: [withMacros], mealIds: ["cafe"] });
   assert.equal("mealIds" in out, false);
   assert.deepEqual(out.items[0], item);
+});
+
+test("firstEmptyMealId: só a primeira refeição vazia, na ordem do dia", () => {
+  assert.equal(firstEmptyMealId(["cafe", "almoco", "jantar"], []), "cafe");
+  assert.equal(firstEmptyMealId(["cafe", "almoco", "jantar"], ["cafe"]), "almoco");
+  assert.equal(firstEmptyMealId(["cafe", "almoco", "jantar"], ["cafe", "jantar"]), "almoco");
+  assert.equal(firstEmptyMealId(["cafe", "almoco"], ["cafe", "almoco", "cafe"]), null);
 });

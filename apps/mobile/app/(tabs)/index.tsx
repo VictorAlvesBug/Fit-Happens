@@ -28,6 +28,7 @@ import {
   type DestinationMode,
 } from "@/components/DiarySheets";
 import { FavoriteMealStrip, LaunchFavoriteMealSheet, SaveFavoriteMealSheet } from "@/components/FavoriteMealSheets";
+import { firstEmptyMealId as firstEmptyMealId_ } from "@/favoriteMealsLogic";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
@@ -717,6 +718,10 @@ const DayPage = memo(function DayPage({
       }),
     [meals, goalsOnDate],
   );
+  const firstEmptyMealId = useMemo(
+    () => firstEmptyMealId_(mealsOnDate.map((m) => m.id), list.map((e) => e.mealSlotId)),
+    [mealsOnDate, list],
+  );
   const goals = goalsForDate(goalsOnDate.goals, date);
   const today = todayISO();
   const copySource = date === today ? addDays(today, -1) : today;
@@ -780,6 +785,7 @@ const DayPage = memo(function DayPage({
         <MealCard
           key={meal.id}
           meal={meal}
+          showFavorites={meal.id === firstEmptyMealId}
           date={date}
           items={list.filter((e) => e.mealSlotId === meal.id)}
           settings={settings}
@@ -949,9 +955,11 @@ function MealCard({
   rowRef,
   cardRef,
   onPickFavorite,
+  showFavorites,
   c,
   s,
 }: {
+  showFavorites: boolean;
   meal: MealSlot;
   date: string;
   items: DiaryEntry[];
@@ -1106,7 +1114,7 @@ function MealCard({
         );
       })}
       {lineBefore === null && <Gap h={gapH} c={c} />}
-      {!selection && items.length === 0 && <FavoriteMealStrip mealSlotId={meal.id} onPick={(m) => onPickFavorite(m, meal.id)} onMore={() => router.push({ pathname: "/add", params: { date, meal: meal.id, tab: "meals" } })} />}
+      {!selection && showFavorites && items.length === 0 && <FavoriteMealStrip mealSlotId={meal.id} onPick={(m) => onPickFavorite(m, meal.id)} onMore={() => router.push({ pathname: "/add", params: { date, meal: meal.id, tab: "meals" } })} />}
       {!selection && (
         <Pressable
           hitSlop={8}
