@@ -171,6 +171,12 @@ export const STATIC_ACHIEVEMENTS: AchievementDef[] = [
   ),
 ];
 
+/** Total de conquistas possíveis hoje: as fixas mais os marcos de sequência acima de 100 já ganhos. */
+export function achievementTotal(earnedKeys: string[]): number {
+  const extra = earnedKeys.filter((k) => k.startsWith("streak-") && Number(k.slice(7)) > 100).length;
+  return STATIC_ACHIEVEMENTS.length + extra;
+}
+
 export function achievementDef(key: string): AchievementDef | undefined {
   if (key.startsWith("streak-")) {
     const n = Number(key.slice(7));

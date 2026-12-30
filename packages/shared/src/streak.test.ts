@@ -3,6 +3,8 @@ import { describe, test } from "node:test";
 import {
   achievementDef,
   achievementTitle,
+  achievementTotal,
+  STATIC_ACHIEVEMENTS,
   computeStreak,
   emptyStats,
   familyKeysReached,
@@ -116,5 +118,12 @@ describe("conquistas por nível", () => {
     assert.equal(achievementDef("streak-200")?.level, "avancado");
     assert.equal(achievementDef("streak-7")?.level, "iniciante");
     assert.equal(achievementTitle("fiber-14"), "Fibra em dia 14");
+  });
+});
+
+describe("total de conquistas", () => {
+  test("fixas mais os marcos de sequência acima de 100", () => {
+    assert.equal(achievementTotal([]), STATIC_ACHIEVEMENTS.length);
+    assert.equal(achievementTotal(["streak-7", "streak-100", "streak-200", "streak-300", "first-recipe"]), STATIC_ACHIEVEMENTS.length + 2);
   });
 });

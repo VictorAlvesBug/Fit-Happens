@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
-import { monthProgress } from "@fit-happens/shared";
+import { achievementTotal, monthProgress } from "@fit-happens/shared";
 import { openDiaryAt } from "@/diaryNav";
 import { addDays, todayISO } from "@/format";
 import { addMonths, firstOfMonth, lastOfMonth, monthLong, weekdayShort } from "@/nutrients";
@@ -17,7 +17,7 @@ export default function SequenciaScreen() {
   const [month, setMonth] = useState(firstOfMonth(today));
   const logged = useMemo(() => new Set(data?.days ?? []), [data]);
   const done = data?.achievements.length ?? 0;
-  const TOTAL = 7; // sequências 7, 30, 100 + 4 outras (os marcos de 200 em diante entram a mais)
+  const total = achievementTotal((data?.achievements ?? []).map((a) => a.key));
 
   const first = month;
   const lead = new Date(`${first}T12:00:00`).getDay();
@@ -91,7 +91,7 @@ export default function SequenciaScreen() {
         <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={{ color: c.text, fontWeight: "700" }}>Conquistas</Text>
           <Text style={{ color: c.primary }}>
-            {done} de {Math.max(TOTAL, done)} ›
+            {done} de {Math.max(total, done)} ›
           </Text>
         </Card>
       </Pressable>
