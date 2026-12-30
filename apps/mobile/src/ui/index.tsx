@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -473,6 +473,101 @@ export function Sheet({ visible, onClose, title, children, anchor }: { visible: 
         <KeyboardSpacer minus={8 + insets.bottom} />
       </SheetBody>
     </Modal>
+  );
+}
+
+export type SelectOption<T extends string> = { value: T; label: string };
+
+/**
+ * Select simples: campo com "▾" que mostra a escolha atual. Na web abre o seletor nativo do navegador;
+ * no app abre uma lista de opções (uma por linha, sem chips). `pill` deixa o campo arredondado
+ * (usado ao lado de outros botões, como em "Almoço ▾ de Hoje ▾").
+ */
+export function Select<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  title,
+  placeholder,
+  pill,
+  disabled,
+}: {
+  options: SelectOption<T>[];
+  value: T | null | undefined;
+  onChange: (v: T) => void;
+  /** Nome do campo, para leitores de tela. */
+  label: string;
+  /** Título da lista no app (padrão: o nome do campo). */
+  title?: string;
+  placeholder?: string;
+  pill?: boolean;
+  disabled?: boolean;
+}) {
+  const c = usePalette();
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value);
+  const text = current?.label ?? placeholder ?? "Escolher";
+  const box = {
+    minHeight: 44,
+    flex: pill ? 1 : undefined,
+    minWidth: 0,
+    paddingHorizontal: pill ? 16 : 12,
+    borderRadius: pill ? 999 : 10,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surface,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    opacity: disabled ? 0.5 : 1,
+  };
+  const textStyle = { color: current ? c.text : c.textMuted, fontSize: 15, flexShrink: 1 };
+  if (Platform.OS === "web") {
+    return (
+      <View style={box}>
+        <Text style={textStyle} numberOfLines={1}>{text}</Text>
+        <Text style={{ color: c.textMuted, fontSize: 12 }}>▾</Text>
+        {createElement("select", {
+          value: value ?? "",
+          disabled,
+          "aria-label": label,
+          onChange: (e: { target: { value: string } }) => onChange(e.target.value as T),
+          style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", fontSize: 16 },
+          children: [
+            !current && createElement("option", { key: "_", value: "", disabled: true }, placeholder ?? "Escolher"),
+            ...options.map((o) => createElement("option", { key: o.value, value: o.value }, o.label)),
+          ],
+        })}
+      </View>
+    );
+  }
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${text}`}
+        style={({ pressed }) => ({ ...box, opacity: pressed ? 0.6 : box.opacity })}
+      >
+        <Text style={textStyle} numberOfLines={1}>{text}</Text>
+        <Text style={{ color: c.textMuted, fontSize: 12 }}>▾</Text>
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={title ?? label}>
+        {options.map((o) => (
+          <Radio
+            key={o.value}
+            label={o.label}
+            selected={o.value === value}
+            onPress={() => {
+              onChange(o.value);
+              setOpen(false);
+            }}
+          />
+        ))}
+      </Sheet>
+    </>
   );
 }
 

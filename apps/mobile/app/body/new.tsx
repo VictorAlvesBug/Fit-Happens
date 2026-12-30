@@ -27,8 +27,9 @@ import {
   type BodyPoseDef,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { kg, parseNumber, pickPhoto, shrinkPhoto, uploadPhoto, useBodyLogs } from "@/body";
+import { kg, parseNumber, pickPhoto, photoUrl, shrinkPhoto, uploadPhoto, useBodyLogs } from "@/body";
 import { takePhotoInApp } from "@/cameraRef";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { LongText } from "@/components/ItemForm";
@@ -101,6 +102,7 @@ export default function NewBodyLogScreen() {
   const [note, setNote] = useState(editing?.note ?? "");
   const [calendar, setCalendar] = useState(false);
   const [photoMenu, setPhotoMenu] = useState<BodyPose | null>(null);
+  const [bigPhoto, setBigPhoto] = useState<{ uri: string; isPrivate: boolean } | null>(null);
   const [photoAnchor, setPhotoAnchor] = useState<Anchor | null>(null);
   // null: fechado; { def: undefined }: nova pose; { def }: renomear.
   const [poseSheet, setPoseSheet] = useState<{ def?: BodyPoseDef } | null>(null);
@@ -605,6 +607,20 @@ export default function NewBodyLogScreen() {
         )}
       </Sheet>
       <Sheet visible={photoMenu != null} onClose={() => setPhotoMenu(null)} anchor={photoAnchor} title={photoMenu ? poseA11y(photoMenu, poseLabelOf(photoMenu)) : undefined}>
+        {photoMenu && photos[photoMenu] && (
+          <>
+            <Button
+              kind="secondary"
+              label="Ver foto em tamanho grande"
+              onPress={() => {
+                const ph = photos[photoMenu];
+                setPhotoMenu(null);
+                if (ph) setBigPhoto(ph.localUri ? { uri: ph.localUri, isPrivate: false } : { uri: photoUrl(ph.id!), isPrivate: true });
+              }}
+            />
+            <View style={{ height: 8 }} />
+          </>
+        )}
         <Button kind="secondary" label="Tirar foto" onPress={() => photoMenu && void choosePhoto(photoMenu, "camera")} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" label="Escolher da galeria" onPress={() => photoMenu && void choosePhoto(photoMenu, "library")} />
@@ -646,6 +662,7 @@ export default function NewBodyLogScreen() {
           </>
         )}
       </Sheet>
+      <PhotoViewer uri={bigPhoto?.uri ?? ""} isPrivate={bigPhoto?.isPrivate} visible={bigPhoto != null} onClose={() => setBigPhoto(null)} label="Foto do registro" />
     </SafeAreaView>
   );
 }

@@ -46,7 +46,7 @@ export default function ContaScreen() {
   const since = new Date(user.createdAt).toLocaleDateString("pt-BR");
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, gap: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, gap: 16, flexGrow: 1 }}>
       <Card style={{ alignItems: "center", gap: 6 }}>
         <Avatar name={user.name} size={64} uri={user.picture} />
         <Text style={{ fontSize: 17, fontWeight: "700", color: c.text }}>{user.name}</Text>
@@ -80,7 +80,8 @@ export default function ContaScreen() {
 
       <Button label="Sair" kind="secondary" onPress={signOut} />
 
-      <View style={{ gap: 6 }}>
+      {/* Ação perigosa: sempre no fim da tela, colada embaixo e longe dos outros botões. */}
+      <View style={{ gap: 6, marginTop: "auto", paddingTop: 32 }}>
         <Button label="Excluir conta" kind="danger" onPress={() => setDeleteOpen(true)} />
         <Text style={{ fontSize: 12, lineHeight: 18, color: c.textMuted, paddingHorizontal: 4 }}>
           Apaga para sempre seus lançamentos, alimentos, receitas, fotos e registros. Pede para digitar EXCLUIR. Exporte antes se quiser guardar.

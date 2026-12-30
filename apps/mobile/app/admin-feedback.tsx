@@ -7,6 +7,7 @@ import { TextInput } from "@/components/TextInput";
 import { API_URL } from "@/config";
 import { shortDateTime } from "@/inbox";
 import { PrivateImage } from "@/components/PrivateImage";
+import { EnlargeablePhoto } from "@/components/PhotoViewer";
 import { usePalette } from "@/theme";
 import { Button, Card, Chip, Sheet, useToast } from "@/ui";
 
@@ -141,13 +142,14 @@ function DetailSheet({ id, onClose }: { id: string | null; onClose: () => void }
           {detail.photos > 0 && (
             <View style={{ flexDirection: "row", gap: 8 }}>
               {Array.from({ length: detail.photos }, (_, i) => (
-                <PrivateImage
-                  key={i}
-                  uri={`${API_URL}/api/admin/feedback/${detail._id}/photo/${i + 1}`}
-                  token={token}
-                  style={{ width: 90, height: 112, borderRadius: 8, backgroundColor: c.surfaceAlt }}
-                  accessibilityIgnoresInvertColors
-                />
+                <EnlargeablePhoto key={i} uri={`${API_URL}/api/admin/feedback/${detail._id}/photo/${i + 1}`} isPrivate label={`Foto ${i + 1}`}>
+                  <PrivateImage
+                    uri={`${API_URL}/api/admin/feedback/${detail._id}/photo/${i + 1}`}
+                    token={token}
+                    style={{ width: 90, height: 112, borderRadius: 8, backgroundColor: c.surfaceAlt }}
+                    accessibilityIgnoresInvertColors
+                  />
+                </EnlargeablePhoto>
               ))}
             </View>
           )}

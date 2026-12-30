@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { useAuth } from "@/auth";
 import { dayName } from "@/format";
 import { usePalette } from "@/theme";
-import { Chip, Sheet } from "@/ui";
+import { Select } from "@/ui";
 import { CalendarSheet } from "./DiarySheets";
 
 /**
@@ -26,9 +26,8 @@ export function PlaceSelector({
 }) {
   const c = usePalette();
   const { user } = useAuth();
-  const [sheet, setSheet] = useState<"meal" | "day" | null>(null);
+  const [sheet, setSheet] = useState<"day" | null>(null);
   const meals = [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order);
-  const mealName = meals.find((m) => m.id === meal)?.name ?? "Refeição";
 
   const button = (label: string, onPress: () => void, hint: string) => (
     <Pressable
@@ -61,26 +60,16 @@ export function PlaceSelector({
   return (
     <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "stretch", width: "100%" }}>
-        {button(mealName, () => setSheet("meal"), "Escolher a refeição")}
+        <Select
+          pill
+          label="Refeição"
+          value={meal}
+          options={meals.map((m) => ({ value: m.id, label: m.name }))}
+          onChange={onChangeMeal}
+        />
         <Text style={{ color: c.textMuted, fontSize: 14 }}>de</Text>
         {button(dayName(date), () => setSheet("day"), "Escolher o dia")}
       </View>
-
-      <Sheet visible={sheet === "meal"} onClose={() => setSheet(null)} title="Refeição">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {meals.map((m) => (
-            <Chip
-              key={m.id}
-              label={m.name}
-              selected={m.id === meal}
-              onPress={() => {
-                onChangeMeal(m.id);
-                setSheet(null);
-              }}
-            />
-          ))}
-        </View>
-      </Sheet>
 
       <CalendarSheet
         visible={sheet === "day"}

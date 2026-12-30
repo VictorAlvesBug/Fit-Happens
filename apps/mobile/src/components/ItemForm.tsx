@@ -19,7 +19,7 @@ import {
   type ProteinQuality,
 } from "@fit-happens/shared";
 import { usePalette } from "@/theme";
-import { Button, Chip, Sheet } from "@/ui";
+import { Button, Chip, Select } from "@/ui";
 
 /** Peças dos formulários de alimento e receita (campos, qualidade, alertas). */
 
@@ -363,7 +363,6 @@ export function QualityCard({
   note?: string;
 }) {
   const c = usePalette();
-  const [pickCategory, setPickCategory] = useState(false);
   const eff = recipe
     ? {
         category: undefined,
@@ -389,19 +388,22 @@ export function QualityCard({
   return (
     <FormCard>
       <CardTitle title="Qualidade" right={recipe ? undefined : <Text style={{ fontSize: 12, color: c.textMuted }}>opcional</Text>} />
-      {!recipe && <Pressable
-        onPress={readOnly ? undefined : () => setPickCategory(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Categoria do alimento"
-        style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, paddingHorizontal: 12, minHeight: 44 }}
-      >
-        <Text style={{ fontSize: 14, color: c.text, flex: 1 }}>
+      {!recipe && (readOnly ? (
+        <Text style={{ fontSize: 14, color: c.text }}>
           <Text style={{ fontSize: 12, color: c.textMuted }}>Categoria </Text>
           {categoryLabel(eff.category) ?? "não informada"}
-          {eff.estimated.category && <Text style={{ fontSize: 12, color: c.textSubtle }}> · sugerida pelo nome</Text>}
         </Text>
-        {!readOnly && <Text style={{ color: c.textMuted }}>▾</Text>}
-      </Pressable>}
+      ) : (
+        <View style={{ gap: 4 }}>
+          <Select
+            label="Categoria"
+            value={eff.category ?? "none"}
+            options={[{ value: "none", label: "Não informada" }, ...FOOD_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label }))]}
+            onChange={(v) => onChange?.(v === "none" ? {} : { category: v as FoodCategory })}
+          />
+          {eff.estimated.category && <Text style={{ fontSize: 12, color: c.textSubtle }}>Sugerida pelo nome</Text>}
+        </View>
+      ))}
       <ChoiceRow<ProteinQuality> label="Proteína" labels={PROTEIN_LABELS} value={eff.protein} suggested={!readOnly && eff.estimated.protein && eff.protein != null} onChange={(v) => set("protein", v)} readOnly={readOnly} />
       <ChoiceRow<CarbSpeed> label="Carboidrato" labels={CARB_LABELS} value={eff.carbSpeed} suggested={!readOnly && eff.estimated.carbSpeed && eff.carbSpeed != null} onChange={(v) => set("carbSpeed", v)} readOnly={readOnly} />
       <ChoiceRow<FatQuality> label="Gorduras" labels={FAT_LABELS} value={eff.fat} suggested={!readOnly && eff.estimated.fat && eff.fat != null} onChange={(v) => set("fat", v)} readOnly={readOnly} />
@@ -413,22 +415,6 @@ export function QualityCard({
       </Text>
       <AlertsLine per100g={per100g} category={eff.category} />
 
-      <Sheet visible={pickCategory} onClose={() => setPickCategory(false)} title="Categoria">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 8 }}>
-          {FOOD_CATEGORIES.map((cat) => (
-            <Chip
-              key={cat.id}
-              label={cat.label}
-              selected={eff.category === cat.id}
-              onPress={() => {
-                // Escolher a categoria refaz as sugestões (escolhas anteriores saem).
-                onChange?.(quality.category === cat.id ? {} : { category: cat.id as FoodCategory });
-                setPickCategory(false);
-              }}
-            />
-          ))}
-        </View>
-      </Sheet>
     </FormCard>
   );
 }

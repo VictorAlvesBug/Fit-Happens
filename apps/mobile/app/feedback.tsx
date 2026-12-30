@@ -6,6 +6,7 @@ import { isNetworkError } from "@/api";
 import { useAuth } from "@/auth";
 import { pickPhoto } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
+import { EnlargeablePhoto } from "@/components/PhotoViewer";
 import { TextInput } from "@/components/TextInput";
 import { FEEDBACK_MAX_CHARS, FEEDBACK_MAX_PHOTOS, flushOutbox, saveOutbox, sendFeedback } from "@/feedback";
 import { usePalette } from "@/theme";
@@ -154,7 +155,7 @@ export default function FeedbackScreen() {
       <View style={{ flexDirection: "row", gap: 12 }}>
         {photos.map((uri) => (
           <View key={uri} style={{ width: 84, height: 84 }}>
-            <BodyPhoto localUri={uri} style={{ width: 84, height: 84, borderRadius: 12 }} />
+            <EnlargeablePhoto uri={uri} label="Foto anexada"><BodyPhoto localUri={uri} style={{ width: 84, height: 84, borderRadius: 12 }} /></EnlargeablePhoto>
             <Pressable
               onPress={() => setPhotos((p) => p.filter((x) => x !== uri))}
               disabled={sending}

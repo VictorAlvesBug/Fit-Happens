@@ -4,8 +4,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { daysBetweenDates, posesWithPhotos, type BodyLog, type BodyPose } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { kg, num, signed, useBodyLogs } from "@/body";
+import { kg, num, photoUrl, signed, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
+import { EnlargeablePhoto } from "@/components/PhotoViewer";
 import { brDate } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { anchorFromEvent, Chip, Icon, Radio, Sheet, type Anchor } from "@/ui";
@@ -78,9 +79,11 @@ export default function CompareScreen() {
       >
         <Text style={{ fontSize: 13, fontWeight: "600", color: c.text }}>{brDate(log.date)} ▾</Text>
       </Pressable>
-      <View style={s.photo}>
-        <BodyPhoto id={photoOf(log)} style={StyleSheet.absoluteFill} />
-      </View>
+      <EnlargeablePhoto uri={photoUrl(photoOf(log))} isPrivate label={`Foto de ${brDate(log.date)}`}>
+        <View style={s.photo}>
+          <BodyPhoto id={photoOf(log)} style={StyleSheet.absoluteFill} />
+        </View>
+      </EnlargeablePhoto>
       {caption(log)}
     </View>
   );

@@ -11,7 +11,7 @@ import { MACRO_COLORS } from "@/components/MacroRing";
 import { maskDateInput, parseBrDate } from "@/dateInput";
 import { addDays, brDate, dayName, entryNutrients, fmt, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Segmented, Sheet } from "@/ui";
+import { Button, Chip, Icon, Segmented, Select, Sheet } from "@/ui";
 
 /**
  * Painéis do Diário: escolher dia, mover/copiar, copiar refeições,
@@ -326,11 +326,7 @@ export function DestinationSheet({
             onChange={setMode}
           />
           <Text style={s.label}>Refeição</Text>
-          <View style={s.chips}>
-            {meals.map((m) => (
-              <Chip key={m.id} label={m.name} selected={m.id === meal} onPress={() => setMeal(m.id)} />
-            ))}
-          </View>
+          <Select label="Refeição" value={meal} options={meals.map((m) => ({ value: m.id, label: m.name }))} onChange={setMeal} />
           <Text style={s.label}>Dia</Text>
           <View style={s.chips}>
             {quick.map((d) => (
