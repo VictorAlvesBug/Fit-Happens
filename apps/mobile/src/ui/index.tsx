@@ -401,6 +401,16 @@ export function anchorFromEvent(e: unknown): Anchor | null {
   return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
 }
 
+/**
+ * Toque no espaço vazio do painel recolhe o teclado. Na web o clique num campo de texto também sobe até aqui e
+ * tirava o foco do campo logo depois de focá-lo (o valor selecionava e deselecionava, sem cursor): campos ficam de fora.
+ */
+function dismissKeyboardUnlessField(e?: { target?: unknown }) {
+  const t = e?.target as { tagName?: string; isContentEditable?: boolean } | undefined;
+  if (Platform.OS === "web" && t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  Keyboard.dismiss();
+}
+
 export function Sheet({ visible, onClose, title, children, anchor }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; anchor?: Anchor | null }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
@@ -413,7 +423,7 @@ export function Sheet({ visible, onClose, title, children, anchor }: { visible: 
       {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo).
           O toque num espaço vazio continua recolhendo o teclado: o fundo é um Pressable que o fecha, e botões e campos filhos ficam com o próprio toque. */}
       <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
-        <Pressable onPress={Keyboard.dismiss} accessible={false} android_ripple={null} style={{ gap: 4 }}>
+        <Pressable onPress={dismissKeyboardUnlessField} accessible={false} android_ripple={null} style={{ gap: 4 }}>
           {children}
         </Pressable>
       </ScrollView>
