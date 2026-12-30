@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Linking, Pressable, Text, View, type NativeSyntheticEvent, type StyleProp, type TextInputSelectionChangeEventData, type TextStyle } from "react-native";
+import { Linking, Platform, Pressable, Text, View, type NativeSyntheticEvent, type StyleProp, type TextInputSelectionChangeEventData, type TextStyle } from "react-native";
 import { isSafeUrl, parseBlocks, tokenizeInline, type Block, type InlineToken } from "@fit-happens/shared";
 import { usePalette, type Palette } from "@/theme";
 import { TextInput } from "./TextInput";
@@ -210,11 +210,13 @@ export function MarkdownInput({
         placeholder={placeholder}
         placeholderTextColor={c.textSubtle}
         accessibilityLabel={a11y}
+        // Na web o campo é um <textarea>: não desenha texto formatado nos filhos (apareceria "[object Object]"), então usa `value`.
+        value={Platform.OS === "web" ? value : undefined}
         onChangeText={onChangeText}
         onSelectionChange={onSel}
         style={{ minHeight, maxHeight, borderWidth: 1, borderColor: borderColor ?? c.borderStrong, borderRadius: 10, padding: 10, fontSize: SIZE, color: c.text, textAlignVertical: "top", backgroundColor: c.surface }}
       >
-        <Text>{editorSpans(value, c)}</Text>
+        {Platform.OS === "web" ? undefined : <Text>{editorSpans(value, c)}</Text>}
       </TextInput>
     </View>
   );

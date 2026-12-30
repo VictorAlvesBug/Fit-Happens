@@ -105,7 +105,7 @@ export default function DiaryScreen() {
   useEffect(() => {
     for (const offset of [0, -1, 1]) {
       const d = days[index + offset];
-      if (d) void load(d, offset === 0);
+      if (d) void load(d, offset === 0, 60_000);
     }
   }, [index, days, load]);
   const visibleRef = useRef(date);
@@ -296,6 +296,36 @@ export default function DiaryScreen() {
 
       <OfflineQueueBanner />
 
+      {Platform.OS === "web" ? (
+        // Na web não há deslize: só o dia aberto é desenhado (o pager horizontal ficava preto e trocava só o cabeçalho).
+        <View style={{ flex: 1 }} onLayout={(e) => setListH(e.nativeEvent.layout.height)}>
+          {listH > 0 && (
+            <DayPage
+              key={date}
+              date={date}
+              width={width}
+              height={listH}
+              s={s}
+              c={c}
+              settings={settings}
+              meals={meals}
+              entries={entriesByDate[date]}
+              error={errorByDate[date]}
+              note={notesByDate[date] ?? ""}
+              selection={selection}
+              onRetry={() => load(date, true)}
+              onToggle={toggle}
+              onSetMany={setMany}
+              onLongPress={(id) => setSelection([id])}
+              onDeleteOne={deleteOne}
+              onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date, mealSlotId }, beforeId)}
+              onOpenNote={() => setNoteOpen(true)}
+              onCopyFrom={(from) => setCopyFrom(from)}
+              onPickFavorite={(meal, mealSlotId) => setLaunchFavorite({ meal, date, mealSlotId })}
+            />
+          )}
+        </View>
+      ) : (
       <FlatList
         ref={listRef}
         data={days}
@@ -341,6 +371,7 @@ export default function DiaryScreen() {
           />
         )}
       />
+      )}
 
       {selection && (
         <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>

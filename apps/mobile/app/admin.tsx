@@ -20,7 +20,7 @@ export default function AdminScreen() {
           dot={!!s && s.feedback.news > 0}
           onPress={() => router.push("/admin-feedback")}
         />
-        <ListRow label="Números e contas" hint="Cadastros, usuários ativos e lista básica de contas" onPress={() => router.push("/admin-numeros")} last />
+        <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" onPress={() => router.push("/admin-numeros")} last />
       </ListGroup>
     </View>
   );

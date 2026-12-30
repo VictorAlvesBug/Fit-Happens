@@ -125,7 +125,7 @@ export interface EntryPatch {
 interface DiaryState {
   entriesByDate: Record<string, DiaryEntry[] | undefined>;
   errorByDate: Record<string, string | undefined>;
-  load: (date: string, force?: boolean) => Promise<void>;
+  load: (date: string, force?: boolean, freshMs?: number) => Promise<void>;
   findEntry: (id: string) => DiaryEntry | undefined;
   add: (input: NewEntryInput, preview?: EntryPreview) => Promise<DiaryEntry>;
   update: (id: string, patch: EntryPatch) => Promise<DiaryEntry>;
@@ -271,8 +271,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     };
   }, [userId]);
 
+  const loadedAt = useRef<Record<string, number>>({});
   const load = useCallback(
-    async (date: string, force = false) => {
+    async (date: string, force = false, freshMs = 0) => {
+      // Dia lido há pouco (ex.: já carregado como vizinho) não é buscado de novo ao abri-lo.
+      if (freshMs && Date.now() - (loadedAt.current[date] ?? 0) < freshMs && !hydrated.current.has(date)) return;
       // Alterações feitas sem conexão vão primeiro, para a leitura não apagar o que ainda não foi enviado.
       if (queueRef.current.pending.length) await flushRef.current();
       const cachedOnly = hydrated.current.has(date);
@@ -281,6 +284,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       try {
         const { entries, note } = await call<{ entries: DiaryEntry[]; note?: string }>(`/api/diary?date=${date}`);
         hydrated.current.delete(date);
+        loadedAt.current[date] = Date.now();
         setEntriesByDate((prev) => ({ ...prev, [date]: entries }));
         setNotesByDate((prev) => ({ ...prev, [date]: note ?? "" }));
         setErrorByDate((prev) => ({ ...prev, [date]: undefined }));

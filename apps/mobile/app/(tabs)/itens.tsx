@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useHasDraft } from "@/useFormDraft";
@@ -480,6 +480,17 @@ export default function ItensScreen() {
       )}
       {loading && !error ? (
         <SkeletonRows count={6} />
+      ) : Platform.OS === "web" ? (
+        // Na web as páginas não deslizam: só a aba escolhida é desenhada (o deslize horizontal não troca a lista no navegador).
+        <View
+          style={{ flex: 1 }}
+          onLayout={(e) => {
+            setPageW(e.nativeEvent.layout.width);
+            setPageH(e.nativeEvent.layout.height);
+          }}
+        >
+          {pageW > 0 && <View style={{ width: pageW, height: pageH }}>{tab === "foods" ? foodsPage : tab === "recipes" ? recipesPage : mealsPage}</View>}
+        </View>
       ) : (
         <ScrollView
           ref={pager}
