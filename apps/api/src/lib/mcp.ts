@@ -1,16 +1,17 @@
 import type { Db } from "mongodb";
 import { z } from "zod";
-import { goalsAt, scaleNutrients, sumNutrients, type FavoriteMeal, type FavoriteMealItem, type Nutrients } from "@fit-happens/shared";
+import { BODY_FIELD_KEYS, goalsAt, scaleNutrients, sumNutrients, type FavoriteMeal, type FavoriteMealItem, type Nutrients } from "@fit-happens/shared";
 import type { AssistantAuth } from "./assistantKeys.ts";
-import { createEntry, getNote, listEntries, updateEntry } from "./diary.ts";
+import { createEntry, getNote, listEntries, saveNote, updateEntry } from "./diary.ts";
 import { getVisibleFood, searchFoods } from "./foods.ts";
 import { HttpError } from "./http.ts";
 import { updateSettings } from "./settings.ts";
-import { listBodyLogs } from "./body.ts";
+import { createBodyLog, getBodyLog, listBodyLogs, updateBodyLog } from "./body.ts";
+import { getStreak } from "./streak.ts";
 import { createFood, listMyFoods, updateFood } from "./myFoods.ts";
 import { daysBetween, getProgress } from "./progress.ts";
 import { createRecipe, getRecipe, listRecipes, recipeSnapshot, updateRecipe } from "./recipes.ts";
-import { entryPatch, foodPatch, isoDate, newEntry, newFood, newRecipe, recipePatch } from "./schemas.ts";
+import { bodyLogInput, entryPatch, foodPatch, isoDate, newEntry, newFood, newRecipe, recipePatch, settingsPatch } from "./schemas.ts";
 import { getUser } from "./users.ts";
 
 /**
@@ -126,18 +127,167 @@ const TOOLS: Tool[] = [
   },
   {
     name: "get_body_logs",
-    description: "Registros do corpo (peso, composição e medidas), do mais novo ao mais antigo. Nunca inclui fotos.",
+    description: "Registros do corpo (id, peso, composição e medidas, inclusive as personalizadas), do mais novo ao mais antigo. Nunca inclui fotos.",
     body: true,
     inputSchema: { type: "object", properties: { from: dateProp, to: dateProp }, additionalProperties: false },
     async run(db, auth, args) {
       const { from, to } = z.object({ from: isoDate.optional(), to: isoDate.optional() }).parse(args ?? {});
       const logs = (await listBodyLogs(db, auth.userId)).filter((l) => (!from || l.date >= from) && (!to || l.date <= to)).slice(0, 120);
       return {
-        logs: logs.map(({ _id, ownerId, photos, createdAt, updatedAt, ...rest }) => ({ ...rest, hasPhotos: photos.length > 0 })),
+        logs: logs.map(({ _id, ownerId, photos, createdAt, updatedAt, ...rest }) => ({ id: _id, ...rest, hasPhotos: photos.length > 0 })),
       };
     },
   },
 
+  {
+    name: "get_streak",
+    description: "Sequência de dias registrados (atual e recorde), dias do mês e conquistas (com nível, tema e se já foram ganhas). `today` é o dia de hoje (AAAA-MM-DD); sem ele, usa a data do servidor.",
+    inputSchema: { type: "object", properties: { today: dateProp }, additionalProperties: false },
+    async run(db, auth, args) {
+      const { today } = z.object({ today: isoDate.optional() }).parse(args ?? {});
+      const { days, ...rest } = await getStreak(db, auth.userId, today ?? new Date().toISOString().slice(0, 10));
+      return { ...rest, daysLoggedLast400: days.length };
+    },
+  },
+  {
+    name: "get_settings",
+    description: "Ajustes da conta que o assistente pode ver: visões de macros, carboidrato, tema, idioma, macros nos itens, refeições do dia (id e nome), medidas personalizadas do corpo e ids dos favoritos (estrela). Perfil do corpo só em chave com dados do corpo.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    async run(db, auth) {
+      const user = await getUser(db, auth.userId);
+      if (!user) throw new ToolError("Conta não encontrada");
+      const s = user.settings;
+      return {
+        carbDisplay: s.carbDisplay, macroView: s.macroView ?? "remaining", mealMacroView: s.mealMacroView ?? null, progressMacroView: s.progressMacroView ?? null,
+        theme: s.theme, locale: s.locale, showItemMacros: s.showItemMacros ?? true,
+        meals: [...s.mealSlots].sort((a, b) => a.order - b.order).map((m) => ({ id: m.id, name: m.name })),
+        bodyMetrics: s.bodyMetrics ?? [], favorites: s.favorites ?? [],
+        ...(auth.includeBody ? { profile: s.profile ?? null } : {}),
+      };
+    },
+  },
+  {
+    name: "save_day_note",
+    write: true,
+    description: "Escreve ou substitui a nota do dia (texto não vazio, até o limite do app). Para acrescentar, leia a nota no get_day e envie o texto completo. Não apaga notas.",
+    inputSchema: { type: "object", properties: { date: dateProp, text: { type: "string" } }, required: ["date", "text"], additionalProperties: false },
+    async run(db, auth, args) {
+      const { date, text } = z.object({ date: isoDate, text: z.string().trim().min(1, "A nota não pode ficar vazia (este acesso não apaga)").max(4000) }).strict().parse(args);
+      await saveNote(db, auth.userId, date, text);
+      return { date, text };
+    },
+  },
+  {
+    name: "create_body_log",
+    write: true,
+    body: true,
+    description: "Cria o registro do corpo de um dia (um por dia): date, weightKg e, se houver, exam (\"weight\", \"bioimpedance\" ou \"dexa\") com bodyFatPct, leanMassKg, fatMassKg, muscleMassKg, boneMassKg, visceralFat, waterPct; custom = { idDaMedida: valor } para medidas personalizadas (ids em get_settings); note. Sem fotos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        date: dateProp, weightKg: { type: "number" }, exam: { type: "string", enum: ["weight", "bioimpedance", "dexa"] },
+        bodyFatPct: { type: "number" }, leanMassKg: { type: "number" }, fatMassKg: { type: "number" }, muscleMassKg: { type: "number" },
+        boneMassKg: { type: "number" }, visceralFat: { type: "number" }, waterPct: { type: "number" },
+        custom: { type: "object", additionalProperties: { type: "number" } }, note: { type: "string" },
+      },
+      required: ["date", "weightKg"],
+      additionalProperties: false,
+    },
+    async run(db, auth, args) {
+      if (args && typeof args === "object" && "photos" in args) throw new ToolError("Fotos não podem ser enviadas por este acesso");
+      const input = bodyLogInput.parse({ ...(args as object), photos: [] });
+      const log = await createBodyLog(db, auth.userId, input);
+      return { id: log._id, date: log.date, weightKg: log.weightKg };
+    },
+  },
+  {
+    name: "update_body_log",
+    write: true,
+    body: true,
+    description: "Altera um registro do corpo (id do get_body_logs): só os campos enviados mudam; as fotos do registro ficam como estão. Mesmos campos do create_body_log.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string" }, date: dateProp, weightKg: { type: "number" }, exam: { type: "string", enum: ["weight", "bioimpedance", "dexa"] },
+        bodyFatPct: { type: "number" }, leanMassKg: { type: "number" }, fatMassKg: { type: "number" }, muscleMassKg: { type: "number" },
+        boneMassKg: { type: "number" }, visceralFat: { type: "number" }, waterPct: { type: "number" },
+        custom: { type: "object", additionalProperties: { type: "number" }, description: "Substitui as medidas personalizadas do registro" }, note: { type: "string" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    async run(db, auth, args) {
+      const { id, ...rest } = z.object({ id: z.string().min(1).max(100) }).passthrough().parse(args);
+      if ("photos" in rest) throw new ToolError("Fotos não podem ser alteradas por este acesso");
+      const cur = await getBodyLog(db, auth.userId, id);
+      const base: Record<string, unknown> = { date: cur.date, weightKg: cur.weightKg, exam: cur.exam, photos: cur.photos };
+      for (const k of BODY_FIELD_KEYS) if (cur[k] != null) base[k] = cur[k];
+      if (cur.custom) base.custom = cur.custom;
+      if (cur.note) base.note = cur.note;
+      const log = await updateBodyLog(db, auth.userId, id, bodyLogInput.parse({ ...base, ...rest }));
+      return { id: log._id, date: log.date, weightKg: log.weightKg };
+    },
+  },
+  {
+    name: "save_body_metric",
+    write: true,
+    body: true,
+    description: "Cria uma medida personalizada do corpo (label e unit, ex.: \"Cintura\", \"cm\") ou, com `id`, renomeia/muda a unidade de uma existente. Nunca remove medidas.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, label: { type: "string" }, unit: { type: "string" } }, required: ["label"], additionalProperties: false },
+    async run(db, auth, args) {
+      const q = z.object({ id: z.string().min(1).max(40).optional(), label: z.string().trim().min(1).max(30), unit: z.string().trim().max(10).default("") }).strict().parse(args);
+      const user = await getUser(db, auth.userId);
+      if (!user) throw new ToolError("Conta não encontrada");
+      const cur = user.settings.bodyMetrics ?? [];
+      if (q.id && !cur.some((m) => m.id === q.id)) throw new ToolError("Medida não encontrada");
+      const id = q.id ?? `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+      const next = q.id ? cur.map((m) => (m.id === id ? { id, label: q.label, unit: q.unit } : m)) : [...cur, { id, label: q.label, unit: q.unit }];
+      const { bodyMetrics } = settingsPatch.pick({ bodyMetrics: true }).parse({ bodyMetrics: next });
+      await updateSettings(db, auth.userId, { bodyMetrics });
+      return { id, label: q.label, unit: q.unit };
+    },
+  },
+  {
+    name: "set_favorite",
+    write: true,
+    description: "Marca ou desmarca a estrela de um alimento ou receita (refId = id; favorite true ou false). Não exclui o item.",
+    inputSchema: { type: "object", properties: { type: { type: "string", enum: ["food", "recipe"] }, refId: { type: "string" }, favorite: { type: "boolean" } }, required: ["type", "refId", "favorite"], additionalProperties: false },
+    async run(db, auth, args) {
+      const q = z.object({ type: z.enum(["food", "recipe"]), refId: z.string().min(1).max(100), favorite: z.boolean() }).strict().parse(args);
+      if (q.type === "food" ? !(await getVisibleFood(db, auth.userId, q.refId)) : !(await getRecipe(db, auth.userId, q.refId).catch(() => null))) throw new ToolError("Item não encontrado");
+      const user = await getUser(db, auth.userId);
+      if (!user) throw new ToolError("Conta não encontrada");
+      const cur = user.settings.favorites ?? [];
+      const has = cur.includes(q.refId);
+      if (q.favorite === has) return { refId: q.refId, favorite: has };
+      if (q.favorite && cur.length >= 2000) throw new ToolError("Limite de favoritos atingido");
+      await updateSettings(db, auth.userId, { favorites: q.favorite ? [...cur, q.refId] : cur.filter((x) => x !== q.refId) });
+      return { refId: q.refId, favorite: q.favorite };
+    },
+  },
+  {
+    name: "update_settings",
+    write: true,
+    description: "Altera ajustes simples: carbDisplay (\"total\"|\"net\"), macroView, mealMacroView e progressMacroView (\"remaining\"|\"portion\"), theme (\"dark\"|\"light\"|\"system\"), locale (\"pt-BR\"|\"en\"), showItemMacros (boolean) e, em chave com dados do corpo, profile. Não mexe em metas nem nas refeições do dia.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        carbDisplay: { type: "string", enum: ["total", "net"] }, macroView: { type: "string", enum: ["remaining", "portion"] },
+        mealMacroView: { type: "string", enum: ["remaining", "portion"] }, progressMacroView: { type: "string", enum: ["remaining", "portion"] },
+        theme: { type: "string", enum: ["dark", "light", "system"] }, locale: { type: "string", enum: ["pt-BR", "en"] },
+        showItemMacros: { type: "boolean" },
+        profile: { type: "object", description: "goal (lose|maintain|gain), sex (male|female), age, heightCm, weightKg, activity (sedentary|light|moderate|active|veryActive)" },
+      },
+      additionalProperties: false,
+    },
+    async run(db, auth, args) {
+      const shape = settingsPatch.pick({ carbDisplay: true, macroView: true, mealMacroView: true, progressMacroView: true, theme: true, locale: true, showItemMacros: true, profile: true }).strict();
+      const patch = shape.parse(args ?? {});
+      if (patch.profile && !auth.includeBody) throw new ToolError("O perfil do corpo precisa de uma chave com dados do corpo");
+      await updateSettings(db, auth.userId, patch);
+      return { updated: Object.keys(patch) };
+    },
+  },
   {
     name: "search_foods",
     description: "Procura em todos os alimentos que a pessoa pode usar (tabelas TACO/TBCA, produtos e os dela). Devolve id, fonte, porções e todos os nutrientes por 100 g. Use o id para lançar no diário.",
@@ -360,6 +510,7 @@ const TOOLS: Tool[] = [
       properties: {
         id: { type: "string" },
         name: { type: "string" },
+        mealIds: { type: "array", items: { type: "string" }, description: "Ids das refeições (mealId do get_day) em que a favorita é sugerida; lista vazia = qualquer refeição. Sem este campo, mantém o que já estava." },
         items: {
           type: "array",
           items: {
@@ -381,6 +532,7 @@ const TOOLS: Tool[] = [
         .object({
           id: z.string().min(1).max(40).optional(),
           name: z.string().trim().min(1).max(60).optional(),
+          mealIds: z.array(z.string().min(1).max(100)).max(30).optional(),
           items: z
             .array(
               z
@@ -419,7 +571,13 @@ const TOOLS: Tool[] = [
       } else if (found) items = found.items; // sem "items": mantém os itens salvos, com macros
       else throw new ToolError("Informe os itens da refeição favorita");
       const target = found ?? sameName;
-      const meal: FavoriteMeal = { id: target?.id ?? `fm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name.trim(), items, ...(target?.mealIds?.length ? { mealIds: target.mealIds } : {}) };
+      if (q.mealIds) {
+        const known = new Set(user.settings.mealSlots.map((m) => m.id));
+        const bad = q.mealIds.find((m) => !known.has(m));
+        if (bad) throw new ToolError(`Refeição não encontrada: ${bad}`);
+      }
+      const mealIds = q.mealIds ? [...new Set(q.mealIds)] : target?.mealIds;
+      const meal: FavoriteMeal = { id: target?.id ?? `fm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name.trim(), items, ...(mealIds?.length ? { mealIds } : {}) };
       if (!target && current.length >= 100) throw new ToolError("Limite de 100 refeições favoritas");
       await updateSettings(db, auth.userId, { favoriteMeals: target ? current.map((m) => (m.id === target.id ? meal : m)) : [...current, meal] });
       return { id: meal.id, name: meal.name, items: meal.items.length, kcal: meal.items.reduce((t, i) => t + i.kcal, 0), replaced: !!target };
