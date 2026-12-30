@@ -17,6 +17,7 @@ import {
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsWide } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, type IconName } from "./Icon";
 import { ExpandedContext, PanelHandle, usePanelGesture } from "./panelGesture";
@@ -388,10 +389,54 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
 }
 
 /** Painel que sobe de baixo, com o fundo escurecido. Toque fora fecha. */
-export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+/** Posição de um botão na janela (de measureInWindow), para o Sheet abrir como janela flutuante ao lado dele. */
+export type Anchor = { x: number; y: number; w: number; h: number };
+
+export function Sheet({ visible, onClose, title, children, anchor }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; anchor?: Anchor | null }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const wide = useIsWide();
+  const { width: windowWidth } = useWindowDimensions();
+  const content = (
+    <>
+      {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
+      {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo).
+          O toque num espaço vazio continua recolhendo o teclado: o fundo é um Pressable que o fecha, e botões e campos filhos ficam com o próprio toque. */}
+      <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
+        <Pressable onPress={Keyboard.dismiss} accessible={false} android_ripple={null} style={{ gap: 4 }}>
+          {children}
+        </Pressable>
+      </ScrollView>
+    </>
+  );
+  // Layout largo com âncora (ex.: o "…" de um painel): janela flutuante ao lado do botão, sem cobrir o painel.
+  if (wide && anchor) {
+    const cardW = Math.min(340, windowWidth - 24);
+    const left = Math.max(12, Math.min(windowWidth - cardW - 12, anchor.x + anchor.w - cardW));
+    const top = anchor.y + anchor.h + 6;
+    return (
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
+        <View style={{ position: "absolute", left, top, width: cardW, maxHeight: windowHeight - top - 12, backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.border, paddingHorizontal: 14, paddingVertical: 10, ...({ boxShadow: "0 8px 28px rgba(0,0,0,0.28)" } as object) }}>
+          {content}
+        </View>
+      </Modal>
+    );
+  }
+  // Layout largo (web ≥ 900 px): janela centralizada de 520 px, como nos desenhos, em vez de painel esticado embaixo.
+  if (wide) {
+    return (
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} accessibilityLabel="Fechar" />
+          <View style={{ width: "100%", maxWidth: 520, maxHeight: windowHeight - 48, backgroundColor: c.surface, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 16 }}>
+            {content}
+          </View>
+        </View>
+      </Modal>
+    );
+  }
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} accessibilityLabel="Fechar" />
@@ -404,14 +449,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           paddingBottom: 20 + insets.bottom,
           maxHeight: windowHeight - insets.top - 24,
         }}>
-        {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
-        {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo).
-            O toque num espaço vazio continua recolhendo o teclado: o fundo é um Pressable que o fecha, e botões e campos filhos ficam com o próprio toque. */}
-        <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
-          <Pressable onPress={Keyboard.dismiss} accessible={false} android_ripple={null} style={{ gap: 4 }}>
-            {children}
-          </Pressable>
-        </ScrollView>
+        {content}
         {/* Teclado aberto: o painel sobe acima dele. */}
         <KeyboardSpacer minus={8 + insets.bottom} />
       </SheetBody>

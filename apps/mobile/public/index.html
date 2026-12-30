@@ -11,6 +11,12 @@
       #root { display: flex; height: 100%; flex: 1; }
       /* Campos: sem a largura mínima e o contorno do navegador (estouravam os cartões);
          field-sizing dá a largura do conteúdo, como no Android. */
+      /* Barras de rolagem finas, nas cores do tema (as variáveis vêm de app/_layout.tsx). */
+      * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb, #a1a1aa88) var(--sb-track, transparent); }
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-track { background: var(--sb-track, transparent); }
+      ::-webkit-scrollbar-thumb { background: var(--sb-thumb, #a1a1aa88); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+      ::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover, #71717a); background-clip: content-box; }
       input, textarea { min-width: 0; outline: none; field-sizing: content; }
       /* Telas médias (640 a 899 px): o app fica numa coluna central (WEB_MAX_WIDTH em src/useAppWidth.ts).
          O transform faz os painéis, que são position: fixed, respeitarem a coluna. */

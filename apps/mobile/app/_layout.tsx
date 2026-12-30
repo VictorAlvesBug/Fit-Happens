@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ActivityIndicator, AppState, Pressable, View } from "react-native";
+import { ActivityIndicator, AppState, Platform, Pressable, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -41,6 +41,16 @@ function Routes() {
   const dark = useIsDark();
   const wide = useIsWide();
   const { status, user, token } = useAuth();
+
+  // Web: barras de rolagem finas, nas cores do tema escolhido (public/index.html usa estas variáveis).
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const root = document.documentElement.style;
+    root.setProperty("--sb-thumb", `${c.textSubtle}88`);
+    root.setProperty("--sb-thumb-hover", c.textMuted);
+    root.setProperty("--sb-track", "transparent");
+    root.colorScheme = dark ? "dark" : "light";
+  }, [c.textSubtle, c.textMuted, dark]);
 
   // Mensagem de feedback guardada por falta de internet: tenta enviar ao abrir o app e ao voltar para ele.
   useEffect(() => {

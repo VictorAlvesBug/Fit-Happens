@@ -20,7 +20,7 @@ import { useMealContext } from "@/mealContext";
 import { QualityCard } from "@/components/ItemForm";
 import { usePalette, type Palette } from "@/theme";
 import { PlaceSelector } from "@/components/PlaceSelector";
-import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
+import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type Anchor, type IconName } from "@/ui";
 import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
 import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 
@@ -62,6 +62,8 @@ export default function EntryScreen() {
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const mealContext = useMealContext(date, meal, entry?._id);
   const [sheet, setSheet] = useState<"actions" | "delete" | DestinationMode | null>(null);
+  const moreRef = useRef<View>(null);
+  const [moreAnchor, setMoreAnchor] = useState<Anchor | null>(null);
   const [askOthers, setAskOthers] = useState(false);
   // Pede confirmação ao voltar com alterações não salvas (o resultado é calculado mais abaixo).
   const unsavedRef = useRef(false);
@@ -341,7 +343,16 @@ export default function EntryScreen() {
                 <Text style={s.source}>{source}</Text>
               </View>
               <Pressable
-                onPress={() => setSheet("actions")}
+                ref={moreRef}
+                onPress={() => {
+                  // Layout largo: a janela de ações abre ao lado do botão; precisa da posição dele.
+                  if (moreRef.current && typeof moreRef.current.measureInWindow === "function") {
+                    moreRef.current.measureInWindow((x, y, w, h) => {
+                      setMoreAnchor({ x, y, w, h });
+                      setSheet("actions");
+                    });
+                  } else setSheet("actions");
+                }}
                 hitSlop={10}
                 style={s.more}
                 accessibilityRole="button"
@@ -489,7 +500,7 @@ export default function EntryScreen() {
           }}
         />
       )}
-      <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>
+      <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)} anchor={moreAnchor}>
         <Text style={s.hint}>
           {entry.snapshot.name} · {quantityLabel(entry)} · {mealName(entry.mealSlotId)} de {dayName(entry.date)}
         </Text>
