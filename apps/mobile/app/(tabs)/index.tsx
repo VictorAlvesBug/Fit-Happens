@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, Vibration, View, type GestureResponderHandlers } from "react-native";
+import { BackHandler, FlatList, Platform, PanResponder, Pressable, ScrollView, StyleSheet, Text, Vibration, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -75,6 +75,9 @@ export default function DiaryScreen() {
   const [index, setIndex] = useState(DAYS_BEFORE);
   const [jump, setJump] = useState<string | null>(null);
   const listRef = useRef<FlatList<string>>(null);
+  // Altura da lista de dias. Na web a célula do FlatList não limita a altura da página do dia e o conteúdo
+  // ficava cortado sem rolar; com a altura explícita o ScrollView do dia rola.
+  const [listH, setListH] = useState(0);
   const settings = useAuth().user!.settings;
   const diary = useDiary();
   const { entriesByDate, errorByDate, notesByDate, load, selection, setSelection } = diary;
@@ -304,6 +307,7 @@ export default function DiaryScreen() {
         showsHorizontalScrollIndicator={false}
         keyExtractor={(d) => d}
         windowSize={3}
+        onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         onMomentumScrollEnd={(e) => {
           const i = Math.round(e.nativeEvent.contentOffset.x / width);
           if (i !== index) {
@@ -316,6 +320,7 @@ export default function DiaryScreen() {
           <DayPage
             date={d}
             width={width}
+            height={Platform.OS === "web" && listH > 0 ? listH : undefined}
             s={s}
             c={c}
             settings={settings}
@@ -488,6 +493,7 @@ function BarButton({
 const DayPage = memo(function DayPage({
   date,
   width,
+  height,
   s,
   c,
   settings,
@@ -508,6 +514,7 @@ const DayPage = memo(function DayPage({
 }: {
   date: string;
   width: number;
+  height?: number;
   s: Styles;
   c: Palette;
   settings: UserSettings;
@@ -729,7 +736,7 @@ const DayPage = memo(function DayPage({
   const copySource = date === today ? addDays(today, -1) : today;
 
   return (
-    <View ref={rootRef} style={{ width }} collapsable={false}>
+    <View ref={rootRef} style={{ width, height }} collapsable={false}>
     <ScrollView
       ref={scrollRef}
       style={{ width }}
