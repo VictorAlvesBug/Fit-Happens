@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, LayoutChangeEvent, PanResponder, Platform, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
+import { cropToZoom, webZoomScale } from "@/webZoom";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -69,7 +70,9 @@ export default function CameraScreen() {
     if (busy) return;
     setBusy(true);
     try {
-      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+      const taken = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+      // Na web o zoom é da prévia (CSS): a foto é recortada na mesma proporção.
+      const photo = taken && Platform.OS === "web" ? await cropToZoom(taken, zoom) : taken;
       if (photo) {
         delivered.current = true;
         finishCamera({ uri: photo.uri, width: photo.width, height: photo.height });
@@ -128,7 +131,12 @@ export default function CameraScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       <View style={{ position: "absolute", top: frameTop, left: 0, width: screenW, height: frameH }}>
-        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === "front"} ratio="4:3" zoom={zoom} />
+        {/* Na web o zoom é feito ampliando a prévia (o expo-camera ignora `zoom` no navegador). */}
+        <View style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+          <View style={[StyleSheet.absoluteFill, Platform.OS === "web" && { transform: [{ scale: webZoomScale(zoom) }] }]}>
+            <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === "front"} ratio="4:3" zoom={Platform.OS === "web" ? 0 : zoom} />
+          </View>
+        </View>
         {ref && refOn && (
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <PrivateImage uri={photoUrl(ref.id)} token={token} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
