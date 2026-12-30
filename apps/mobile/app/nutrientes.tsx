@@ -19,7 +19,7 @@ import { addDays, brDate, dayName, mealForNow, todayISO } from "@/format";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { fmtNutrient } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
-import { Chip, Icon, Segmented, Sheet, SkeletonRows } from "@/ui";
+import { Icon, Segmented, Select, Sheet, SkeletonRows } from "@/ui";
 
 /**
  * Nutrientes do dia (aberto pelo resumo do Diário): os 15 nutrientes
@@ -157,11 +157,7 @@ export default function NutrientesScreen() {
           ]}
         />
         {mode === "meal" && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {meals.map((m) => (
-              <Chip key={m.id} label={m.name} selected={m.id === meal} onPress={() => setMeal(m.id)} />
-            ))}
-          </View>
+          <Select label="Refeição" value={meal} options={meals.map((m) => ({ value: m.id, label: m.name }))} onChange={setMeal} />
         )}
       </View>
 

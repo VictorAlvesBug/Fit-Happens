@@ -18,6 +18,7 @@ import { flushOutbox, readOutbox, type FeedbackDraft } from "@/feedback";
 import { shortDateTime } from "@/inbox";
 import { NOTIFY_KEYS, useStoredPref } from "@/notifyPrefs";
 import { PrivateImage } from "@/components/PrivateImage";
+import { EnlargeablePhoto } from "@/components/PhotoViewer";
 import { usePalette, type Palette } from "@/theme";
 import { Card, Icon, Sheet } from "@/ui";
 
@@ -188,8 +189,8 @@ function MessageSheet({ message, token, onClose, c }: { message: OpenMessage | n
               <Text style={{ fontSize: 13, color: c.textMuted }}>Fotos disponíveis com internet.</Text>
             ) : (
               message.photos.map((p, i) => (
+                <EnlargeablePhoto key={p.uri} uri={p.uri} isPrivate={p.remote} label={`Foto ${i + 1} de ${message.photos.length}`}>
                 <PrivateImage
-                  key={p.uri}
                   uri={p.uri}
                   token={p.remote ? token : null}
                   onError={() => setFailed(true)}
@@ -198,6 +199,7 @@ function MessageSheet({ message, token, onClose, c }: { message: OpenMessage | n
                   resizeMode="contain"
                   style={{ width: "100%", height: 260, borderRadius: 12, backgroundColor: c.surfaceAlt }}
                 />
+                </EnlargeablePhoto>
               ))
             ))}
           {message.reply && (

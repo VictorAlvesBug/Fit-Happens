@@ -250,6 +250,9 @@ export default function FoodScreen() {
         );
       }
     }
+    if (barcode.trim() && !/^\d{8,14}$/.test(barcode.trim())) {
+      return setError(`Código de barras com ${barcode.trim().length} dígitos: use de 8 a 14 dígitos (os números embaixo das barras).`);
+    }
     const body = {
       name: name.trim(),
       brand: brand.trim() || null,

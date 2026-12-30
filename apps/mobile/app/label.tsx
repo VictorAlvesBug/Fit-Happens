@@ -8,6 +8,7 @@ import { scaleNutrients, type Food, type Nutrients, type Serving } from "@fit-ha
 import { useAuth } from "@/auth";
 import { Field, FormCard } from "@/components/ItemForm";
 import { PlaceSelector } from "@/components/PlaceSelector";
+import { EnlargeablePhoto } from "@/components/PhotoViewer";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
@@ -159,7 +160,7 @@ export default function LabelScreen() {
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
           {draft.photoUri ? (
-            <Image source={{ uri: draft.photoUri }} style={s.photo} accessibilityLabel="Foto da tabela" />
+            <EnlargeablePhoto uri={draft.photoUri} label="Foto da tabela"><Image source={{ uri: draft.photoUri }} style={s.photo} accessibilityLabel="Foto da tabela" /></EnlargeablePhoto>
           ) : (
             <View style={[s.photo, { alignItems: "center", justifyContent: "center" }]}>
               <Text style={{ fontSize: 11, color: c.textMuted }}>{reading ? "Foto" : "Sem foto"}</Text>

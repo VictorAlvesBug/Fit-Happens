@@ -15,7 +15,7 @@ import { errorMessage } from "@/diaryActions";
 import { appliesTo, favoriteItemsFromEntries, favoriteMealLine, favoriteMealTotals, findSameName, scaledItem, sortForMeal, useFavoriteMeals } from "@/favoriteMeals";
 import { dayName, fmt, quantityLabel, todayISO } from "@/format";
 import { usePalette } from "@/theme";
-import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
+import { Button, Chip, Icon, Select, Sheet, useToast } from "@/ui";
 
 /** "300 kcal · C 30 g · G 9 g · P 25 g": nome à parte; sem contagem de itens. Sem macros salvos ou com macros desligados, só as calorias. */
 export function useFavoriteMealLine() {
@@ -141,12 +141,12 @@ export function MealFilterChips({ value, onChange }: { value: string | null; onC
   const { user } = useAuth();
   const slots = [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order);
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      <Chip label="Todas" compact selected={value === null} onPress={() => onChange(null)} />
-      {slots.map((m) => (
-        <Chip key={m.id} label={m.name} compact selected={value === m.id} onPress={() => onChange(value === m.id ? null : m.id)} />
-      ))}
-    </View>
+    <Select
+      label="Refeição"
+      value={value ?? "all"}
+      options={[{ value: "all", label: "Todas as refeições" }, ...slots.map((m) => ({ value: m.id, label: m.name }))]}
+      onChange={(v) => onChange(v === "all" ? null : v)}
+    />
   );
 }
 
