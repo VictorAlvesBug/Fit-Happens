@@ -67,6 +67,33 @@ describe("leitura da tabela com MongoDB", { skip: uri ? false : "defina MONGODB_
     assert.equal(await usage("u-le"), 1);
   });
 
+  test("recurso com gasto: só os e-mails liberados leem; sem lista e sem leitor falso, ninguém", async () => {
+    const c = db.collections(await db.getDb());
+    const mk = async (id: string, email: string) => {
+      await c.users.insertOne({ _id: id, googleId: id, email, name: id, settings: {}, createdAt: new Date().toISOString() } as never);
+      return auth.signSession(id);
+    };
+    const dono = await mk("u-dono", "dono@example.com");
+    const outro = await mk("u-outro", "outro@example.com");
+    process.env.LABEL_ALLOWED_EMAILS = "Dono@Example.com";
+    try {
+      assert.equal((await route.POST(post({ image: TINY_JPEG }, outro))).status, 403);
+      assert.equal(await usage("u-outro"), 0, "bloqueado não conta nem chama o modelo");
+      assert.equal((await route.POST(post({ image: TINY_JPEG }, dono))).status, 200);
+      delete process.env.LABEL_ALLOWED_EMAILS;
+      process.env.ADMIN_EMAILS = "dono@example.com";
+      assert.equal((await route.POST(post({ image: TINY_JPEG }, outro))).status, 403, "sem a lista própria vale a da administração");
+      assert.equal((await route.POST(post({ image: TINY_JPEG }, dono))).status, 200);
+      delete process.env.ADMIN_EMAILS;
+      process.env.LABEL_READER = "real";
+      assert.equal((await route.POST(post({ image: TINY_JPEG }, dono))).status, 403, "sem listas, ninguém");
+    } finally {
+      process.env.LABEL_READER = "fake";
+      delete process.env.LABEL_ALLOWED_EMAILS;
+      delete process.env.ADMIN_EMAILS;
+    }
+  });
+
   test("foto que não é tabela: 422 com mensagem em português (e conta a leitura)", async () => {
     const token = await auth.signSession("u-ilegivel");
     reader.setLabelReaderForTests(async () => ({ ...reader.FAKE_LABEL, readable: false }));
