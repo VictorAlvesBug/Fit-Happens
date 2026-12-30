@@ -15,6 +15,7 @@ import { errorMessage } from "@/diaryActions";
 import { appliesTo, favoriteItemsFromEntries, favoriteMealLine, favoriteMealTotals, findSameName, scaledItem, sortForMeal, useFavoriteMeals } from "@/favoriteMeals";
 import { dayName, fmt, quantityLabel, todayISO } from "@/format";
 import { usePalette } from "@/theme";
+import { Checkbox } from "@/components/DiarySheets";
 import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
 
 /** "300 kcal · C 30 g · G 9 g · P 25 g": nome à parte; sem contagem de itens. Sem macros salvos ou com macros desligados, só as calorias. */
@@ -29,27 +30,49 @@ const qtyOf = (i: FavoriteMealItem) => (i.serving ? i.serving.quantity : i.grams
 const roundQty = (n: number) => Math.round(n * 100) / 100;
 const qtyText = (n: number) => String(roundQty(n)).replace(".", ",");
 
-/** Quantidade digitável (gramas, ou a unidade da porção salva): vazio ou 0 conta como "sem quantidade". */
-function QtyField({ item, qty, onChange }: { item: FavoriteMealItem; qty: number; onChange: (q: number) => void }) {
+/** Gramas (ou unidades da porção salva) a partir do texto digitado; vazio ou inválido conta como 0. */
+const qtyFromText = (t: string) => parseQuantity(t) ?? 0;
+
+/**
+ * Quantidade digitável (gramas, ou a unidade da porção salva). O texto fica com quem usa o campo, como em
+ * "Ajustar ingredientes": um estado local aqui dentro era refeito a cada mudança da linha e desfazia a seleção
+ * na web (o valor selecionava e deselecionava logo em seguida, sem cursor) e, no Android, o cursor pulava
+ * de campo ao apagar.
+ */
+function QtyField({ item, text, onChangeText }: { item: FavoriteMealItem; text: string; onChangeText: (t: string) => void }) {
   const c = usePalette();
-  const [text, setText] = useState(qtyText(qty));
+  const ok = qtyFromText(text) > 0;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       <TextInput
         value={text}
-        onChangeText={(t) => {
-          setText(t);
-          onChange(parseQuantity(t) ?? 0);
-        }}
+        onChangeText={onChangeText}
         keyboardType="decimal-pad"
         selectTextOnFocus
         accessibilityLabel={`Quantidade de ${item.name}`}
-        style={{ width: 76, minHeight: 44, borderWidth: 1, borderColor: qty > 0 ? c.borderStrong : c.negative, borderRadius: 10, textAlign: "center", color: c.text, fontSize: 15 }}
+        style={{ width: 76, minHeight: 44, borderWidth: 1, borderColor: ok ? c.borderStrong : c.negative, borderRadius: 10, textAlign: "center", color: c.text, fontSize: 15 }}
       />
       <Text style={{ color: c.textMuted, minWidth: 28 }} numberOfLines={1}>
         {item.serving ? item.serving.name : "g"}
       </Text>
     </View>
+  );
+}
+
+/** Caixa de seleção do item (a mesma de "Ajustar ingredientes"): desmarcado, o item fica fora deste lançamento. */
+function IncludeBox({ name, on, onToggle }: { name: string; on: boolean; onToggle: () => void }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={onToggle}
+      hitSlop={6}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={`Incluir ${name}`}
+      style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}
+    >
+      <Checkbox on={on} c={c} />
+    </Pressable>
   );
 }
 
@@ -273,14 +296,14 @@ export function LaunchFavoriteMealSheet({
   const toast = useToast();
   const { user } = useAuth();
   const { add } = useDiary();
-  const [qty, setQty] = useState<number[]>([]);
+  const [texts, setTexts] = useState<string[]>([]);
   const [off, setOff] = useState<boolean[]>([]);
   const [busy, setBusy] = useState(false);
   const [pickDate, setPickDate] = useState(date);
   const [pickMeal, setPickMeal] = useState(mealSlotId);
   const slots = user?.settings.mealSlots ?? [];
   useEffect(() => {
-    setQty(meal ? meal.items.map(qtyOf) : []);
+    setTexts(meal ? meal.items.map((i) => qtyText(qtyOf(i))) : []);
     setOff(meal ? meal.items.map(() => false) : []);
     if (meal && choose) {
       setPickDate(todayISO());
@@ -293,12 +316,12 @@ export function LaunchFavoriteMealSheet({
       setPickMeal(mealSlotId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meal]);
+  }, [meal?.id]);
   const useDate = choose ? pickDate : date;
   const useSlot = choose ? pickMeal : mealSlotId;
   const useName = choose ? (slots.find((m) => m.id === pickMeal)?.name ?? mealName) : mealName;
 
-  const rows = meal ? meal.items.map((item, n) => ({ item, on: !off[n], now: scaledItem(item, qty[n] ?? qtyOf(item)) })) : [];
+  const rows = meal ? meal.items.map((item, n) => ({ item, on: !off[n], now: scaledItem(item, texts[n] != null ? qtyFromText(texts[n]!) : qtyOf(item)) })) : [];
   const active = rows.filter((r) => r.on && r.now.grams > 0);
   const count = active.length;
 
@@ -350,14 +373,14 @@ export function LaunchFavoriteMealSheet({
         <Text style={{ color: c.textMuted, fontSize: 12 }}>Mude as quantidades se precisar: vale só para este lançamento.</Text>
         {rows.map(({ item, now, on }, n) => (
           <View key={`${item.refId}-${n}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 6, opacity: on && now.grams > 0 ? 1 : 0.45 }}>
+            <IncludeBox name={item.name} on={on} onToggle={() => setOff((cur) => cur.map((x, i) => (i === n ? !x : x)))} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: c.text, fontSize: 14 }} numberOfLines={1}>
                 {item.name}
               </Text>
               <Text style={{ color: c.textMuted, fontSize: 12 }}>{fmt(now.kcal, 0)} kcal</Text>
             </View>
-            <QtyField item={item} qty={qty[n] ?? qtyOf(item)} onChange={(v) => setQty((cur) => cur.map((x, i) => (i === n ? v : x)))} />
-            <TrashButton name={item.name} onPress={() => setOff((cur) => cur.map((x, i) => (i === n ? !x : x)))} />
+            <QtyField item={item} text={texts[n] ?? qtyText(qtyOf(item))} onChangeText={(t) => setTexts((cur) => cur.map((x, i) => (i === n ? t : x)))} />
           </View>
         ))}
         <FavoritePanel items={active.map((r) => r.now)} />
@@ -425,21 +448,21 @@ export function ManageFavoriteMealSheet({ meal, onClose }: { meal: FavoriteMeal 
   const toast = useToast();
   const fav = useFavoriteMeals();
   const [name, setName] = useState("");
-  const [rows, setRows] = useState<{ item: FavoriteMealItem; qty: number }[]>([]);
+  const [rows, setRows] = useState<{ item: FavoriteMealItem; text: string }[]>([]);
   const [mealIds, setMealIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setName(meal?.name ?? "");
-    setRows((meal?.items ?? []).map((item) => ({ item, qty: qtyOf(item) })));
+    setRows((meal?.items ?? []).map((item) => ({ item, text: qtyText(qtyOf(item)) })));
     setMealIds(meal?.mealIds ?? []);
   }, [meal]);
   const clean = name.trim();
   const clash = !!meal && !!findSameName(fav.meals, clean, meal.id);
-  const scaled = rows.map((r) => scaledItem(r.item, r.qty));
-  const invalid = rows.some((r) => !(r.qty > 0));
+  const scaled = rows.map((r) => scaledItem(r.item, qtyFromText(r.text)));
+  const invalid = rows.some((r) => !(qtyFromText(r.text) > 0));
 
   const addItem = () => {
-    onIngredientPicked((ing) => setRows((cur) => (cur.length >= 50 ? cur : [...cur, { item: itemFromIngredient(ing), qty: Math.round(ing.grams * 10) / 10 }])));
+    onIngredientPicked((ing) => setRows((cur) => (cur.length >= 50 ? cur : [...cur, { item: itemFromIngredient(ing), text: qtyText(Math.round(ing.grams * 10) / 10) }])));
     router.push({ pathname: "/pick-ingredient", params: { title: "Adicionar item" } });
   };
 
@@ -495,7 +518,7 @@ export function ManageFavoriteMealSheet({ meal, onClose }: { meal: FavoriteMeal 
               </Text>
               <Text style={{ color: c.textMuted, fontSize: 12 }}>{fmt(scaled[n]!.kcal, 0)} kcal</Text>
             </View>
-            <QtyField item={r.item} qty={r.qty} onChange={(v) => setRows((cur) => cur.map((x, i) => (i === n ? { ...x, qty: v } : x)))} />
+            <QtyField item={r.item} text={r.text} onChangeText={(t) => setRows((cur) => cur.map((x, i) => (i === n ? { ...x, text: t } : x)))} />
             <TrashButton name={r.item.name} onPress={() => setRows((cur) => cur.filter((_, i) => i !== n))} disabled={rows.length <= 1} />
           </View>
         ))}
