@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { ActivityIndicator, AppState, View } from "react-native";
-import { Stack } from "expo-router";
+import { ActivityIndicator, AppState, Pressable, View } from "react-native";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/auth";
@@ -62,13 +62,27 @@ function Routes() {
 
   const signedIn = status === "signedIn";
   // Layout largo (web ≥ 900 px): estas telas abrem num painel à direita, com o app (e o menu lateral) ao fundo.
-  const panel = wide
-    ? ({ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: c.background, marginLeft: "auto", width: 560, maxWidth: "100%", borderLeftWidth: 1, borderLeftColor: c.border } } as const)
-    : {};
+  const panel = wide ? ({ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } } as const) : {};
+  // O fundo escurecido e o painel de 560 px (clique fora fecha). Só para as telas que usam `...panel`.
+  const PANEL_ROUTES = new Set(["conta", "review", "sequencia", "conquistas", "avisos", "lembretes", "acesso-assistente", "feedback", "food/[id]", "recipe/[id]", "metas", "refeicoes", "nutrientes", "body/new", "body/[id]", "body/compare"]);
+  const screenLayout = ({ children, route }: { children: React.ReactElement; route: { name: string } }): React.ReactElement =>
+    wide && PANEL_ROUTES.has(route.name) ? (
+      <View style={{ flex: 1, flexDirection: "row" }}>
+        <Pressable
+          accessibilityLabel="Fechar painel"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", cursor: "default" } as object}
+        />
+        <View style={{ width: 560, maxWidth: "100%", backgroundColor: c.background, borderLeftWidth: 1, borderLeftColor: c.border }}>{children}</View>
+      </View>
+    ) : (
+      children
+    );
   return (
     <>
       <StatusBar style={dark ? "light" : "dark"} />
       <Stack
+        screenLayout={screenLayout}
         screenOptions={{
           headerStyle: { backgroundColor: c.surface },
           headerTintColor: c.text,
