@@ -10,7 +10,7 @@ import { TextInput } from "@/components/TextInput";
 import { FEEDBACK_MAX_CHARS, FEEDBACK_MAX_PHOTOS, flushOutbox, saveOutbox, sendFeedback } from "@/feedback";
 import { usePalette } from "@/theme";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
+import { anchorFromEvent, Button, Chip, Icon, Sheet, useToast, type Anchor } from "@/ui";
 
 type Phase = "form" | "sending" | "sent" | "queued";
 
@@ -25,6 +25,7 @@ export default function FeedbackScreen() {
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerAnchor, setPickerAnchor] = useState<Anchor | null>(null);
   const [progress, setProgress] = useState(0);
 
   // Uma mensagem guardada por falta de internet é enviada assim que a tela abre com conexão.
@@ -168,7 +169,10 @@ export default function FeedbackScreen() {
         ))}
         {photos.length < FEEDBACK_MAX_PHOTOS && (
           <Pressable
-            onPress={() => setPickerOpen(true)}
+            onPress={(e) => {
+              setPickerAnchor(anchorFromEvent(e));
+              setPickerOpen(true);
+            }}
             disabled={sending}
             accessibilityRole="button"
             accessibilityLabel="Adicionar foto"
@@ -200,7 +204,7 @@ export default function FeedbackScreen() {
         O envio leva junto a versão do app e do aparelho, para ajudar a achar o problema. Nada mais.
       </Text>
 
-      <Sheet visible={pickerOpen} onClose={() => setPickerOpen(false)} title="Adicionar foto">
+      <Sheet visible={pickerOpen} onClose={() => setPickerOpen(false)} anchor={pickerAnchor} title="Adicionar foto">
         <View style={{ gap: 8 }}>
           <Button label="Tirar foto" onPress={() => add("camera")} />
           <Button label="Escolher da galeria" kind="secondary" onPress={() => add("library")} />

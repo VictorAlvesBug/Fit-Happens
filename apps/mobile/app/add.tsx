@@ -21,7 +21,7 @@ import { LaunchFavoriteMealSheet, MealFilterChips, useFavoriteMealLine } from "@
 import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, useToast, SkeletonRows } from "@/ui";
+import { anchorFromEvent, Icon, useToast, SkeletonRows, type Anchor } from "@/ui";
 
 type Tab = "all" | "mine" | "meals" | "recipes";
 const TABS: { id: Tab; label: string }[] = [
@@ -103,6 +103,7 @@ export default function AddFoodScreen() {
   const q = query.trim();
   const [filters, setFilters] = useState<FoodFilters>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersAnchor, setFiltersAnchor] = useState<Anchor | null>(null);
   const nFilters = filterCount(filters);
   const fq = filterQuery(filters, dayStartISO, dayEndISO);
 
@@ -416,7 +417,10 @@ export default function AddFoodScreen() {
           )}
         </View>
         <Pressable
-          onPress={() => setFiltersOpen(true)}
+          onPress={(e) => {
+            setFiltersAnchor(anchorFromEvent(e));
+            setFiltersOpen(true);
+          }}
           style={({ pressed }) => [s.camera, pressed && { opacity: 0.6 }]}
           accessibilityRole="button"
           accessibilityLabel={nFilters ? `Filtros, ${nFilters} ligados` : "Filtros"}
@@ -542,6 +546,7 @@ export default function AddFoodScreen() {
       />
       <FoodFiltersSheet
         visible={filtersOpen}
+        anchor={filtersAnchor}
         value={filters}
         recipes={tab === "recipes"}
         hideOwner={tab === "mine"}

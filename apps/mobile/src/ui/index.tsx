@@ -5,6 +5,7 @@ import {
   Modal,
   Image,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -391,6 +392,14 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
 /** Painel que sobe de baixo, com o fundo escurecido. Toque fora fecha. */
 /** Posição de um botão na janela (de measureInWindow), para o Sheet abrir como janela flutuante ao lado dele. */
 export type Anchor = { x: number; y: number; w: number; h: number };
+
+/** Posição do botão tocado (web), a partir do evento do toque: serve de `anchor` do Sheet. No celular devolve null. */
+export function anchorFromEvent(e: unknown): Anchor | null {
+  if (Platform.OS !== "web") return null;
+  const el = (e as { currentTarget?: { getBoundingClientRect?: () => { left: number; top: number; width: number; height: number } } } | undefined)?.currentTarget;
+  const r = el?.getBoundingClientRect?.();
+  return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+}
 
 export function Sheet({ visible, onClose, title, children, anchor }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; anchor?: Anchor | null }) {
   const c = usePalette();

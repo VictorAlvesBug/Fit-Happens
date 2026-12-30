@@ -8,7 +8,7 @@ import { kg, num, signed, useBodyLogs } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { brDate } from "@/format";
 import { usePalette, type Palette } from "@/theme";
-import { Chip, Icon, Radio, Sheet } from "@/ui";
+import { anchorFromEvent, Chip, Icon, Radio, Sheet, type Anchor } from "@/ui";
 
 /** Comparar fotos: escolhe a pose e duas datas, lado a lado, com o resumo da mudança. */
 
@@ -27,6 +27,7 @@ export default function CompareScreen() {
   const [beforeId, setBeforeId] = useState<string | null>(null);
   const [afterId, setAfterId] = useState<string | null>(params.after ?? null);
   const [picking, setPicking] = useState<"before" | "after" | null>(null);
+  const [pickAnchor, setPickAnchor] = useState<Anchor | null>(null);
 
   useEffect(() => {
     if (!logs) void reload();
@@ -67,7 +68,10 @@ export default function CompareScreen() {
   const side = (which: "before" | "after", log: BodyLog) => (
     <View style={{ flex: 1, gap: 6 }}>
       <Pressable
-        onPress={() => setPicking(which)}
+        onPress={(e) => {
+          setPickAnchor(anchorFromEvent(e));
+          setPicking(which);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`${which === "before" ? "Data da foto antes" : "Data da foto depois"}: ${brDate(log.date)}`}
         style={s.dateBtn}
@@ -117,7 +121,7 @@ export default function CompareScreen() {
         )}
       </ScrollView>
 
-      <Sheet visible={picking != null} onClose={() => setPicking(null)} title={picking === "before" ? "Foto antes" : "Foto depois"}>
+      <Sheet visible={picking != null} onClose={() => setPicking(null)} anchor={pickAnchor} title={picking === "before" ? "Foto antes" : "Foto depois"}>
         {[...withPose].reverse().map((l) => (
           <Radio
             key={l._id}

@@ -897,6 +897,15 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual((await list(token, "amendo")).map((f) => f._id), [food._id]);
     assert.deepEqual(await list(token, "arroz"), []);
     assert.deepEqual(await list(other.token), []);
+    // Paginação opcional (limit/cursor): sem limit vem tudo, sem nextCursor; com limit vem a página e o cursor.
+    {
+      const all = (await (await routes.foods.GET(get(token, "http://test/api/foods"))).json()) as { foods: FoodDoc[]; nextCursor?: unknown };
+      assert.equal("nextCursor" in all, false);
+      const page = (await (await routes.foods.GET(get(token, "http://test/api/foods?limit=1"))).json()) as { foods: FoodDoc[]; nextCursor: string | null };
+      assert.equal(page.foods.length, 1);
+      assert.equal(page.nextCursor, all.foods.length > 1 ? "1" : null);
+      assert.equal((await routes.foods.GET(get(token, "http://test/api/foods?limit=0"))).status, 400);
+    }
 
     // Ver: o meu (mine), o da TACO (só leitura) e o de outra pessoa (404).
     r = await routes.food.GET(get(token), idParams(food._id));

@@ -70,17 +70,80 @@ export default function ItensScreen() {
   const [mealFilter, setMealFilter] = useState<string | null>(null);
   const favLine = useFavoriteMealLine();
 
+  // Listas longas chegam aos poucos (50 por vez, com `limit`/`cursor` da API) e o resto vem ao rolar até o fim.
+  // Uma API sem paginação devolve tudo e não manda `nextCursor`: a lista já vem completa.
+  const PAGE = 50;
+  const foodsCursor = useRef<string | null>(null);
+  const recipesCursor = useRef<string | null>(null);
+  const loadingMore = useRef(false);
+  const counts = useRef({ foods: 0, recipes: 0 });
+  counts.current = { foods: foods?.length ?? 0, recipes: recipes?.length ?? 0 };
+
+  const fetchFoods = useCallback(
+    async (cursor: string | null) => {
+      const r = await call<{ foods: Food[]; nextCursor?: string | null }>(`/api/foods?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
+      foodsCursor.current = r.nextCursor ?? null;
+      return r.foods;
+    },
+    [call],
+  );
+  const fetchRecipes = useCallback(
+    async (cursor: string | null) => {
+      const r = await call<{ recipes: ResolvedRecipe[]; nextCursor?: string | null }>(`/api/recipes?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
+      recipesCursor.current = r.nextCursor ?? null;
+      return r.recipes;
+    },
+    [call],
+  );
+
   const load = useCallback(async () => {
     try {
-      const [f, r] = await Promise.all([call<{ foods: Food[] }>("/api/foods"), call<{ recipes: ResolvedRecipe[] }>("/api/recipes")]);
-      rememberFoods(f.foods);
-      setFoods(f.foods);
-      setRecipes(r.recipes);
+      // Ao voltar para a aba, recarrega pelo menos o que já estava na tela (não volta ao topo da lista).
+      const had = counts.current;
+      const [f, r] = await Promise.all([
+        (async () => {
+          let all = await fetchFoods(null);
+          while (foodsCursor.current && all.length < had.foods) all = all.concat(await fetchFoods(foodsCursor.current));
+          return all;
+        })(),
+        (async () => {
+          let all = await fetchRecipes(null);
+          while (recipesCursor.current && all.length < had.recipes) all = all.concat(await fetchRecipes(recipesCursor.current));
+          return all;
+        })(),
+      ]);
+      rememberFoods(f);
+      setFoods(f);
+      setRecipes(r);
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, [call]);
+  }, [fetchFoods, fetchRecipes]);
+
+  const loadMore = useCallback(
+    async (kind: "foods" | "recipes") => {
+      if (loadingMore.current) return;
+      const cursor = kind === "foods" ? foodsCursor.current : recipesCursor.current;
+      if (!cursor) return;
+      loadingMore.current = true;
+      try {
+        if (kind === "foods") {
+          const more = await fetchFoods(cursor);
+          rememberFoods(more);
+          setFoods((cur) => (cur ? [...cur, ...more.filter((m) => !cur.some((x) => x._id === m._id))] : more));
+        } else {
+          const more = await fetchRecipes(cursor);
+          setRecipes((cur) => (cur ? [...cur, ...more.filter((m) => !cur.some((x) => x._id === m._id))] : more));
+        }
+      } catch {
+        // Falha de rede ao rolar: tenta de novo na próxima vez que chegar ao fim.
+      } finally {
+        loadingMore.current = false;
+      }
+    },
+    [fetchFoods, fetchRecipes],
+  );
 
   // Recarrega ao voltar para a aba (depois de criar/editar).
   useFocusEffect(
@@ -90,6 +153,22 @@ export default function ItensScreen() {
   );
 
   const q = normalizeText(query.trim());
+  // A busca e a ordenação por relevância trabalham sobre a lista completa: ao buscar, carrega o que falta.
+  useEffect(() => {
+    if (!q) return;
+    let cancelled = false;
+    void (async () => {
+      for (const kind of ["foods", "recipes"] as const) {
+        while (!cancelled && (kind === "foods" ? foodsCursor.current : recipesCursor.current)) {
+          if (loadingMore.current) await new Promise((r) => setTimeout(r, 150));
+          else await loadMore(kind);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [q, loadMore]);
   const match = (name: string) => !q || q.split(/\s+/).every((t) => normalizeText(name).includes(t));
   const shownFoods = (foods ?? []).filter((f) => match(f.name) || (!!f.brand && match(f.brand)));
   // Receitas: cada termo precisa estar no nome da receita ou no nome de algum ingrediente.
@@ -215,6 +294,8 @@ export default function ItensScreen() {
         <FlatList
           data={shownFoods}
           keyExtractor={(f) => f._id}
+          onEndReached={() => void loadMore("foods")}
+          onEndReachedThreshold={0.6}
           contentContainerStyle={s.list}
           initialNumToRender={8}
           windowSize={5}
@@ -252,6 +333,8 @@ export default function ItensScreen() {
         <FlatList
           data={recipeRows}
           keyExtractor={(r) => ("header" in r ? `h:${r.header}` : r.recipe._id)}
+          onEndReached={() => void loadMore("recipes")}
+          onEndReachedThreshold={0.6}
           contentContainerStyle={s.list}
           initialNumToRender={8}
           windowSize={5}

@@ -36,7 +36,7 @@ import { WeightWheel } from "@/components/WeightWheel";
 import { brDate, todayISO } from "@/format";
 import { useUpdateSettings } from "@/settings";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, InfoTip, Sheet, KeyboardSpacer, useToast } from "@/ui";
+import { anchorFromEvent, Button, Chip, Icon, InfoTip, Sheet, KeyboardSpacer, useToast, type Anchor } from "@/ui";
 
 /**
  * Novo registro corporal (ou edição, com ?id=). O caminho mais comum é rápido:
@@ -101,6 +101,7 @@ export default function NewBodyLogScreen() {
   const [note, setNote] = useState(editing?.note ?? "");
   const [calendar, setCalendar] = useState(false);
   const [photoMenu, setPhotoMenu] = useState<BodyPose | null>(null);
+  const [photoAnchor, setPhotoAnchor] = useState<Anchor | null>(null);
   // null: fechado; { def: undefined }: nova pose; { def }: renomear.
   const [poseSheet, setPoseSheet] = useState<{ def?: BodyPoseDef } | null>(null);
   const [poseText, setPoseText] = useState("");
@@ -400,7 +401,10 @@ export default function NewBodyLogScreen() {
               return (
                 <Pressable
                   key={p.value}
-                  onPress={() => setPhotoMenu(p.value)}
+                  onPress={(e) => {
+                    setPhotoAnchor(anchorFromEvent(e));
+                    setPhotoMenu(p.value);
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={poseA11y(p.value, p.label)}
                   style={[s.slot, !slot && s.slotEmpty]}
@@ -600,7 +604,7 @@ export default function NewBodyLogScreen() {
           </>
         )}
       </Sheet>
-      <Sheet visible={photoMenu != null} onClose={() => setPhotoMenu(null)} title={photoMenu ? poseA11y(photoMenu, poseLabelOf(photoMenu)) : undefined}>
+      <Sheet visible={photoMenu != null} onClose={() => setPhotoMenu(null)} anchor={photoAnchor} title={photoMenu ? poseA11y(photoMenu, poseLabelOf(photoMenu)) : undefined}>
         <Button kind="secondary" label="Tirar foto" onPress={() => photoMenu && void choosePhoto(photoMenu, "camera")} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" label="Escolher da galeria" onPress={() => photoMenu && void choosePhoto(photoMenu, "library")} />
