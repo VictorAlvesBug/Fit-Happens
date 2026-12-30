@@ -133,6 +133,16 @@ drag_hold() {
   adb shell input motionevent UP "$x2" "$y2"
 }
 
+# Escolhe a refeição num seletor simples: abre o seletor (qualquer que seja a refeição atual) e toca na opção.
+pick_meal() {
+  local m
+  for m in "Café da manhã" "Almoço" "Lanche" "Jantar" "Ceia" "Colação"; do
+    if find_node "$m ▾" >/dev/null; then tap "$m ▾"; break; fi
+  done
+  tap "$1"
+}
+
+
 tap() {
   local pos limit="${2:-20}" i
   for ((i = 0; i < limit; i += 2)); do
@@ -313,7 +323,7 @@ tap "Arroz, tipo 1, cozido · 100 g"
 tap "Mais ações"
 shot menu-acoes
 tap "Copiar para…"
-tap "Jantar"
+pick_meal "Jantar"
 tap "Copiar 1 item"
 wait_summary "256 / 2.000 kcal"   # 2 × 128
 [ "$(meals_of_entries)" = "almoco:100 jantar:100" ] || fail "Banco: esperado almoco e jantar, veio '$(meals_of_entries)'."
@@ -326,7 +336,7 @@ tap "Todos"
 wait_for "2 selecionados"
 shot selecao
 tap "Mover"
-tap "Lanche"
+pick_meal "Lanche"
 tap "Mover 2 itens"
 wait_gone "2 selecionados"
 sleep 1
