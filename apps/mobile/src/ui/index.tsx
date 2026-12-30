@@ -548,7 +548,8 @@ export function Select<T extends string>({
         onPress={() => setOpen(true)}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${text}`}
+        accessibilityLabel={`${text} ▾`}
+        accessibilityHint={label}
         style={({ pressed }) => ({ ...box, opacity: pressed ? 0.6 : box.opacity })}
       >
         <Text style={textStyle} numberOfLines={1}>{text}</Text>
