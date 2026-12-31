@@ -35,7 +35,7 @@ import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor"
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { cachedFood } from "@/foodCache";
-import { createdDate, dayName, fit4, fmt, mealForNow, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
+import { createdDate, editedDate, dayName, fit4, fmt, mealForNow, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, SkeletonItemScreen, useToast } from "@/ui";
@@ -450,6 +450,9 @@ export default function RecipeScreen() {
             <Text style={{ color: c.textMuted, fontSize: 12 }} accessibilityLabel={`Criada em ${createdDate(original.createdAt)}`}>
               Criada em {createdDate(original.createdAt)}
             </Text>
+          )}
+          {original && !isNew && editedDate(original.createdAt, original.updatedAt) && (
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Editada em {editedDate(original.createdAt, original.updatedAt)}</Text>
           )}
           <Field label="Nome" a11y="Nome da receita" value={name} onChangeText={setName} editable={!readOnly} warning={!readOnly && nameConflict(myNames, "recipe", name, "", isNew ? undefined : id) ? "Você já tem um alimento ou receita com esse nome. Use outro nome." : null} placeholder="Ex.: Marmita frango, arroz e feijão" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <Field
