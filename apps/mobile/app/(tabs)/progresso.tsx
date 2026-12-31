@@ -785,7 +785,7 @@ function DayColumns({
         const st = goalStatus(v, goal);
         const ratio = goal > 0 ? v / goal : 0;
         const barH = r.daysLogged && v ? Math.max(4, (Math.min(ratio, MAX) / MAX) * height) : 0;
-        const label = rowLabel(r, period, crossesYear, true);
+        const label = rowLabel(r, period, crossesYear, many);
         const on = i === shownIndex;
         const isPinned = r.start === pinned;
         const props = { onHoverIn: () => onHover(r.start), onHoverOut: () => onHover(null) };
