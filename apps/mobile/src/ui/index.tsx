@@ -708,7 +708,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       {wide && popups.length > 0 && (
-        <View pointerEvents="box-none" style={{ position: "absolute", top: 88, right: 16, width: 360, gap: 8 }}>
+        <View pointerEvents="box-none" style={{ position: "absolute", top: 68, right: 16, width: 360, gap: 8 }}>
           {popups.map((p) => (
             <Popup key={p.id} item={p} onClose={closePopup} />
           ))}
