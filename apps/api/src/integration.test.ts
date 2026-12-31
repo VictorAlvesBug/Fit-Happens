@@ -1305,6 +1305,30 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.explode.POST(json({}, token), idParams("nao-existe"))).status, 404);
   });
 
+  test("mover traz os mesmos campos calculados da leitura do dia (origem, desatualizado, Personalizado)", async () => {
+    const { token } = await login("google-move-computed", "movecomputed@example.com");
+    type CEntry = Entry & { recipeStatus?: string; foodStatus?: string; origin?: { source: string } };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato mover", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-25", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150, ingredients: [{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }] }, token));
+    const custom = ((await r.json()) as { entry: CEntry }).entry;
+    r = await routes.diary.POST(json({ date: "2026-12-25", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 50 }, token));
+    const food = ((await r.json()) as { entry: CEntry }).entry;
+    r = await routes.batch.POST(json({ action: "move", ids: [custom._id, food._id], date: "2026-12-25", mealSlotId: "jantar" }, token));
+    assert.equal(r.status, 200, await r.clone().text());
+    const moved = ((await r.json()) as { entries: CEntry[] }).entries;
+    const read = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-25"))).json()) as { entries: CEntry[] }).entries;
+    for (const m of moved) {
+      const d = read.find((x) => x._id === m._id)!;
+      assert.equal(m.recipeStatus, d.recipeStatus);
+      assert.equal(m.foodStatus, d.foodStatus);
+      assert.deepEqual(m.origin, d.origin);
+    }
+    assert.equal(moved.find((m) => m._id === custom._id)!.recipeStatus, "custom");
+    assert.equal(moved.find((m) => m._id === food._id)!.origin?.source, "taco");
+  });
+
   test("receita ajustada ao lançar já nasce Personalizada; alimento com valores novos continua desatualizado", async () => {
     const { token } = await login("google-custom-launch", "customlaunch@example.com");
     type CEntry = Entry & { recipeStatus?: string; recipeChanged?: boolean; foodStatus?: string };
@@ -1428,6 +1452,52 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual(await status(), ["custom", undefined]);
     await setKiwi(60); // volta a 60: troca de lado de novo
     assert.deepEqual(await status(), [undefined, "custom"]);
+  });
+
+  test("prato ajustado: a receita editada até ficar igual ao lançamento tira o Personalizado e o rótulo de ajustado", async () => {
+    const { token } = await login("google-custom-equal", "customequal@example.com");
+    type CEntry = Entry & { recipeStatus?: string };
+    const ings = (g: number) => [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: g }];
+    let r = await routes.recipes.POST(json({ name: "Prato igualar", servings: 1, ingredients: ings(60) }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-28", mealSlotId: "lanche", type: "recipe", refId: recipe._id, grams: 260, ingredients: ings(80) }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const entry = ((await r.json()) as { entry: CEntry }).entry;
+    const look = async () => {
+      const rows = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-28"))).json()) as { entries: CEntry[] }).entries;
+      const used = (await (await routes.usage.GET(get(token, `http://test/api/usage?type=recipe&id=${recipe._id}&from=2026-12-31&dir=past&limit=10`))).json()) as { rows: { _id: string; status?: string; customized?: boolean }[] };
+      const u = used.rows.find((x) => x._id === entry._id)!;
+      return { status: rows.find((x) => x._id === entry._id)!.recipeStatus, usage: [u.status, u.customized] };
+    };
+    const setKiwi = async (g: number) => {
+      const res = await routes.recipe.PATCH(json({ ingredients: ings(g) }, token, "PATCH"), idParams(recipe._id));
+      assert.equal(res.status, 200, await res.clone().text());
+    };
+    assert.deepEqual(await look(), { status: "custom", usage: ["custom", true] });
+    await setKiwi(80); // a receita chega ao que o lançamento tem: some a tarja e o rótulo "ajustada"
+    assert.deepEqual(await look(), { status: undefined, usage: [undefined, undefined] });
+    await setKiwi(90); // volta a divergir (agora por outro caminho)
+    assert.deepEqual(await look(), { status: "custom", usage: ["custom", true] });
+  });
+
+  test("alimento editado de volta aos valores do lançamento deixa de ficar desatualizado", async () => {
+    const { token } = await login("google-food-equal", "foodequal@example.com");
+    type FEntry = Entry & { foodStatus?: string };
+    const vals = (kcal: number) => ({ kcal, carbsTotal: 5, fiber: null, fat: 2, protein: 5 });
+    let r = await routes.foods.POST(json({ name: "Iogurte igualar", per100g: vals(60), servings: [{ name: "Pote", grams: 170 }], defaultServing: "Pote" }, token));
+    const food = ((await r.json()) as { food: FoodDoc }).food;
+    r = await routes.diary.POST(json({ date: "2026-12-29", mealSlotId: "cafe", type: "food", refId: food._id, grams: 170 }, token));
+    const entry = ((await r.json()) as { entry: FEntry }).entry;
+    const status = async () =>
+      ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-29"))).json()) as { entries: FEntry[] }).entries.find((x) => x._id === entry._id)!.foodStatus;
+    const setKcal = async (kcal: number) => {
+      const res = await routes.food.PATCH(json({ per100g: vals(kcal) }, token, "PATCH"), idParams(food._id));
+      assert.equal(res.status, 200, await res.clone().text());
+    };
+    await setKcal(90);
+    assert.equal(await status(), "outdated");
+    await setKcal(60);
+    assert.equal(await status(), undefined);
   });
 
   test("última porção usada vale também como ingrediente de receita", async () => {

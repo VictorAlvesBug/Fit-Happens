@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
@@ -35,6 +35,7 @@ import {
   weekdayShort,
 } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
+import { useIsWide } from "@/useAppWidth";
 import { Button, InfoTip, Radio, Segmented, Sheet, SkeletonCard, SkeletonChart, SkeletonRows } from "@/ui";
 
 /**
@@ -759,8 +760,11 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
 
 function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period: ChartView; onPick: (key: ReportNutrient) => void; c: Palette; s: Styles }) {
   const { summary, rows } = data;
+  const wide = useIsWide();
+  // Layout largo: tocar num nutriente mostra o gráfico dele ampliado numa coluna à direita (no celular abre "quem mais contribuiu").
+  const [sel, setSel] = useState<ReportNutrient | null>(null);
   const chartTitle = period === "week" ? "7 dias" : period === "1y" || period === "all" ? "Meses" : "Semanas";
-  return (
+  const table = (
     <>
       <View style={[s.card, { paddingTop: 4, paddingBottom: 8 }]}>
         <View style={[s.microRow, { borderBottomColor: c.border }]}>
@@ -785,8 +789,8 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           return (
             <Pressable
               key={key}
-              onPress={() => onPick(key)}
-              style={({ pressed }) => [s.microRow, { borderBottomColor: c.surfaceAlt }, pressed && { opacity: 0.6 }]}
+              onPress={() => (wide ? setSel(key) : onPick(key))}
+              style={({ pressed }) => [s.microRow, { borderBottomColor: c.surfaceAlt, backgroundColor: wide && sel === key ? c.primarySoft : undefined }, pressed && { opacity: 0.6 }]}
               accessibilityRole="button"
               accessibilityLabel={`${info.name}: ${avgText}${partial ? ", parcial" : ""}${ref && goal != null ? `, meta ${ref.kind === "max" ? "máximo" : "mínimo"} ${fmtNutrient(key, goal)}` : ""}. Toque para ver o que mais contribuiu`}
             >
@@ -870,6 +874,96 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
         ))}
       </View>
     </>
+  );
+  if (!wide) return table;
+  return (
+    <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+      <View style={{ flex: 1, gap: 8, minWidth: 0 }}>{table}</View>
+      <View style={{ width: 400, ...(Platform.OS === "web" ? ({ position: "sticky", top: 12 } as object) : {}) }}>
+        <MicroExpanded data={data} nutrient={sel} onClose={() => setSel(null)} onContrib={onPick} c={c} s={s} />
+      </View>
+    </View>
+  );
+}
+
+/** Coluna da direita (layout largo): o gráfico do nutriente escolhido, por dia, com a média e a meta. */
+function MicroExpanded({
+  data,
+  nutrient,
+  onClose,
+  onContrib,
+  c,
+  s,
+}: {
+  data: ProgressResponse;
+  nutrient: ReportNutrient | null;
+  onClose: () => void;
+  onContrib: (key: ReportNutrient) => void;
+  c: Palette;
+  s: Styles;
+}) {
+  if (!nutrient)
+    return (
+      <View style={[s.card, { alignItems: "center", paddingVertical: 40 }]}>
+        <Text style={{ color: c.textMuted, fontSize: 14, textAlign: "center" }}>Escolha um nutriente na tabela para ver o gráfico dele ampliado.</Text>
+      </View>
+    );
+  const { summary, rows } = data;
+  const ref = MICRO_REFERENCES.find((r) => r.key === nutrient);
+  const info = NUTRIENT_INFO[nutrient];
+  const avg = summary.avg[nutrient];
+  const goal = ref ? ref.goal(summary.goals.kcal) : null;
+  const values = rows.map((r) => ({ label: `${r.start.slice(8, 10)}/${r.start.slice(5, 7)}`, v: r.daysLogged ? r.avg[nutrient] : null, goal: ref ? ref.goal(r.goals.kcal) : null }));
+  const top = Math.max(...values.map((x) => Math.max(x.v ?? 0, x.goal ?? 0))) * 1.1 || 1;
+  const H = 180;
+  return (
+    <View style={s.card}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: 16, fontWeight: "700", color: c.text }}>{info.name}</Text>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar gráfico ampliado" hitSlop={10}>
+          <Text style={{ fontSize: 20, color: c.textMuted }}>×</Text>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: "row", gap: 16 }}>
+        <View>
+          <Text style={s.muted}>Média</Text>
+          <Text style={{ fontSize: 18, fontWeight: "700", color: c.text }}>{summary.daysLogged ? fmtNutrient(nutrient, avg) : "—"}</Text>
+        </View>
+        <View>
+          <Text style={s.muted}>{ref ? (ref.kind === "max" ? "Meta (máximo)" : "Meta (mínimo)") : "Meta"}</Text>
+          <Text style={{ fontSize: 18, fontWeight: "700", color: c.text }}>{goal != null ? fmtNutrient(nutrient, goal) : "—"}</Text>
+        </View>
+      </View>
+      <View style={{ height: H + 34, flexDirection: "row", alignItems: "flex-end", gap: 4, paddingTop: 14 }}>
+        {values.map((x, i) => {
+          const bad = ref != null && x.v != null && x.goal != null && outOfReference(x.v, x.goal, ref.kind);
+          return (
+            <View key={i} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
+              {x.v != null && <Text style={{ fontSize: 10, color: c.textMuted, marginBottom: 2 }} numberOfLines={1}>{fmtNutrient(nutrient, x.v)}</Text>}
+              <View style={{ width: "100%", maxWidth: 28, height: H, borderRadius: 5, overflow: "hidden", justifyContent: "flex-end", backgroundColor: c.surfaceAlt }}>
+                {x.v != null && (
+                  <View
+                    style={{
+                      width: "100%",
+                      height: Math.max(3, Math.round(Math.min(1, x.v / top) * H)),
+                      borderRadius: 5,
+                      overflow: "hidden",
+                      backgroundColor: ref && x.goal != null ? (bad ? c.chartOver : c.chartOk) : c.chartUnder,
+                    }}
+                  >
+                    {bad && <HatchFill c={c} stripe={2} />}
+                  </View>
+                )}
+                {x.goal != null && <View style={{ position: "absolute", left: 0, right: 0, bottom: Math.round(Math.min(1, x.goal / top) * H), height: 0, borderTopWidth: 1.5, borderTopColor: c.text, borderStyle: "dashed" }} />}
+              </View>
+              <Text style={{ fontSize: 10, color: c.textMuted, marginTop: 3 }} numberOfLines={1}>{x.label}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <Text style={s.muted}>Linha tracejada = meta do dia. {goal == null ? "Este nutriente não tem meta de referência." : ""}</Text>
+      <Button label="Quem mais contribuiu" kind="link" onPress={() => onContrib(nutrient)} />
+    </View>
   );
 }
 

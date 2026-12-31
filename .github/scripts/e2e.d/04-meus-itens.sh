@@ -1,4 +1,4 @@
-# Entrega 4: Meus itens (alimentos e receitas), receita no Diário e "Agrupar como receita".
+# Entrega 4: Meus itens (alimentos e receitas), receita no Diário e "Agrupar" (abre a tela de receita).
 # Usa depois de amanhã (D2) para os lançamentos e volta para Hoje no fim.
 # shellcheck shell=bash
 
@@ -185,18 +185,18 @@ wait_for "1 selecionado"
 tap "Todos"
 wait_for "2 selecionados"
 tap "Agrupar"
-wait_for "Agrupar como receita"
+wait_for "Salvar receita"   # abre a tela de receita nova, sem nome e com os 2 ingredientes; o Diário só muda ao salvar
 shot agrupar
-type_into "Nome da receita agrupada" "Prato%se2e"
+type_into "Nome da receita" "Prato%se2e"
 hide_keyboard
-tap "Criar receita"
+tap "Salvar receita"
 reveal "Prato e2e · 1 porção (250 g)"
 wait_for "Prato e2e · 1 porção (250 g)"
 shot agrupado
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%g' % (e['type'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"
 [ "$got" = "recipe:Prato e2e:250" ] || fail "Banco: esperado 1 lançamento da receita agrupada, veio '$got'."
-got="$(api "/api/recipes?q=prato%20e2e" | jq_py "' '.join('%s:%s:%s' % (r['name'], r.get('fromDiary'), ','.join(i['type'] for i in r['ingredients'])) for r in d['recipes'])")"
-[ "$got" = "Prato e2e:True:recipe,food" ] || fail "Banco: receita agrupada esperada com a receita e o arroz, veio '$got'."
+got="$(api "/api/recipes?q=prato%20e2e" | jq_py "' '.join('%s:%s' % (r['name'], ','.join(i['type'] for i in r['ingredients'])) for r in d['recipes'])")"
+[ "$got" = "Prato e2e:recipe,food" ] || fail "Banco: receita agrupada esperada com a receita e o arroz, veio '$got'."
 
 echo "-- 4.6 Volta para Hoje"
 tap "Escolher dia"
@@ -264,7 +264,7 @@ tap "Diário"
 scroll_to "Sopa leve e2e"
 reveal "Sopa leve e2e"
 tap "Sopa leve e2e"
-wait_for "Este lançamento difere da receita salva. Os valores dele continuam como estão."
+wait_for "Os ingredientes ou os valores deste lançamento são diferentes da receita salva."
 shot receita-desatualizada
 tap "Atualizar lançamento com a receita"
 wait_for "Hoje ▾"
@@ -278,7 +278,7 @@ tap "Diário"
 scroll_to "Sopa leve e2e"
 reveal "Sopa leve e2e"
 tap "Sopa leve e2e"
-wait_for "Este lançamento difere da receita salva. Os valores dele continuam como estão."
+wait_for "Os ingredientes ou os valores deste lançamento são diferentes da receita salva."
 tap "Criar nova receita a partir deste lançamento"
 wait_for "Nova receita"
 shot rascunho-receita
@@ -353,6 +353,15 @@ got=""
 echo "   refeição inicial do arroz: $(api "/api/diary?date=$TODAY" | jq_py "' '.join(e['mealSlotId'] for e in d['entries'] if e['_id'] == '$aid')"), hora do aparelho: $(adb shell date +%H:%M | tr -d '\r')"
 for attempt in 1 2 3; do
   reveal "Arrastar Arroz, tipo 1, cozido"
+  read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
+  # Na tela pequena do emulador a alça e o botão do Jantar nem sempre cabem juntos depois de rolar até a alça:
+  # se o Jantar ficou fora da tela, rola um pouco para baixo (até 3 vezes) e confere que a alça continua visível.
+  read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
+  for _ in 1 2 3; do
+    find_node "Adicionar em Jantar" >/dev/null && break
+    adb shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H * 4 / 10)) 300
+    sleep 1
+  done
   read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
   read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
   [ "$attempt" = 1 ] && shot arrastar

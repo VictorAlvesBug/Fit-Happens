@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
 import { copyNameFor, nameConflict, useMyNames } from "@/myNames";
 import { useFormDraft } from "@/useFormDraft";
+import { Checkbox } from "@/components/DiarySheets";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -19,6 +20,7 @@ import {
   recipeQuality,
   recipeTotals,
   scaleNutrients,
+  type DiaryEntry,
   type Nutrients,
   type ResolvedIngredient,
   type ResolvedRecipe,
@@ -71,6 +73,12 @@ export default function RecipeScreen() {
   const copyBase = useRef<string | null>(null);
   const autoCopyName = useRef<string | null>(null);
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
+  // "Agrupar" no Diário: ao salvar a receita nova, estes lançamentos são trocados por ela.
+  const replaceEntries = useRef<DiaryEntry[] | null>(null);
+  const [fromDiaryGroup, setFromDiaryGroup] = useState(false);
+  // Só existe quando a receita nasce do Agrupar do Diário: ligado, salvar troca os itens pela receita.
+  const [replaceInDiary, setReplaceInDiary] = useState(true);
+  const diary = useDiary();
   const rootRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
   const scrollY = useRef(0);
@@ -103,7 +111,11 @@ export default function RecipeScreen() {
   useEffect(() => {
     if (!isNew || copyOf || fromEntry) return;
     const d = takeRecipeDraft();
-    if (d) setIngredients(d.ingredients);
+    if (d) {
+      setIngredients(d.ingredients);
+      replaceEntries.current = d.replaceEntries ?? null;
+      setFromDiaryGroup(!!d.replaceEntries?.length);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -262,6 +274,26 @@ export default function RecipeScreen() {
         : await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body });
       if (isNew) allowLeaving();
       clearDraft();
+      const group = isNew && replaceInDiary ? replaceEntries.current : null;
+      if (group?.length) {
+        replaceEntries.current = null;
+        const first = group[0]!;
+        try {
+          await diary.removeMany(group.map((e) => e._id));
+          await diary.add({
+            date: first.date,
+            mealSlotId: first.mealSlotId,
+            type: "recipe",
+            refId: recipe._id,
+            grams: recipe.totalWeightG,
+            serving: { name: "porção", quantity: recipe.servings },
+          });
+        } catch (e) {
+          toast({ message: `${recipe.name} salva, mas não deu para trocar os itens no Diário: ${errorMessage(e)}` });
+          router.back();
+          return;
+        }
+      }
       toast({ message: `${recipe.name} salva` });
       // Mudou a composição (macros ou micronutrientes por 100 g) de uma receita já lançada: pergunta pelos outros lançamentos dela.
       // Mudar a ordem, o rendimento ou trocar por um ingrediente igual, sem alterar a composição, não pergunta.
@@ -532,6 +564,23 @@ export default function RecipeScreen() {
               }
             />
           </View>
+        )}
+        {isNew && fromDiaryGroup && (
+          <Pressable
+            onPress={() => setReplaceInDiary((r) => !r)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: replaceInDiary }}
+            accessibilityLabel="Substituir no Diário"
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}
+          >
+            <Checkbox on={replaceInDiary} c={c} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.text, fontSize: 15 }}>Substituir no Diário</Text>
+              <Text style={{ color: c.textMuted, fontSize: 12 }}>
+                {replaceInDiary ? "Os itens agrupados são trocados por 1 lançamento desta receita." : "Os itens agrupados ficam como estão no Diário."}
+              </Text>
+            </View>
+          </Pressable>
         )}
         {!isNew && original && <Button label="Onde foi usado" kind="secondary" onPress={() => setUsageOpen(true)} />}
         {/* Só na visualização: editando, o botão sai (salve primeiro e volte a ver a receita para lançar). */}
