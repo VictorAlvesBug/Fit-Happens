@@ -247,7 +247,7 @@ export default function ItensScreen() {
               onPress: () => {
                 Promise.allSettled(done.map((f) => call(`${base}/${encodeURIComponent(f._id)}/restore`, { method: "POST", body: {} })))
                   .then(load)
-                  .catch((e: unknown) => toast({ message: errorMessage(e) }));
+                  .catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" }));
               },
             },
           }
@@ -267,7 +267,7 @@ export default function ItensScreen() {
     setSelected(null);
     updateSettings({ favorites: [...favs] })
       .then(() => toast({ message: allFav ? "Removido dos favoritos" : ids.length === 1 ? "Adicionado aos favoritos" : `${ids.length} itens nos favoritos` }))
-      .catch((e: unknown) => toast({ message: errorMessage(e) }));
+      .catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" }));
   };
 
   const copySelected = () => {

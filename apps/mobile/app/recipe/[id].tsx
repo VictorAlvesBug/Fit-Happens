@@ -273,7 +273,7 @@ export default function RecipeScreen() {
             serving: { name: "porção", quantity: recipe.servings },
           });
         } catch (e) {
-          toast({ message: `${recipe.name} salva, mas não deu para trocar os itens no Diário: ${errorMessage(e)}` });
+          toast({ message: `${recipe.name} salva, mas não deu para trocar os itens no Diário: ${errorMessage(e)}`, kind: "error" });
           router.back();
           return;
         }

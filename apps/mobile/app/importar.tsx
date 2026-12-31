@@ -76,7 +76,7 @@ export default function ImportarScreen() {
       toast({ message: r.result.summary, duration: 6000 });
       router.back();
     } catch (e) {
-      toast({ message: e instanceof Error ? e.message : "Não foi possível importar. Tente de novo." });
+      toast({ message: e instanceof Error ? e.message : "Não foi possível importar. Tente de novo.", kind: "error" });
     } finally {
       setSaving(false);
     }
@@ -85,7 +85,7 @@ export default function ImportarScreen() {
   const downloadErrors = () => {
     if (!preview?.errorCsv || !draft) return;
     shareCsv(CSV_FILENAMES[draft.kind].replace(".csv", "-erros.csv"), preview.errorCsv, "Linhas com erro").catch((e: unknown) =>
-      toast({ message: e instanceof Error ? e.message : "Não foi possível gerar o arquivo." }),
+      toast({ message: e instanceof Error ? e.message : "Não foi possível gerar o arquivo.", kind: "error" }),
     );
   };
 

@@ -43,7 +43,7 @@ export default function ReviewScreen() {
     try {
       await switchReview(id);
     } catch (e) {
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(null);
     }

@@ -60,7 +60,7 @@ export default function MetasScreen() {
           };
     const on = mealOn && mode === "same";
     // As metas já mudam na tela; volta na hora e, se o servidor recusar, elas voltam e o erro aparece.
-    update({ goals, mealSlots: mealSlotsFor(on, goals.daily, settings.mealSlots) }).catch((e: unknown) => toast({ message: errorMessage(e) }));
+    update({ goals, mealSlots: mealSlotsFor(on, goals.daily, settings.mealSlots) }).catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" }));
     then();
   };
 

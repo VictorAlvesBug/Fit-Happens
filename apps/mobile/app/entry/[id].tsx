@@ -242,7 +242,7 @@ export default function EntryScreen() {
       };
       if (!quickChanged && !plate) {
         // Quantidade, porção, dia e refeição já mudam na tela; fecha na hora e o servidor confirma depois.
-        void update(entry._id, patch).catch((e: unknown) => toast({ message: errorMessage(e) }));
+        void update(entry._id, patch).catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" }));
         return;
       }
       await update(entry._id, patch);
@@ -256,7 +256,7 @@ export default function EntryScreen() {
 
   const onDestination = (mode: DestinationMode, target: { date: string; mealSlotId: string }) =>
     run(async () => {
-      if (mode === "move") void update(entry._id, target).catch((e: unknown) => toast({ message: errorMessage(e) }));
+      if (mode === "move") void update(entry._id, target).catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" }));
       else await copy([entry._id], target);
       setSheet(null);
       toast({ message: `${mode === "move" ? "Movido" : "Copiado"} para ${mealName(target.mealSlotId)} de ${dayName(target.date)}` });
@@ -301,7 +301,7 @@ export default function EntryScreen() {
                     onPress: () => {
                       removeMany(created.map((c) => c._id))
                         .then(() => restore([removed._id]))
-                        .catch((e: unknown) => toast({ message: errorMessage(e) }));
+                        .catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" }));
                     },
                   },
                 });
