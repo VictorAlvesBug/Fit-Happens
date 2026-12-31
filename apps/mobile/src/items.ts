@@ -1,4 +1,4 @@
-import type { Food, Nutrients, ResolvedIngredient, ResolvedRecipe, Serving } from "@fit-happens/shared";
+import type { DiaryEntry, Food, Nutrients, ResolvedIngredient, ResolvedRecipe, Serving } from "@fit-happens/shared";
 import { foodProteinScore } from "@fit-happens/shared";
 import { fmt } from "./format";
 
@@ -70,6 +70,19 @@ export function foodIngredient(food: Food, grams: number, serving?: { name: stri
   };
 }
 
+/** Lançamento do Diário (alimento ou receita) como ingrediente de uma receita nova. */
+export function entryIngredient(e: DiaryEntry): ResolvedIngredient {
+  return {
+    type: e.type === "recipe" ? "recipe" : "food",
+    refId: e.refId,
+    grams: e.grams,
+    ...(e.serving ? { serving: e.serving } : {}),
+    name: e.snapshot.name,
+    ...(e.origin ? { origin: e.origin } : {}),
+    per100g: e.snapshot.per100g,
+  };
+}
+
 export function recipeIngredient(recipe: ResolvedRecipe, grams: number, serving?: { name: string; quantity: number }): ResolvedIngredient {
   return {
     type: "recipe",
@@ -90,8 +103,13 @@ export function ingredientQty(i: { grams: number; serving?: { name: string; quan
 // ----- Escolha de ingrediente (tela /pick-ingredient devolve por callback) -----
 
 /** Rascunho de receita montado em Meus itens ("Agrupar"): a tela de receita nova o recolhe ao abrir. */
-let recipeDraft: { ingredients: ResolvedIngredient[] } | null = null;
-export const setRecipeDraft = (d: { ingredients: ResolvedIngredient[] }) => {
+export interface RecipeDraft {
+  ingredients: ResolvedIngredient[];
+  /** Vindo do Diário ("Agrupar"): ao salvar, estes lançamentos são trocados pela receita (no lugar do primeiro). */
+  replaceEntries?: DiaryEntry[];
+}
+let recipeDraft: RecipeDraft | null = null;
+export const setRecipeDraft = (d: RecipeDraft) => {
   recipeDraft = d;
 };
 export const takeRecipeDraft = () => {
