@@ -354,6 +354,15 @@ echo "   refeição inicial do arroz: $(api "/api/diary?date=$TODAY" | jq_py "' 
 for attempt in 1 2 3; do
   reveal "Arrastar Arroz, tipo 1, cozido"
   read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
+  # Na tela pequena do emulador a alça e o botão do Jantar nem sempre cabem juntos depois de rolar até a alça:
+  # se o Jantar ficou fora da tela, rola um pouco para baixo (até 3 vezes) e confere que a alça continua visível.
+  read -r W H < <(adb shell wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/' | tr -d '\r')
+  for _ in 1 2 3; do
+    find_node "Adicionar em Jantar" >/dev/null && break
+    adb shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H * 4 / 10)) 300
+    sleep 1
+  done
+  read -r hx hy < <(find_node "Arrastar Arroz, tipo 1, cozido") || fail "Alça de arrastar não apareceu na linha."
   read -r jx jy < <(find_node "Adicionar em Jantar") || fail "Refeição Jantar não apareceu."
   [ "$attempt" = 1 ] && shot arrastar
   echo "   tentativa $attempt: alça ($hx,$hy) -> Jantar ($jx,$jy), tela $(adb shell wm size | tr -d '\r' | tail -1)"

@@ -1305,6 +1305,30 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.explode.POST(json({}, token), idParams("nao-existe"))).status, 404);
   });
 
+  test("mover traz os mesmos campos calculados da leitura do dia (origem, desatualizado, Personalizado)", async () => {
+    const { token } = await login("google-move-computed", "movecomputed@example.com");
+    type CEntry = Entry & { recipeStatus?: string; foodStatus?: string; origin?: { source: string } };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato mover", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-25", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150, ingredients: [{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }] }, token));
+    const custom = ((await r.json()) as { entry: CEntry }).entry;
+    r = await routes.diary.POST(json({ date: "2026-12-25", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 50 }, token));
+    const food = ((await r.json()) as { entry: CEntry }).entry;
+    r = await routes.batch.POST(json({ action: "move", ids: [custom._id, food._id], date: "2026-12-25", mealSlotId: "jantar" }, token));
+    assert.equal(r.status, 200, await r.clone().text());
+    const moved = ((await r.json()) as { entries: CEntry[] }).entries;
+    const read = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-25"))).json()) as { entries: CEntry[] }).entries;
+    for (const m of moved) {
+      const d = read.find((x) => x._id === m._id)!;
+      assert.equal(m.recipeStatus, d.recipeStatus);
+      assert.equal(m.foodStatus, d.foodStatus);
+      assert.deepEqual(m.origin, d.origin);
+    }
+    assert.equal(moved.find((m) => m._id === custom._id)!.recipeStatus, "custom");
+    assert.equal(moved.find((m) => m._id === food._id)!.origin?.source, "taco");
+  });
+
   test("receita ajustada ao lançar já nasce Personalizada; alimento com valores novos continua desatualizado", async () => {
     const { token } = await login("google-custom-launch", "customlaunch@example.com");
     type CEntry = Entry & { recipeStatus?: string; recipeChanged?: boolean; foodStatus?: string };
