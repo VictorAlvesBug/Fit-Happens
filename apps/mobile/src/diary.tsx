@@ -1,3 +1,4 @@
+import { keepComputed } from "./keepComputed";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import { QUICK_ADD_NAME, byEntryOrder, placeKeys, quickNutrients, textFingerprint, type DiaryEntry, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
@@ -532,7 +533,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       upsertLocal(placed);
       const body = { action: "move", ids, ...target, ...(beforeId ? { beforeId } : {}) };
       try {
-        const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", { body });
+        const res = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", { body });
+        const entries = res.entries.map((e) => keepComputed(before.find((b) => b._id === e._id), e));
         upsertLocal(entries);
         return entries;
       } catch (e) {
