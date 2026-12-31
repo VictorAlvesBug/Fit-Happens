@@ -27,13 +27,15 @@ export function useFormDraft<T>({
   get: () => T;
   apply: (draft: T) => void;
   onRestored?: () => void;
-}): () => void {
+}): (() => void) & { stash: () => void } {
   const { user } = useAuth();
   const userId = user?._id ?? null;
   const key = userId ? `fh:draft:${userId}:${screenKey}` : null;
   const tried = useRef(false);
   const latest = useRef({ get, apply, onRestored });
   latest.current = { get, apply, onRestored };
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
 
   useEffect(() => {
     if (!key || !ready || tried.current) return;
@@ -57,9 +59,15 @@ export function useFormDraft<T>({
     void AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), draft: latest.current.get() })).catch(() => {});
   }, !!key);
 
-  return useCallback(() => {
+  const clear = useCallback(() => {
     if (key) void AsyncStorage.removeItem(key).catch(() => {});
   }, [key]);
+  /** Guarda o rascunho agora (a tela segue aberta e as alterações continuam na tela). */
+  const stash = useCallback(() => {
+    if (!key || !dirtyRef.current) return;
+    void AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), draft: latest.current.get() })).catch(() => {});
+  }, [key]);
+  return Object.assign(clear, { stash });
 }
 
 /** Há um rascunho guardado e ainda válido para esta tela? Confere de novo toda vez que a tela de origem ganha foco. */

@@ -219,30 +219,13 @@ export default function RecipeScreen() {
   const allowLeaving = useDiscardGuard(unsaved, clearDraft, { active: !isNew && !readOnly, go: () => setReadOnly(true) });
 
   /**
-   * Salva sozinho antes de a tela perder o foco (abrir os detalhes de um ingrediente, por exemplo):
-   * só receita já existente, em edição, com alterações e dados válidos. Receita nova não é criada,
-   * fica como rascunho; se não der para salvar, nada se perde.
+   * Antes de a tela perder o foco (abrir os detalhes de um ingrediente, por exemplo) as alterações só
+   * ficam guardadas como rascunho: nada é salvo na receita. Ao voltar, continuam na tela e ainda podem
+   * ser salvas ou descartadas.
    */
   const autoSave = async () => {
-    if (isNew || readOnly || !dirty || busy) return;
-    if (!name.trim() || ingredients.length === 0 || !servings) return;
-    try {
-      const { recipe } = await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        body: {
-          name: name.trim(),
-          description: description.trim() || null,
-          ingredients: ingredients.map(({ type, refId, grams, serving }) => ({ type, refId, grams, ...(serving ? { serving } : {}) })),
-          servings,
-          cookedWeightG: cooked ?? null,
-        },
-      });
-      setOriginal(recipe);
-      clearDraft();
-      toast({ message: "Receita salva" });
-    } catch {
-      /* continua como rascunho */
-    }
+    if (isNew || readOnly || !dirty) return;
+    clearDraft.stash();
   };
 
   const addIngredient = async () => {
