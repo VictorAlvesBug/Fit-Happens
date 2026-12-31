@@ -8,6 +8,8 @@ import { useAuth } from "@/auth";
 import { ConfirmDeleteSheet, DestinationSheet, type DestinationMode } from "@/components/DiarySheets";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
+import { DivergencesView } from "@/components/DivergencesView";
+import { foodDivergences, recipeDivergences } from "@/divergences";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
 import { plateAgainstRecipe, plateAmount, plateIsValid } from "@/plate";
 import { initialComposition, plateGrams, RecipeComposition, type CompositionState } from "@/components/RecipeComposition";
@@ -78,11 +80,13 @@ export default function EntryScreen() {
   const [composition, setComposition] = useState<CompositionState | null>(() => (entry && isRecipe ? initialComposition(entry) : null));
   // Compara com a receita salva: ingredientes dela que não estão neste lançamento aparecem desmarcados.
   // Sem receita (excluída ou sem conexão) fica só o que foi lançado.
+  const [savedRecipe, setSavedRecipe] = useState<ResolvedRecipe | null>(null);
   useEffect(() => {
     if (!entry || !isRecipe || entry.recipeStatus === "deleted") return;
     let live = true;
     call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(entry.refId)}`)
       .then(({ recipe }) => {
+        if (live) setSavedRecipe(recipe);
         if (!live || !recipe.ingredients.length || recipe.totalWeightG <= 0) return;
         const scale = entry.grams / recipe.totalWeightG;
         setComposition((cur) => {
@@ -113,6 +117,20 @@ export default function EntryScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry?.refId]);
+
+  // Valores de agora do alimento, para as divergências (o cache pode estar velho).
+  const [freshFood, setFreshFood] = useState<Food | null>(null);
+  useEffect(() => {
+    if (!entry || entry.type !== "food" || entry.foodStatus !== "outdated") return;
+    let alive = true;
+    call<{ food: Food }>(`/api/foods/${encodeURIComponent(entry.refId)}`)
+      .then(({ food: f }) => alive && setFreshFood(f))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry?.refId, entry?.foodStatus]);
 
   if (!entry || !user) {
     return (
@@ -165,10 +183,11 @@ export default function EntryScreen() {
   const recipeCustom = isRecipe && entry.recipeStatus === "custom";
   const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
   const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
-  const divergedRecipe = recipeCustom;
+  const recipeDiff = recipeCustom && savedRecipe ? recipeDivergences(entry, savedRecipe) : null;
+  const foodDiff = foodOutdated && freshFood ? foodDivergences(entry, freshFood) : null;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
-  // Receita lançada que difere da salva ou alimento já excluído: não há o que abrir em "Detalhes".
-  const noDetails = foodDeleted || divergedRecipe;
+  // Alimento já excluído: não há o que abrir em "Detalhes". Receita que difere da salva abre a salva.
+  const noDetails = foodDeleted;
   const compositionValid = !composition || plateIsValid(composition.items.map((i) => (i.off ? "" : i.text)));
 
   const run = async (action: () => Promise<unknown>, close = true) => {
@@ -324,7 +343,7 @@ export default function EntryScreen() {
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }} style={{ maxHeight: panelExpanded ? windowHeight - insets.top - 80 : Math.min(560, windowHeight - insets.top - 80), flexShrink: 1 }}>
             <View style={s.titleRow}>
               {/* Lupa com papel à esquerda do nome (como nos outros painéis): abre valores, porções e qualidade do item.
-                  Sem efeito quando o alimento original foi excluído ou a receita lançada difere da salva. */}
+                  Sem efeito quando o alimento original foi excluído. */}
               {!isQuick && !recipeDeleted && (
                 <Pressable
                   onPress={noDetails ? undefined : () => openItem(isRecipe ? "/recipe/[id]" : "/food/[id]", { id: entry.refId, view: "1" })}
@@ -371,14 +390,15 @@ export default function EntryScreen() {
                 ) : (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <Icon name="edit" size={18} color={c.primary} />
-                    <Text style={s.customTitle}>Personalizado</Text>
+                    <Text style={s.customTitle}>Este lançamento difere da receita salva</Text>
                   </View>
                 )}
                 <Text style={s.outdatedText}>
                   {recipeDeleted
                     ? "Este lançamento guarda a composição da época. Você pode criar uma receita nova a partir dele."
-                    : "Este lançamento difere da receita salva. Os valores dele continuam como estão."}
+                    : "Os ingredientes ou os valores deste lançamento são diferentes da receita salva."}
                 </Text>
+                {recipeDiff && <DivergencesView data={recipeDiff} savedLabel="Receita salva" />}
                 <View style={s.outdatedActions}>
                   {!recipeDeleted && (
                     <Chip
@@ -400,7 +420,6 @@ export default function EntryScreen() {
                       router.replace({ pathname: "/recipe/[id]", params: { id: "new", fromEntry: entry._id } } as never);
                     }}
                   />
-                  {!recipeDeleted && <Chip label="Ver receita original" onPress={() => openItem("/recipe/[id]", { id: entry.refId })} />}
                 </View>
               </View>
             )}
@@ -411,8 +430,9 @@ export default function EntryScreen() {
                 <Text style={s.outdatedText}>
                   {foodDeleted
                     ? "Este lançamento guarda os valores da época. Você pode criar um alimento novo a partir dele."
-                    : "Os valores do alimento mudaram depois deste lançamento. Os valores aqui são os da época."}
+                    : "Os valores deste lançamento são diferentes dos do alimento salvo."}
                 </Text>
+                {foodDiff && <DivergencesView data={foodDiff} savedLabel="Alimento salvo" />}
                 <View style={s.outdatedActions}>
                   {foodOutdated && (
                     <Chip
