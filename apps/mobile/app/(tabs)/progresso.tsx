@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
 import {
@@ -35,6 +35,7 @@ import {
   weekdayShort,
 } from "@/nutrients";
 import { usePalette, type Palette } from "@/theme";
+import { useIsWide } from "@/useAppWidth";
 import { Button, InfoTip, Radio, Segmented, Sheet, SkeletonCard, SkeletonChart, SkeletonRows } from "@/ui";
 
 /**
@@ -133,10 +134,19 @@ export default function ProgressoScreen() {
   const [contrib, setContrib] = useState<ContributorsResponse | null>(null);
   const [contribError, setContribError] = useState<string | null>(null);
 
+  const wide = useIsWide();
+  // Layout largo: passar o mouse mostra o dia; clicar fixa (e libera o botão "Nutrientes do dia").
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+
   const range = rangeFor(period, anchor, end, custom);
   const view: ChartView = period === "custom" ? (range.group === "day" ? "week" : range.group === "week" ? "3m" : "1y") : period;
   const key = `${range.from ?? ""}|${range.to}|${range.group}`;
   const data = cache[key];
+  useEffect(() => {
+    setPinned(null);
+    setHover(null);
+  }, [key]);
 
   // Ao voltar para a aba, recarrega (pode ter lançamento novo no Diário).
   const focusedOnce = useRef(false);
@@ -185,6 +195,9 @@ export default function ProgressoScreen() {
   const selected = rows[selectedIndex];
   const from = range.from ?? data?.from ?? range.to;
   const crossesYear = from.slice(0, 4) !== range.to.slice(0, 4);
+  // Dia mostrado no layout largo: o sob o mouse, senão o fixado, senão o padrão (o da âncora).
+  const shown = (hover && rows.find((r) => r.start === hover)) || (pinned && rows.find((r) => r.start === pinned)) || selected;
+  const shownIndex = shown ? rows.indexOf(shown) : -1;
 
   const moveAnchor = (n: number) => {
     if (period === "custom") {
@@ -287,7 +300,21 @@ export default function ProgressoScreen() {
           </View>
         )}
         {data &&
-          (tab === "macros" ? (
+          (tab === "macros" && wide ? (
+            <WideMacros
+              data={data}
+              rows={rows}
+              period={view}
+              crossesYear={crossesYear}
+              shownIndex={shownIndex}
+              pinned={pinned}
+              onHover={setHover}
+              onPin={(r) => setPinned((p) => (p === r.start ? null : r.start))}
+              onPick={setContribKey}
+              c={c}
+              s={s}
+            />
+          ) : tab === "macros" ? (
             <>
               <Averages summary={data.summary} period={view} c={c} s={s} />
               <View style={s.card}>
@@ -297,6 +324,7 @@ export default function ProgressoScreen() {
                   crossesYear={crossesYear}
                   selectedIndex={selectedIndex}
                   onSelect={(r) => setAnchor(r.start)}
+                  onPick={setContribKey}
                   c={c}
                   s={s}
                 />
@@ -602,6 +630,7 @@ function Chart({
   crossesYear,
   selectedIndex,
   onSelect,
+  onPick,
   c,
   s,
 }: {
@@ -610,6 +639,7 @@ function Chart({
   crossesYear: boolean;
   selectedIndex: number;
   onSelect: (r: ProgressRow) => void;
+  onPick: (key: ReportNutrient) => void;
   c: Palette;
   s: Styles;
 }) {
@@ -620,9 +650,17 @@ function Chart({
       <View style={[s.chartRow, { paddingVertical: 2 }]}>
         <View style={{ width: labelWidth }} />
         {MACRO_COLUMNS.map((m) => (
-          <Text key={m.key} style={s.columnTitle} numberOfLines={1}>
-            {m.name}
-          </Text>
+          <Pressable
+            key={m.key}
+            onPress={() => onPick(m.key)}
+            accessibilityRole="button"
+            accessibilityLabel={`${m.name}: ver o que mais contribuiu no período`}
+            style={({ pressed }) => [s.columnBtn, { borderColor: c.primary, backgroundColor: c.surfaceAlt }, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={[s.columnTitle, { flex: 0, color: c.primary }]} numberOfLines={1}>
+              {m.name} ›
+            </Text>
+          </Pressable>
         ))}
       </View>
       {rows.map((r, i) => {
@@ -708,6 +746,220 @@ function Details({ row, period, c, s }: { row: ProgressRow; period: ChartView; c
   );
 }
 
+/** Colunas dos dias de um macro (ou das calorias): altura = % da meta (até 140%), tracejado = meta. Passar o mouse mostra o dia; clicar fixa. */
+function DayColumns({
+  rows,
+  valueKey,
+  goalKey,
+  height,
+  period,
+  crossesYear,
+  shownIndex,
+  pinned,
+  onHover,
+  onPin,
+  c,
+}: {
+  rows: ProgressRow[];
+  valueKey: "kcal" | "carbsTotal" | "fat" | "protein";
+  goalKey: "kcal" | "carbs" | "fat" | "protein";
+  height: number;
+  period: ChartView;
+  crossesYear: boolean;
+  shownIndex: number;
+  pinned: string | null;
+  onHover: (start: string | null) => void;
+  onPin: (r: ProgressRow) => void;
+  c: Palette;
+}) {
+  const colors = statusColors(c);
+  const MAX = 1.4;
+  const many = rows.length > 8;
+  const every = rows.length > 14 ? Math.ceil(rows.length / 7) : 1;
+  return (
+    <View style={{ height: height + 22, flexDirection: "row", alignItems: "flex-end", gap: many ? 2 : 4, marginTop: 6 }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 22 + height / MAX, borderTopWidth: 1.5, borderTopColor: c.textSubtle, borderStyle: "dashed" }} />
+      {rows.map((r, i) => {
+        const v = r.avg[valueKey] ?? 0;
+        const goal = r.goals[goalKey];
+        const st = goalStatus(v, goal);
+        const ratio = goal > 0 ? v / goal : 0;
+        const barH = r.daysLogged && v ? Math.max(4, (Math.min(ratio, MAX) / MAX) * height) : 0;
+        const label = rowLabel(r, period, crossesYear, many);
+        const on = i === shownIndex;
+        const isPinned = r.start === pinned;
+        const props = { onHoverIn: () => onHover(r.start), onHoverOut: () => onHover(null) };
+        return (
+          <Pressable
+            key={r.start}
+            {...props}
+            onPress={() => onPin(r)}
+            accessibilityRole="button"
+            accessibilityLabel={label.a11y}
+            accessibilityState={{ selected: isPinned }}
+            style={{ flex: 1, minWidth: 0, height: "100%", justifyContent: "flex-end", alignItems: "center", borderRadius: 8, backgroundColor: on ? c.surfaceAlt : "transparent", borderWidth: 1, borderColor: isPinned ? c.primary : "transparent" }}
+          >
+            <View style={{ width: "62%", maxWidth: 34, height: barH, borderRadius: 4, overflow: "hidden", backgroundColor: colors.bar[st], marginBottom: 4 }}>
+              {st === "over" && barH > 0 && <HatchFill c={c} stripe={3} />}
+            </View>
+            <Text numberOfLines={1} style={{ fontSize: 10, height: 18, width: "100%", textAlign: "center", color: on ? c.text : c.textSubtle, fontWeight: on ? "600" : "400" }}>
+              {i % every === 0 ? label.short : ""}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Aba Calorias e macros no layout largo: um cartão por macro com colunas por dia, e o detalhe do dia à direita (fixo ao rolar). */
+function WideMacros({
+  data,
+  rows,
+  period,
+  crossesYear,
+  shownIndex,
+  pinned,
+  onHover,
+  onPin,
+  onPick,
+  c,
+  s,
+}: {
+  data: ProgressResponse;
+  rows: ProgressRow[];
+  period: ChartView;
+  crossesYear: boolean;
+  shownIndex: number;
+  pinned: string | null;
+  onHover: (start: string | null) => void;
+  onPin: (r: ProgressRow) => void;
+  onPick: (key: ReportNutrient) => void;
+  c: Palette;
+  s: Styles;
+}) {
+  const view = macroViewOf(useAuth().user!.settings, "progressMacroView");
+  const { summary } = data;
+  const g = summary.goals;
+  const partial = summary.daysLogged < summary.daysTotal;
+  const unit = period === "week" ? "dias" : period === "3m" || period === "6m" ? "semanas" : "meses";
+  const onTarget = (key: "kcal" | "carbsTotal" | "fat" | "protein", goalKey: "kcal" | "carbs" | "fat" | "protein") =>
+    rows.filter((r) => r.daysLogged > 0 && goalStatus(r.avg[key] ?? 0, r.goals[goalKey]) === "ok").length;
+  const logged = rows.filter((r) => r.daysLogged > 0).length;
+  const cols = { rows, period, crossesYear, shownIndex, pinned, onHover, onPin, c };
+  const shown = shownIndex >= 0 ? rows[shownIndex] : undefined;
+  return (
+    <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+        <View style={s.card}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <Text style={s.kcalBig}>
+              {summary.daysLogged ? fmt(summary.avg.kcal ?? 0, 0) : "—"}
+              {partial ? "*" : ""} <Text style={s.kcalGoal}>/ {fmt(g.kcal, 0)} kcal · média</Text>
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Text style={s.muted}>{onTarget("kcal", "kcal")} de {logged} {unit} na meta</Text>
+              <MacroViewToggle view={view} field="progressMacroView" />
+            </View>
+          </View>
+          <DayColumns {...cols} valueKey="kcal" goalKey="kcal" height={110} />
+        </View>
+        <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+          {MACRO_COLUMNS.map((m) => {
+            const t = macroText(view, summary.avg[m.key] ?? 0, g[m.goal]);
+            return (
+              <View key={m.key} style={[s.card, { flex: 1, minWidth: 0 }]}>
+                <Pressable
+                  onPress={() => onPick(m.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${m.name}: ver o que mais contribuiu no período`}
+                  style={({ pressed }) => [s.columnBtn, { flex: 0, alignSelf: "flex-start", paddingHorizontal: 12, borderColor: c.primary, backgroundColor: c.surfaceAlt }, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={[s.columnTitle, { flex: 0, color: c.primary }]} numberOfLines={1}>
+                    {m.name} ›
+                  </Text>
+                </Pressable>
+                <Text style={{ color: t.over ? c.negative : c.text, fontSize: 18, fontWeight: "700" }}>
+                  {t.main} <Text style={{ fontSize: 12, fontWeight: "400", color: t.over ? c.negative : c.textMuted }}>{t.sub} · média</Text>
+                </Text>
+                <DayColumns {...cols} valueKey={m.key} goalKey={m.goal} height={110} />
+                <Text style={s.muted}>{onTarget(m.key, m.goal)} de {logged} {unit} na meta</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Legend c={c} s={s} />
+        {partial ? <Text style={s.muted}>* média de {summary.daysLogged} de {summary.daysTotal} dias: só os dias com lançamento entram.</Text> : null}
+      </View>
+      <View style={{ width: 320, gap: 12, ...(Platform.OS === "web" ? ({ position: "sticky", top: 12 } as object) : {}) }}>
+        {shown && <DayPanel row={shown} period={period} pinned={pinned === shown.start} anyPinned={pinned != null} pinnedRow={rows.find((r) => r.start === pinned)} c={c} s={s} />}
+      </View>
+    </View>
+  );
+}
+
+/** Coluna da direita: o dia sob o mouse ou fixado, e o botão que abre os nutrientes do dia fixado. */
+function DayPanel({ row, period, pinned, anyPinned, pinnedRow, c, s }: { row: ProgressRow; period: ChartView; pinned: boolean; anyPinned: boolean; pinnedRow?: ProgressRow; c: Palette; s: Styles }) {
+  const colors = statusColors(c);
+  const title =
+    period === "week" ? shortDate(row.start) : period === "3m" || period === "6m" ? `Semana de ${rangeLabel(row.start, row.end)}` : monthLong(row.start);
+  const isDay = period === "week";
+  return (
+    <>
+      <View style={s.card}>
+        <Text style={[s.detailsTitle, { fontSize: 16 }]}>
+          {title}
+          {period !== "week" ? <Text style={s.muted}> · {daysText(row)}</Text> : null}
+        </Text>
+        {row.daysLogged === 0 ? (
+          <Text style={s.muted}>{isDay ? "Nada lançado neste dia." : "Nenhum lançamento neste período."}</Text>
+        ) : (
+          <>
+            <Text style={{ color: c.text, fontSize: 14 }}>
+              Consumido: {fmt(row.avg.kcal ?? 0, 0)} / {fmt(row.goals.kcal, 0)} kcal
+            </Text>
+            {MACRO_COLUMNS.map((m) => {
+              const v = row.avg[m.key] ?? 0;
+              const goal = row.goals[m.goal];
+              const st = goalStatus(v, goal);
+              const diff = Math.round(goal - v);
+              return (
+                <View key={m.key} style={[s.chip, { flex: 0, backgroundColor: colors.soft[st] }]}>
+                  <Text style={{ fontSize: 12, color: colors.ink[st] }}>{m.name}</Text>
+                  <Text style={{ fontSize: 16, fontWeight: "700", color: colors.ink[st] }}>
+                    {fmt(v, 0)} / {fmt(goal, 0)} g
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.ink[st] }}>
+                    {st === "ok" ? "na meta" : diff >= 0 ? `${fmt(diff, 0)} g restantes` : `${fmt(-diff, 0)} g excedidos`}
+                  </Text>
+                </View>
+              );
+            })}
+          </>
+        )}
+      </View>
+      <View style={s.card}>
+        {isDay && (
+          <Button
+            label={anyPinned && pinnedRow ? `Nutrientes de ${shortDate(pinnedRow.start)}` : "Nutrientes do dia"}
+            kind="secondary"
+            disabled={!anyPinned || !pinnedRow}
+            onPress={() => pinnedRow && router.push({ pathname: "/nutrientes", params: { date: pinnedRow.start } })}
+          />
+        )}
+        <Text style={s.muted}>
+          {pinned
+            ? "Dia fixado. Clique nele de novo para soltar."
+            : anyPinned
+              ? "Mostrando o dia sob o mouse. Ao tirar o mouse, volta ao dia fixado."
+              : "Passe o mouse num dia para ver os detalhes e clique para fixá-lo."}
+          {isDay && !anyPinned ? " Fixe um dia para abrir os nutrientes dele." : ""}
+        </Text>
+      </View>
+    </>
+  );
+}
+
 /** Preenchimento com listras diagonais (vermelho forte e claro): o "acima da meta" não depende só da cor. */
 function HatchFill({ c, stripe = 4 }: { c: Palette; stripe?: number }) {
   const pid = `h${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -748,8 +1000,11 @@ function Legend({ c, s }: { c: Palette; s: Styles }) {
 
 function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period: ChartView; onPick: (key: ReportNutrient) => void; c: Palette; s: Styles }) {
   const { summary, rows } = data;
+  const wide = useIsWide();
+  // Layout largo: tocar num nutriente mostra o gráfico dele ampliado numa coluna à direita (no celular abre "quem mais contribuiu").
+  const [sel, setSel] = useState<ReportNutrient | null>(null);
   const chartTitle = period === "week" ? "7 dias" : period === "1y" || period === "all" ? "Meses" : "Semanas";
-  return (
+  const table = (
     <>
       <View style={[s.card, { paddingTop: 4, paddingBottom: 8 }]}>
         <View style={[s.microRow, { borderBottomColor: c.border }]}>
@@ -774,8 +1029,8 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           return (
             <Pressable
               key={key}
-              onPress={() => onPick(key)}
-              style={({ pressed }) => [s.microRow, { borderBottomColor: c.surfaceAlt }, pressed && { opacity: 0.6 }]}
+              onPress={() => (wide ? setSel(key) : onPick(key))}
+              style={({ pressed }) => [s.microRow, { borderBottomColor: c.surfaceAlt, backgroundColor: wide && sel === key ? c.primarySoft : undefined }, pressed && { opacity: 0.6 }]}
               accessibilityRole="button"
               accessibilityLabel={`${info.name}: ${avgText}${partial ? ", parcial" : ""}${ref && goal != null ? `, meta ${ref.kind === "max" ? "máximo" : "mínimo"} ${fmtNutrient(key, goal)}` : ""}. Toque para ver o que mais contribuiu`}
             >
@@ -810,7 +1065,7 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
                             height: Math.max(2, Math.round((ref && x.goal != null && x.goal > 0 ? Math.min(1, x.v / x.goal) : x.v / max) * 22)),
                             borderRadius: 3,
                             overflow: "hidden",
-                            backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.borderStrong,
+                            backgroundColor: ref && x.goal != null ? (outOfReference(x.v, x.goal, ref.kind) ? c.chartOver : c.chartOk) : c.chartUnder,
                           }}
                         >
                           {ref && x.goal != null && outOfReference(x.v, x.goal, ref.kind) && <HatchFill c={c} stripe={2} />}
@@ -835,6 +1090,10 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
           </View>
           <Text style={s.legendText}>Fora</Text>
         </View>
+        <View style={s.legendItem}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.chartUnder }} />
+          <Text style={s.legendText}>Sem meta</Text>
+        </View>
       </View>
       <View style={{ paddingHorizontal: 4, gap: 4 }}>
         {[
@@ -856,6 +1115,96 @@ function Micros({ data, period, onPick, c, s }: { data: ProgressResponse; period
       </View>
     </>
   );
+  if (!wide) return table;
+  return (
+    <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+      <View style={{ flex: 1, gap: 8, minWidth: 0 }}>{table}</View>
+      <View style={{ width: 400, ...(Platform.OS === "web" ? ({ position: "sticky", top: 12 } as object) : {}) }}>
+        <MicroExpanded data={data} nutrient={sel} onClose={() => setSel(null)} onContrib={onPick} c={c} s={s} />
+      </View>
+    </View>
+  );
+}
+
+/** Coluna da direita (layout largo): o gráfico do nutriente escolhido, por dia, com a média e a meta. */
+function MicroExpanded({
+  data,
+  nutrient,
+  onClose,
+  onContrib,
+  c,
+  s,
+}: {
+  data: ProgressResponse;
+  nutrient: ReportNutrient | null;
+  onClose: () => void;
+  onContrib: (key: ReportNutrient) => void;
+  c: Palette;
+  s: Styles;
+}) {
+  if (!nutrient)
+    return (
+      <View style={[s.card, { alignItems: "center", paddingVertical: 40 }]}>
+        <Text style={{ color: c.textMuted, fontSize: 14, textAlign: "center" }}>Escolha um nutriente na tabela para ver o gráfico dele ampliado.</Text>
+      </View>
+    );
+  const { summary, rows } = data;
+  const ref = MICRO_REFERENCES.find((r) => r.key === nutrient);
+  const info = NUTRIENT_INFO[nutrient];
+  const avg = summary.avg[nutrient];
+  const goal = ref ? ref.goal(summary.goals.kcal) : null;
+  const values = rows.map((r) => ({ label: `${r.start.slice(8, 10)}/${r.start.slice(5, 7)}`, v: r.daysLogged ? r.avg[nutrient] : null, goal: ref ? ref.goal(r.goals.kcal) : null }));
+  const top = Math.max(...values.map((x) => Math.max(x.v ?? 0, x.goal ?? 0))) * 1.1 || 1;
+  const H = 180;
+  return (
+    <View style={s.card}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: 16, fontWeight: "700", color: c.text }}>{info.name}</Text>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar gráfico ampliado" hitSlop={10}>
+          <Text style={{ fontSize: 20, color: c.textMuted }}>×</Text>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: "row", gap: 16 }}>
+        <View>
+          <Text style={s.muted}>Média</Text>
+          <Text style={{ fontSize: 18, fontWeight: "700", color: c.text }}>{summary.daysLogged ? fmtNutrient(nutrient, avg) : "—"}</Text>
+        </View>
+        <View>
+          <Text style={s.muted}>{ref ? (ref.kind === "max" ? "Meta (máximo)" : "Meta (mínimo)") : "Meta"}</Text>
+          <Text style={{ fontSize: 18, fontWeight: "700", color: c.text }}>{goal != null ? fmtNutrient(nutrient, goal) : "—"}</Text>
+        </View>
+      </View>
+      <View style={{ height: H + 34, flexDirection: "row", alignItems: "flex-end", gap: 4, paddingTop: 14 }}>
+        {values.map((x, i) => {
+          const bad = ref != null && x.v != null && x.goal != null && outOfReference(x.v, x.goal, ref.kind);
+          return (
+            <View key={i} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
+              {x.v != null && <Text style={{ fontSize: 10, color: c.textMuted, marginBottom: 2 }} numberOfLines={1}>{fmtNutrient(nutrient, x.v)}</Text>}
+              <View style={{ width: "100%", maxWidth: 28, height: H, borderRadius: 5, overflow: "hidden", justifyContent: "flex-end", backgroundColor: c.surfaceAlt }}>
+                {x.v != null && (
+                  <View
+                    style={{
+                      width: "100%",
+                      height: Math.max(3, Math.round(Math.min(1, x.v / top) * H)),
+                      borderRadius: 5,
+                      overflow: "hidden",
+                      backgroundColor: ref && x.goal != null ? (bad ? c.chartOver : c.chartOk) : c.chartUnder,
+                    }}
+                  >
+                    {bad && <HatchFill c={c} stripe={2} />}
+                  </View>
+                )}
+                {x.goal != null && <View style={{ position: "absolute", left: 0, right: 0, bottom: Math.round(Math.min(1, x.goal / top) * H), height: 0, borderTopWidth: 1.5, borderTopColor: c.text, borderStyle: "dashed" }} />}
+              </View>
+              <Text style={{ fontSize: 10, color: c.textMuted, marginTop: 3 }} numberOfLines={1}>{x.label}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <Text style={s.muted}>Linha tracejada = meta do dia. {goal == null ? "Este nutriente não tem meta de referência." : ""}</Text>
+      <Button label="Quem mais contribuiu" kind="link" onPress={() => onContrib(nutrient)} />
+    </View>
+  );
 }
 
 const styles = (c: Palette) =>
@@ -871,6 +1220,7 @@ const styles = (c: Palette) =>
     kcalGoal: { color: c.textMuted, fontSize: 14, fontWeight: "500" },
     muted: { color: c.textMuted, fontSize: 12, fontWeight: "400" },
     chartRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, minHeight: 32 },
+    columnBtn: { flex: 1, alignItems: "center", borderWidth: 1.5, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 2 },
     columnTitle: { flex: 1, fontSize: 11, fontWeight: "600", color: c.textSubtle },
     track: { flex: 1, height: 8, borderRadius: 4 },
     details: { gap: 6, borderTopWidth: 1, borderTopColor: c.surfaceAlt, paddingTop: 10 },

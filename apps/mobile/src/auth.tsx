@@ -1,17 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import * as SecureStore from "expo-secure-store";
-import {
-  GoogleSignin,
-  isCancelledResponse,
-  isErrorWithCode,
-  statusCodes,
-} from "@react-native-google-signin/google-signin";
+import * as SecureStore from "./secureStorage";
+import { configureGoogle, describeSignInError, signInWithGoogle, signOutGoogle } from "./googleSignIn";
 import type { User } from "@fit-happens/shared";
 import { api, ApiError, isNetworkError } from "./api";
 import { clearReads, isCacheable, readRead, writeRead } from "./readCache";
 import { cachedFood, clearKnownFoods, loadKnownFoods } from "./foodCache";
 import type { Food, ResolvedRecipe } from "@fit-happens/shared";
-import { E2E_TOKEN, GOOGLE_WEB_CLIENT_ID } from "./config";
+import { E2E_TOKEN } from "./config";
 
 /**
  * Sessão do usuário:
@@ -26,14 +21,14 @@ const USER_KEY = "session-user";
 
 async function loadCachedUser(): Promise<User | null> {
   try {
-    const raw = await SecureStore.getItemAsync(USER_KEY);
+    const raw = await SecureStore.getItem(USER_KEY);
     return raw ? (JSON.parse(raw) as User) : null;
   } catch {
     return null;
   }
 }
 
-const saveCachedUser = (user: User) => SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)).catch(() => {});
+const saveCachedUser = (user: User) => SecureStore.setItem(USER_KEY, JSON.stringify(user)).catch(() => {});
 
 type Status = "loading" | "signedOut" | "signedIn";
 
@@ -46,12 +41,14 @@ interface AuthState {
   /** true enquanto o login com o Google está em andamento. */
   busy: boolean;
   signIn: () => Promise<void>;
+  /** Conclui o login com um ID token do Google já obtido (botão do Google na web). */
+  signInWithIdToken: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Tenta de novo carregar a sessão salva (após erro de conexão). */
   retry: () => Promise<void>;
   setUser: (user: User) => void;
   /** Chama a API com o token da sessão; sessão inválida (401) volta para o login. */
-  call: <T>(path: string, options?: { method?: string; body?: unknown; signal?: AbortSignal }) => Promise<T>;
+  call: <T>(path: string, options?: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> }) => Promise<T>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -62,25 +59,6 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-function describeSignInError(e: unknown): string | null {
-  if (isErrorWithCode(e)) {
-    switch (e.code) {
-      case statusCodes.SIGN_IN_CANCELLED:
-      case statusCodes.IN_PROGRESS:
-        return null;
-      case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
-        return "O Google Play Services não está disponível ou precisa ser atualizado neste aparelho.";
-      case "10":
-      case "DEVELOPER_ERROR":
-        return "O login com Google não está configurado para este app (pacote ou SHA-1 no Google Cloud). Código 10.";
-      default:
-        return `Não foi possível entrar com o Google (código ${e.code}).`;
-    }
-  }
-  if (e instanceof ApiError) return e.message;
-  return "Não foi possível entrar. Tente de novo.";
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<User | null>(null);
@@ -89,8 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
 
   const clearSession = useCallback(async () => {
-    await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
-    await SecureStore.deleteItemAsync(USER_KEY).catch(() => {});
+    await SecureStore.deleteItem(TOKEN_KEY).catch(() => {});
+    await SecureStore.deleteItem(USER_KEY).catch(() => {});
     setToken(null);
     setUser(null);
     setStatus("signedOut");
@@ -121,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const restore = useCallback(async () => {
     setError(null);
-    const saved = (await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null)) ?? E2E_TOKEN ?? null;
+    const saved = (await SecureStore.getItem(TOKEN_KEY).catch(() => null)) ?? E2E_TOKEN ?? null;
     if (!saved) {
       setStatus("signedOut");
       return;
@@ -139,21 +117,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
-    GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+    configureGoogle();
     void restore();
   }, [restore]);
 
-  const signIn = useCallback(async () => {
+  const signInWithIdToken = useCallback(async (idToken: string) => {
     setBusy(true);
     setError(null);
     try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const response = await GoogleSignin.signIn();
-      if (isCancelledResponse(response)) return;
-      const idToken = response.data.idToken;
-      if (!idToken) throw new Error("O Google não devolveu o ID token");
       const session = await api<{ token: string; user: User }>("/api/auth/google", { body: { idToken } });
-      await SecureStore.setItemAsync(TOKEN_KEY, session.token);
+      await SecureStore.setItem(TOKEN_KEY, session.token);
       void saveCachedUser(session.user);
       setToken(session.token);
       setUser(session.user);
@@ -165,12 +138,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => {
-    if (user?._id) void loadKnownFoods(user._id);
-  }, [user?._id]);
+  const signIn = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const idToken = await signInWithGoogle();
+      if (idToken) await signInWithIdToken(idToken);
+    } catch (e) {
+      setError(describeSignInError(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [signInWithIdToken]);
 
   const signOut = useCallback(async () => {
-    await GoogleSignin.signOut().catch(() => {});
+    await signOutGoogle();
     if (user) {
       await clearReads(user._id); // sair da conta apaga as cópias locais; sessão expirada não
       await clearKnownFoods(user._id);
@@ -179,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearSession, user]);
 
   const call = useCallback(
-    async <T,>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> => {
+    async <T,>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {}): Promise<T> => {
       const isRead = (options.method ?? "GET") === "GET" && options.body === undefined;
       const cacheUser = isRead && user && isCacheable(path) ? user._id : null;
       try {
@@ -221,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       busy,
       signIn,
+      signInWithIdToken,
       signOut,
       retry: restore,
       setUser: (u: User) => {
@@ -229,7 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       call,
     }),
-    [status, user, token, error, busy, signIn, signOut, restore, call],
+    [status, user, token, error, busy, signIn, signInWithIdToken, signOut, restore, call],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

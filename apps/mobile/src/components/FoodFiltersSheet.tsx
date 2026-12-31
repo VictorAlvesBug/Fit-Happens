@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { brDate, todayISO } from "@/format";
 import { usePalette } from "@/theme";
-import { Button, Sheet } from "@/ui";
+import { Button, Sheet, type Anchor } from "@/ui";
 import { CalendarSheet } from "./DiarySheets";
 
 export interface FoodFilters {
@@ -46,6 +46,7 @@ export function filterQuery(f: FoodFilters, toStart: (d: string) => string, toEn
  */
 export function FoodFiltersSheet({
   visible,
+  anchor,
   value,
   recipes,
   hideOwner,
@@ -53,6 +54,7 @@ export function FoodFiltersSheet({
   onApply,
 }: {
   visible: boolean;
+  anchor?: Anchor | null;
   value: FoodFilters;
   recipes?: boolean;
   hideOwner?: boolean;
@@ -98,7 +100,7 @@ export function FoodFiltersSheet({
   );
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Filtros">
+    <Sheet visible={visible} onClose={onClose} anchor={anchor} title="Filtros">
       <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
         {!recipes && !hideOwner && (
           <View style={{ gap: 8 }}>

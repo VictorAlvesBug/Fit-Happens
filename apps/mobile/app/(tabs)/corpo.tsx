@@ -7,6 +7,7 @@ import { kg, logTitle, num, signed, useBodyLogs } from "@/body";
 import { BodyChart } from "@/components/BodyChart";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { brDate, todayISO } from "@/format";
+import { useIsWide } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Card, Icon, Screen, SectionLabel, Sheet, SkeletonChart, SkeletonRows } from "@/ui";
 
@@ -25,7 +26,7 @@ type Metric = string;
 type MetricInfo = { value: Metric; label: string; name: string; unit: string; deltaUnit: string };
 const METRICS: MetricInfo[] = [
   { value: "weightKg", label: "Peso", name: "Peso", unit: " kg", deltaUnit: " kg" },
-  { value: "bodyFatPct", label: "BF", name: "BF", unit: "%", deltaUnit: " pp" },
+  { value: "bodyFatPct", label: "BF", name: "BF", unit: "%", deltaUnit: "%" },
   { value: "leanMassKg", label: "Massa", name: "Massa magra", unit: " kg", deltaUnit: " kg" },
 ];
 
@@ -81,6 +82,7 @@ export default function CorpoScreen() {
     ? `${info.name} em ${points.length} ${points.length === 1 ? "registro" : "registros"}, de ${fmtValue(first!.value)} em ${dm(first!.date)} a ${fmtValue(last.value)} em ${dm(last.date)}`
     : `Sem registros de ${info.name} no período`;
 
+  const wide = useIsWide();
   return (
     <>
       <Screen
@@ -91,6 +93,8 @@ export default function CorpoScreen() {
           </Pressable>
         }
       >
+        <View style={wide ? { flexDirection: "row", gap: 16, alignItems: "flex-start" } : { gap: 16 }}>
+        <View style={{ flex: 1, gap: 16, minWidth: 0 }}>
         <Card style={{ gap: 10 }}>
           <Pressable
             onPress={() => setMetricOpen(true)}
@@ -141,7 +145,8 @@ export default function CorpoScreen() {
           <Button kind="secondary" label="Comparar fotos lado a lado" onPress={() => router.push("/body/compare")} />
         )}
 
-        <View>
+        </View>
+        <View style={wide ? { width: 420 } : undefined}>
           <SectionLabel>Registros</SectionLabel>
           {logs == null ? (
             error ? (
@@ -166,6 +171,7 @@ export default function CorpoScreen() {
               ))}
             </View>
           )}
+        </View>
         </View>
       </Screen>
 

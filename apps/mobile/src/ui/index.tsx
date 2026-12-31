@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
   Modal,
   Image,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +18,7 @@ import {
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsWide } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
 import { Icon, type IconName } from "./Icon";
 import { ExpandedContext, PanelHandle, usePanelGesture } from "./panelGesture";
@@ -324,13 +326,24 @@ export function SkeletonChart({ h = 110 }: { h?: number }) {
   );
 }
 
-export function Tag({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "positive" | "negative" | "warning" }) {
+export function Tag({
+  label,
+  tone = "neutral",
+  icon,
+}: {
+  label: string;
+  tone?: "neutral" | "positive" | "negative" | "warning" | "info";
+  icon?: IconName;
+}) {
   const c = usePalette();
-  const bg = { neutral: c.surfaceAlt, positive: c.positiveSoft, negative: c.negativeSoft, warning: c.warningSoft }[tone];
-  const fg = { neutral: c.textMuted, positive: c.positive, negative: c.negative, warning: c.warning }[tone];
+  const bg = { neutral: c.surfaceAlt, positive: c.positiveSoft, negative: c.negativeSoft, warning: c.warningSoft, info: c.primarySoft }[tone];
+  const fg = { neutral: c.textMuted, positive: c.positive, negative: c.negative, warning: c.warning, info: c.primary }[tone];
   return (
-    <View style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-      <Text style={{ fontSize: 12, color: fg }}>{label}</Text>
+    <View
+      style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2, flexDirection: "row", alignItems: "center", gap: 4 }}
+    >
+      {icon && <Icon name={icon} size={12} color={fg} />}
+      <Text style={{ fontSize: 12, color: fg, fontWeight: icon ? "700" : "400" }}>{label}</Text>
     </View>
   );
 }
@@ -377,10 +390,72 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
 }
 
 /** Painel que sobe de baixo, com o fundo escurecido. Toque fora fecha. */
-export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+/** Posição de um botão na janela (de measureInWindow), para o Sheet abrir como janela flutuante ao lado dele. */
+export type Anchor = { x: number; y: number; w: number; h: number };
+
+/** Posição do botão tocado (web), a partir do evento do toque: serve de `anchor` do Sheet. No celular devolve null. */
+export function anchorFromEvent(e: unknown): Anchor | null {
+  if (Platform.OS !== "web") return null;
+  const el = (e as { currentTarget?: { getBoundingClientRect?: () => { left: number; top: number; width: number; height: number } } } | undefined)?.currentTarget;
+  const r = el?.getBoundingClientRect?.();
+  return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+}
+
+/**
+ * Toque no espaço vazio do painel recolhe o teclado. Na web o clique num campo de texto também sobe até aqui e
+ * tirava o foco do campo logo depois de focá-lo (o valor selecionava e deselecionava, sem cursor): campos ficam de fora.
+ */
+function dismissKeyboardUnlessField(e?: { target?: unknown }) {
+  const t = e?.target as { tagName?: string; isContentEditable?: boolean } | undefined;
+  if (Platform.OS === "web" && t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  Keyboard.dismiss();
+}
+
+export function Sheet({ visible, onClose, title, children, anchor }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; anchor?: Anchor | null }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const wide = useIsWide();
+  const { width: windowWidth } = useWindowDimensions();
+  const content = (
+    <>
+      {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
+      {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo).
+          O toque num espaço vazio continua recolhendo o teclado: o fundo é um Pressable que o fecha, e botões e campos filhos ficam com o próprio toque. */}
+      <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
+        <Pressable onPress={dismissKeyboardUnlessField} accessible={false} android_ripple={null} style={{ gap: 4 }}>
+          {children}
+        </Pressable>
+      </ScrollView>
+    </>
+  );
+  // Layout largo com âncora (ex.: o "…" de um painel): janela flutuante ao lado do botão, sem cobrir o painel.
+  if (wide && anchor) {
+    const cardW = Math.min(340, windowWidth - 24);
+    const left = Math.max(12, Math.min(windowWidth - cardW - 12, anchor.x + anchor.w - cardW));
+    const top = anchor.y + anchor.h + 6;
+    return (
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
+        <View style={{ position: "absolute", left, top, width: cardW, maxHeight: windowHeight - top - 12, backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.border, paddingHorizontal: 14, paddingVertical: 10, ...({ boxShadow: "0 8px 28px rgba(0,0,0,0.28)" } as object) }}>
+          {content}
+        </View>
+      </Modal>
+    );
+  }
+  // Layout largo (web ≥ 900 px): janela centralizada de 520 px, como nos desenhos, em vez de painel esticado embaixo.
+  if (wide) {
+    return (
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} accessibilityLabel="Fechar" />
+          <View style={{ width: "100%", maxWidth: 520, maxHeight: windowHeight - 48, backgroundColor: c.surface, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 16 }}>
+            {content}
+          </View>
+        </View>
+      </Modal>
+    );
+  }
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} accessibilityLabel="Fechar" />
@@ -393,18 +468,107 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           paddingBottom: 20 + insets.bottom,
           maxHeight: windowHeight - insets.top - 24,
         }}>
-        {title && <Text style={{ fontSize: 18, fontWeight: "700", color: c.text, paddingVertical: 6 }}>{title}</Text>}
-        {/* "always": com o teclado aberto, o primeiro toque num botão do painel age na hora (com "handled" o toque só fechava o teclado e era preciso tocar de novo).
-            O toque num espaço vazio continua recolhendo o teclado: o fundo é um Pressable que o fecha, e botões e campos filhos ficam com o próprio toque. */}
-        <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 4 }} style={{ flexGrow: 0, flexShrink: 1 }}>
-          <Pressable onPress={Keyboard.dismiss} accessible={false} android_ripple={null} style={{ gap: 4 }}>
-            {children}
-          </Pressable>
-        </ScrollView>
+        {content}
         {/* Teclado aberto: o painel sobe acima dele. */}
         <KeyboardSpacer minus={8 + insets.bottom} />
       </SheetBody>
     </Modal>
+  );
+}
+
+export type SelectOption<T extends string> = { value: T; label: string };
+
+/**
+ * Select simples: campo com "▾" que mostra a escolha atual. Na web abre o seletor nativo do navegador;
+ * no app abre uma lista de opções (uma por linha, sem chips). `pill` deixa o campo arredondado
+ * (usado ao lado de outros botões, como em "Almoço ▾ de Hoje ▾").
+ */
+export function Select<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  title,
+  placeholder,
+  pill,
+  disabled,
+}: {
+  options: SelectOption<T>[];
+  value: T | null | undefined;
+  onChange: (v: T) => void;
+  /** Nome do campo, para leitores de tela. */
+  label: string;
+  /** Título da lista no app (padrão: o nome do campo). */
+  title?: string;
+  placeholder?: string;
+  pill?: boolean;
+  disabled?: boolean;
+}) {
+  const c = usePalette();
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value);
+  const text = current?.label ?? placeholder ?? "Escolher";
+  const box = {
+    minHeight: 44,
+    flex: pill ? 1 : undefined,
+    minWidth: 0,
+    paddingHorizontal: pill ? 16 : 12,
+    borderRadius: pill ? 999 : 10,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surface,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    opacity: disabled ? 0.5 : 1,
+  };
+  const textStyle = { color: current ? c.text : c.textMuted, fontSize: 15, flexShrink: 1 };
+  if (Platform.OS === "web") {
+    return (
+      <View style={box}>
+        <Text style={textStyle} numberOfLines={1}>{text}</Text>
+        <Text style={{ color: c.textMuted, fontSize: 12 }}>▾</Text>
+        {createElement("select", {
+          value: value ?? "",
+          disabled,
+          "aria-label": label,
+          onChange: (e: { target: { value: string } }) => onChange(e.target.value as T),
+          style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", fontSize: 16 },
+          children: [
+            !current && createElement("option", { key: "_", value: "", disabled: true }, placeholder ?? "Escolher"),
+            ...options.map((o) => createElement("option", { key: o.value, value: o.value }, o.label)),
+          ],
+        })}
+      </View>
+    );
+  }
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={`${text} ▾`}
+        accessibilityHint={label}
+        style={({ pressed }) => ({ ...box, opacity: pressed ? 0.6 : box.opacity })}
+      >
+        <Text style={textStyle} numberOfLines={1}>{text}</Text>
+        <Text style={{ color: c.textMuted, fontSize: 12 }}>▾</Text>
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={title ?? label}>
+        {options.map((o) => (
+          <Radio
+            key={o.value}
+            label={o.label}
+            selected={o.value === value}
+            onPress={() => {
+              onChange(o.value);
+              setOpen(false);
+            }}
+          />
+        ))}
+      </Sheet>
+    </>
   );
 }
 
@@ -419,20 +583,35 @@ function SheetBody({ onClose, style, children }: { onClose: () => void; style: o
   );
 }
 
-/** Botão "i" (contorno cinza) que mostra um balão com a explicação. */
+/**
+ * Botão "i" (contorno cinza) que mostra um balão com a explicação. O balão abre numa camada por cima de
+ * tudo (Modal), perto do botão: dentro do cartão ele ficava por baixo do cartão seguinte e cortado.
+ */
 export function InfoTip({ text, label }: { text: string; label: string }) {
   const c = usePalette();
-  const [open, setOpen] = useState(false);
+  const { width: windowWidth } = useWindowDimensions();
+  const button = useRef<View>(null);
+  const [at, setAt] = useState<{ top: number; left?: number; right?: number } | null>(null);
+  const open = () =>
+    button.current?.measureInWindow((x, y, w, h) => {
+      // Botão na metade esquerda da tela: o balão cresce para a direita; senão, para a esquerda (nunca fora da tela).
+      const leftHalf = x + w / 2 < windowWidth / 2;
+      setAt(leftHalf ? { top: y + h + 4, left: Math.max(8, x) } : { top: y + h + 4, right: Math.max(8, windowWidth - (x + w)) });
+    });
   return (
     <View>
-      <Pressable onPress={() => setOpen((o) => !o)} hitSlop={10} accessibilityRole="button" accessibilityLabel={label} style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
+      <Pressable ref={button} onPress={open} hitSlop={10} accessibilityRole="button" accessibilityLabel={label} style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
         <Icon name="info" size={16} color={c.textSubtle} />
       </Pressable>
-      {open && (
-        <Pressable onPress={() => setOpen(false)} style={{ position: "absolute", right: 0, top: 30, zIndex: 10, backgroundColor: c.toast, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 180 }}>
-          <Text style={{ color: c.onToast, fontSize: 12, lineHeight: 18 }}>{text}</Text>
+      <Modal visible={!!at} transparent animationType="fade" onRequestClose={() => setAt(null)} statusBarTranslucent>
+        <Pressable style={{ flex: 1 }} onPress={() => setAt(null)} accessibilityLabel="Fechar explicação">
+          {at && (
+            <View style={{ position: "absolute", top: at.top, left: at.left, right: at.right, backgroundColor: c.toast, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 180, maxWidth: windowWidth - 16 }}>
+              <Text style={{ color: c.onToast, fontSize: 12, lineHeight: 18 }}>{text}</Text>
+            </View>
+          )}
         </Pressable>
-      )}
+      </Modal>
     </View>
   );
 }

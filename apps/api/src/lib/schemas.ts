@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CUSTOM_METRIC_MAX, PROFILE_BIO_MAX, PROFILE_LINKS_MAX, PROFILE_LINK_KINDS, PROFILE_NAME_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { BODY_PHOTO_MAX, BODY_POSES, CUSTOM_POSE_MAX, CUSTOM_METRIC_MAX, PROFILE_BIO_MAX, PROFILE_LINKS_MAX, PROFILE_LINK_KINDS, PROFILE_NAME_MAX, POSE_LABEL_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -59,9 +59,54 @@ export const settingsPatch = z
       .max(CUSTOM_METRIC_MAX)
       .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Medida repetida")
       .refine((l) => new Set(l.map((m) => m.label.toLowerCase())).size === l.length, "Já existe uma medida com esse nome"),
+    bodyPoses: z
+      .array(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), label: z.string().trim().min(1).max(POSE_LABEL_MAX), archived: z.boolean().optional() }).strict())
+      .max(CUSTOM_POSE_MAX * 4)
+      .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Pose repetida")
+      .refine((l) => !l.some((m) => BODY_POSES.some((p) => p.value === m.id)), "Id reservado")
+      .refine((l) => l.filter((m) => !m.archived).length <= CUSTOM_POSE_MAX, `Até ${CUSTOM_POSE_MAX} poses`)
+      .refine((l) => {
+        const names = [...BODY_POSES.map((p) => p.label), ...l.filter((m) => !m.archived).map((m) => m.label)].map((n) => n.toLowerCase());
+        return new Set(names).size === names.length;
+      }, "Já existe uma pose com esse nome"),
     onboardingDone: z.boolean(),
     showItemMacros: z.boolean(),
     favorites: z.array(z.string().min(1).max(100)).max(2000),
+    favoriteMeals: z
+      .array(
+        z
+          .object({
+            id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+            name: z.string().trim().min(1).max(60),
+            items: z
+              .array(
+                z
+                  .object({
+                    type: z.enum(["food", "recipe"]),
+                    refId: z.string().min(1).max(100),
+                    name: z.string().trim().min(1).max(120),
+                    grams: z.number().positive().max(10000),
+                    serving: z.object({ name: z.string().trim().min(1).max(60), quantity: z.number().positive().max(1000) }).strict().optional(),
+                    kcal: z.number().min(0).max(100000),
+                    carbs: z.number().min(0).max(100000).optional(),
+                    fat: z.number().min(0).max(100000).optional(),
+                    protein: z.number().min(0).max(100000).optional(),
+                    ingredients: z
+                      .array(z.object({ type: z.enum(["food", "recipe"]), refId: z.string().min(1).max(100), grams: z.number().positive().max(10000) }).strict())
+                      .min(1)
+                      .max(100)
+                      .optional(),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(50),
+            mealIds: z.array(z.string().min(1).max(100)).max(30).optional(),
+          })
+          .strict(),
+      )
+      .max(100)
+      .refine((l) => new Set(l.map((m) => m.id)).size === l.length, "Refeição favorita repetida"),
     /** Dia (do aparelho) em que as novas metas passam a valer. */
     goalsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
@@ -311,6 +356,12 @@ export const progressQuery = z
   })
   .strict();
 
+/** GET /api/streak: hoje, no fuso do aparelho. */
+export const streakQuery = z.object({ today: isoDate }).strict();
+
+/** POST /api/streak/seen */
+export const achievementsSeen = z.object({ keys: z.array(z.string().max(40)).max(50) }).strict();
+
 /** GET /api/progress/contributors */
 export const contributorsQuery = z
   .object({
@@ -345,8 +396,8 @@ export const bodyLogInput = z
     /** Medidas personalizadas, por id da medida (as chaves são conferidas contra as medidas do usuário). */
     custom: z.record(z.string().min(1).max(40), bodyNumber).optional(),
     photos: z
-      .array(z.object({ id, pose: z.enum(["front", "side", "back"]) }).strict())
-      .max(3)
+      .array(z.object({ id, pose: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/) }).strict())
+      .max(BODY_PHOTO_MAX)
       .refine((p) => new Set(p.map((x) => x.pose)).size === p.length, "Uma foto por pose")
       .refine((p) => new Set(p.map((x) => x.id)).size === p.length, "Foto repetida")
       .default([]),

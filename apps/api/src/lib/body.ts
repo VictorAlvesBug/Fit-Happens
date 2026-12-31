@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MongoServerError, type Db } from "mongodb";
-import { BODY_FIELD_KEYS, customValuesError, type BodyLog } from "@fit-happens/shared";
+import { BODY_FIELD_KEYS, customValuesError, photoPosesError, type BodyLog } from "@fit-happens/shared";
 import { HttpError } from "./http.ts";
 import { collections, type BodyPhoto } from "./mongodb.ts";
 import { photoStore, photoStoreFor, sniffImageType, type StoredPhoto } from "./photoStore.ts";
@@ -77,6 +77,9 @@ export async function getBodyLog(db: Db, userId: string, id: string): Promise<Bo
 async function assertPhotos(db: Db, userId: string, input: BodyLogInput, logId: string): Promise<void> {
   const ids = input.photos.map((p) => p.id);
   if (!ids.length) return;
+  const user = await collections(db).users.findOne({ _id: userId }, { projection: { "settings.bodyPoses": 1 } });
+  const poseError = photoPosesError(user?.settings?.bodyPoses, input.photos.map((p) => p.pose));
+  if (poseError) throw new HttpError(400, poseError);
   const found = await collections(db)
     .bodyPhotos.find({ _id: { $in: ids }, ownerId: userId, logId: { $in: [null, logId] } }, { projection: { _id: 1 } })
     .toArray();

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { FlatList, Platform, Pressable, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { WEIGHT_MAX, WEIGHT_MIN } from "@fit-happens/shared";
 import { usePalette, type Palette } from "@/theme";
 
@@ -86,6 +86,78 @@ const Wheel = memo(function Wheel({
   onSelectRef.current = onSelect;
   const select = useCallback((v: number) => onSelectRef.current(v), []);
 
+  // Web (mouse): o FlatList só rola com a roda; o arrastar com o botão pressionado e o encaixe no valor
+  // (que no celular o próprio toque faz) são feitos aqui.
+  const offsetY = useRef(selectedIndex * ITEM_H);
+  const dragStart = useRef(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settleAtOffset = (y: number) => {
+    const i = Math.min(values.length - 1, Math.max(0, Math.round(y / ITEM_H)));
+    setCenter(i);
+    scrolling.current = false;
+    if (Math.abs(y - i * ITEM_H) > 1) ref.current?.scrollToOffset({ offset: i * ITEM_H, animated: true });
+    if (values[i] !== selected) onSelectRef.current(values[i]!);
+  };
+  const settleAtOffsetRef = useRef(settleAtOffset);
+  settleAtOffsetRef.current = settleAtOffset;
+  // Arrastar com o mouse: eventos de ponteiro direto no elemento (o responder do RN não recebe o arrastar do mouse aqui).
+  const box = useRef<View>(null);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const el = box.current as unknown as HTMLElement | null;
+    if (!el) return;
+    let startY = 0;
+    let startOffset = 0;
+    let active = false;
+    let moved = false;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      startY = e.clientY;
+      startOffset = offsetY.current;
+      active = true;
+      moved = false;
+    };
+    const move = (e: PointerEvent) => {
+      if (!active) return;
+      const dy = e.clientY - startY;
+      if (!moved && Math.abs(dy) < 4) return;
+      if (!moved) {
+        moved = true;
+        scrolling.current = true;
+        el.setPointerCapture?.(e.pointerId);
+      }
+      e.preventDefault();
+      const y = Math.min((values.length - 1) * ITEM_H, Math.max(0, startOffset - dy));
+      ref.current?.scrollToOffset({ offset: y, animated: false });
+    };
+    const up = () => {
+      if (!active) return;
+      active = false;
+      if (moved) settleAtOffsetRef.current(offsetY.current);
+    };
+    // Depois de arrastar, o clique que o navegador gera não deve escolher a linha sob o mouse.
+    const click = (e: MouseEvent) => {
+      if (moved) {
+        e.stopPropagation();
+        e.preventDefault();
+        moved = false;
+      }
+    };
+    el.style.userSelect = "none";
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("click", click, true);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("click", click, true);
+    };
+  }, [values]);
+
   const step = (delta: number) => {
     const i = Math.min(values.length - 1, Math.max(0, selectedIndex + delta));
     onSelect(values[i]!);
@@ -93,6 +165,7 @@ const Wheel = memo(function Wheel({
 
   return (
     <View
+      ref={box}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
@@ -116,7 +189,17 @@ const Wheel = memo(function Wheel({
         windowSize={3}
         onLayout={() => ref.current?.scrollToOffset({ offset: selectedIndex * ITEM_H, animated: false })}
         onScrollBeginDrag={() => (scrolling.current = true)}
-        onScroll={(e) => setCenter(indexAt(e))}
+        onScroll={(e) => {
+          offsetY.current = e.nativeEvent.contentOffset.y;
+          setCenter(indexAt(e));
+          // Web: a roda do mouse não dispara o fim do impulso; encaixa quando a rolagem para.
+          if (Platform.OS === "web" && !scrolling.current) {
+            if (settleTimer.current) clearTimeout(settleTimer.current);
+            settleTimer.current = setTimeout(() => {
+              if (Math.abs(offsetY.current - Math.round(offsetY.current / ITEM_H) * ITEM_H) > 1 || indexAt(e) !== selectedIndex) settleAtOffsetRef.current(offsetY.current);
+            }, 140);
+          }
+        }}
         scrollEventThrottle={32}
         onMomentumScrollEnd={settle}
         onScrollEndDrag={(e) => {

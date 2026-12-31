@@ -9,7 +9,7 @@ import { CardTitle, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
-import { createdDate, fmt, mealForNow, todayISO, userHandle } from "@/format";
+import { createdDate, editedDate, fmt, mealForNow, todayISO, userHandle } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, SkeletonItemScreen, Tag, useToast } from "@/ui";
@@ -84,6 +84,9 @@ export default function FoodScreen() {
   const [portion, setPortion] = useState<{ index: number | null } | null>(null);
   // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
   const myNames = useMyNames();
+  // A lista de nomes pode já estar carregada quando o alimento chega: o nome da cópia precisa dela na hora.
+  const myNamesRef = useRef(myNames);
+  myNamesRef.current = myNames;
   const copyBase = useRef<{ name: string; brand: string } | null>(null);
   const autoCopyName = useRef<string | null>(null);
 
@@ -124,7 +127,9 @@ export default function FoodScreen() {
     const base = copyBase.current;
     if (!base || !myNames) return;
     const better = copyNameFor(myNames, "food", base.name, base.brand);
-    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    // Guarda o nome sugerido antes: a função de setName roda depois e já veria o novo valor da referência.
+    const suggested = autoCopyName.current;
+    setName((cur) => (cur === suggested ? better : cur));
     autoCopyName.current = better;
   }, [myNames]);
 
@@ -141,7 +146,7 @@ export default function FoodScreen() {
           fill(food);
           if (copyOf) {
             copyBase.current = { name: food.name, brand: food.brand ?? "" };
-            autoCopyName.current = copyNameFor(null, "food", food.name, food.brand ?? "");
+            autoCopyName.current = copyNameFor(myNamesRef.current, "food", food.name, food.brand ?? "");
             setName(autoCopyName.current);
           }
           setBarcode("");
@@ -245,6 +250,9 @@ export default function FoodScreen() {
         );
       }
     }
+    if (barcode.trim() && !/^\d{8,14}$/.test(barcode.trim())) {
+      return setError(`Código de barras com ${barcode.trim().length} dígitos: use de 8 a 14 dígitos (os números embaixo das barras).`);
+    }
     const body = {
       name: name.trim(),
       brand: brand.trim() || null,
@@ -305,7 +313,19 @@ export default function FoodScreen() {
           </View>
         ) : undefined,
         headerRight:
-          !isNew && original
+          isNew && !copyOf && !fromEntry
+            ? () => (
+                <Pressable
+                  onPress={() => router.push({ pathname: "/scan", params: { date: todayISO(), meal: mealForNow(user?.settings.mealSlots ?? []), mode: "label" } })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ler tabela nutricional"
+                  style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 999, paddingHorizontal: 12 }}
+                >
+                  <Icon name="camera" size={16} color={c.text} />
+                  <Text style={{ color: c.text, fontSize: 13, fontWeight: "600" }}>Ler tabela</Text>
+                </Pressable>
+              )
+            : !isNew && original
             ? () => (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <FavoriteStar id={original._id} name={original.name} />
@@ -371,6 +391,9 @@ export default function FoodScreen() {
                 <Text style={{ color: c.textMuted, fontSize: 12 }}>· Criado em {createdDate(original.createdAt)}</Text>
               )}
             </View>
+          )}
+          {original && original.ownerId != null && editedDate(original.createdAt, original.updatedAt) && (
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Editado em {editedDate(original.createdAt, original.updatedAt)}</Text>
           )}
           <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} warning={!readOnly && nameConflict(myNames, "food", name, brand, isNew ? undefined : id) ? "Você já tem esse alimento com essa marca. Use outro nome ou outra marca." : null} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <View style={{ flexDirection: "row", gap: 8 }}>

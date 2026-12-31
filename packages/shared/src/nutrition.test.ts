@@ -6,6 +6,7 @@ import {
   goalsForDate,
   kcalLooksInconsistent,
   quickKcal,
+  sortMealsByOrder,
   quickNutrients,
   remaining,
   scaleNutrients,
@@ -91,4 +92,26 @@ test("goalsAt usa a meta da época: histórico, meta atual e dias antes do prime
   assert.equal(goalsAt(settings, "2026-12-10").goals.daily.kcal, 2400); // o dia em que a meta atual passou a valer
   assert.equal(goalsAt(settings, "2026-12-20").mealGoals.a?.kcal, 800);
   assert.equal(goalsAt({ ...settings, goalHistory: undefined, goalsSince: undefined }, "2020-01-01").goals.daily.kcal, 2400);
+});
+
+test("ordem das refeições vale pela época: bloco do histórico, refeição nova no fim e sem ordem guardada", () => {
+  const slots = [
+    { id: "a", name: "Café", order: 0 },
+    { id: "b", name: "Almoço", order: 1 },
+    { id: "c", name: "Jantar", order: 2 },
+  ];
+  const ids = (l: { id: string }[]) => l.map((s) => s.id).join("");
+  assert.equal(ids(sortMealsByOrder(slots, ["c", "a", "b"])), "cab");
+  assert.equal(ids(sortMealsByOrder(slots, ["b", "a"])), "bac"); // "c" é nova: vai para o fim
+  assert.equal(ids(sortMealsByOrder(slots, ["z", "b", "a", "c"])), "bac"); // id removido é ignorado
+  assert.equal(ids(sortMealsByOrder(slots)), "abc");
+  const g = { daily: { kcal: 2000, carbs: 0, fat: 0, protein: 0 } };
+  const settings = {
+    goals: g,
+    mealSlots: slots,
+    goalsSince: "2026-12-10",
+    goalHistory: [{ from: "2026-12-01", to: "2026-12-09", goals: g, mealOrder: ["c", "b", "a"] }],
+  };
+  assert.deepEqual(goalsAt(settings, "2026-12-05").mealOrder, ["c", "b", "a"]);
+  assert.equal(goalsAt(settings, "2026-12-10").mealOrder, undefined);
 });

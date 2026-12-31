@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { handle, HttpError, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 import { createRecipe, listRecipes, relinkEntryToRecipe } from "@/lib/recipes";
+import { pageOf, readPage } from "@/lib/paging";
 import { newRecipe } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
  * de um ingrediente, sem acento); `uses` (id de alimento ou receita) só as que o têm como ingrediente; criadas entre os dois instantes ISO (inclusive; ambos opcionais).
  * Cada uma vem calculada: { _id, name, servings, servingGrams, per100g, totalWeightG,
  * totalRawG, ingredients[{ type, refId, grams, name, per100g }], quality, ... }.
+ * Com `limit` (1 a 200) vem uma página (em ordem alfabética) e `nextCursor` (null na última); sem `limit`, a lista inteira.
  */
 export const GET = handle(async (req: Request) => {
   const userId = await requireUser(req);
@@ -26,7 +28,11 @@ export const GET = handle(async (req: Request) => {
   const to = instant("createdTo");
   const uses = params.get("uses")?.slice(0, 100) || undefined;
   const recipes = await listRecipes(await getDb(), userId, q, uses);
-  return Response.json({ recipes: recipes.filter((r) => (!from || r.createdAt >= from) && (!to || r.createdAt <= to)) });
+  const list = recipes.filter((r) => (!from || r.createdAt >= from) && (!to || r.createdAt <= to));
+  const page = readPage(params);
+  if (!page) return Response.json({ recipes: list });
+  const { items, nextCursor } = pageOf(list, page);
+  return Response.json({ recipes: items, nextCursor });
 });
 
 /** POST /api/recipes { name, description?, ingredients[{ type, refId, grams, serving? }], servings, cookedWeightG?, copiedFrom?, linkEntryId? } */

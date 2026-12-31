@@ -20,6 +20,12 @@ describe("markdown simples", () => {
     }
   });
 
+  test("o nível do título (1, 2 ou 3 cerquilhas) fica no bloco", () => {
+    const b = parseBlocks("# A\n## B\n### C");
+    assert.deepEqual(b.map((x) => x.level), [1, 2, 3]);
+    assert.deepEqual(b.map((x) => x.kind), ["title", "subtitle", "subtitle"]);
+  });
+
   test("título, subtítulo, lista, parágrafo e linha em branco", () => {
     const b = parseBlocks("# Dieta\n\n## Para lembrar\n- Beber **3 L**\n* Fazer o mercado\nTexto solto");
     assert.deepEqual(b.map((x) => x.kind), ["title", "blank", "subtitle", "item", "item", "para"]);

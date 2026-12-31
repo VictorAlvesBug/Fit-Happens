@@ -53,8 +53,8 @@ export default function QuickAddScreen() {
       <Text style={s.title} accessibilityRole="header">
         Adição rápida
       </Text>
-      <QuickEditor onChange={setValue} meal={mealContext} />
       <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
+      <QuickEditor onChange={setValue} meal={mealContext} />
       {error && <Text style={s.error}>{error}</Text>}
       <Button label="Adicionar" onPress={save} disabled={!value} busy={saving} />
     </BottomPanel>

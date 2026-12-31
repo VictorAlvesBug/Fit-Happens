@@ -5,10 +5,12 @@ import type { AdminStats } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { usePalette } from "@/theme";
 import { Card } from "@/ui";
+import { useIsWide } from "@/useAppWidth";
 
-/** Administração › Números e contas: só agregados e lista básica (sem diário, medidas, metas nem fotos). O único toque é o cartão de feedbacks novos. */
+/** Administração › Contas: só agregados e lista básica (sem diário, medidas, metas nem fotos). O único toque é o cartão de feedbacks novos. */
 export default function AdminNumerosScreen() {
   const c = usePalette();
+  const wide = useIsWide();
   const { call } = useAuth();
   const [s, setS] = useState<AdminStats | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,20 +38,29 @@ export default function AdminNumerosScreen() {
       {!s && !error && <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />}
       {s && (
         <>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            {stat("Cadastros", String(s.signups), `+${s.signupsThisWeek} esta semana`)}
-            {stat("Ativos (7 dias)", String(s.active7d), s.signups ? `${Math.round((s.active7d / s.signups) * 100)}% dos cadastros` : undefined)}
-          </View>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            {stat("Lançamentos hoje", String(s.entriesToday))}
-            <Pressable onPress={() => router.push({ pathname: "/admin-feedback", params: { filter: "new" } })} accessibilityRole="button" accessibilityLabel="Feedbacks novos, ver mensagens" style={{ flex: 1 }}>
-              <Card style={{ flex: 1, gap: 2, backgroundColor: c.primarySoft, borderColor: c.primary }}>
-                <Text style={{ fontSize: 12, color: c.textMuted }}>Feedbacks novos</Text>
-                <Text style={{ fontSize: 24, fontWeight: "700", color: c.text }}>{s.newFeedback}</Text>
-                <Text style={{ fontSize: 12, fontWeight: "600", color: c.primary }}>ver mensagens ›</Text>
-              </Card>
-            </Pressable>
-          </View>
+          {(() => {
+            const cards = [
+              <View key="c1" style={{ flex: 1 }}>{stat("Cadastros", String(s.signups), `+${s.signupsThisWeek} esta semana`)}</View>,
+              <View key="c2" style={{ flex: 1 }}>{stat("Ativos (7 dias)", String(s.active7d), s.signups ? `${Math.round((s.active7d / s.signups) * 100)}% dos cadastros` : undefined)}</View>,
+              <View key="c3" style={{ flex: 1 }}>{stat("Lançamentos hoje", String(s.entriesToday))}</View>,
+              <Pressable key="c4" onPress={() => router.push({ pathname: "/admin-feedback", params: { filter: "new" } })} accessibilityRole="button" accessibilityLabel="Feedbacks novos, ver mensagens" style={{ flex: 1 }}>
+                <Card style={{ flex: 1, gap: 2, backgroundColor: c.primarySoft, borderColor: c.primary }}>
+                  <Text style={{ fontSize: 12, color: c.textMuted }}>Feedbacks novos</Text>
+                  <Text style={{ fontSize: 24, fontWeight: "700", color: c.text }}>{s.newFeedback}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: c.primary }}>ver mensagens ›</Text>
+                </Card>
+              </Pressable>,
+            ];
+            // Tela larga: os quatro cartões lado a lado; no celular, dois e dois.
+            return wide ? (
+              <View style={{ flexDirection: "row", gap: 10 }}>{cards}</View>
+            ) : (
+              <>
+                <View style={{ flexDirection: "row", gap: 10 }}>{cards.slice(0, 2)}</View>
+                <View style={{ flexDirection: "row", gap: 10 }}>{cards.slice(2)}</View>
+              </>
+            );
+          })()}
           <Card style={{ gap: 0 }}>
             <Text style={{ fontSize: 16, fontWeight: "700", color: c.text, paddingBottom: 6 }}>Contas</Text>
             {s.accounts.map((a, i) => (

@@ -1,6 +1,7 @@
+import { keepComputed } from "./keepComputed";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { QUICK_ADD_NAME, byEntryOrder, placeKeys, quickNutrients, type DiaryEntry, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, byEntryOrder, placeKeys, quickNutrients, textFingerprint, type DiaryEntry, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
 import { ApiError } from "./api";
 import { useAuth } from "./auth";
 import { cacheWindow, clearDiaryCache, readDiaryCache, writeDiaryCache } from "./diaryCache";
@@ -8,16 +9,20 @@ import { todayISO } from "./format";
 import {
   EMPTY_QUEUE,
   MAX_PENDING,
+  afterConflict,
   afterRefused,
   afterSent,
   newClientId,
   pendingEntryIds,
   readQueue,
   saveQueue,
+  reviewSwitchBody,
   withPending,
   withoutRefused,
+  withoutReview,
   type QueueState,
   type QueuedWrite,
+  type ReviewItem,
 } from "./writeQueue";
 
 /**
@@ -121,7 +126,7 @@ export interface EntryPatch {
 interface DiaryState {
   entriesByDate: Record<string, DiaryEntry[] | undefined>;
   errorByDate: Record<string, string | undefined>;
-  load: (date: string, force?: boolean) => Promise<void>;
+  load: (date: string, force?: boolean, freshMs?: number) => Promise<void>;
   findEntry: (id: string) => DiaryEntry | undefined;
   add: (input: NewEntryInput, preview?: EntryPreview) => Promise<DiaryEntry>;
   update: (id: string, patch: EntryPatch) => Promise<DiaryEntry>;
@@ -156,6 +161,38 @@ interface DiaryState {
   flushQueue: () => Promise<void>;
   /** Esquece as alterações que a API recusou. */
   discardRefused: () => void;
+  /** "Para revisar": fica com o que está valendo (some da lista) ou troca para a outra mudança (envia e some). */
+  keepReview: (id: string) => void;
+  switchReview: (id: string) => Promise<void>;
+}
+
+/** O que a API devolve quando outro aparelho mexeu no mesmo campo (ver apps/api/src/lib/conflict.ts). */
+interface ConflictInfo {
+  winner: "mine" | "theirs";
+  theirsAt: string | null;
+  fields?: { key: string; mine: unknown; theirs: unknown }[];
+  theirs?: string;
+}
+
+/** Cabeçalhos opcionais que pedem a conferência de conflito (a API antiga ignora). */
+function changeHeaders(w: QueuedWrite): Record<string, string> | undefined {
+  if (!w.base || (w.method !== "PATCH" && w.method !== "PUT")) return undefined;
+  return { "X-Changed-At": String(w.at), "X-Base": encodeURIComponent(JSON.stringify(w.base)) };
+}
+
+function reviewItemFrom(w: QueuedWrite, c: ConflictInfo): ReviewItem {
+  const isNote = w.path === "/api/diary/note";
+  const body = (w.body ?? {}) as { date?: string; text?: string };
+  return {
+    id: w.id,
+    kind: isNote ? "note" : "entry",
+    label: w.label,
+    targetId: isNote ? (body.date ?? "") : (/\/api\/diary\/([^/]+)$/.exec(w.path)?.[1] ?? ""),
+    at: w.at,
+    theirsAt: c.theirsAt,
+    winner: c.winner,
+    fields: isNote ? [{ key: "text", mine: (body.text ?? "").trim(), theirs: c.theirs ?? "" }] : (c.fields ?? []),
+  };
 }
 
 const DiaryContext = createContext<DiaryState | null>(null);
@@ -199,7 +236,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     if (userIdRef.current) void saveQueue(userIdRef.current, next);
   }, []);
   const enqueue = useCallback(
-    (w: Pick<QueuedWrite, "method" | "path" | "body" | "label">) => {
+    (w: Pick<QueuedWrite, "method" | "path" | "body" | "label" | "base">) => {
       if (queueRef.current.pending.length >= MAX_PENDING) throw new ApiError(0, "Há alterações demais esperando conexão. Conecte-se para enviar.");
       setQueueBoth(withPending(queueRef.current, { ...w, id: newClientId(), at: Date.now() }));
     },
@@ -235,8 +272,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     };
   }, [userId]);
 
+  const loadedAt = useRef<Record<string, number>>({});
   const load = useCallback(
-    async (date: string, force = false) => {
+    async (date: string, force = false, freshMs = 0) => {
+      // Dia lido há pouco (ex.: já carregado como vizinho) não é buscado de novo ao abri-lo.
+      if (freshMs && Date.now() - (loadedAt.current[date] ?? 0) < freshMs && !hydrated.current.has(date)) return;
       // Alterações feitas sem conexão vão primeiro, para a leitura não apagar o que ainda não foi enviado.
       if (queueRef.current.pending.length) await flushRef.current();
       const cachedOnly = hydrated.current.has(date);
@@ -245,6 +285,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       try {
         const { entries, note } = await call<{ entries: DiaryEntry[]; note?: string }>(`/api/diary?date=${date}`);
         hydrated.current.delete(date);
+        loadedAt.current[date] = Date.now();
         setEntriesByDate((prev) => ({ ...prev, [date]: entries }));
         setNotesByDate((prev) => ({ ...prev, [date]: note ?? "" }));
         setErrorByDate((prev) => ({ ...prev, [date]: undefined }));
@@ -266,8 +307,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       while (queueRef.current.pending.length) {
         const w = queueRef.current.pending[0]!;
         try {
-          await call(w.path, { method: w.method, body: w.body });
-          setQueueBoth(afterSent(queueRef.current));
+          const res = await call<{ conflict?: ConflictInfo; entry?: DiaryEntry }>(w.path, { method: w.method, body: w.body, headers: changeHeaders(w) });
+          if (res?.conflict && w.base) {
+            // Outro aparelho mexeu no mesmo campo: a API já aplicou o que vale; a pessoa vê em "Para revisar".
+            setQueueBoth(afterConflict(queueRef.current, reviewItemFrom(w, res.conflict)));
+          } else setQueueBoth(afterSent(queueRef.current));
           sent++;
         } catch (e) {
           if (isOffline(e) || (e instanceof ApiError && e.status === 401)) break; // sem rede (ou sessão vencida): tenta depois
@@ -297,6 +341,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   }, [queue.pending.length]);
 
   const discardRefused = useCallback(() => setQueueBoth(withoutRefused(queueRef.current)), [setQueueBoth]);
+
 
   // Guarda no aparelho os 15 dias em volta de hoje (com uma pequena espera, para juntar alterações).
   const notesRef = useRef(notesByDate);
@@ -356,6 +401,24 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const keepReview = useCallback((id: string) => setQueueBoth(withoutReview(queueRef.current, id)), [setQueueBoth]);
+  const switchReview = useCallback(
+    async (id: string) => {
+      const item = queueRef.current.review.find((r) => r.id === id);
+      if (!item) return;
+      const body = reviewSwitchBody(item);
+      // Sem os cabeçalhos de conferência: é uma escolha explícita, vale agora.
+      if (item.kind === "note") {
+        const { note } = await call<{ note: string }>("/api/diary/note", { method: "PUT", body: { date: item.targetId, text: String(body.text ?? "") } });
+        setNotesByDate((prev) => ({ ...prev, [item.targetId]: note }));
+      } else {
+        const { entry } = await call<{ entry: DiaryEntry }>(`/api/diary/${item.targetId}`, { method: "PATCH", body });
+        upsertLocal([entry]);
+      }
+      setQueueBoth(withoutReview(queueRef.current, id));
+    },
+    [call, setQueueBoth, upsertLocal],
+  );
   const add = useCallback(
     async (input: NewEntryInput, preview?: EntryPreview) => {
       // O id nasce no aparelho: reenviar o mesmo lançamento não duplica.
@@ -393,7 +456,9 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         return entry;
       } catch (e) {
         if (optimistic && isOffline(e)) {
-          enqueue({ method: "PATCH", path: `/api/diary/${id}`, body: patch, label: before!.snapshot.name });
+          const base: Record<string, unknown> = {};
+          for (const k of Object.keys(patch)) base[k] = (before as unknown as Record<string, unknown>)[k] ?? null;
+          enqueue({ method: "PATCH", path: `/api/diary/${id}`, body: patch, label: before!.snapshot.name, base });
           return optimistic; // fica como o usuário deixou e segue na fila
         }
         if (local) upsertLocal([before!]); // o servidor recusou: volta ao que era
@@ -468,7 +533,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       upsertLocal(placed);
       const body = { action: "move", ids, ...target, ...(beforeId ? { beforeId } : {}) };
       try {
-        const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", { body });
+        const res = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", { body });
+        const entries = res.entries.map((e) => keepComputed(before.find((b) => b._id === e._id), e));
         upsertLocal(entries);
         return entries;
       } catch (e) {
@@ -503,7 +569,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         setNotesByDate((prev) => ({ ...prev, [date]: note }));
       } catch (e) {
         if (isOffline(e)) {
-          enqueue({ method: "PUT", path: "/api/diary/note", body: { date, text }, label: "Nota do dia" });
+          enqueue({ method: "PUT", path: "/api/diary/note", body: { date, text }, label: "Nota do dia", base: { text: textFingerprint(previous ?? "") } });
           return;
         }
         setNotesByDate((prev) => ({ ...prev, [date]: previous ?? "" }));
@@ -599,9 +665,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       queue,
       unsyncedIds,
       flushQueue: flush,
+      keepReview,
+      switchReview,
       discardRefused,
     }),
-    [queue, unsyncedIds, flush, discardRefused, entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, explode, saveLaunchedRecipe, selection],
+    [queue, unsyncedIds, flush, discardRefused, keepReview, switchReview, entriesByDate, errorByDate, load, findEntry, add, update, remove, copy, notesByDate, saveNote, moveMany, removeMany, restore, copyMeals, groupAsRecipe, refreshRecipe, refreshFood, explode, saveLaunchedRecipe, selection],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

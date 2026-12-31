@@ -2,15 +2,24 @@ import { requireUser } from "@/lib/auth";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 import { createFood, listMyFoods, relinkEntryToFood } from "@/lib/myFoods";
+import { pageOf, readPage } from "@/lib/paging";
 import { newFood } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/foods?q=: alimentos do próprio usuário ("Meus Alimentos"), em ordem alfabética. */
+/**
+ * GET /api/foods?q=&limit=&cursor=: alimentos do próprio usuário ("Meus Alimentos"), em ordem alfabética.
+ * Com `limit` (1 a 200) vem uma página e `nextCursor` (null na última); passe o `nextCursor` como `cursor` para a seguinte.
+ * Sem `limit` vem a lista inteira, como antes.
+ */
 export const GET = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const q = (new URL(req.url).searchParams.get("q") ?? "").slice(0, 100);
-  return Response.json({ foods: await listMyFoods(await getDb(), userId, q) });
+  const foods = await listMyFoods(await getDb(), userId, q);
+  const page = readPage(new URL(req.url).searchParams);
+  if (!page) return Response.json({ foods });
+  const { items, nextCursor } = pageOf(foods, page);
+  return Response.json({ foods: items, nextCursor });
 });
 
 /**

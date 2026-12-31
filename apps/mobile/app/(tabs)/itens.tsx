@@ -1,6 +1,6 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useHasDraft } from "@/useFormDraft";
@@ -9,7 +9,7 @@ import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "
 import { useAuth } from "@/auth";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
-import { createdDate, fmt } from "@/format";
+import { createdDate, editedDate, fmt, todayISO } from "@/format";
 import { RECIPE_GROUP_TITLE, cardPortion, foodIngredient, normalizeText, rankRecipes, recipeIngredient, setRecipeDraft, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
@@ -18,9 +18,13 @@ import { Checkbox } from "@/components/DiarySheets";
 import { SelectionBar } from "@/components/SelectionBar";
 import { setItemsSelecting } from "@/itemsSelection";
 import { useUpdateSettings } from "@/settings";
+import { LaunchFavoriteMealSheet, ManageFavoriteMealSheet, MealFilterChips, useFavoriteMealLine } from "@/components/FavoriteMealSheets";
+import { appliesTo, useFavoriteMeals } from "@/favoriteMeals";
+import type { FavoriteMeal } from "@fit-happens/shared";
 import { Button, Icon, Sheet, useToast, SkeletonRows } from "@/ui";
 
-type Tab = "foods" | "recipes";
+type Tab = "foods" | "recipes" | "meals";
+const TAB_ORDER: Tab[] = ["foods", "recipes", "meals"];
 
 /**
  * Meus itens: "Meus Alimentos" e "Minhas Receitas", com busca. Tocar abre a
@@ -60,18 +64,86 @@ export default function ItensScreen() {
   }, [selected == null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const favMeals = useFavoriteMeals();
+  const [managing, setManaging] = useState<FavoriteMeal | null>(null);
+  const [launching, setLaunching] = useState<FavoriteMeal | null>(null);
+  const [mealFilter, setMealFilter] = useState<string | null>(null);
+  const favLine = useFavoriteMealLine();
+
+  // Listas longas chegam aos poucos (50 por vez, com `limit`/`cursor` da API) e o resto vem ao rolar até o fim.
+  // Uma API sem paginação devolve tudo e não manda `nextCursor`: a lista já vem completa.
+  const PAGE = 50;
+  const foodsCursor = useRef<string | null>(null);
+  const recipesCursor = useRef<string | null>(null);
+  const loadingMore = useRef(false);
+  const counts = useRef({ foods: 0, recipes: 0 });
+  counts.current = { foods: foods?.length ?? 0, recipes: recipes?.length ?? 0 };
+
+  const fetchFoods = useCallback(
+    async (cursor: string | null) => {
+      const r = await call<{ foods: Food[]; nextCursor?: string | null }>(`/api/foods?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
+      foodsCursor.current = r.nextCursor ?? null;
+      return r.foods;
+    },
+    [call],
+  );
+  const fetchRecipes = useCallback(
+    async (cursor: string | null) => {
+      const r = await call<{ recipes: ResolvedRecipe[]; nextCursor?: string | null }>(`/api/recipes?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
+      recipesCursor.current = r.nextCursor ?? null;
+      return r.recipes;
+    },
+    [call],
+  );
 
   const load = useCallback(async () => {
     try {
-      const [f, r] = await Promise.all([call<{ foods: Food[] }>("/api/foods"), call<{ recipes: ResolvedRecipe[] }>("/api/recipes")]);
-      rememberFoods(f.foods);
-      setFoods(f.foods);
-      setRecipes(r.recipes);
+      // Ao voltar para a aba, recarrega pelo menos o que já estava na tela (não volta ao topo da lista).
+      const had = counts.current;
+      const [f, r] = await Promise.all([
+        (async () => {
+          let all = await fetchFoods(null);
+          while (foodsCursor.current && all.length < had.foods) all = all.concat(await fetchFoods(foodsCursor.current));
+          return all;
+        })(),
+        (async () => {
+          let all = await fetchRecipes(null);
+          while (recipesCursor.current && all.length < had.recipes) all = all.concat(await fetchRecipes(recipesCursor.current));
+          return all;
+        })(),
+      ]);
+      rememberFoods(f);
+      setFoods(f);
+      setRecipes(r);
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, [call]);
+  }, [fetchFoods, fetchRecipes]);
+
+  const loadMore = useCallback(
+    async (kind: "foods" | "recipes") => {
+      if (loadingMore.current) return;
+      const cursor = kind === "foods" ? foodsCursor.current : recipesCursor.current;
+      if (!cursor) return;
+      loadingMore.current = true;
+      try {
+        if (kind === "foods") {
+          const more = await fetchFoods(cursor);
+          rememberFoods(more);
+          setFoods((cur) => (cur ? [...cur, ...more.filter((m) => !cur.some((x) => x._id === m._id))] : more));
+        } else {
+          const more = await fetchRecipes(cursor);
+          setRecipes((cur) => (cur ? [...cur, ...more.filter((m) => !cur.some((x) => x._id === m._id))] : more));
+        }
+      } catch {
+        // Falha de rede ao rolar: tenta de novo na próxima vez que chegar ao fim.
+      } finally {
+        loadingMore.current = false;
+      }
+    },
+    [fetchFoods, fetchRecipes],
+  );
 
   // Recarrega ao voltar para a aba (depois de criar/editar).
   useFocusEffect(
@@ -81,6 +153,22 @@ export default function ItensScreen() {
   );
 
   const q = normalizeText(query.trim());
+  // A busca e a ordenação por relevância trabalham sobre a lista completa: ao buscar, carrega o que falta.
+  useEffect(() => {
+    if (!q) return;
+    let cancelled = false;
+    void (async () => {
+      for (const kind of ["foods", "recipes"] as const) {
+        while (!cancelled && (kind === "foods" ? foodsCursor.current : recipesCursor.current)) {
+          if (loadingMore.current) await new Promise((r) => setTimeout(r, 150));
+          else await loadMore(kind);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [q, loadMore]);
   const match = (name: string) => !q || q.split(/\s+/).every((t) => normalizeText(name).includes(t));
   const shownFoods = (foods ?? []).filter((f) => match(f.name) || (!!f.brand && match(f.brand)));
   // Receitas: cada termo precisa estar no nome da receita ou no nome de algum ingrediente.
@@ -113,7 +201,7 @@ export default function ItensScreen() {
   const pagerReady = useRef(false);
   const goTab = (t: Tab) => {
     setTab(t); // o destaque muda na hora; a página acompanha sem esperar animação
-    pager.current?.scrollTo({ x: t === "foods" ? 0 : pageW, animated: false });
+    pager.current?.scrollTo({ x: TAB_ORDER.indexOf(t) * pageW, animated: false });
   };
 
   const selectedFoods = selKind === "foods" ? (foods ?? []).filter((f) => selected?.includes(f._id)) : [];
@@ -206,6 +294,8 @@ export default function ItensScreen() {
         <FlatList
           data={shownFoods}
           keyExtractor={(f) => f._id}
+          onEndReached={() => void loadMore("foods")}
+          onEndReachedThreshold={0.6}
           contentContainerStyle={s.list}
           initialNumToRender={8}
           windowSize={5}
@@ -221,7 +311,7 @@ export default function ItensScreen() {
               <ItemCard
                 id={item._id}
                 name={item.name}
-                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
+                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`, ...(editedDate(item.createdAt, item.updatedAt) ? [`Editado em ${editedDate(item.createdAt, item.updatedAt)}`] : [])]}
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
                 onPress={() => open("foods", item._id)}
@@ -243,6 +333,8 @@ export default function ItensScreen() {
         <FlatList
           data={recipeRows}
           keyExtractor={(r) => ("header" in r ? `h:${r.header}` : r.recipe._id)}
+          onEndReached={() => void loadMore("recipes")}
+          onEndReachedThreshold={0.6}
           contentContainerStyle={s.list}
           initialNumToRender={8}
           windowSize={5}
@@ -266,6 +358,7 @@ export default function ItensScreen() {
               lines={[
                 `Rende ${fmt(entry.recipe.servings, 1)} ${entry.recipe.servings === 1 ? "porção" : "porções"} de ${fmt(entry.recipe.servingGrams, 0)} g`,
                 `Criada em ${createdDate(entry.recipe.createdAt)}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
+                ...(editedDate(entry.recipe.createdAt, entry.recipe.updatedAt) ? [`Editada em ${editedDate(entry.recipe.createdAt, entry.recipe.updatedAt)}`] : []),
               ]}
               n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
               unit="kcal"
@@ -282,6 +375,41 @@ export default function ItensScreen() {
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [recipeRows, shownRecipes.length, q, selected, closedGroups, s],
+  );
+
+  const shownMeals = favMeals.meals.filter((m) => appliesTo(m, mealFilter) && (match(m.name) || m.items.some((i) => match(i.name))));
+  const mealsPage = (
+    <FlatList
+      data={shownMeals}
+      keyExtractor={(m) => m.id}
+      contentContainerStyle={s.list}
+      ListHeaderComponent={favMeals.meals.length ? <View style={{ paddingBottom: 8 }}><MealFilterChips value={mealFilter} onChange={setMealFilter} /></View> : null}
+      ListEmptyComponent={
+        <Text style={s.empty}>
+          {q || mealFilter ? "Nenhuma refeição favorita encontrada." : "No Diário, segure itens de uma refeição, marque os que quiser e toque em Favoritar para salvar uma refeição favorita."}
+        </Text>
+      }
+      renderItem={({ item: m }) => (
+        <Pressable onPress={() => setManaging(m)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.name}`} style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}>
+          <View style={s.cardTop}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={s.cardName} numberOfLines={1}>
+                {m.name}
+              </Text>
+              <Text style={s.cardLine}>{favLine(m)}</Text>
+            </View>
+            <Pressable
+              onPress={() => setLaunching(m)}
+              accessibilityRole="button"
+              accessibilityLabel={`Lançar ${m.name} no Diário`}
+              style={({ pressed }) => ({ backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 16, minHeight: 40, justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
+            >
+              <Text style={{ color: c.onPrimary, fontWeight: "700", fontSize: 14 }}>Lançar</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      )}
+    />
   );
 
   const loading = foods == null || recipes == null;
@@ -308,7 +436,7 @@ export default function ItensScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder={tab === "foods" ? "Buscar nos meus alimentos" : "Buscar nas minhas receitas"}
+            placeholder={tab === "foods" ? "Buscar nos meus alimentos" : tab === "meals" ? "Buscar nas refeições favoritas" : "Buscar nas minhas receitas"}
             placeholderTextColor={c.textMuted}
             accessibilityLabel="Buscar nos meus itens"
             autoCorrect={false}
@@ -325,6 +453,7 @@ export default function ItensScreen() {
             [
               { id: "foods", label: "Meus Alimentos", n: foods?.length },
               { id: "recipes", label: "Minhas Receitas", n: recipes?.length },
+              { id: "meals", label: "Refeições Favoritas", n: favMeals.meals.length },
             ] as const
           ).map((t) => (
             <Pressable
@@ -335,7 +464,7 @@ export default function ItensScreen() {
               accessibilityState={{ selected: tab === t.id }}
               style={[s.tab, tab === t.id && { borderBottomColor: c.text }]}
             >
-              <Text style={[s.tabText, tab === t.id && { color: c.text, fontWeight: "700" }]}>
+              <Text style={[s.tabText, tab === t.id && { color: c.text, fontWeight: "700" }]} numberOfLines={1} adjustsFontSizeToFit>
                 {t.label}
                 {t.n != null ? ` (${t.n})` : ""}
               </Text>
@@ -352,6 +481,17 @@ export default function ItensScreen() {
       )}
       {loading && !error ? (
         <SkeletonRows count={6} />
+      ) : Platform.OS === "web" ? (
+        // Na web as páginas não deslizam: só a aba escolhida é desenhada (o deslize horizontal não troca a lista no navegador).
+        <View
+          style={{ flex: 1 }}
+          onLayout={(e) => {
+            setPageW(e.nativeEvent.layout.width);
+            setPageH(e.nativeEvent.layout.height);
+          }}
+        >
+          {pageW > 0 && <View style={{ width: pageW, height: pageH }}>{tab === "foods" ? foodsPage : tab === "recipes" ? recipesPage : mealsPage}</View>}
+        </View>
       ) : (
         <ScrollView
           ref={pager}
@@ -364,18 +504,19 @@ export default function ItensScreen() {
             const w = e.nativeEvent.layout.width;
             setPageW(w);
             setPageH(e.nativeEvent.layout.height);
-            pager.current?.scrollTo({ x: tabRef.current === "foods" ? 0 : w, animated: false });
+            pager.current?.scrollTo({ x: TAB_ORDER.indexOf(tabRef.current) * w, animated: false });
             setTimeout(() => (pagerReady.current = true), 60);
           }}
           scrollEventThrottle={16}
           // A aba muda assim que a outra página passa da metade, sem esperar o fim do deslize.
-          onScroll={(e) => pageW && pagerReady.current && setTab(e.nativeEvent.contentOffset.x / pageW > 0.5 ? "recipes" : "foods")}
+          onScroll={(e) => pageW && pagerReady.current && setTab(TAB_ORDER[Math.min(TAB_ORDER.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / pageW)))]!)}
           style={{ flex: 1 }}
         >
           {pageW > 0 && (
             <>
               <View style={{ width: pageW, height: pageH }}>{foodsPage}</View>
               <View style={{ width: pageW, height: pageH }}>{recipesPage}</View>
+              <View style={{ width: pageW, height: pageH }}>{mealsPage}</View>
             </>
           )}
         </ScrollView>
@@ -394,7 +535,7 @@ export default function ItensScreen() {
             { icon: "trash", label: "Excluir", onPress: () => setConfirmDelete(true), disabled: busy, danger: true },
           ]}
         />
-      ) : (
+      ) : tab === "meals" ? null : (
       <Pressable
         onPress={() => router.push(tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } })}
         accessibilityRole="button"
@@ -406,6 +547,8 @@ export default function ItensScreen() {
       </Pressable>
       )}
 
+      <ManageFavoriteMealSheet meal={managing} onClose={() => setManaging(null)} />
+      <LaunchFavoriteMealSheet meal={launching} choose date={todayISO()} mealSlotId="" mealName="" onClose={() => setLaunching(null)} onDone={() => setLaunching(null)} />
       <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selected?.length ?? 0} ${selKind === "foods" ? ((selected?.length ?? 0) === 1 ? "alimento" : "alimentos") : (selected?.length ?? 0) === 1 ? "receita" : "receitas"}?`}>
         <View style={{ gap: 10 }}>
           <Text style={{ color: c.textMuted, fontSize: 14 }}>

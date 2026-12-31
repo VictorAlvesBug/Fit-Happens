@@ -227,3 +227,17 @@ export function getLabelReader(): LabelReader {
 export async function readLabel(imageBase64: string): Promise<LabelReading> {
   return parseLabel(await getLabelReader()(checkImage(imageBase64)));
 }
+
+/**
+ * Quem pode usar a leitura (ela gera gasto com o modelo de visão): e-mails de LABEL_ALLOWED_EMAILS
+ * ou, sem ela, de ADMIN_EMAILS (separados por vírgula). Sem nenhuma das duas, ninguém, exceto com o
+ * leitor falso (testes e e2e, sem custo). Será aberta aos assinantes quando houver a versão paga.
+ */
+export function labelAllowed(email: string): boolean {
+  const list = (process.env.LABEL_ALLOWED_EMAILS ?? process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (!list.length) return process.env.LABEL_READER === "fake";
+  return list.includes(email.toLowerCase());
+}
