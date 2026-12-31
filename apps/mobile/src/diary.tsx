@@ -1,3 +1,4 @@
+import { keepComputed } from "./keepComputed";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import { QUICK_ADD_NAME, byEntryOrder, placeKeys, quickNutrients, textFingerprint, type DiaryEntry, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
@@ -390,19 +391,6 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const upsertLocal = useCallback((entries: DiaryEntry[]) => {
     setEntriesByDate((prev) => {
       const ids = new Set(entries.map((e) => e._id));
-      // A origem ("Nativo", "Receita"…) vem só da leitura do dia; respostas de mover/copiar não trazem.
-      // Sem isso, o item movido perderia "Nativo", "Receita" etc. até recarregar.
-      const old = new Map<string, DiaryEntry>();
-      for (const list of Object.values(prev)) for (const e of list ?? []) if (ids.has(e._id)) old.set(e._id, e);
-      const keep = (e: DiaryEntry): DiaryEntry => {
-        const o = old.get(e._id);
-        if (!o) return e;
-        return {
-          ...e,
-          ...(e.origin === undefined && o.origin !== undefined ? { origin: o.origin } : {}),
-        };
-      };
-      entries = entries.map(keep);
       const next: typeof prev = {};
       for (const [date, list] of Object.entries(prev)) next[date] = list?.filter((e) => !ids.has(e._id));
       for (const e of entries) {
@@ -545,7 +533,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       upsertLocal(placed);
       const body = { action: "move", ids, ...target, ...(beforeId ? { beforeId } : {}) };
       try {
-        const { entries } = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", { body });
+        const res = await call<{ entries: DiaryEntry[] }>("/api/diary/batch", { body });
+        const entries = res.entries.map((e) => keepComputed(before.find((b) => b._id === e._id), e));
         upsertLocal(entries);
         return entries;
       } catch (e) {
