@@ -32,7 +32,7 @@ export const GET = handle(async (req: Request) => {
   const page = readPage(params);
   if (!page) return Response.json({ recipes: list });
   const { items, nextCursor } = pageOf(list, page);
-  return Response.json({ recipes: items, nextCursor });
+  return Response.json({ recipes: items, nextCursor, total: list.length });
 });
 
 /** POST /api/recipes { name, description?, ingredients[{ type, refId, grams, serving? }], servings, cookedWeightG?, copiedFrom?, linkEntryId? } */

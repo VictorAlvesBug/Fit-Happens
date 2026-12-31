@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/foods?q=&limit=&cursor=: alimentos do próprio usuário ("Meus Alimentos"), em ordem alfabética.
  * Com `limit` (1 a 200) vem uma página e `nextCursor` (null na última); passe o `nextCursor` como `cursor` para a seguinte.
- * Sem `limit` vem a lista inteira, como antes.
+ * `total` é o tamanho da lista inteira (para o contador da aba). Sem `limit` vem a lista inteira, como antes.
  */
 export const GET = handle(async (req: Request) => {
   const userId = await requireUser(req);
@@ -19,7 +19,7 @@ export const GET = handle(async (req: Request) => {
   const page = readPage(new URL(req.url).searchParams);
   if (!page) return Response.json({ foods });
   const { items, nextCursor } = pageOf(foods, page);
-  return Response.json({ foods: items, nextCursor });
+  return Response.json({ foods: items, nextCursor, total: foods.length });
 });
 
 /**

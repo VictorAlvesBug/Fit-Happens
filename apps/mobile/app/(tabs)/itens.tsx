@@ -76,21 +76,25 @@ export default function ItensScreen() {
   const foodsCursor = useRef<string | null>(null);
   const recipesCursor = useRef<string | null>(null);
   const loadingMore = useRef(false);
+  // Total da lista inteira (a API manda `total` junto com a página); sem ele vale o que já chegou.
+  const [totals, setTotals] = useState<{ foods?: number; recipes?: number }>({});
   const counts = useRef({ foods: 0, recipes: 0 });
   counts.current = { foods: foods?.length ?? 0, recipes: recipes?.length ?? 0 };
 
   const fetchFoods = useCallback(
     async (cursor: string | null) => {
-      const r = await call<{ foods: Food[]; nextCursor?: string | null }>(`/api/foods?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
+      const r = await call<{ foods: Food[]; nextCursor?: string | null; total?: number }>(`/api/foods?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
       foodsCursor.current = r.nextCursor ?? null;
+      if (r.total != null) setTotals((t) => ({ ...t, foods: r.total }));
       return r.foods;
     },
     [call],
   );
   const fetchRecipes = useCallback(
     async (cursor: string | null) => {
-      const r = await call<{ recipes: ResolvedRecipe[]; nextCursor?: string | null }>(`/api/recipes?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
+      const r = await call<{ recipes: ResolvedRecipe[]; nextCursor?: string | null; total?: number }>(`/api/recipes?limit=${PAGE}${cursor ? `&cursor=${cursor}` : ""}`);
       recipesCursor.current = r.nextCursor ?? null;
+      if (r.total != null) setTotals((t) => ({ ...t, recipes: r.total }));
       return r.recipes;
     },
     [call],
@@ -451,8 +455,8 @@ export default function ItensScreen() {
         <View style={s.tabs}>
           {(
             [
-              { id: "foods", label: "Meus Alimentos", n: foods?.length },
-              { id: "recipes", label: "Minhas Receitas", n: recipes?.length },
+              { id: "foods", label: "Meus Alimentos", n: foods == null ? undefined : Math.max(totals.foods ?? 0, foods.length) },
+              { id: "recipes", label: "Minhas Receitas", n: recipes == null ? undefined : Math.max(totals.recipes ?? 0, recipes.length) },
               { id: "meals", label: "Refeições Favoritas", n: favMeals.meals.length },
             ] as const
           ).map((t) => (
