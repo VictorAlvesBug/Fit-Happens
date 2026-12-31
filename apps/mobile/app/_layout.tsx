@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from "react-native";
 import { StaticSideMenu } from "@/components/SideMenu";
 import { Stack, router } from "expo-router";
@@ -36,12 +36,20 @@ function Themed({ children }: { children: React.ReactNode }) {
   return <ThemePreferenceProvider value={pref}>{children}</ThemePreferenceProvider>;
 }
 
+/** Não desenha nada: só entrega as opções do cabeçalho do Stack para o layout largo redesenhá-lo dentro do conteúdo. */
+function CaptureHeader({ routeKey, options, onChange }: { routeKey: string; options: Record<string, unknown>; onChange: (key: string, options: Record<string, unknown>) => void }) {
+  useEffect(() => onChange(routeKey, options));
+  return null;
+}
+
 /** Sem sessão, só a tela de login fica acessível; com sessão, as abas do app. */
 function Routes() {
   const c = usePalette();
   const dark = useIsDark();
   const wide = useIsWide();
   const { status, user, token } = useAuth();
+  // Opções (título, botões) das telas com cabeçalho no layout largo, lidas pelo `header` do Stack e redesenhadas dentro do conteúdo.
+  const [headerOptions, setHeaderOptions] = useState<Record<string, Record<string, unknown>>>({});
 
   // Web: barras de rolagem finas, nas cores do tema escolhido (public/index.html usa estas variáveis).
   useEffect(() => {
@@ -90,6 +98,10 @@ function Routes() {
   const DEDICATED: Record<string, string> = {
     conta: "ajustes",
     conquistas: "ajustes",
+    admin: "ajustes",
+    "admin-avisos": "ajustes",
+    "admin-feedback": "ajustes",
+    "admin-numeros": "ajustes",
     "food/[id]": "itens",
     "recipe/[id]": "itens",
     metas: "ajustes",
@@ -109,7 +121,9 @@ function Routes() {
   );
   // Telas dedicadas com cabeçalho: no layout largo o cabeçalho do Stack ocuparia a janela toda, por cima do menu lateral.
   // Elas o escondem (screenOptions) e o cabeçalho passa a ser desenhado aqui, dentro da área de conteúdo.
-  const HEADER_ROUTES = new Set(["conta", "conquistas", "food/[id]", "recipe/[id]", "metas", "refeicoes"]);
+  const HEADER_ROUTES = new Set(["conta", "conquistas", "admin", "admin-avisos", "admin-feedback", "admin-numeros", "food/[id]", "recipe/[id]", "metas", "refeicoes"]);
+  const sameOptions = (a: Record<string, unknown> | undefined, b: Record<string, unknown>) =>
+    !!a && Object.keys(b).length === Object.keys(a).length && Object.keys(b).every((k) => a[k] === b[k]);
   const contentHeader = (options: Record<string, unknown>): React.ReactElement => {
     const renderTitle = options.headerTitle as ((p: { children: string }) => React.ReactNode) | string | undefined;
     const title = typeof options.title === "string" ? options.title : "";
@@ -130,7 +144,7 @@ function Routes() {
       </View>
     );
   };
-  const screenLayout = ({ children, route, options }: { children: React.ReactElement; route: { name: string }; options: Record<string, unknown> }): React.ReactElement => {
+  const screenLayout = ({ children, route }: { children: React.ReactElement; route: { name: string; key: string } }): React.ReactElement => {
     if (!wide) return children;
     const name = route.name;
     if (DRAWER_ROUTES.has(name))
@@ -161,7 +175,7 @@ function Routes() {
         <View style={{ flex: 1, flexDirection: "row" }}>
           <StaticSideMenu active={area} />
           <View style={{ flex: 1, backgroundColor: c.background }}>
-            {HEADER_ROUTES.has(name) ? contentHeader(options) : null}
+            {HEADER_ROUTES.has(name) ? contentHeader(headerOptions[route.key] ?? {}) : null}
             <View style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}>{children}</View>
           </View>
         </View>
@@ -174,7 +188,14 @@ function Routes() {
       <Stack
         screenLayout={screenLayout}
         screenOptions={({ route }) => ({
-          headerShown: !(wide && HEADER_ROUTES.has(route.name)),
+          // O `header` só devolve as opções para o layout (acima) e não ocupa espaço.
+          ...(wide && HEADER_ROUTES.has(route.name)
+            ? {
+                header: ({ options }: { options: object }) => (
+                  <CaptureHeader routeKey={route.key} options={options as Record<string, unknown>} onChange={(k, o) => setHeaderOptions((prev) => (sameOptions(prev[k], o) ? prev : { ...prev, [k]: o }))} />
+                ),
+              }
+            : {}),
           headerStyle: { backgroundColor: c.surface },
           headerTintColor: c.text,
           headerShadowVisible: false,
