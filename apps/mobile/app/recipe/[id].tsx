@@ -6,7 +6,7 @@ import { useFormDraft } from "@/useFormDraft";
 import { Checkbox } from "@/components/DiarySheets";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useHoldReorder } from "@/useHoldReorder";
 import { useDoubleTap } from "@/useDoubleTap";
 import { MacroPanel } from "@/components/MacroPanel";
@@ -30,7 +30,7 @@ import { PlaceSelector } from "@/components/PlaceSelector";
 import { AdjustIngredients, useAdjustIngredients } from "@/components/AdjustIngredients";
 import { useMealContext } from "@/mealContext";
 import { useShowItemMacros } from "@/plan";
-import { AlertsLine, CardTitle, Field, FormCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
+import { AlertsLine, CardTitle, EnterEditContext, Field, FormCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
@@ -186,6 +186,7 @@ export default function RecipeScreen() {
   const portion = scaleNutrients(totals.per100g, totals.servingGrams);
   const doubleTap = useDoubleTap(() => setReadOnly(false), readOnly && !isNew);
   // Calorias e macros da receita vêm dos ingredientes: tocar neles explica como mudar.
+  const clickToEdit = Platform.OS === "web" && readOnly && !isNew ? () => setReadOnly(false) : null;
   const macrosNotice = useMemo(() => () => toast({ message: "Altere os ingredientes para mudar estes valores." }), [toast]);
 
   // Mudanças ainda não salvas: o botão de lançar só existe na receita salva, para o lançamento
@@ -427,6 +428,7 @@ export default function RecipeScreen() {
           <Text style={s.editBandText}>✎ Modo de edição · alterações ainda não salvas</Text>
         </View>
       )}
+      <EnterEditContext.Provider value={clickToEdit}>
       <ScrollView ref={scrollRef} onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={16} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" scrollEnabled={!reorder.drag} {...doubleTap}>
         <FormCard>
           {original && !isNew && (
@@ -574,6 +576,7 @@ export default function RecipeScreen() {
         
         {error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
+      </EnterEditContext.Provider>
 
       {readOnly ? (
         <Pressable onPress={() => setReadOnly(false)} accessibilityRole="button" accessibilityLabel="Editar receita" style={[s.fab, { bottom: 20 + insets.bottom }]}>
