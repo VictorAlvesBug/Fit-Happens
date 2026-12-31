@@ -35,7 +35,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
     try {
       await shareCsv(CSV_FILENAMES[kind], csvTemplate(kind, todayISO()), "Template para importar");
     } catch (e) {
-      toast({ message: errorMessage(e, "Não foi possível gerar o template.") });
+      toast({ message: errorMessage(e, "Não foi possível gerar o template."), kind: "error" });
     } finally {
       setBusy(null);
     }
@@ -50,7 +50,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
       onClose();
       router.push("/importar");
     } catch (e) {
-      toast({ message: errorMessage(e, "Não foi possível ler o arquivo.") });
+      toast({ message: errorMessage(e, "Não foi possível ler o arquivo."), kind: "error" });
     } finally {
       setBusy(null);
     }
@@ -131,7 +131,7 @@ export function ExportSheet({ visible, onClose }: { visible: boolean; onClose: (
       .catch((e: unknown) => setError(errorMessage(e, "Não foi possível exportar.")));
   }, [visible, call]);
 
-  const share = (f: ExportFile) => shareCsv(f.filename, f.csv).catch((e: unknown) => toast({ message: errorMessage(e, "Não foi possível compartilhar.") }));
+  const share = (f: ExportFile) => shareCsv(f.filename, f.csv).catch((e: unknown) => toast({ message: errorMessage(e, "Não foi possível compartilhar."), kind: "error" }));
   const saveAll = async () => {
     if (!files) return;
     setSaving(true);
@@ -141,7 +141,7 @@ export function ExportSheet({ visible, onClose }: { visible: boolean; onClose: (
         onClose();
       }
     } catch (e) {
-      toast({ message: errorMessage(e, "Não foi possível salvar os arquivos.") });
+      toast({ message: errorMessage(e, "Não foi possível salvar os arquivos."), kind: "error" });
     } finally {
       setSaving(false);
     }
@@ -204,7 +204,7 @@ export function DeleteAccountSheet({ visible, onClose }: { visible: boolean; onC
       await signOut();
       toast({ message: "Conta excluída. Seus dados foram apagados." });
     } catch (e) {
-      toast({ message: errorMessage(e, "Não foi possível excluir a conta. Tente de novo.") });
+      toast({ message: errorMessage(e, "Não foi possível excluir a conta. Tente de novo."), kind: "error" });
     } finally {
       setBusy(false);
     }

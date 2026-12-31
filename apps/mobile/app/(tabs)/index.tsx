@@ -218,7 +218,7 @@ export default function DiaryScreen() {
       await action();
       after?.();
     } catch (e) {
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(false);
     }

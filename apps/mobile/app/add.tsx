@@ -275,7 +275,7 @@ export default function AddFoodScreen() {
         addedTimer.current = setTimeout(() => setJustAdded(null), 1800);
       } catch (e) {
         setJustAdded(null);
-        toast({ message: errorMessage(e) });
+        toast({ message: errorMessage(e), kind: "error" });
       } finally {
         setAdding(null);
       }

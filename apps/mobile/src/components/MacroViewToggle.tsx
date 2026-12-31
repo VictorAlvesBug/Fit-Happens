@@ -33,7 +33,7 @@ export function MacroViewToggle({ view, field = "macroView" }: { view: MacroView
   const next: MacroView = view === "remaining" ? "portion" : "remaining";
   return (
     <Pressable
-      onPress={() => update({ [field]: next }).catch(() => toast({ message: "Não foi possível salvar a visão. Tente de novo." }))}
+      onPress={() => update({ [field]: next }).catch(() => toast({ message: "Não foi possível salvar a visão. Tente de novo.", kind: "error" }))}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={view === "remaining" ? "Mostrar consumido sobre a meta" : "Mostrar o que resta da meta"}
