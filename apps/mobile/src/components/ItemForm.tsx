@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef, useState } from "react";
 import { useKeyboardHeight } from "@/useKeyboardHeight";
 import { MarkdownInput, MarkdownText } from "./Markdown";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import {
   CARB_LABELS,
@@ -68,6 +68,7 @@ export function LongText({
   markdown?: boolean;
 }) {
   const c = usePalette();
+  const enterEdit = useContext(EnterEditContext);
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
   const [open, setOpen] = useState(false);
@@ -86,7 +87,7 @@ export function LongText({
   return (
     <>
       <Pressable
-        onPress={editable ? show : undefined}
+        onPress={editable ? show : (enterEdit ?? undefined)}
         accessibilityRole="button"
         accessibilityLabel={a11y}
         style={{
@@ -174,10 +175,26 @@ export function LongText({
  * Aviso para toque num campo que não pode ser editado (ex.: alimento que não é meu, calorias da receita).
  * Quem fornece o contexto decide a mensagem; campos desabilitados passam a responder ao toque com ele.
  */
+const webPointer = Platform.OS === "web" ? ({ cursor: "pointer" } as object) : null;
 export const ReadOnlyNoticeContext = createContext<(() => void) | null>(null);
 
+/**
+ * Na web (mouse), clicar num campo da visualização entra no modo de edição; no celular vale o duplo toque.
+ * Quem fornece o contexto só o preenche quando a pessoa pode editar o item.
+ */
+export const EnterEditContext = createContext<(() => void) | null>(null);
+
 export function Field(props: FieldProps) {
+  const enterEdit = useContext(EnterEditContext);
   const notice = useContext(ReadOnlyNoticeContext);
+  if (props.editable === false && enterEdit && !props.multiline) {
+    return (
+      <View style={props.style}>
+        <FieldBody {...props} style={undefined} />
+        <Pressable onPress={enterEdit} accessibilityLabel={`Editar: ${props.a11y}`} accessibilityRole="button" style={[StyleSheet.absoluteFill, webPointer]} />
+      </View>
+    );
+  }
   if (props.editable === false && notice) {
     return (
       <View style={props.style}>
