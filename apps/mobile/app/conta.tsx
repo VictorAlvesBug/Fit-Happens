@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isValidHandle } from "@fit-happens/shared";
-import { ScrollView, Text, View } from "react-native";
+import { Keyboard, ScrollView, Text, View } from "react-native";
 import { useAuth } from "@/auth";
 import { DeleteAccountSheet, ExportSheet } from "@/components/DataSheets";
 import { usePalette } from "@/theme";
@@ -14,6 +14,9 @@ export default function ContaScreen() {
   const [handleText, setHandleText] = useState("");
   const [handleError, setHandleError] = useState<string | null>(null);
   const [handleBusy, setHandleBusy] = useState(false);
+  // Último texto recebido do campo: o teclado do Android só entrega os últimos caracteres quando fecha.
+  const handleRef = useRef("");
+  handleRef.current = handleText;
   // Disponibilidade do nome enquanto digita: pergunta ao servidor sem travar a digitação (o campo não depende da resposta).
   const [avail, setAvail] = useState<"idle" | "checking" | "free" | "taken">("idle");
   const checkSeq = useRef(0);
@@ -43,7 +46,7 @@ export default function ContaScreen() {
   const since = new Date(user.createdAt).toLocaleDateString("pt-BR");
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, gap: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 12, gap: 16, flexGrow: 1 }}>
       <Card style={{ alignItems: "center", gap: 6 }}>
         <Avatar name={user.name} size={64} uri={user.picture} />
         <Text style={{ fontSize: 17, fontWeight: "700", color: c.text }}>{user.name}</Text>
@@ -77,7 +80,8 @@ export default function ContaScreen() {
 
       <Button label="Sair" kind="secondary" onPress={signOut} />
 
-      <View style={{ gap: 6 }}>
+      {/* Ação perigosa: sempre no fim da tela, colada embaixo e longe dos outros botões. */}
+      <View style={{ gap: 6, marginTop: "auto", paddingTop: 32 }}>
         <Button label="Excluir conta" kind="danger" onPress={() => setDeleteOpen(true)} />
         <Text style={{ fontSize: 12, lineHeight: 18, color: c.textMuted, paddingHorizontal: 4 }}>
           Apaga para sempre seus lançamentos, alimentos, receitas, fotos e registros. Pede para digitar EXCLUIR. Exporte antes se quiser guardar.
@@ -111,22 +115,38 @@ export default function ContaScreen() {
               <Text style={{ color: c.negative, fontSize: 13 }}>Já está em uso. Escolha outro.</Text>
             ) : null}
           </View>
+          {/* Sempre tocável (só ocupado enquanto envia): desabilitado, o primeiro toque caía no fundo do painel, que só fecha o teclado. */}
           <Button
             label="Salvar"
-            immediate
             busy={handleBusy}
-            disabled={!isValidHandle(handleText) || handleText === user.handle || avail === "taken"}
-            onPress={async () => {
+            onPress={() => {
+              // Fecha o teclado e espera o campo entregar o texto final antes de conferir e enviar.
+              Keyboard.dismiss();
               setHandleBusy(true);
-              try {
-                const res = await call<{ user: typeof user }>("/api/me/handle", { method: "PATCH", body: { handle: handleText } });
-                setUser(res.user);
-                setHandleOpen(false);
-              } catch (e) {
-                setHandleError(e instanceof Error ? e.message : "Não foi possível salvar.");
-              } finally {
-                setHandleBusy(false);
-              }
+              setTimeout(async () => {
+                const handle = handleRef.current;
+                try {
+                  if (!isValidHandle(handle)) {
+                    setHandleError("Use de 3 a 20 letras, números ou _, sem espaços.");
+                    return;
+                  }
+                  if (handle === user.handle) {
+                    setHandleOpen(false);
+                    return;
+                  }
+                  if (avail === "taken") {
+                    setHandleError("Já está em uso. Escolha outro.");
+                    return;
+                  }
+                  const res = await call<{ user: typeof user }>("/api/me/handle", { method: "PATCH", body: { handle } });
+                  setUser(res.user);
+                  setHandleOpen(false);
+                } catch (e) {
+                  setHandleError(e instanceof Error ? e.message : "Não foi possível salvar.");
+                } finally {
+                  setHandleBusy(false);
+                }
+              }, 80);
             }}
           />
         </View>

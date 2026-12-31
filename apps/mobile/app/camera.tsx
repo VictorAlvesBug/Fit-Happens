@@ -1,29 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, LayoutChangeEvent, PanResponder, Platform, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
+import { cropToZoom, webZoomScale } from "@/webZoom";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BODY_POSES, type BodyPose } from "@fit-happens/shared";
+import { poseName, type BodyPose } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { photoUrl, useBodyLogs } from "@/body";
-import { finishCamera, getRefOn, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
+import { finishCamera, getFacing, getRefOn, getTimer, setFacing as saveFacing, setTimerPref, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
+import { PrivateImage } from "@/components/PrivateImage";
 import { usePalette } from "@/theme";
 import { Button, Icon, Sheet } from "@/ui";
 
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const isFixed = (p: string) => p === "front" || p === "side" || p === "back";
 const TIMER_STEPS = [0, 3, 5, 10] as const;
 
 /**
  * Câmera do app para a foto do registro do Corpo: a foto de referência da mesma pose (a primeira, por padrão)
  * aparece transparente por cima da imagem, com botão para ligar/desligar, escolher outra e ajustar a transparência;
- * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela.
+ * timer em ciclo (desligado, 3, 5 e 10 s) com contagem na tela; a última câmera e o último timer ficam guardados no aparelho. Na frontal a foto salva sai espelhada, igual à prévia. A prévia mostra o quadro inteiro (3:4).
  */
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { pose: poseParam } = useLocalSearchParams<{ pose?: string }>();
-  const pose = (BODY_POSES.some((p) => p.value === poseParam) ? poseParam : "front") as BodyPose;
-  const poseLabel = BODY_POSES.find((p) => p.value === pose)!.label;
+  const poseDefs = user?.settings.bodyPoses;
+  const pose: BodyPose = poseParam && poseName(poseDefs, poseParam) ? poseParam : "front";
+  const poseLabel = poseName(poseDefs, pose);
   const [permission, requestPermission] = useCameraPermissions();
   const { logs } = useBodyLogs();
   const cameraRef = useRef<CameraView>(null);
@@ -33,6 +37,11 @@ export default function CameraScreen() {
   const [refOn, setRefOnState] = useState(true);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [opacity, setOpacity] = useState(0.4);
+  const [zoom, setZoom] = useState(0);
+  const { width: screenW } = useWindowDimensions();
+  // Quadro inteiro da foto (3:4), sem cortar as laterais; os controles ficam nas faixas pretas.
+  const frameTop = insets.top + 56;
+  const frameH = Math.round((screenW * 4) / 3);
   const [timer, setTimer] = useState<(typeof TIMER_STEPS)[number]>(0);
   const [count, setCount] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -40,6 +49,8 @@ export default function CameraScreen() {
 
   useEffect(() => {
     void getRefOn().then(setRefOnState);
+    void getFacing().then(setFacing);
+    void getTimer().then((t) => setTimer((TIMER_STEPS as readonly number[]).includes(t) ? (t as (typeof TIMER_STEPS)[number]) : 0));
     void getRefPick(pose).then(setPickedId);
   }, [pose]);
   // Fechar sem tirar foto (✕ ou Voltar do Android) devolve "cancelado" a quem pediu a câmera.
@@ -59,7 +70,9 @@ export default function CameraScreen() {
     if (busy) return;
     setBusy(true);
     try {
-      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+      const taken = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+      // Na web o zoom é da prévia (CSS): a foto é recortada na mesma proporção.
+      const photo = taken && Platform.OS === "web" ? await cropToZoom(taken, zoom) : taken;
       if (photo) {
         delivered.current = true;
         finishCamera({ uri: photo.uri, width: photo.width, height: photo.height });
@@ -89,7 +102,16 @@ export default function CameraScreen() {
     if (timer > 0) return setCount(timer);
     void capture();
   };
-  const cycleTimer = () => setTimer((t) => TIMER_STEPS[(TIMER_STEPS.indexOf(t) + 1) % TIMER_STEPS.length]!);
+  const cycleTimer = () => {
+    const next = TIMER_STEPS[(TIMER_STEPS.indexOf(timer) + 1) % TIMER_STEPS.length]!;
+    setTimer(next);
+    void setTimerPref(next);
+  };
+  const flipCamera = () => {
+    const next = facing === "back" ? "front" : "back";
+    setFacing(next);
+    void saveFacing(next);
+  };
   const toggleRef = (on: boolean) => {
     setRefOnState(on);
     void setRefOn(on);
@@ -106,27 +128,33 @@ export default function CameraScreen() {
     );
   }
 
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
-      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} />
-      {ref && refOn && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Image source={{ uri: photoUrl(ref.id), headers }} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
+      <View style={{ position: "absolute", top: frameTop, left: 0, width: screenW, height: frameH }}>
+        {/* Na web o zoom é feito ampliando a prévia (o expo-camera ignora `zoom` no navegador). */}
+        <View style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+          <View style={[StyleSheet.absoluteFill, Platform.OS === "web" && { transform: [{ scale: webZoomScale(zoom) }] }]}>
+            <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === "front"} ratio="4:3" zoom={Platform.OS === "web" ? 0 : zoom} />
+          </View>
         </View>
-      )}
+        {ref && refOn && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <PrivateImage uri={photoUrl(ref.id)} token={token} style={[StyleSheet.absoluteFill, { opacity }]} resizeMode="cover" accessibilityIgnoresInvertColors />
+          </View>
+        )}
+      </View>
 
       <View style={[styles.top, { paddingTop: insets.top + 10 }]}>
         <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Fechar câmera" hitSlop={12}>
           <Icon name="close" size={24} color="#fff" />
         </Pressable>
         <Text style={styles.pose}>{poseLabel}</Text>
-        <Pressable onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))} accessibilityRole="button" accessibilityLabel="Trocar câmera" hitSlop={12}>
+        <Pressable onPress={flipCamera} accessibilityRole="button" accessibilityLabel="Trocar câmera" hitSlop={12}>
           <Icon name="refresh" size={22} color="#fff" />
         </Pressable>
       </View>
 
-      <View style={[styles.refTagWrap, { top: insets.top + 56 }]} pointerEvents="box-none">
+      <View style={[styles.refTagWrap, { top: frameTop + 8 }]} pointerEvents="box-none">
         <View style={styles.refTag}>
           {ref ? (
             <>
@@ -136,7 +164,7 @@ export default function CameraScreen() {
               <Switch value={refOn} onValueChange={toggleRef} accessibilityLabel="Mostrar foto de referência" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" />
             </>
           ) : (
-            <Text style={styles.refText}>Sem foto de referência para esta pose</Text>
+            <Text style={styles.refText}>{poseParam && pose !== "front" && !isFixed(pose) ? `Primeira foto de ${poseLabel}: ela será a referência das próximas` : "Sem foto de referência para esta pose"}</Text>
           )}
         </View>
       </View>
@@ -148,13 +176,14 @@ export default function CameraScreen() {
       )}
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 22 }]}>
-        {ref && refOn && <OpacitySlider value={opacity} onChange={setOpacity} />}
+        {ref && refOn && <OpacitySlider label="Transparência" value={opacity} onChange={setOpacity} />}
+        <OpacitySlider label="Zoom" value={zoom} onChange={setZoom} />
         <View style={styles.row}>
           <View style={{ width: 90, flexDirection: "row" }}>
             <Pressable onPress={cycleTimer} accessibilityRole="button" accessibilityLabel={timer ? `Timer de ${timer} segundos` : "Timer desligado"} style={styles.timerChip}>
-              <Icon name="timer" size={20} color="#fff" />
+              {/* Dois ícones parecidos: relógio (timer ligado) e relógio riscado (desligado). */}
+              <Icon name={timer > 0 ? "timer" : "timerOff"} size={20} color="#fff" />
               {timer > 0 && <Text style={styles.timerText}>{timer} s</Text>}
-              {timer === 0 && <View style={styles.timerSlash} />}
             </Pressable>
           </View>
           <Pressable onPress={onShutter} accessibilityRole="button" accessibilityLabel={count != null ? "Cancelar contagem" : "Tirar foto"} style={styles.shutterOuter}>
@@ -190,14 +219,13 @@ function ReferencePicker({ refs, current, poseLabel, token, onUse, onFirst }: { 
   const c = usePalette();
   const [sel, setSel] = useState<string | undefined>(current);
   const [always, setAlways] = useState(false);
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   return (
     <View style={{ gap: 12 }}>
       <Text style={{ fontSize: 12, color: c.textMuted }}>Fotos de {poseLabel.toLowerCase()} dos seus registros. A escolhida aparece transparente na câmera.</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         {refs.map((r, i) => (
           <Pressable key={r.id} onPress={() => setSel(r.id)} accessibilityRole="button" accessibilityState={{ selected: sel === r.id }} accessibilityLabel={`Foto de ${brDate(r.date)}`} style={{ alignItems: "center", gap: 4 }}>
-            <Image source={{ uri: photoUrl(r.id), headers }} style={{ width: 92, height: 120, borderRadius: 10, borderWidth: sel === r.id ? 3 : 1, borderColor: sel === r.id ? c.primary : c.border, backgroundColor: c.surfaceAlt }} accessibilityIgnoresInvertColors />
+            <PrivateImage uri={photoUrl(r.id)} token={token} style={{ width: 92, height: 120, borderRadius: 10, borderWidth: sel === r.id ? 3 : 1, borderColor: sel === r.id ? c.primary : c.border, backgroundColor: c.surfaceAlt }} accessibilityIgnoresInvertColors />
             <Text style={{ fontSize: 12, color: c.text, fontWeight: sel === r.id ? "700" : "400" }}>{brDate(r.date)}</Text>
             {i === 0 && <Text style={{ fontSize: 11, color: c.textMuted }}>primeira (padrão)</Text>}
           </Pressable>
@@ -217,8 +245,8 @@ function ReferencePicker({ refs, current, poseLabel, token, onUse, onFirst }: { 
   );
 }
 
-/** Controle de transparência da referência (0 a 100%). */
-function OpacitySlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+/** Controle deslizante de 0 a 100% (transparência da referência e zoom). */
+function OpacitySlider({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   const width = useRef(1);
   const left = useRef(0);
   const set = (pageX: number) => onChange(Math.round(Math.min(1, Math.max(0, (pageX - left.current) / width.current)) * 100) / 100);
@@ -239,8 +267,8 @@ function OpacitySlider({ value, onChange }: { value: number; onChange: (v: numbe
   };
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <Text style={{ color: "#fff", fontSize: 12 }}>Transparência</Text>
-      <View ref={track} onLayout={onLayout} {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel="Transparência da referência" accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }} style={{ flex: 1, height: 36, justifyContent: "center" }}>
+      <Text style={{ color: "#fff", fontSize: 12, width: 84 }}>{label}</Text>
+      <View ref={track} onLayout={onLayout} {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }} style={{ flex: 1, height: 36, justifyContent: "center" }}>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: "#FFFFFF55" }}>
           <View style={{ width: `${value * 100}%`, height: 4, borderRadius: 2, backgroundColor: "#fff" }} />
         </View>
@@ -263,7 +291,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   timerChip: { borderWidth: 1, borderColor: "#FFFFFF88", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 6 },
   timerText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  timerSlash: { position: "absolute", left: 9, right: 9, top: "50%", height: 2, backgroundColor: "#fff", transform: [{ rotate: "-40deg" }] },
   shutterOuter: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
   shutterInner: { width: 54, height: 54, borderRadius: 27, backgroundColor: "#fff" },
 });

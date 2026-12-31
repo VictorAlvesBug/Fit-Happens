@@ -68,3 +68,13 @@ export async function deleteAllFeedback(db: Db, userId: string): Promise<void> {
   }
   await c.feedback.deleteMany({ ownerId: userId });
 }
+
+/** A foto n (1 a 3) de uma mensagem do próprio usuário. Mensagem de outra pessoa responde 404 (não revela que existe). */
+export async function readMyFeedbackPhoto(db: Db, userId: string, id: string, n: number) {
+  const f = await collections(db).feedback.findOne({ _id: id, ownerId: userId });
+  const p = f?.photos[n - 1];
+  if (!f || !p) throw new HttpError(404, "Foto não encontrada");
+  const stored = await photoStoreFor(db, p.storage).get(p.key);
+  if (!stored) throw new HttpError(404, "Foto não encontrada");
+  return stored;
+}

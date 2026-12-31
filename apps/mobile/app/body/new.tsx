@@ -10,6 +10,10 @@ import {
   BODY_EXAM_FIELDS,
   BODY_POSES,
   CUSTOM_METRIC_MAX,
+  CUSTOM_POSE_MAX,
+  POSE_LABEL_MAX,
+  activePoses,
+  poseName,
   CUSTOM_VALUE_MAX,
   CUSTOM_VALUE_MIN,
   WEIGHT_MAX,
@@ -20,10 +24,12 @@ import {
   type BodyLog,
   type BodyMetricDef,
   type BodyPose,
+  type BodyPoseDef,
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { kg, parseNumber, pickPhoto, shrinkPhoto, uploadPhoto, useBodyLogs } from "@/body";
+import { kg, parseNumber, pickPhoto, photoUrl, shrinkPhoto, uploadPhoto, useBodyLogs } from "@/body";
 import { takePhotoInApp } from "@/cameraRef";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { BodyPhoto } from "@/components/BodyPhoto";
 import { CalendarSheet } from "@/components/DiarySheets";
 import { LongText } from "@/components/ItemForm";
@@ -31,7 +37,7 @@ import { WeightWheel } from "@/components/WeightWheel";
 import { brDate, todayISO } from "@/format";
 import { useUpdateSettings } from "@/settings";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, InfoTip, Sheet, KeyboardSpacer, useToast } from "@/ui";
+import { anchorFromEvent, Button, Chip, Icon, InfoTip, Sheet, KeyboardSpacer, useToast, type Anchor } from "@/ui";
 
 /**
  * Novo registro corporal (ou edição, com ?id=). O caminho mais comum é rápido:
@@ -44,7 +50,8 @@ interface PhotoSlot {
   uploading?: boolean;
 }
 
-const POSE_A11Y: Record<BodyPose, string> = { front: "Foto de frente", side: "Foto de lado", back: "Foto de costas" };
+const FIXED_A11Y: Record<string, string> = { front: "Foto de frente", side: "Foto de lado", back: "Foto de costas" };
+const poseA11y = (pose: BodyPose, label: string) => FIXED_A11Y[pose] ?? `Foto de ${label.toLowerCase()}`;
 
 export default function NewBodyLogScreen() {
   const c = usePalette();
@@ -56,6 +63,14 @@ export default function NewBodyLogScreen() {
   const updateSettings = useUpdateSettings();
   const defs: BodyMetricDef[] = user?.settings.bodyMetrics ?? [];
   const editing = id ? logs?.find((l) => l._id === id) : undefined;
+  const poseDefs: BodyPoseDef[] = user?.settings.bodyPoses ?? [];
+  // As 3 fixas, as criadas e, ao editar, as excluídas que ainda têm foto neste registro.
+  const poseList = [
+    ...activePoses(poseDefs),
+    ...poseDefs.filter((d) => d.archived && editing?.photos?.some((p) => p.pose === d.id)).map((d) => ({ value: d.id, label: d.label, custom: true })),
+  ];
+  const poseLabelOf = (pose: BodyPose) => poseName(poseDefs, pose) || "Pose";
+  const activeCount = poseDefs.filter((d) => !d.archived).length;
   const lastWeight = logs?.find((l) => l._id !== id)?.weightKg ?? user?.settings.profile?.weightKg ?? 70;
 
   const [date, setDate] = useState(editing?.date ?? todayISO());
@@ -87,6 +102,12 @@ export default function NewBodyLogScreen() {
   const [note, setNote] = useState(editing?.note ?? "");
   const [calendar, setCalendar] = useState(false);
   const [photoMenu, setPhotoMenu] = useState<BodyPose | null>(null);
+  const [bigPhoto, setBigPhoto] = useState<{ uri: string; isPrivate: boolean } | null>(null);
+  const [photoAnchor, setPhotoAnchor] = useState<Anchor | null>(null);
+  // null: fechado; { def: undefined }: nova pose; { def }: renomear.
+  const [poseSheet, setPoseSheet] = useState<{ def?: BodyPoseDef } | null>(null);
+  const [poseText, setPoseText] = useState("");
+  const [poseError, setPoseError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const weightInput = useRef<RNTextInput>(null);
@@ -104,17 +125,17 @@ export default function NewBodyLogScreen() {
         exam: editing.exam,
         values: Object.fromEntries(BODY_EXAM_FIELDS[editing.exam].map((f) => [f.key, textOf(editing[f.key] as number | undefined)])),
         custom: customText(editing),
-        photos: BODY_POSES.map((p) => editing.photos?.find((x) => x.pose === p.value)?.id),
+        photos: poseList.map((p) => editing.photos?.find((x) => x.pose === p.value)?.id),
         note: editing.note ?? "",
       })
-    : formKey({ date: todayISO(), weight: Math.round(lastWeight * 10) / 10, exam: "weight", values: {}, custom: {}, photos: BODY_POSES.map(() => undefined), note: "" });
+    : formKey({ date: todayISO(), weight: Math.round(lastWeight * 10) / 10, exam: "weight", values: {}, custom: {}, photos: poseList.map(() => undefined), note: "" });
   const currentKey = formKey({
     date,
     weight,
     exam,
     values: values as Record<string, string | undefined>,
     custom,
-    photos: BODY_POSES.map((p) => photos[p.value]?.id ?? photos[p.value]?.localUri),
+    photos: poseList.map((p) => photos[p.value]?.id ?? photos[p.value]?.localUri),
     note,
   });
   const metricDef = metricSheet?.def;
@@ -175,6 +196,45 @@ export default function NewBodyLogScreen() {
     } catch (e) {
       setPhotos((p) => ({ ...p, [pose]: undefined }));
       toast({ message: e instanceof Error ? e.message : "Não foi possível usar a foto." });
+    }
+  };
+
+  const openPose = (def?: BodyPoseDef) => {
+    setPoseText(def?.label ?? "");
+    setPoseError(null);
+    setPoseSheet({ def });
+  };
+
+  /** Cria (ou renomeia) a pose. Ao criar, `thenShoot` já abre a câmera nela. */
+  const savePose = async (thenShoot: boolean) => {
+    const label = poseText.trim();
+    const editingDef = poseSheet?.def;
+    if (!label) return setPoseError("Dê um nome para a pose.");
+    const taken = [...BODY_POSES.map((p) => p.label), ...poseDefs.filter((d) => !d.archived && d.id !== editingDef?.id).map((d) => d.label)];
+    if (taken.some((n) => n.toLowerCase() === label.toLowerCase())) return setPoseError("Já existe uma pose com esse nome.");
+    if (!editingDef && activeCount >= CUSTOM_POSE_MAX) return setPoseError(`Você já tem ${CUSTOM_POSE_MAX} poses criadas.`);
+    const newId = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const next = editingDef ? poseDefs.map((d) => (d.id === editingDef.id ? { ...d, label } : d)) : [...poseDefs, { id: newId, label }];
+    try {
+      await updateSettings({ bodyPoses: next });
+      setPoseSheet(null);
+      if (!editingDef && thenShoot) void choosePhoto(newId, "camera");
+    } catch (e) {
+      setPoseError(e instanceof Error ? e.message : "Não foi possível salvar a pose.");
+    }
+  };
+
+  /** Exclui a pose; se já tem foto em algum registro, ela fica guardada (some só dos novos registros). */
+  const removePose = async (def: BodyPoseDef) => {
+    const hasPhotos = (logs ?? []).some((l) => l.photos?.some((p) => p.pose === def.id));
+    try {
+      await updateSettings({ bodyPoses: hasPhotos ? poseDefs.map((d) => (d.id === def.id ? { ...d, archived: true } : d)) : poseDefs.filter((d) => d.id !== def.id) });
+      setPhotos((p) => ({ ...p, [def.id]: undefined }));
+      setPoseSheet(null);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Não foi possível excluir a pose.";
+      setPoseError(message);
+      toast({ message });
     }
   };
 
@@ -253,7 +313,7 @@ export default function NewBodyLogScreen() {
       exam,
       ...composition,
       ...(Object.keys(customValues).length ? { custom: customValues } : {}),
-      photos: BODY_POSES.flatMap((p) => (photos[p.value]?.id ? [{ id: photos[p.value]!.id!, pose: p.value }] : [])),
+      photos: poseList.flatMap((p) => (photos[p.value]?.id ? [{ id: photos[p.value]!.id!, pose: p.value }] : [])),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
     setBusy(true);
@@ -337,15 +397,18 @@ export default function NewBodyLogScreen() {
 
         <View style={s.card}>
           <Text style={s.label}>Fotos (opcional)</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {BODY_POSES.map((p) => {
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {poseList.map((p) => {
               const slot = photos[p.value];
               return (
                 <Pressable
                   key={p.value}
-                  onPress={() => setPhotoMenu(p.value)}
+                  onPress={(e) => {
+                    setPhotoAnchor(anchorFromEvent(e));
+                    setPhotoMenu(p.value);
+                  }}
                   accessibilityRole="button"
-                  accessibilityLabel={POSE_A11Y[p.value]}
+                  accessibilityLabel={poseA11y(p.value, p.label)}
                   style={[s.slot, !slot && s.slotEmpty]}
                 >
                   {slot ? (
@@ -355,13 +418,18 @@ export default function NewBodyLogScreen() {
                       <Text style={s.slotTag}>{p.label}</Text>
                     </>
                   ) : (
-                    <Text style={{ fontSize: 12, color: c.textMuted }}>+ {p.label}</Text>
+                    <Text style={{ fontSize: 12, color: c.textMuted, textAlign: "center" }}>+ {p.label}</Text>
                   )}
                 </Pressable>
               );
             })}
-          </View>
-          <Text style={s.hint}>Fotos ficam privadas, só na sua conta.</Text>
+            {activeCount < CUSTOM_POSE_MAX && (
+              <Pressable onPress={() => openPose()} accessibilityRole="button" accessibilityLabel="Nova pose" style={[s.slot, s.slotEmpty, { borderColor: c.primary }]}>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: c.primary, textAlign: "center" }}>+ Nova pose</Text>
+              </Pressable>
+            )}
+          </ScrollView>
+          <Text style={s.hint}>Frente, Lado e Costas são fixas. Crie outras poses, como Bíceps ou Abdômen, e use nos próximos registros. Fotos ficam privadas, só na sua conta.</Text>
         </View>
 
         <View style={s.card}>
@@ -510,10 +578,76 @@ export default function NewBodyLogScreen() {
           </>
         )}
       </Sheet>
-      <Sheet visible={photoMenu != null} onClose={() => setPhotoMenu(null)} title={photoMenu ? POSE_A11Y[photoMenu] : undefined}>
+      <Sheet visible={poseSheet != null} onClose={() => setPoseSheet(null)} title={poseSheet?.def ? "Pose" : "Nova pose"}>
+        <TextInput
+          value={poseText}
+          onChangeText={setPoseText}
+          maxLength={POSE_LABEL_MAX}
+          placeholder="Ex.: Bíceps"
+          placeholderTextColor={c.textSubtle}
+          accessibilityLabel="Nome da pose"
+          style={s.sheetInput}
+        />
+        <Text style={s.hint}>Até {CUSTOM_POSE_MAX} poses criadas. O nome aparece na câmera, na comparação e no registro.</Text>
+        {poseError && <Text style={{ color: c.negative, fontSize: 13, marginTop: 6 }}>{poseError}</Text>}
+        <View style={{ height: 10 }} />
+        {poseSheet?.def ? (
+          <>
+            <Button label="Salvar nome" onPress={() => void savePose(false)} />
+            <View style={{ height: 8 }} />
+            <Button kind="danger" label="Excluir pose" onPress={() => poseSheet?.def && void removePose(poseSheet.def)} />
+            <Text style={s.hint}>As fotos já tiradas ficam guardadas e continuam em Comparar. A pose só deixa de aparecer em novos registros.</Text>
+          </>
+        ) : (
+          <>
+            <Button label="Criar e tirar foto" onPress={() => void savePose(true)} />
+            <View style={{ height: 8 }} />
+            <Button kind="secondary" label="Só criar" onPress={() => void savePose(false)} />
+          </>
+        )}
+      </Sheet>
+      <Sheet visible={photoMenu != null} onClose={() => setPhotoMenu(null)} anchor={photoAnchor} title={photoMenu ? poseA11y(photoMenu, poseLabelOf(photoMenu)) : undefined}>
+        {photoMenu && photos[photoMenu] && (
+          <>
+            <Button
+              kind="secondary"
+              label="Ver foto em tamanho grande"
+              onPress={() => {
+                const ph = photos[photoMenu];
+                setPhotoMenu(null);
+                if (ph) setBigPhoto(ph.localUri ? { uri: ph.localUri, isPrivate: false } : { uri: photoUrl(ph.id!), isPrivate: true });
+              }}
+            />
+            <View style={{ height: 8 }} />
+          </>
+        )}
         <Button kind="secondary" label="Tirar foto" onPress={() => photoMenu && void choosePhoto(photoMenu, "camera")} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" label="Escolher da galeria" onPress={() => photoMenu && void choosePhoto(photoMenu, "library")} />
+        {photoMenu && poseDefs.some((d) => d.id === photoMenu) && (
+          <>
+            <View style={{ height: 8 }} />
+            <Button
+              kind="secondary"
+              label="Renomear pose"
+              onPress={() => {
+                const def = poseDefs.find((d) => d.id === photoMenu);
+                setPhotoMenu(null);
+                if (def) setTimeout(() => openPose(def), 300);
+              }}
+            />
+            <View style={{ height: 8 }} />
+            <Button
+              kind="danger"
+              label="Excluir pose"
+              onPress={() => {
+                const def = poseDefs.find((d) => d.id === photoMenu);
+                setPhotoMenu(null);
+                if (def) void removePose(def);
+              }}
+            />
+          </>
+        )}
         {photoMenu && photos[photoMenu] && (
           <>
             <View style={{ height: 8 }} />
@@ -528,6 +662,7 @@ export default function NewBodyLogScreen() {
           </>
         )}
       </Sheet>
+      <PhotoViewer uri={bigPhoto?.uri ?? ""} isPrivate={bigPhoto?.isPrivate} visible={bigPhoto != null} onClose={() => setBigPhoto(null)} label="Foto do registro" />
     </SafeAreaView>
   );
 }
@@ -544,7 +679,7 @@ const styles = (c: Palette) =>
     label: { fontSize: 12, fontWeight: "600", color: c.textMuted },
     typeBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, justifyContent: "center", alignItems: "flex-end" },
     weightInput: { minWidth: 110, minHeight: 44, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, paddingHorizontal: 12, fontSize: 18, color: c.text, textAlign: "right" },
-    slot: { flex: 1, aspectRatio: 1, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt },
+    slot: { width: 96, aspectRatio: 1, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt },
     slotEmpty: { borderWidth: 1, borderStyle: "dashed", borderColor: c.borderStrong },
     slotTag: { position: "absolute", bottom: 4, fontSize: 11, color: "#FFFFFF", backgroundColor: "rgba(0,0,0,0.45)", paddingHorizontal: 6, borderRadius: 6, overflow: "hidden" },
     sheetInput: { minHeight: 44, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, color: c.text },

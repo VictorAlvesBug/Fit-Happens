@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bodyDelta, bodyValuesError, customDelta, customLabel, customValuesError, daysBetweenDates } from "./body.ts";
+import { bodyDelta, bodyValuesError, customDelta, customLabel, customValuesError, daysBetweenDates, activePoses, photoPosesError, poseName, posesWithPhotos } from "./body.ts";
 import type { BodyLog } from "./types.ts";
 
 const log = (date: string, weightKg: number, extra: Partial<BodyLog> = {}): BodyLog => ({
@@ -61,4 +61,20 @@ test("medidas personalizadas: valida ids e faixa, e calcula a variação", () =>
   assert.equal(customDelta(logs, logs[0]!, "abd"), null);
   assert.equal(customDelta(logs, logs[1]!, "abd"), null);
   assert.equal(customLabel(defs[0]!), "Abdômen (cm)");
+});
+
+test("poses personalizadas: ativas, excluídas com foto e validação", () => {
+  const defs = [
+    { id: "bi", label: "Bíceps" },
+    { id: "tri", label: "Tríceps", archived: true },
+  ];
+  assert.deepEqual(activePoses(defs).map((p) => p.label), ["Frente", "Lado", "Costas", "Bíceps"]);
+  assert.deepEqual(posesWithPhotos(defs, []).map((p) => p.value), ["front", "side", "back", "bi"]);
+  const withTri = [log("2026-01-01", 80, { photos: [{ id: "f1", pose: "tri" }] })];
+  assert.deepEqual(posesWithPhotos(defs, withTri).map((p) => p.value), ["front", "side", "back", "bi", "tri"]);
+  assert.equal(poseName(defs, "bi"), "Bíceps");
+  assert.equal(poseName(defs, "front"), "Frente");
+  assert.equal(poseName(defs, "nada"), "");
+  assert.equal(photoPosesError(defs, ["front", "bi"]), null);
+  assert.notEqual(photoPosesError(defs, ["abdomen"]), null);
 });

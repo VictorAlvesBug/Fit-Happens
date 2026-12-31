@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Linking, Pressable, Text, View, type NativeSyntheticEvent, type StyleProp, type TextInputSelectionChangeEventData, type TextStyle } from "react-native";
+import { Linking, Platform, Pressable, Text, View, type NativeSyntheticEvent, type StyleProp, type TextInputSelectionChangeEventData, type TextStyle } from "react-native";
 import { isSafeUrl, parseBlocks, tokenizeInline, type Block, type InlineToken } from "@fit-happens/shared";
 import { usePalette, type Palette } from "@/theme";
 import { TextInput } from "./TextInput";
@@ -10,7 +10,13 @@ const openUrl = (url: string) => {
 };
 
 const SIZE = 15;
-const titleStyle = (kind: Block["kind"]): TextStyle => (kind === "title" ? { fontSize: 20, fontWeight: "700", lineHeight: 28 } : { fontSize: 17, fontWeight: "700", lineHeight: 24 });
+// # = 20, ## = 17, ### = 16 (texto comum = 15): cada nível um pouco menor, o último ainda acima do texto.
+const titleStyle = (b: Block): TextStyle =>
+  b.level === 3
+    ? { fontSize: 16, fontWeight: "700", lineHeight: 23 }
+    : b.kind === "title"
+      ? { fontSize: 20, fontWeight: "700", lineHeight: 28 }
+      : { fontSize: 17, fontWeight: "700", lineHeight: 24 };
 
 // ---------- Leitura ----------
 
@@ -53,7 +59,7 @@ export function MarkdownText({ text, maxBlocks, color }: { text: string; maxBloc
           );
         }
         return (
-          <Text key={i} style={[base, b.kind === "para" ? null : titleStyle(b.kind)]}>
+          <Text key={i} style={[base, b.kind === "para" ? null : titleStyle(b)]}>
             <Inline tokens={b.tokens} c={c} />
           </Text>
         );
@@ -100,7 +106,7 @@ function editorSpans(value: string, c: Palette): ReactNode[] {
       out.push(
         <Text key={`l${li}`}>
           <Text style={faint}>{b.marker}</Text>
-          <Text style={titleStyle(b.kind)}>{inline(b.tokens)}</Text>
+          <Text style={titleStyle(b)}>{inline(b.tokens)}</Text>
         </Text>,
       );
     } else if (b.kind === "item") {
@@ -151,6 +157,7 @@ export function MarkdownInput({
   maxHeight = 320,
   toolbar = true,
   borderColor,
+  onCaret,
 }: {
   value: string;
   onChangeText: (t: string) => void;
@@ -162,11 +169,14 @@ export function MarkdownInput({
   maxHeight?: number;
   toolbar?: boolean;
   borderColor?: string;
+  /** Chamado quando o cursor muda de lugar; `atEnd` = está no fim do texto. */
+  onCaret?: (atEnd: boolean) => void;
 }) {
   const c = usePalette();
   const sel = useRef<Sel>({ start: value.length, end: value.length });
   const onSel = (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
     sel.current = e.nativeEvent.selection;
+    onCaret?.(e.nativeEvent.selection.end >= value.length);
   };
   const act = (a: "title" | "bold" | "link" | "list") => {
     const next = applyMarkdown(a, value, sel.current);
@@ -200,11 +210,13 @@ export function MarkdownInput({
         placeholder={placeholder}
         placeholderTextColor={c.textSubtle}
         accessibilityLabel={a11y}
+        // Na web o campo é um <textarea>: não desenha texto formatado nos filhos (apareceria "[object Object]"), então usa `value`.
+        value={Platform.OS === "web" ? value : undefined}
         onChangeText={onChangeText}
         onSelectionChange={onSel}
         style={{ minHeight, maxHeight, borderWidth: 1, borderColor: borderColor ?? c.borderStrong, borderRadius: 10, padding: 10, fontSize: SIZE, color: c.text, textAlignVertical: "top", backgroundColor: c.surface }}
       >
-        <Text>{editorSpans(value, c)}</Text>
+        {Platform.OS === "web" ? undefined : <Text>{editorSpans(value, c)}</Text>}
       </TextInput>
     </View>
   );

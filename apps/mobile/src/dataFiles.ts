@@ -1,7 +1,6 @@
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import type { CsvKind } from "@fit-happens/shared";
 
 /**
  * Arquivos CSV no aparelho: gravar e abrir o compartilhamento do Android,
@@ -44,15 +43,4 @@ export async function pickCsv(): Promise<{ filename: string; csv: string } | nul
   return { filename: asset.name ?? "arquivo.csv", csv };
 }
 
-/** Arquivo escolhido para importar, à espera da tela "Conferir importação". */
-export interface ImportDraft {
-  kind: CsvKind;
-  filename: string;
-  csv: string;
-}
-
-let draft: ImportDraft | null = null;
-export const setImportDraft = (d: ImportDraft | null) => {
-  draft = d;
-};
-export const getImportDraft = () => draft;
+export { getImportDraft, setImportDraft, type ImportDraft } from "./importDraft";

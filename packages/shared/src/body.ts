@@ -1,4 +1,4 @@
-import type { BodyComposition, BodyExam, BodyLog, BodyMetricDef, BodyPose } from "./types.ts";
+import type { BodyComposition, BodyExam, BodyLog, BodyMetricDef, BodyPose, BodyPoseDef } from "./types.ts";
 
 /**
  * Registros corporais: tipos de exame, campos de cada exame (rótulo, unidade,
@@ -17,6 +17,40 @@ export const BODY_POSES: { value: BodyPose; label: string }[] = [
   { value: "side", label: "Lado" },
   { value: "back", label: "Costas" },
 ];
+
+/** Poses criadas por pessoa (ativas), tamanho do nome e fotos por registro. */
+export const CUSTOM_POSE_MAX = 8;
+export const POSE_LABEL_MAX = 20;
+export const BODY_PHOTO_MAX = BODY_POSES.length + CUSTOM_POSE_MAX + 8;
+
+const FIXED_POSE_IDS: string[] = BODY_POSES.map((p) => p.value);
+export const isFixedPose = (id: string) => FIXED_POSE_IDS.includes(id);
+
+/** Poses para um novo registro: as 3 fixas e as criadas ainda ativas. */
+export function activePoses(defs: BodyPoseDef[] | undefined): { value: BodyPose; label: string; custom: boolean }[] {
+  return [
+    ...BODY_POSES.map((p) => ({ ...p, custom: false })),
+    ...(defs ?? []).filter((d) => !d.archived).map((d) => ({ value: d.id, label: d.label, custom: true })),
+  ];
+}
+
+/** Poses para Comparar e detalhe: as ativas, mais as excluídas que ainda têm foto em algum registro. */
+export function posesWithPhotos(defs: BodyPoseDef[] | undefined, logs: BodyLog[] | null | undefined): { value: BodyPose; label: string; custom: boolean }[] {
+  const used = new Set((logs ?? []).flatMap((l) => (l.photos ?? []).map((p) => p.pose)));
+  return [
+    ...BODY_POSES.map((p) => ({ ...p, custom: false })),
+    ...(defs ?? []).filter((d) => !d.archived || used.has(d.id)).map((d) => ({ value: d.id, label: d.label, custom: true })),
+  ];
+}
+
+/** Nome de uma pose (fixa ou criada); vazio se a pose não existe mais. */
+export const poseName = (defs: BodyPoseDef[] | undefined, id: string) => BODY_POSES.find((p) => p.value === id)?.label ?? defs?.find((d) => d.id === id)?.label ?? "";
+
+/** Mensagem de erro das poses das fotos (pose que a pessoa não tem), ou null. */
+export function photoPosesError(defs: BodyPoseDef[] | undefined, poses: BodyPose[]): string | null {
+  const known = new Set([...FIXED_POSE_IDS, ...(defs ?? []).map((d) => d.id)]);
+  return poses.every((p) => known.has(p)) ? null : "Pose desconhecida. Atualize a lista de poses.";
+}
 
 export type BodyField = keyof BodyComposition;
 

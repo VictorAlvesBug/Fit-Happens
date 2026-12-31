@@ -25,7 +25,7 @@ type Metric = string;
 type MetricInfo = { value: Metric; label: string; name: string; unit: string; deltaUnit: string };
 const METRICS: MetricInfo[] = [
   { value: "weightKg", label: "Peso", name: "Peso", unit: " kg", deltaUnit: " kg" },
-  { value: "bodyFatPct", label: "BF", name: "BF", unit: "%", deltaUnit: " pp" },
+  { value: "bodyFatPct", label: "BF", name: "BF", unit: "%", deltaUnit: "%" },
   { value: "leanMassKg", label: "Massa", name: "Massa magra", unit: " kg", deltaUnit: " kg" },
 ];
 

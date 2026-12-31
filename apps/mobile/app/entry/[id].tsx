@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { QUICK_ADD_NAME, recipeQuality, scaleNutrients, type Nutrients, type ResolvedIngredient } from "@fit-happens/shared";
+import { QUICK_ADD_NAME, recipeQuality, scaleNutrients, type Nutrients, type ResolvedIngredient, type ResolvedRecipe } from "@fit-happens/shared";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,17 +9,18 @@ import { ConfirmDeleteSheet, DestinationSheet, type DestinationMode } from "@/co
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { QuickEditor, type QuickValue } from "@/components/QuickEditor";
+import { plateAgainstRecipe, plateAmount, plateIsValid } from "@/plate";
 import { initialComposition, plateGrams, RecipeComposition, type CompositionState } from "@/components/RecipeComposition";
 import type { Food } from "@fit-happens/shared";
 import { useDiary } from "@/diary";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { cachedFood, rememberFoods } from "@/foodCache";
-import { dayName, entryNutrients, quantityLabel } from "@/format";
+import { dayName, entryNutrients, fmt, quantityLabel } from "@/format";
 import { useMealContext } from "@/mealContext";
 import { QualityCard } from "@/components/ItemForm";
 import { usePalette, type Palette } from "@/theme";
 import { PlaceSelector } from "@/components/PlaceSelector";
-import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type IconName } from "@/ui";
+import { Button, Chip, Icon, KeyboardSpacer, Segmented, Sheet, useToast, type Anchor, type IconName } from "@/ui";
 import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
 import { ExpandedNutrients } from "@/components/ExpandedNutrients";
 
@@ -61,6 +62,8 @@ export default function EntryScreen() {
   const [meal, setMeal] = useState(entry?.mealSlotId ?? "");
   const mealContext = useMealContext(date, meal, entry?._id);
   const [sheet, setSheet] = useState<"actions" | "delete" | DestinationMode | null>(null);
+  const moreRef = useRef<View>(null);
+  const [moreAnchor, setMoreAnchor] = useState<Anchor | null>(null);
   const [askOthers, setAskOthers] = useState(false);
   // Pede confirmação ao voltar com alterações não salvas (o resultado é calculado mais abaixo).
   const unsavedRef = useRef(false);
@@ -73,6 +76,27 @@ export default function EntryScreen() {
   // Remonta o editor de quantidade quando a composição muda o peso do prato.
   const [quantityKey, setQuantityKey] = useState(0);
   const [composition, setComposition] = useState<CompositionState | null>(() => (entry && isRecipe ? initialComposition(entry) : null));
+  // Compara com a receita salva: ingredientes dela que não estão neste lançamento aparecem desmarcados.
+  // Sem receita (excluída ou sem conexão) fica só o que foi lançado.
+  useEffect(() => {
+    if (!entry || !isRecipe || entry.recipeStatus === "deleted") return;
+    let live = true;
+    call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(entry.refId)}`)
+      .then(({ recipe }) => {
+        if (!live || !recipe.ingredients.length || recipe.totalWeightG <= 0) return;
+        const scale = entry.grams / recipe.totalWeightG;
+        setComposition((cur) => {
+          if (!cur || cur.dirty) return cur;
+          const merged = plateAgainstRecipe(cur.items, recipe.ingredients, scale, (g) => fmt(g, 1).replace(/\./g, ""));
+          return { ...cur, items: merged.items, baseCount: merged.baseCount };
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry?._id, entry?.refId]);
   // Alimento de origem: porções e se é meu (para "Editar alimento" ou "Criar cópia").
   const [food, setFood] = useState<Food | null>(() => (entry?.type === "food" ? (cachedFood(entry.refId) ?? null) : null));
   useEffect(() => {
@@ -120,7 +144,7 @@ export default function EntryScreen() {
   const source = isQuick
     ? "Adição rápida"
     : isRecipe
-      ? `Receita${recipeSnap?.customized ? " · ajustada neste lançamento" : ""}`
+      ? `Receita${entry.recipeStatus === "custom" && recipeSnap?.customized ? " · ajustada neste lançamento" : ""}`
       : mine
         ? "Meu alimento"
         : entry.refId.startsWith("taco:")
@@ -136,15 +160,16 @@ export default function EntryScreen() {
   const placeChanged = date !== entry.date || meal !== entry.mealSlotId;
   const compositionChanged = !!composition?.dirty;
   unsavedRef.current = quantityChanged || quickChanged || placeChanged || compositionChanged;
-  const recipeOutdated = isRecipe && entry.recipeStatus === "outdated";
+  // "Personalizado": a composição do lançamento difere da receita salva agora. Quem decide é o servidor, com a
+  // mesma comparação do Diário; ter sido ajustado um dia não basta (voltou a ficar igual: sem etiqueta).
+  const recipeCustom = isRecipe && entry.recipeStatus === "custom";
   const foodOutdated = entry.type === "food" && entry.foodStatus === "outdated";
   const foodDeleted = entry.type === "food" && entry.foodStatus === "deleted";
-  const recipeAdjusted = isRecipe && !!recipeSnap?.customized;
-  const divergedRecipe = recipeOutdated || recipeAdjusted;
+  const divergedRecipe = recipeCustom;
   const recipeDeleted = isRecipe && entry.recipeStatus === "deleted";
   // Receita lançada que difere da salva ou alimento já excluído: não há o que abrir em "Detalhes".
   const noDetails = foodDeleted || divergedRecipe;
-  const compositionValid = !composition || (composition.items.length > 0 && composition.items.every((i) => plateGrams(i) != null));
+  const compositionValid = !composition || plateIsValid(composition.items.map((i) => (i.off ? "" : i.text)));
 
   const run = async (action: () => Promise<unknown>, close = true) => {
     setBusy(true);
@@ -174,7 +199,7 @@ export default function EntryScreen() {
       const ratio = value.grams / plateWeight;
       setComposition({
         ...composition,
-        items: composition.items.map((i) => ({ ...i, text: String(Math.round((plateGrams(i) ?? 0) * ratio * 10) / 10).replace(".", ",") })),
+        items: composition.items.map((i) => ({ ...i, text: String(Math.round((plateAmount(i.text) ?? 0) * ratio * 10) / 10).replace(".", ",") })),
       });
     }
     setTab(next);
@@ -186,7 +211,9 @@ export default function EntryScreen() {
       // (Na aba Quantidade o valor foi sincronizado com o prato ao entrar; na Composição, o contrário.)
       const ratio = compositionChanged && tab === "quantity" && value && plateWeight > 0 ? value.grams / plateWeight : 1;
       const plate = compositionChanged
-        ? composition!.items.map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(plateGrams(i)! * ratio * 10) / 10 }))
+        ? composition!.items
+            .filter((i) => (plateGrams(i) ?? 0) > 0)
+            .map((i) => ({ type: i.type, refId: i.refId, grams: Math.round(plateGrams(i)! * ratio * 10) / 10 }))
         : undefined;
       const patch = {
         ...(quantityChanged ? { grams: value!.grams, serving: value!.serving ?? null } : {}),
@@ -316,7 +343,16 @@ export default function EntryScreen() {
                 <Text style={s.source}>{source}</Text>
               </View>
               <Pressable
-                onPress={() => setSheet("actions")}
+                ref={moreRef}
+                onPress={() => {
+                  // Layout largo: a janela de ações abre ao lado do botão; precisa da posição dele.
+                  if (moreRef.current && typeof moreRef.current.measureInWindow === "function") {
+                    moreRef.current.measureInWindow((x, y, w, h) => {
+                      setMoreAnchor({ x, y, w, h });
+                      setSheet("actions");
+                    });
+                  } else setSheet("actions");
+                }}
                 hitSlop={10}
                 style={s.more}
                 accessibilityRole="button"
@@ -326,17 +362,22 @@ export default function EntryScreen() {
               </Pressable>
             </View>
 
-            {(recipeOutdated || recipeDeleted || recipeAdjusted) && (
-              <View style={s.outdated}>
-                <Text style={s.outdatedTitle}>
-                  {recipeDeleted ? "Receita original excluída" : recipeOutdated ? "Este lançamento difere da receita salva" : "Composição ajustada neste lançamento"}
-                </Text>
+            <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
+
+            {(recipeCustom || recipeDeleted) && (
+              <View style={recipeDeleted ? s.outdated : s.custom}>
+                {recipeDeleted ? (
+                  <Text style={s.outdatedTitle}>Receita original excluída</Text>
+                ) : (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Icon name="edit" size={18} color={c.primary} />
+                    <Text style={s.customTitle}>Personalizado</Text>
+                  </View>
+                )}
                 <Text style={s.outdatedText}>
                   {recipeDeleted
                     ? "Este lançamento guarda a composição da época. Você pode criar uma receita nova a partir dele."
-                    : recipeOutdated
-                      ? "A receita foi alterada depois deste lançamento (ou ele foi ajustado). Os valores aqui são os da época."
-                      : "Os ingredientes aqui foram ajustados só para este dia. A receita salva continua como estava."}
+                    : "Este lançamento difere da receita salva. Os valores dele continuam como estão."}
                 </Text>
                 <View style={s.outdatedActions}>
                   {!recipeDeleted && (
@@ -434,9 +475,6 @@ export default function EntryScreen() {
               }
             />
 
-            <Text style={s.label}>Refeição e dia</Text>
-            <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
-
             {error && <Text style={s.error}>{error}</Text>}
             <Button
               label="Salvar"
@@ -462,7 +500,7 @@ export default function EntryScreen() {
           }}
         />
       )}
-      <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)}>
+      <Sheet visible={sheet === "actions"} onClose={() => setSheet(null)} anchor={moreAnchor}>
         <Text style={s.hint}>
           {entry.snapshot.name} · {quantityLabel(entry)} · {mealName(entry.mealSlotId)} de {dayName(entry.date)}
         </Text>
@@ -523,6 +561,8 @@ const styles = (c: Palette) =>
     details: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginLeft: -6 },
     outdated: { backgroundColor: c.warningSoft, borderRadius: 12, padding: 12, gap: 6 },
     outdatedTitle: { color: c.warning, fontSize: 14, fontWeight: "700" },
+    custom: { backgroundColor: c.primarySoft, borderRadius: 12, padding: 12, gap: 6 },
+    customTitle: { color: c.primary, fontSize: 14, fontWeight: "700" },
     outdatedText: { color: c.text, fontSize: 13, lineHeight: 19 },
     outdatedActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
     error: { color: c.negative, textAlign: "center" },

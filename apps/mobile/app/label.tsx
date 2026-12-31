@@ -8,6 +8,7 @@ import { scaleNutrients, type Food, type Nutrients, type Serving } from "@fit-ha
 import { useAuth } from "@/auth";
 import { Field, FormCard } from "@/components/ItemForm";
 import { PlaceSelector } from "@/components/PlaceSelector";
+import { EnlargeablePhoto } from "@/components/PhotoViewer";
 import { useDiary } from "@/diary";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
@@ -159,7 +160,7 @@ export default function LabelScreen() {
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
           {draft.photoUri ? (
-            <Image source={{ uri: draft.photoUri }} style={s.photo} accessibilityLabel="Foto da tabela" />
+            <EnlargeablePhoto uri={draft.photoUri} label="Foto da tabela"><Image source={{ uri: draft.photoUri }} style={s.photo} accessibilityLabel="Foto da tabela" /></EnlargeablePhoto>
           ) : (
             <View style={[s.photo, { alignItems: "center", justifyContent: "center" }]}>
               <Text style={{ fontSize: 11, color: c.textMuted }}>{reading ? "Foto" : "Sem foto"}</Text>
@@ -241,8 +242,10 @@ export default function LabelScreen() {
       </ScrollView>
 
       <View style={[s.footer, { paddingBottom: 10 + insets.bottom }]}>
+        <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ flex: 1, color: c.text, fontSize: 14 }}>Quanto você vai consumir agora?</Text>
+          {eatPreview && <Text style={{ color: c.textMuted, fontSize: 12 }}>{`${fmt(eatPreview.kcal, 0)} kcal`}</Text>}
           <View style={[s.valueBox, { minWidth: 96 }]}>
             <TextInput
               value={eatText}
@@ -254,10 +257,6 @@ export default function LabelScreen() {
             />
             <Text style={s.valueUnit}>{unit}</Text>
           </View>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} compact />
-          {eatPreview && <Text style={{ color: c.textMuted, fontSize: 12, marginLeft: "auto" }}>{`${fmt(eatPreview.kcal, 0)} kcal`}</Text>}
         </View>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button label="Apenas salvar" kind="secondary" onPress={() => void save(false)} busy={busy === "save"} disabled={busy != null} style={{ flex: 1 }} />

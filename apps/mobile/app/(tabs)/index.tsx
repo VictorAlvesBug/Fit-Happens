@@ -1,15 +1,17 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
 import { MarkdownText } from "@/components/Markdown";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View, type GestureResponderHandlers } from "react-native";
+import { BackHandler, FlatList, Platform, PanResponder, Pressable, ScrollView, StyleSheet, Text, Vibration, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   goalsAt,
   goalsForDate,
+  sortMealsByOrder,
   remaining,
   sumNutrients,
   type DiaryEntry,
+  type FavoriteMeal,
   type MacroGoals,
   type MealSlot,
   type Nutrients,
@@ -25,16 +27,21 @@ import {
   NoteSheet,
   type DestinationMode,
 } from "@/components/DiarySheets";
+import { FavoriteMealStrip, LaunchFavoriteMealSheet, SaveFavoriteMealSheet } from "@/components/FavoriteMealSheets";
+import { firstEmptyMealId as firstEmptyMealId_ } from "@/favoriteMealsLogic";
 import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
 import { useDiary } from "@/diary";
+import { streakBanner, useStreak } from "@/streak";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
 import { FlashView } from "@/components/FlashView";
 import { errorMessage, useDeleteWithUndo } from "@/diaryActions";
 import { addDays, dayName, entryNutrients, fmt, macroLine, nameWithoutBrand, originParts, originText, quantityLabel, shortDate, todayISO } from "@/format";
+import { useAppWidth, useIsWide } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
-import { Icon, InfoTip, useToast, SkeletonCard } from "@/ui";
+import { useShowItemMacros } from "@/plan";
+import { Icon, InfoTip, Tag, useToast, SkeletonCard } from "@/ui";
 
 /**
  * Diário:
@@ -61,13 +68,16 @@ type Styles = ReturnType<typeof styles>;
 export default function DiaryScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
   // Janela de dias: 1 ano para trás; cresce quando se abre um dia mais antigo (ex.: "Onde foi usado").
   const [before, setBefore] = useState(DAYS_BEFORE);
   const days = useMemo(() => buildDays(before), [before]);
   const [index, setIndex] = useState(DAYS_BEFORE);
   const [jump, setJump] = useState<string | null>(null);
   const listRef = useRef<FlatList<string>>(null);
+  // Altura da lista de dias. Na web a célula do FlatList não limita a altura da página do dia e o conteúdo
+  // ficava cortado sem rolar; com a altura explícita o ScrollView do dia rola.
+  const [listH, setListH] = useState(0);
   const settings = useAuth().user!.settings;
   const diary = useDiary();
   const { entriesByDate, errorByDate, notesByDate, load, selection, setSelection } = diary;
@@ -84,6 +94,9 @@ export default function DiaryScreen() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [favoriteOpen, setFavoriteOpen] = useState(false);
+  // Favorita escolhida na faixa de uma refeição vazia: abre o lançamento naquele dia e refeição.
+  const [launchFavorite, setLaunchFavorite] = useState<{ meal: FavoriteMeal; date: string; mealSlotId: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Carrega o dia visível e os vizinhos (para o arrastar já mostrar os dados).
@@ -92,7 +105,7 @@ export default function DiaryScreen() {
   useEffect(() => {
     for (const offset of [0, -1, 1]) {
       const d = days[index + offset];
-      if (d) void load(d, offset === 0);
+      if (d) void load(d, offset === 0, 60_000);
     }
   }, [index, days, load]);
   const visibleRef = useRef(date);
@@ -283,6 +296,36 @@ export default function DiaryScreen() {
 
       <OfflineQueueBanner />
 
+      {Platform.OS === "web" ? (
+        // Na web não há deslize: só o dia aberto é desenhado (o pager horizontal ficava preto e trocava só o cabeçalho).
+        <View style={{ flex: 1 }} onLayout={(e) => setListH(e.nativeEvent.layout.height)}>
+          {listH > 0 && (
+            <DayPage
+              key={date}
+              date={date}
+              width={width}
+              height={listH}
+              s={s}
+              c={c}
+              settings={settings}
+              meals={meals}
+              entries={entriesByDate[date]}
+              error={errorByDate[date]}
+              note={notesByDate[date] ?? ""}
+              selection={selection}
+              onRetry={() => load(date, true)}
+              onToggle={toggle}
+              onSetMany={setMany}
+              onLongPress={(id) => setSelection([id])}
+              onDeleteOne={deleteOne}
+              onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date, mealSlotId }, beforeId)}
+              onOpenNote={() => setNoteOpen(true)}
+              onCopyFrom={(from) => setCopyFrom(from)}
+              onPickFavorite={(meal, mealSlotId) => setLaunchFavorite({ meal, date, mealSlotId })}
+            />
+          )}
+        </View>
+      ) : (
       <FlatList
         ref={listRef}
         data={days}
@@ -294,6 +337,7 @@ export default function DiaryScreen() {
         showsHorizontalScrollIndicator={false}
         keyExtractor={(d) => d}
         windowSize={3}
+        onLayout={(e) => setListH(e.nativeEvent.layout.height)}
         onMomentumScrollEnd={(e) => {
           const i = Math.round(e.nativeEvent.contentOffset.x / width);
           if (i !== index) {
@@ -306,6 +350,7 @@ export default function DiaryScreen() {
           <DayPage
             date={d}
             width={width}
+            height={Platform.OS === "web" && listH > 0 ? listH : undefined}
             s={s}
             c={c}
             settings={settings}
@@ -322,15 +367,18 @@ export default function DiaryScreen() {
             onDropTo={(id, mealSlotId, beforeId) => moveOne(id, { date: d, mealSlotId }, beforeId)}
             onOpenNote={() => setNoteOpen(true)}
             onCopyFrom={(from) => setCopyFrom(from)}
+            onPickFavorite={(meal, mealSlotId) => setLaunchFavorite({ meal, date: d, mealSlotId })}
           />
         )}
       />
+      )}
 
       {selection && (
         <View style={[s.selectionBar, { paddingBottom: 6 + bottomInset }]}>
           <BarButton icon="move" label="Mover" onPress={() => setDestination("move")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="copy" label="Copiar" onPress={() => setDestination("copy")} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="group" label="Agrupar" onPress={onGroup} disabled={!selected.length} c={c} s={s} />
+          <BarButton icon="star" label="Favoritar" onPress={() => setFavoriteOpen(true)} disabled={!selected.length} c={c} s={s} />
           <BarButton icon="trash" label="Excluir" onPress={onDelete} disabled={!selected.length || busy} danger c={c} s={s} />
         </View>
       )}
@@ -391,6 +439,24 @@ export default function DiaryScreen() {
           )
         }
       />
+      <SaveFavoriteMealSheet
+        visible={favoriteOpen}
+        entries={selected}
+        meals={meals}
+        onClose={() => setFavoriteOpen(false)}
+        onSaved={() => {
+          setFavoriteOpen(false);
+          setSelection(null);
+        }}
+      />
+      <LaunchFavoriteMealSheet
+        meal={launchFavorite?.meal ?? null}
+        date={launchFavorite?.date ?? date}
+        mealSlotId={launchFavorite?.mealSlotId ?? ""}
+        mealName={meals.find((m) => m.id === launchFavorite?.mealSlotId)?.name ?? "refeição"}
+        onClose={() => setLaunchFavorite(null)}
+        onDone={() => setLaunchFavorite(null)}
+      />
       <NoteSheet
         visible={noteOpen}
         date={date}
@@ -431,7 +497,7 @@ function BarButton({
   c,
   s,
 }: {
-  icon: "move" | "copy" | "group" | "trash";
+  icon: "move" | "copy" | "group" | "star" | "trash";
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -450,7 +516,7 @@ function BarButton({
       style={[s.barButton, disabled && { opacity: 0.35 }]}
     >
       <Icon name={icon} size={22} color={color} />
-      <Text style={[s.barLabel, { color }]}>{label}</Text>
+      <Text style={[s.barLabel, { color }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -458,6 +524,7 @@ function BarButton({
 const DayPage = memo(function DayPage({
   date,
   width,
+  height,
   s,
   c,
   settings,
@@ -474,9 +541,11 @@ const DayPage = memo(function DayPage({
   onDropTo,
   onOpenNote,
   onCopyFrom,
+  onPickFavorite,
 }: {
   date: string;
   width: number;
+  height?: number;
   s: Styles;
   c: Palette;
   settings: UserSettings;
@@ -495,6 +564,7 @@ const DayPage = memo(function DayPage({
   onDropTo: (entryId: string, mealSlotId: string, beforeId: string | null) => void;
   onOpenNote: () => void;
   onCopyFrom: (from: string) => void;
+  onPickFavorite: (meal: FavoriteMeal, mealSlotId: string) => void;
 }) {
   const list = entries ?? [];
 
@@ -511,6 +581,7 @@ const DayPage = memo(function DayPage({
   const [drag, setDrag] = useState<{ y: number; over: string | null; before: string | null; h: number; w: number; x: number } | null>(null);
   const dragId = useRef<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const wide = useIsWide();
   const scrollY = useRef(0);
   const rootH = useRef(0);
   const dragYRef = useRef(0);
@@ -561,8 +632,14 @@ const DayPage = memo(function DayPage({
       dragReady.current = true;
     });
   };
+  // A refeição sobre a qual o dedo está agora (a que mostra o vão). As posições medidas não têm o vão; na tela, a refeição
+  // com o vão é `h` mais alta. Por isso ela vale também até `h` abaixo do fim medido: sem isso, o vão abria ao entrar na refeição,
+  // a refeição subia `h` e o dedo, no fim dela, ficava "fora", fechava o vão e a soltura não valia (refeição logo abaixo da origem).
+  const overNow = useRef<string | null>(null);
   const overAt = (pageY: number) => {
     const y = pageY + scrollY.current;
+    const cur = overNow.current ? rects.current.find((r) => r.id === overNow.current) : undefined;
+    if (cur && y >= cur.y1 && y <= cur.y2 + dragGeom.current.h) return cur.id;
     return rects.current.find((r) => y >= r.y1 && y <= r.y2)?.id ?? null;
   };
   // Posição dentro da refeição: antes do primeiro item cuja metade de baixo ainda está abaixo do dedo (nulo = no fim).
@@ -574,6 +651,7 @@ const DayPage = memo(function DayPage({
   };
   const dragState = (y: number) => {
     const over = overAt(y);
+    overNow.current = over;
     return { y, over, before: beforeAt(y, over), ...dragGeom.current };
   };
   // O arrasto só começa depois de segurar a alça por um instante (mexer antes disso cancela e deixa a lista rolar).
@@ -601,6 +679,7 @@ const DayPage = memo(function DayPage({
             armed.current = true;
             Vibration.vibrate(15);
             dragReady.current = false;
+            overNow.current = null;
             const id = dragId.current;
             void measureCards().then(() => {
               if (!armed.current || dragId.current !== id || !dragReady.current) return;
@@ -671,40 +750,150 @@ const DayPage = memo(function DayPage({
   const goalsOnDate = useMemo(() => goalsAt(settings, date), [settings, date]);
   const mealsOnDate = useMemo(
     () =>
-      meals.map((m) => {
+      // Também a ordem é a que valia naquele dia.
+      sortMealsByOrder(meals, goalsOnDate.mealOrder).map((m) => {
         const { goals: _atual, ...rest } = m;
         const goals = goalsOnDate.mealGoals[m.id];
         return goals ? { ...rest, goals } : rest;
       }),
     [meals, goalsOnDate],
   );
+  const firstEmptyMealId = useMemo(
+    () => firstEmptyMealId_(mealsOnDate.map((m) => m.id), list.map((e) => e.mealSlotId)),
+    [mealsOnDate, list],
+  );
   const goals = goalsForDate(goalsOnDate.goals, date);
   const today = todayISO();
   const copySource = date === today ? addDays(today, -1) : today;
 
   return (
-    <View ref={rootRef} style={{ width }} collapsable={false}>
+    <View ref={rootRef} style={{ width, height }} collapsable={false}>
     <ScrollView
       ref={scrollRef}
       style={{ width }}
-      contentContainerStyle={s.page}
+      contentContainerStyle={[s.page, wide && s.pageWide]}
       scrollEnabled={!drag}
       scrollEventThrottle={16}
       onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
     >
-      {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
-      <Pressable
-        onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
-        accessibilityRole="button"
-        accessibilityLabel="Nutrientes do dia"
-        style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
-          <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
+      {/* Layout largo (web ≥ 900 px): refeições à esquerda; resumo, Nutrientes e Nota do dia à direita, fixos ao rolar. */}
+      {wide ? (
+        <>
+          <View style={s.colLeft}>
+      {error && !entries && (
+        <Pressable onPress={onRetry} style={s.errorBox}>
+          <Text style={s.errorText}>{error}</Text>
+          <Text style={s.retry}>Tentar de novo</Text>
+        </Pressable>
+      )}
+      {/* Carregando: um esqueleto por refeição no lugar dos cartões (as refeições vazias só aparecem depois que o dia chega). */}
+      {!entries && !error && mealsOnDate.map((m) => <SkeletonCard key={m.id} lines={2} />)}
+
+      {entries && list.length === 0 && (
+        <View style={s.emptyCard}>
+          <Text style={s.emptyTitle}>Nada lançado neste dia ainda</Text>
+          <Text style={s.emptyText}>Come parecido todo dia? Copie as refeições de outro dia e ajuste o que mudou.</Text>
+          <View style={{ flexDirection: "row", gap: 16, marginTop: 4 }}>
+            <Pressable onPress={() => onCopyFrom(copySource)} hitSlop={8} accessibilityRole="button">
+              <Text style={s.link}>Copiar de {dayName(copySource)}</Text>
+            </Pressable>
+            <Pressable onPress={() => onCopyFrom(addDays(copySource, -1))} hitSlop={8} accessibilityRole="button">
+              <Text style={s.link}>Copiar de outro dia</Text>
+            </Pressable>
+          </View>
         </View>
-        <Icon name="chevronRight" size={18} color={c.textSubtle} />
-      </Pressable>
+      )}
+
+      {entries && mealsOnDate.map((meal) => (
+        <MealCard
+          key={meal.id}
+          meal={meal}
+          showFavorites={meal.id === firstEmptyMealId}
+          date={date}
+          items={list.filter((e) => e.mealSlotId === meal.id)}
+          settings={settings}
+          selection={selection}
+          onToggle={onToggle}
+          onSetMany={onSetMany}
+          onLongPress={onLongPress}
+          onDeleteOne={onDeleteOne}
+          dragHandlers={pan.panHandlers}
+          onDragStart={(id) => (dragId.current = id)}
+          dropTarget={drag?.over === meal.id}
+          lineBefore={drag?.over === meal.id ? drag.before : undefined}
+          gapH={drag?.h ?? 0}
+          onPickFavorite={onPickFavorite}
+          draggingId={drag ? dragId.current : null}
+          rowRef={(id, v) => {
+            if (v) rowRefs.current.set(id, v);
+            else rowRefs.current.delete(id);
+          }}
+          cardRef={(v) => {
+            if (v) cardRefs.current.set(meal.id, v);
+            else cardRefs.current.delete(meal.id);
+          }}
+          c={c}
+          s={s}
+        />
+      ))}
+
+          </View>
+          <View style={s.colRight}>
+      {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
+      {/* Carregando: o cartão Nutrientes também aparece como esqueleto, como os outros. */}
+      {!entries && !error ? (
+        <SkeletonCard lines={1} />
+      ) : (
+        <>
+        <Pressable
+          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+          accessibilityRole="button"
+          accessibilityLabel="Nutrientes do dia"
+          style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
+          </View>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </Pressable>
+        </>
+      )}
+
+      {entries && !selection && (
+        <Pressable onPress={onOpenNote} style={s.noteCard} accessibilityRole="button" accessibilityLabel="Nota do dia">
+          <Icon name="note" size={20} color={c.textMuted} />
+          <Text style={{ flex: 1, color: c.text }} numberOfLines={2}>
+            <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
+            <Text style={{ color: c.textMuted }}>{note ? ` · ${stripMarkdown(note)}` : " · toque para escrever"}</Text>
+          </Text>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </Pressable>
+      )}
+          </View>
+        </>
+      ) : (
+        <>
+      {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
+      {/* Carregando: o cartão Nutrientes também aparece como esqueleto, como os outros. */}
+      {!entries && !error ? (
+        <SkeletonCard lines={1} />
+      ) : (
+        <>
+        <Pressable
+          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+          accessibilityRole="button"
+          accessibilityLabel="Nutrientes do dia"
+          style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: "700" }}>Nutrientes</Text>
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
+          </View>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </Pressable>
+        </>
+      )}
 
       {error && !entries && (
         <Pressable onPress={onRetry} style={s.errorBox}>
@@ -734,6 +923,7 @@ const DayPage = memo(function DayPage({
         <MealCard
           key={meal.id}
           meal={meal}
+          showFavorites={meal.id === firstEmptyMealId}
           date={date}
           items={list.filter((e) => e.mealSlotId === meal.id)}
           settings={settings}
@@ -747,6 +937,7 @@ const DayPage = memo(function DayPage({
           dropTarget={drag?.over === meal.id}
           lineBefore={drag?.over === meal.id ? drag.before : undefined}
           gapH={drag?.h ?? 0}
+          onPickFavorite={onPickFavorite}
           draggingId={drag ? dragId.current : null}
           rowRef={(id, v) => {
             if (v) rowRefs.current.set(id, v);
@@ -783,6 +974,8 @@ const DayPage = memo(function DayPage({
           )}
         </Pressable>
       )}
+        </>
+      )}
     </ScrollView>
       {drag && ghostEntry && (
         <View pointerEvents="none" style={[s.ghost, { top: drag.y - rootY.current - drag.h / 2, left: drag.x, width: drag.w, height: drag.h }]}>
@@ -817,7 +1010,9 @@ function Summary({
   ] as const;
   return (
     // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
-    <Pressable onPress={() => router.push("/metas")} accessible={false} focusable={false} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
+    <View style={s.card}>
+      {date === todayISO() && <StreakStrip c={c} />}
+      <Pressable onPress={() => router.push("/metas")} accessible={false} focusable={false} style={({ pressed }) => pressed && { opacity: 0.8 }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
         <Text style={s.kcalBig} accessibilityLabel={`${fmt(consumed.kcal, 0)} de ${fmt(goals.kcal, 0)} quilocalorias`}>
           {fmt(consumed.kcal, 0)} <Text style={s.kcalGoal}>/ {fmt(goals.kcal, 0)} kcal</Text>
@@ -843,6 +1038,24 @@ function Summary({
         })}
         <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />
       </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Sequência de dias registrados: faixa no topo do resumo de hoje; toque abre a tela Sequência. */
+function StreakStrip({ c }: { c: Palette }) {
+  const { data } = useStreak();
+  if (!data) return null;
+  const b = streakBanner(data);
+  const color = b.tone === "ok" ? c.positive : b.tone === "risk" ? c.warning : c.textMuted;
+  return (
+    <Pressable onPress={() => router.push("/sequencia")} accessibilityRole="button" accessibilityLabel={`Sequência: ${b.text}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Text style={{ color, fontWeight: "700", fontSize: 14, flex: 1 }}>
+        {b.tone !== "none" ? "🔥 " : ""}
+        {b.text}
+      </Text>
+      <Icon name="chevronRight" size={16} color={c.textSubtle} />
     </Pressable>
   );
 }
@@ -893,9 +1106,12 @@ function MealCard({
   draggingId,
   rowRef,
   cardRef,
+  onPickFavorite,
+  showFavorites,
   c,
   s,
 }: {
+  showFavorites: boolean;
   meal: MealSlot;
   date: string;
   items: DiaryEntry[];
@@ -913,6 +1129,7 @@ function MealCard({
   /** Altura do vão (a do card arrastado). */
   gapH: number;
   draggingId: string | null;
+  onPickFavorite: (meal: FavoriteMeal, mealSlotId: string) => void;
   rowRef: (id: string, v: View | null) => void;
   cardRef: (v: View | null) => void;
   c: Palette;
@@ -1049,6 +1266,7 @@ function MealCard({
         );
       })}
       {lineBefore === null && <Gap h={gapH} c={c} />}
+      {!selection && showFavorites && items.length === 0 && <FavoriteMealStrip mealSlotId={meal.id} onPick={(m) => onPickFavorite(m, meal.id)} onMore={() => router.push({ pathname: "/add", params: { date, meal: meal.id, tab: "meals" } })} />}
       {!selection && (
         <Pressable
           hitSlop={8}
@@ -1103,7 +1321,7 @@ function EntryRowImpl({
   onToggleExpanded?: (id: string) => void;
 }) {
   const rec = e.type === "recipe" ? e.snapshot.recipe : undefined;
-  const showMacros = useAuth().user?.settings.showItemMacros !== false;
+  const showMacros = useShowItemMacros();
   return (
             <Pressable
               style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}
@@ -1155,6 +1373,12 @@ function EntryRowImpl({
                 )}
               </View>
               <View style={{ flex: 1 }}>
+                {/* Receita lançada com composição diferente da salva: etiqueta "Personalizado" (lápis) logo acima do nome. */}
+                {e.recipeStatus === "custom" && (
+                  <View style={{ flexDirection: "row", marginBottom: 2 }}>
+                    <Tag label="Personalizado" tone="info" icon="edit" />
+                  </View>
+                )}
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   {/* Alteração ainda sem conexão: relógio pequeno antes do nome e texto mais fraco. */}
                   {unsynced && <Icon name="clock" size={12} color={c.textSubtle} />}
@@ -1196,6 +1420,10 @@ const styles = (c: Palette) =>
     headerTitle: { color: c.text, fontSize: 17, fontWeight: "700" },
     headerSub: { color: c.textMuted, fontSize: 12, marginTop: 1 },
     page: { padding: 16, paddingTop: 4, gap: 12, paddingBottom: 96 },
+    // Layout largo: duas colunas; a da direita acompanha a rolagem (sticky só existe na web).
+    pageWide: { flexDirection: "row", alignItems: "flex-start", gap: 20, paddingTop: 12 },
+    colLeft: { flex: 1, minWidth: 0, gap: 12 },
+    colRight: { width: 400, gap: 12, ...({ position: "sticky", top: 12 } as object) },
     card: { backgroundColor: c.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: c.border },
     kcalBig: { color: c.text, fontSize: 28, fontWeight: "700" },
     kcalGoal: { color: c.textMuted, fontSize: 15, fontWeight: "400" },
@@ -1271,6 +1499,6 @@ const styles = (c: Palette) =>
       borderTopColor: c.border,
       paddingVertical: 6,
     },
-    barButton: { alignItems: "center", justifyContent: "center", minWidth: 64, minHeight: 52, gap: 2 },
-    barLabel: { fontSize: 12, fontWeight: "600" },
+    barButton: { alignItems: "center", justifyContent: "center", flex: 1, minWidth: 0, minHeight: 52, gap: 2 },
+    barLabel: { fontSize: 11, fontWeight: "600" },
   });
