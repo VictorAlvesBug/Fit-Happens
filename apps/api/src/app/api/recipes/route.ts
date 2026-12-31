@@ -1,7 +1,8 @@
 import { requireUser } from "@/lib/auth";
-import { handle, HttpError, readJson } from "@/lib/http";
+import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 import { createRecipe, listRecipes, relinkEntryToRecipe } from "@/lib/recipes";
+import { inDateRanges, readListOptions, sortListed } from "@/lib/listing";
 import { pageOf, readPage } from "@/lib/paging";
 import { newRecipe } from "@/lib/schemas";
 
@@ -12,23 +13,22 @@ export const dynamic = "force-dynamic";
  * de um ingrediente, sem acento); `uses` (id de alimento ou receita) só as que o têm como ingrediente; criadas entre os dois instantes ISO (inclusive; ambos opcionais).
  * Cada uma vem calculada: { _id, name, servings, servingGrams, per100g, totalWeightG,
  * totalRawG, ingredients[{ type, refId, grams, name, per100g }], quality, ... }.
- * Com `limit` (1 a 200) vem uma página (em ordem alfabética) e `nextCursor` (null na última); sem `limit`, a lista inteira.
+ * Com `limit` (1 a 200) vem uma página e `nextCursor` (null na última); sem `limit`, a lista inteira. `total` é o tamanho da lista já filtrada.
+ * Ordem e filtros valem para a lista toda, antes de fatiar: `sort` (name | created | updated), `order` (asc | desc),
+ * `origin` (mine = criada por ele, others = por outro usuário; as demais origens só existem em alimentos e não acham receita),
+ * `updatedFrom`/`updatedTo`. Padrão: alfabética A→Z.
  */
 export const GET = handle(async (req: Request) => {
   const userId = await requireUser(req);
   const params = new URL(req.url).searchParams;
   const q = (params.get("q") ?? "").slice(0, 100);
-  const instant = (name: string) => {
-    const v = params.get(name);
-    if (!v) return undefined;
-    if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(v) || Number.isNaN(Date.parse(v))) throw new HttpError(400, `${name} deve ser um instante ISO (ex.: 2026-12-01T03:00:00.000Z)`);
-    return v;
-  };
-  const from = instant("createdFrom");
-  const to = instant("createdTo");
+  const opts = readListOptions(params);
   const uses = params.get("uses")?.slice(0, 100) || undefined;
   const recipes = await listRecipes(await getDb(), userId, q, uses);
-  const list = recipes.filter((r) => (!from || r.createdAt >= from) && (!to || r.createdAt <= to));
+  const list = sortListed(
+    recipes.filter((r) => inDateRanges(r, opts) && (!opts.origins.length || opts.origins.some((o) => (o === "mine" ? r.ownerId === userId : o === "others" ? r.ownerId !== userId : false)))),
+    opts,
+  );
   const page = readPage(params);
   if (!page) return Response.json({ recipes: list });
   const { items, nextCursor } = pageOf(list, page);

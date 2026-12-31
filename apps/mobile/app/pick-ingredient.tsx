@@ -12,7 +12,7 @@ import { useAuth } from "@/auth";
 import { defaultQuantity, QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
-import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
+import { FoodFiltersSheet, filterCount, filterQuery, recipeOrigins, wantsRecipes, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { dayEndISO, dayStartISO, fmt } from "@/format";
 import { RECIPE_GROUP_TITLE, clearIngredientPicker, deliverPickedIngredient, foodIngredient, foodServings, onFoodScanned, rankRecipes, recipeIngredient, recipeServing, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
@@ -96,7 +96,7 @@ function PickIngredientScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const nFilters = filterCount(filters);
   const foodQ = filterQuery(filters, dayStartISO, dayEndISO);
-  const recipeQ = filterQuery({ from: filters.from, to: filters.to }, dayStartISO, dayEndISO);
+  const recipeQ = filterQuery({ from: filters.from, to: filters.to, origins: recipeOrigins(filters) }, dayStartISO, dayEndISO);
 
   useEffect(() => {
     const rid = ++requestId.current;
@@ -108,7 +108,7 @@ function PickIngredientScreen() {
       async () => {
         setLoading(true);
         try {
-          const wantRecipes = (filter === "all" || filter === "recipes") && !filters.source; // receitas não têm origem
+          const wantRecipes = (filter === "all" || filter === "recipes") && wantsRecipes(filters); // só TACO, TBCA etc. marcados: receitas não entram
           const wantFoods = filter !== "recipes";
           const [r, f] = await Promise.all([
             wantRecipes ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${q}${recipeQ ? `&${recipeQ}` : ""}`, opt) : Promise.resolve({ recipes: [] as ResolvedRecipe[] }),
@@ -142,7 +142,7 @@ function PickIngredientScreen() {
     return () => {
       clearTimeout(timer);
     };
-  }, [query, filter, call, exclude, foodQ, recipeQ, filters.source]);
+  }, [query, filter, call, exclude, foodQ, recipeQ, filters.origins]);
 
   const [closedGroups, setClosedGroups] = useState<Partial<Record<RecipeGroupId, boolean>>>({});
   const listData = useMemo<ListItem[]>(() => {
@@ -272,7 +272,6 @@ function PickIngredientScreen() {
       <FoodFiltersSheet
         visible={filtersOpen}
         value={filters}
-        hideOwner
         recipes={filter === "recipes"}
         onClose={() => setFiltersOpen(false)}
         onApply={(f) => {

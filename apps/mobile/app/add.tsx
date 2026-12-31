@@ -18,7 +18,7 @@ import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
 import { appliesTo, sortForMeal, useFavoriteMeals } from "@/favoriteMeals";
 import { LaunchFavoriteMealSheet, MealFilterChips, useFavoriteMealLine } from "@/components/FavoriteMealSheets";
-import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
+import { FoodFiltersSheet, filterCount, filterQuery, recipeOrigins, wantsRecipes, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { anchorFromEvent, Icon, useToast, SkeletonRows, type Anchor } from "@/ui";
@@ -143,8 +143,8 @@ export default function AddFoodScreen() {
         try {
           const enc = encodeURIComponent(q);
           const foodFilters = fq ? `&${fq}` : "";
-          const recipeFilters = filterQuery({ from: filters.from, to: filters.to }, dayStartISO, dayEndISO);
-          const wantRecipes = tab !== "mine" && !filters.source; // receitas não têm origem
+          const recipeFilters = filterQuery({ from: filters.from, to: filters.to, origins: recipeOrigins(filters) }, dayStartISO, dayEndISO);
+          const wantRecipes = tab !== "mine" && wantsRecipes(filters); // só TACO, TBCA etc. marcados: receitas não entram
           const recipesReq = wantRecipes
             ? call<{ recipes: ResolvedRecipe[] }>(`/api/recipes?q=${enc}${recipeFilters ? `&${recipeFilters}` : ""}`, opt).then((r) => r.recipes)
             : Promise.resolve([] as ResolvedRecipe[]);
@@ -230,7 +230,7 @@ export default function AddFoodScreen() {
     return () => {
       clearTimeout(timer);
     };
-  }, [q, tab, call, fq, reload, filters.from, filters.to, filters.source, user?._id, meal]);
+  }, [q, tab, call, fq, reload, filters.from, filters.to, filters.origins, user?._id, meal]);
 
   const goQuick = () => router.push({ pathname: "/quick", params: { date, meal } });
   const goScan = () => router.push({ pathname: "/scan", params: { date, meal } });
@@ -549,7 +549,6 @@ export default function AddFoodScreen() {
         anchor={filtersAnchor}
         value={filters}
         recipes={tab === "recipes"}
-        hideOwner={tab === "mine"}
         onClose={() => setFiltersOpen(false)}
         onApply={(f) => {
           setFilters(f);
