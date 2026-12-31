@@ -171,7 +171,8 @@ export type RecipeGroupId = "foods" | "name" | "ingredient";
  * Separa as receitas de uma busca: primeiro as que têm o nome começando pelo que foi digitado,
  * depois as que têm no meio do nome (grupo "name"); por último as que só casam pelos ingredientes.
  */
-export function rankRecipes<R extends { name: string; ingredients: { name: string }[] }>(recipes: R[], query: string): { byName: R[]; byIngredient: R[] } {
+export function rankRecipes<R extends { name: string; ingredients: { name: string }[] }>(recipes: R[], query: string, keepOrder = false): { byName: R[]; byIngredient: R[] } {
+  // keepOrder: a lista já veio na ordem escolhida pelo usuário (não alfabética): os grupos só a mantêm.
   const q = normalizeText(query.trim());
   const terms = q ? q.split(/\s+/) : [];
   const byName: { r: R; rank: number }[] = [];
@@ -182,6 +183,7 @@ export function rankRecipes<R extends { name: string; ingredients: { name: strin
     else byIngredient.push(r);
   }
   const byText = (a: R, b: R) => a.name.localeCompare(b.name, "pt-BR");
+  if (keepOrder) return { byName: byName.map((x) => x.r), byIngredient };
   return {
     byName: byName.sort((a, b) => a.rank - b.rank || byText(a.r, b.r)).map((x) => x.r),
     byIngredient: byIngredient.sort(byText),
