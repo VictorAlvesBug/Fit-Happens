@@ -13,3 +13,4 @@ export * from "./feedback.ts";
 export * from "./inbox.ts";
 export * from "./markdown.ts";
 export * from "./names.ts";
+export * from "./profile.ts";

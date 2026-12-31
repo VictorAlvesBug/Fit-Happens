@@ -1,3 +1,4 @@
+import type { UserProfile } from "./profile.ts";
 /**
  * Tipos de domínio do Fit Happens.
  *
@@ -301,6 +302,8 @@ export interface User {
   picture?: string;
   /** "Seu nome de usuário" (único, editável); aparece como @nome nos itens. Usuários antigos ganham um no primeiro acesso depois da atualização. */
   handle?: string;
+  /** Perfil público (nome, sobre e links). Sem ele o perfil está desligado. */
+  profile?: UserProfile;
   /** Quando a pessoa abriu a aba Avisos pela última vez (avisos publicados depois contam como não lidos). */
   noticesReadAt?: string;
   settings: UserSettings;

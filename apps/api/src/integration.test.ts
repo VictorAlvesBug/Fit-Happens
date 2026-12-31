@@ -17,6 +17,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     login: typeof import("./app/api/auth/google/route.ts");
     me: typeof import("./app/api/me/route.ts");
     meHandle: typeof import("./app/api/me/handle/route.ts");
+    meProfile: typeof import("./app/api/me/profile/route.ts");
+    userProfile: typeof import("./app/api/users/[handle]/route.ts");
     settings: typeof import("./app/api/me/settings/route.ts");
     meals: typeof import("./app/api/me/meals/route.ts");
     barcode: typeof import("./app/api/foods/barcode/[code]/route.ts");
@@ -81,6 +83,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       login: await import("./app/api/auth/google/route.ts"),
       me: await import("./app/api/me/route.ts"),
       meHandle: await import("./app/api/me/handle/route.ts"),
+      meProfile: await import("./app/api/me/profile/route.ts"),
+      userProfile: await import("./app/api/users/[handle]/route.ts"),
       settings: await import("./app/api/me/settings/route.ts"),
       meals: await import("./app/api/me/meals/route.ts"),
       barcode: await import("./app/api/foods/barcode/[code]/route.ts"),
@@ -172,6 +176,34 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(second.user._id, first.user._id);
     const users = await db.collections(await db.getDb()).users.countDocuments({ googleId: "google-abc" });
     assert.equal(users, 1);
+  });
+
+  test("perfil público: começa desligado, só https, só campos públicos, dono sempre vê", async () => {
+    const a = await login("google-prof-a", "pa@example.com");
+    const b = await login("google-prof-b", "pb@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const ha = await handleOf(a.token);
+    const view = (token: string | null, h: string) => routes.userProfile.GET(get(token ?? undefined), { params: Promise.resolve({ handle: h }) });
+    const save = (token: string, body: unknown) => routes.meProfile.PATCH(json(body, token, "PATCH"));
+    assert.equal((await view(null, ha)).status, 401); // só logado
+    assert.equal((await view(b.token, ha)).status, 404); // desligado por padrão
+    assert.equal((await view(b.token, "NaoExiste")).status, 404);
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", links: [{ kind: "site", url: "http://x.com" }] })).status, 400); // http
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", links: [{ kind: "site", url: "javascript:alert(1)" }] })).status, 400);
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", links: Array(6).fill({ kind: "site", url: "x.com" }) })).status, 400); // mais de 5
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", bio: "x".repeat(161), links: [] })).status, 400);
+    const ok = await save(a.token, { public: true, displayName: "Ana", bio: "Receitas simples", links: [{ kind: "instagram", url: "instagram.com/ana" }] });
+    assert.equal(ok.status, 200);
+    const seen = (await (await view(b.token, ha)).json()) as { preview: boolean; profile: Record<string, unknown> };
+    assert.equal(seen.preview, false);
+    assert.equal(seen.profile.name, "Ana");
+    assert.equal(seen.profile.bio, "Receitas simples");
+    assert.deepEqual(seen.profile.links, [{ kind: "instagram", url: "https://instagram.com/ana" }]);
+    for (const k of ["email", "googleId", "settings", "_id"]) assert.equal(k in seen.profile, false, `não pode vazar ${k}`);
+    assert.equal((await save(a.token, { public: false, displayName: "Ana", links: [] })).status, 200);
+    assert.equal((await view(b.token, ha)).status, 404); // desligou
+    const own = (await (await view(a.token, ha)).json()) as { preview: boolean };
+    assert.equal(own.preview, true); // o dono vê a prévia mesmo desligado
   });
 
   test("nome de usuário: sugerido no login, único pelo texto exato, troca libera o antigo", async () => {

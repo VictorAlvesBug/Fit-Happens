@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CUSTOM_METRIC_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { CUSTOM_METRIC_MAX, PROFILE_BIO_MAX, PROFILE_LINKS_MAX, PROFILE_LINK_KINDS, PROFILE_NAME_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -374,6 +374,18 @@ export const dataImport = z
 
 /** DELETE /api/me: exige digitar EXCLUIR. */
 export const handlePatch = z.object({ handle: z.string().trim().min(1).max(40) }).strict();
+
+/** PATCH /api/me/profile: grava o perfil inteiro (endereços são normalizados e só https vale). */
+export const profilePatch = z
+  .object({
+    public: z.boolean(),
+    displayName: z.string().trim().min(1, "Informe um nome").max(PROFILE_NAME_MAX),
+    bio: z.string().trim().max(PROFILE_BIO_MAX).optional(),
+    links: z
+      .array(z.object({ kind: z.enum(PROFILE_LINK_KINDS), url: z.string() }).strict())
+      .max(PROFILE_LINKS_MAX, `No máximo ${PROFILE_LINKS_MAX} links`),
+  })
+  .strict();
 
 export const accountDelete = z.object({ confirm: z.string() }).strict();
 
