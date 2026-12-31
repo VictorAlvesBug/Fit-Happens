@@ -1330,6 +1330,11 @@ function EntryRowImpl({
                 <View
                   {...dragHandlers}
                   onTouchStart={() => onDragStart?.(e._id)}
+                  onMouseDown={(ev) => {
+                    onDragStart?.(e._id);
+                    // Evita selecionar texto no arrasto com o mouse (o navegador cancelaria o gesto).
+                    ev.preventDefault?.();
+                  }}
                   style={s.dragHandle}
                   accessible
                   accessibilityLabel={`Arrastar ${e.snapshot.name}`}
