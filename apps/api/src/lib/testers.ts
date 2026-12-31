@@ -4,6 +4,12 @@ import type { Db } from "mongodb";
 import { HttpError } from "./http.ts";
 import { collections, type Tester } from "./mongodb.ts";
 
+/** Convite para testadores desligado por padrão: só liga com TESTER_INVITE_ENABLED=1 no servidor. */
+export const testerInviteEnabled = (): boolean => process.env.TESTER_INVITE_ENABLED === "1";
+export function requireTesterInvite(): void {
+  if (!testerInviteEnabled()) throw new HttpError(404, "Convite para testadores indisponível");
+}
+
 export const newTester = z.object({
   email: z.string().trim().toLowerCase().max(200).refine(isEmail, "Informe um e-mail válido"),
   whatsapp: z.string().trim().max(40),
