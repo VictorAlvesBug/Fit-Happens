@@ -99,7 +99,6 @@ function Routes() {
     "body/[id]": "corpo",
     "body/compare": "corpo",
   };
-  const SHEET_ROUTES = new Set(["quantity", "quick", "pick-ingredient"]);
   const closePanel = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const backdrop = (
     <Pressable
@@ -131,12 +130,6 @@ function Routes() {
             </View>
             <View style={{ flex: 1 }}>{children}</View>
           </View>
-        </View>
-      );
-    if (SHEET_ROUTES.has(name))
-      return (
-        <View style={{ flex: 1, alignItems: "center", backgroundColor: "rgba(0,0,0,0.45)" }}>
-          <View style={{ flex: 1, width: 560, maxWidth: "100%" }}>{children}</View>
         </View>
       );
     const area = DEDICATED[name];

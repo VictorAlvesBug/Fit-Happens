@@ -5,6 +5,7 @@ import { TextInput } from "@/components/TextInput";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsWide } from "@/useAppWidth";
 import { PanelHandle, usePanelGesture } from "@/ui/panelGesture";
 import type { Food, ResolvedRecipe, Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -40,6 +41,17 @@ export default function PickIngredientPanel() {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { translateY, handleProps } = usePanelGesture(() => router.back());
+  const wide = useIsWide();
+  // Layout largo (web): janela no meio da tela, com o fundo escurecido.
+  if (wide)
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: c.overlay }}>
+        <Pressable style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
+        <View style={{ width: 560, maxWidth: "100%", height: Math.min(640, windowHeight - 80), backgroundColor: c.background, borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: c.border }}>
+          <PickIngredientScreen />
+        </View>
+      </View>
+    );
   return (
     <View style={{ flex: 1, backgroundColor: c.overlay }}>
       <Pressable style={{ flex: 1 }} onPress={() => router.back()} accessibilityLabel="Fechar" />
