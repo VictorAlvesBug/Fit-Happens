@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { router, useFocusEffect, useNavigation } from "expo-router";
-import { useHasDraft } from "@/useFormDraft";
+import { useHasDraft, usePendingDrafts } from "@/useFormDraft";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -36,6 +36,7 @@ export default function ItensScreen() {
   const { call } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("foods");
+  const pending = usePendingDrafts();
   const hasDraft = useHasDraft(tab === "foods" ? "food:new" : "recipe:new");
   const [query, setQuery] = useState("");
   const [foods, setFoods] = useState<Food[] | null>(null);
@@ -311,7 +312,7 @@ export default function ItensScreen() {
               <ItemCard
                 id={item._id}
                 name={item.name}
-                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`]}
+                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`, ...(pending.has(`food:${item._id}`) ? ["✎ Edição pendente"] : [])]}
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
                 onPress={() => open("foods", item._id)}
@@ -358,6 +359,7 @@ export default function ItensScreen() {
               lines={[
                 `Rende ${fmt(entry.recipe.servings, 1)} ${entry.recipe.servings === 1 ? "porção" : "porções"} de ${fmt(entry.recipe.servingGrams, 0)} g`,
                 `Criada em ${createdDate(entry.recipe.createdAt)}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
+                ...(pending.has(`recipe:${entry.recipe._id}`) ? ["✎ Edição pendente"] : []),
               ]}
               n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
               unit="kcal"
