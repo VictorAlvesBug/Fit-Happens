@@ -1264,6 +1264,15 @@ function MealCard({
   );
 }
 
+/** Na web o mouse não dispara onTouchStart: marca a linha em onMouseDown e evita a seleção de texto (o navegador cancelaria o arrasto). */
+const mouseDownProps = (id: string, start?: (id: string) => void) =>
+  ({
+    onMouseDown: (ev: { preventDefault?: () => void }) => {
+      start?.(id);
+      ev.preventDefault?.();
+    },
+  }) as object;
+
 /** Uma linha do Diário. O card flutuante do arrasto usa este mesmo componente (`floating`), então fica idêntico ao repousado. */
 const EntryRow = memo(EntryRowImpl, (a, b) =>
   a.e === b.e && a.on === b.on && a.unsynced === b.unsynced && a.open === b.open && !!a.selection === !!b.selection && a.c === b.c && a.s === b.s && a.user === b.user && a.floating === b.floating);
@@ -1330,11 +1339,7 @@ function EntryRowImpl({
                 <View
                   {...dragHandlers}
                   onTouchStart={() => onDragStart?.(e._id)}
-                  onMouseDown={(ev) => {
-                    onDragStart?.(e._id);
-                    // Evita selecionar texto no arrasto com o mouse (o navegador cancelaria o gesto).
-                    ev.preventDefault?.();
-                  }}
+                  {...mouseDownProps(e._id, onDragStart)}
                   style={s.dragHandle}
                   accessible
                   accessibilityLabel={`Arrastar ${e.snapshot.name}`}
