@@ -49,7 +49,7 @@ export default function RecipeScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; fromEntry?: string }>();
+  const params = useLocalSearchParams<{ id: string; edit?: string; copyOf?: string; view?: string; name?: string; fromEntry?: string }>();
   const { id, copyOf, fromEntry } = params;
   const { call, user } = useAuth();
   const showItemMacros = useShowItemMacros();
@@ -60,7 +60,7 @@ export default function RecipeScreen() {
   // Versão de quando a tela abriu: o aviso "outros lançamentos" compara com ela, mesmo depois de salvamentos automáticos.
   const firstOriginal = useRef<ResolvedRecipe | null>(null);
   const [loading, setLoading] = useState(!isNew || !!copyOf || !!fromEntry);
-  const [readOnly, setReadOnly] = useState(!isNew);
+  const [readOnly, setReadOnly] = useState(!isNew && params.edit !== "1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(isNew && !copyOf ? (params.name ?? "") : "");

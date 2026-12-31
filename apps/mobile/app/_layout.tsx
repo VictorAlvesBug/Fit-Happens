@@ -10,6 +10,7 @@ import { StreakProvider } from "@/streak";
 import { flushOutbox } from "@/feedback";
 import { ThemePreferenceProvider, useIsDark, usePalette } from "@/theme";
 import { ToastProvider } from "@/ui";
+import { PendingDraftsSheet } from "@/components/PendingDraftsSheet";
 import { useIsWide } from "@/useAppWidth";
 
 export default function RootLayout() {
@@ -147,6 +148,7 @@ function Routes() {
   return (
     <>
       <StatusBar style={dark ? "light" : "dark"} />
+      {signedIn && <PendingDraftsSheet />}
       <Stack
         screenLayout={screenLayout}
         screenOptions={{
