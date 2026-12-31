@@ -1,4 +1,5 @@
 import { SelectionHeader } from "@/components/SelectionHeader";
+import { MarkdownText } from "@/components/Markdown";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View, type GestureResponderHandlers } from "react-native";
 import { router, useFocusEffect, useNavigation } from "expo-router";
@@ -7,7 +8,6 @@ import {
   goalsAt,
   goalsForDate,
   remaining,
-  stripMarkdown,
   sumNutrients,
   type DiaryEntry,
   type MacroGoals,
@@ -762,13 +762,25 @@ const DayPage = memo(function DayPage({
       ))}
 
       {entries && !selection && (
-        <Pressable onPress={onOpenNote} style={s.noteCard} accessibilityRole="button" accessibilityLabel="Nota do dia">
+        <Pressable onPress={onOpenNote} style={[s.noteCard, note ? { alignItems: "flex-start" } : null]} accessibilityRole="button" accessibilityLabel="Nota do dia">
           <Icon name="note" size={20} color={c.textMuted} />
-          <Text style={{ flex: 1, color: c.text }} numberOfLines={2}>
-            <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
-            <Text style={{ color: c.textMuted }}>{note ? ` · ${stripMarkdown(note)}` : " · toque para escrever"}</Text>
-          </Text>
-          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+          {note ? (
+            <View style={{ flex: 1, gap: 6 }}>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Text style={{ flex: 1, fontWeight: "700", color: c.text }}>Nota do dia</Text>
+                <Text style={{ color: c.primary, fontWeight: "600", fontSize: 13 }}>Editar</Text>
+              </View>
+              <MarkdownText text={note} />
+            </View>
+          ) : (
+            <>
+              <Text style={{ flex: 1, color: c.text }}>
+                <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
+                <Text style={{ color: c.textMuted }}> · toque para escrever</Text>
+              </Text>
+              <Icon name="chevronRight" size={18} color={c.textSubtle} />
+            </>
+          )}
         </Pressable>
       )}
     </ScrollView>
