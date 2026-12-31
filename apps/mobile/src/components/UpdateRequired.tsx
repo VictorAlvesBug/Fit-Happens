@@ -13,7 +13,7 @@ export function UpdateRequired() {
       <Logo size={72} color={c.primary} />
       <Text style={{ fontSize: 20, fontWeight: "700", color: c.text, textAlign: "center", marginTop: 6 }}>Atualize para continuar</Text>
       <Text style={{ fontSize: 14, color: c.textMuted, textAlign: "center" }}>
-        Esta versão do Fit Happens não funciona mais. Atualize para voltar a registrar seu dia. Seus dados estão guardados.
+        Esta versão não funciona mais. A atualização é rápida e seus dados estão guardados.
       </Text>
       <Text style={{ fontSize: 12, color: c.textSubtle, textAlign: "center" }}>{`Instalada: build ${installedBuild()}`}</Text>
       {failed && (

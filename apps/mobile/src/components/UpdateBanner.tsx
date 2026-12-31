@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from "react-native";
-import { useAppUpdate, installedBuild } from "@/appUpdate";
+import { useAppUpdate } from "@/appUpdate";
 import { usePalette } from "@/theme";
 
 /** Faixa no topo do Diário: há versão nova do app. A pessoa pode fechar; o aviso continua em Ajustes. */
@@ -14,7 +14,7 @@ export function UpdateBanner() {
     >
       <View style={{ flex: 1 }}>
         <Text style={{ color: c.text, fontSize: 13.5, fontWeight: "700" }}>{ready ? "Atualização pronta" : "Nova versão disponível"}</Text>
-        <Text style={{ color: c.textMuted, fontSize: 12 }}>{ready ? "Reinicie quando puder, sem pressa" : `Você está na build ${installedBuild()}`}</Text>
+        <Text style={{ color: c.textMuted, fontSize: 12 }}>{ready ? "Já baixamos. Reinicie quando for um bom momento" : "O download é feito em segundo plano, sem interromper o app"}</Text>
       </View>
       <Pressable onPress={() => void (ready ? restart() : start())} accessibilityRole="button" accessibilityLabel={ready ? "Reiniciar" : "Atualizar"} style={{ backgroundColor: c.primary, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 12 }}>
         <Text style={{ color: c.onPrimary, fontSize: 13, fontWeight: "700" }}>{ready ? "Reiniciar" : "Atualizar"}</Text>
