@@ -54,7 +54,7 @@ export default function FoodScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; barcode?: string; fromEntry?: string }>();
+  const params = useLocalSearchParams<{ id: string; edit?: string; copyOf?: string; view?: string; name?: string; barcode?: string; fromEntry?: string }>();
   const { id, copyOf, view, fromEntry } = params;
   const { call, user } = useAuth();
   const toast = useToast();
@@ -67,7 +67,7 @@ export default function FoodScreen() {
   const [askOthers, setAskOthers] = useState(false);
   // Rascunho a partir de um lançamento: alimento seu com os mesmos valores, se já existir.
   const [existing, setExisting] = useState<{ _id: string; name: string } | null>(null);
-  const [readOnly, setReadOnly] = useState(!isNew);
+  const [readOnly, setReadOnly] = useState(!isNew && params.edit !== "1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
