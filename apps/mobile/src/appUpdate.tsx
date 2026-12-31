@@ -21,9 +21,13 @@ interface UpdateState {
   start: () => Promise<void>;
   /** Última tentativa de atualizar falhou (só a tela obrigatória mostra). */
   failed: boolean;
+  /** O Google Play terminou de baixar a atualização opcional: falta a pessoa tocar em Reiniciar. */
+  ready: boolean;
+  /** Instala a atualização já baixada (o app reinicia). */
+  restart: () => Promise<void>;
 }
 
-const Ctx = createContext<UpdateState>({ level: "none", showBanner: false, dismiss: () => {}, start: async () => {}, failed: false });
+const Ctx = createContext<UpdateState>({ level: "none", showBanner: false, dismiss: () => {}, start: async () => {}, failed: false, ready: false, restart: async () => {} });
 export const useAppUpdate = () => useContext(Ctx);
 
 function playStorePage(): string {
@@ -40,7 +44,27 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppVersionConfig | null>(null);
   const [dismissed, setDismissed] = useState<number>(0);
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
   const busy = useRef(false);
+
+  // Download opcional terminou (inclusive se terminou com o app fechado): avisa em vez de reiniciar sozinho.
+  useEffect(() => {
+    if (!build) return;
+    let sub: { remove(): void } | undefined;
+    try {
+      const native = (require("../modules/app-update/src") as typeof import("../modules/app-update/src")).default;
+      sub = native.addListener("onDownloaded", () => setReady(true));
+      const check = () => void native.checkForUpdate().then((i) => setReady(i.readyToInstall)).catch(() => {});
+      check();
+      const app = AppState.addEventListener("change", (s) => s === "active" && check());
+      return () => {
+        sub?.remove();
+        app.remove();
+      };
+    } catch {
+      /* sem o módulo nativo (desenvolvimento): sem painel do Google */
+    }
+  }, [build]);
 
   useEffect(() => {
     if (!build) return;
@@ -86,9 +110,8 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       let started = false;
       try {
         // Módulo nativo (só no app Android): painel de atualização do próprio Google Play, sem sair do app.
-        const updates = require("expo-in-app-updates") as typeof import("expo-in-app-updates");
-        const info = await updates.checkForUpdate();
-        if (info.updateAvailable) started = await updates.startUpdate(level === "required");
+        const native = (require("../modules/app-update/src") as typeof import("../modules/app-update/src")).default;
+        started = await native.startUpdate(level === "required");
       } catch {
         started = false;
       }
@@ -103,9 +126,18 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     }
   }, [level]);
 
+  const restart = useCallback(async () => {
+    try {
+      const native = (require("../modules/app-update/src") as typeof import("../modules/app-update/src")).default;
+      await native.completeUpdate();
+    } catch {
+      setReady(false);
+    }
+  }, []);
+
   const value = useMemo<UpdateState>(
-    () => ({ level, showBanner: level === "optional" && !!config && dismissed !== config.latestBuild, dismiss, start, failed }),
-    [level, config, dismissed, dismiss, start, failed],
+    () => ({ level, showBanner: ready || (level === "optional" && !!config && dismissed !== config.latestBuild), dismiss, start, failed, ready, restart }),
+    [level, config, dismissed, dismiss, start, failed, ready, restart],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
