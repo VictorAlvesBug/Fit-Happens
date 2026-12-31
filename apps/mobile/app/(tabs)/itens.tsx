@@ -9,7 +9,7 @@ import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "
 import { useAuth } from "@/auth";
 import { errorMessage } from "@/diaryActions";
 import { rememberFoods } from "@/foodCache";
-import { createdDate, fmt, todayISO } from "@/format";
+import { createdDate, editedDate, fmt, todayISO } from "@/format";
 import { RECIPE_GROUP_TITLE, cardPortion, foodIngredient, normalizeText, rankRecipes, recipeIngredient, setRecipeDraft, type RecipeGroupId } from "@/items";
 import { ResultGroupHeader } from "@/components/ResultGroupHeader";
 import { FavoriteStar } from "@/components/FavoriteStar";
@@ -312,7 +312,7 @@ export default function ItensScreen() {
               <ItemCard
                 id={item._id}
                 name={item.name}
-                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`, ...(pending.has(`food:${item._id}`) ? ["✎ Edição pendente"] : [])]}
+                lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`, ...(editedDate(item.createdAt, item.updatedAt) ? [`Editado em ${editedDate(item.createdAt, item.updatedAt)}`] : []), ...(pending.has(`food:${item._id}`) ? ["✎ Edição pendente"] : [])]}
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
                 onPress={() => open("foods", item._id)}
@@ -359,6 +359,7 @@ export default function ItensScreen() {
               lines={[
                 `Rende ${fmt(entry.recipe.servings, 1)} ${entry.recipe.servings === 1 ? "porção" : "porções"} de ${fmt(entry.recipe.servingGrams, 0)} g`,
                 `Criada em ${createdDate(entry.recipe.createdAt)}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
+                ...(editedDate(entry.recipe.createdAt, entry.recipe.updatedAt) ? [`Editada em ${editedDate(entry.recipe.createdAt, entry.recipe.updatedAt)}`] : []),
                 ...(pending.has(`recipe:${entry.recipe._id}`) ? ["✎ Edição pendente"] : []),
               ]}
               n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}

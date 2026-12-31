@@ -9,7 +9,7 @@ import { CardTitle, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
-import { createdDate, fmt, mealForNow, todayISO, userHandle } from "@/format";
+import { createdDate, editedDate, fmt, mealForNow, todayISO, userHandle } from "@/format";
 import { macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, SkeletonItemScreen, Tag, useToast } from "@/ui";
@@ -391,6 +391,9 @@ export default function FoodScreen() {
                 <Text style={{ color: c.textMuted, fontSize: 12 }}>· Criado em {createdDate(original.createdAt)}</Text>
               )}
             </View>
+          )}
+          {original && original.ownerId != null && editedDate(original.createdAt, original.updatedAt) && (
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>Editado em {editedDate(original.createdAt, original.updatedAt)}</Text>
           )}
           <Field label="Nome" a11y="Nome do alimento" value={name} onChangeText={setName} editable={!readOnly} warning={!readOnly && nameConflict(myNames, "food", name, brand, isNew ? undefined : id) ? "Você já tem esse alimento com essa marca. Use outro nome ou outra marca." : null} placeholder="Ex.: Pasta de amendoim" autoFocus={isNew && !params.name && !copyOf && !fromEntry} />
           <View style={{ flexDirection: "row", gap: 8 }}>

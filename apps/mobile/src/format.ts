@@ -20,6 +20,13 @@ export function createdDate(iso: string): string {
   return brDate(toISODate(new Date(iso)));
 }
 
+/** Dia da última edição, ou null se o item nunca foi editado depois de criado (margem de 1 minuto). */
+export function editedDate(createdAt: string, updatedAt?: string): string | null {
+  if (!updatedAt) return null;
+  const diff = new Date(updatedAt).getTime() - new Date(createdAt).getTime();
+  return diff > 60_000 ? createdDate(updatedAt) : null;
+}
+
 /** Instantes (ISO) do começo do dia `from` e do fim do dia `to` no fuso do aparelho, para filtrar por data de criação. */
 export const dayStartISO = (iso: string) => new Date(`${iso}T00:00:00`).toISOString();
 export const dayEndISO = (iso: string) => new Date(`${iso}T23:59:59.999`).toISOString();

@@ -89,10 +89,10 @@ export async function dedupeNames(db: Db): Promise<number> {
     else recipeKeys.add(`${item.ownerId}\u0000${name}`);
     nameKeys.add(`${item.ownerId}\u0000${name}`);
     if (item.kind === "food") {
-      await c.foods.updateOne({ _id: item.id }, { $set: { name, updatedAt: new Date().toISOString() } });
+      await c.foods.updateOne({ _id: item.id }, { $set: { name } });
       await c.diaryEntries.updateMany({ ownerId: item.ownerId, type: "food", refId: item.id }, { $set: { "snapshot.name": item.brand ? `${name} (${item.brand})` : name } });
     } else {
-      await c.recipes.updateOne({ _id: item.id }, { $set: { name, updatedAt: new Date().toISOString() } });
+      await c.recipes.updateOne({ _id: item.id }, { $set: { name } });
       await c.diaryEntries.updateMany({ ownerId: item.ownerId, type: "recipe", refId: item.id }, { $set: { "snapshot.name": name } });
     }
     renamed++;
