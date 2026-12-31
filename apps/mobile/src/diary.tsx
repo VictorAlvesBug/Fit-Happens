@@ -390,6 +390,19 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const upsertLocal = useCallback((entries: DiaryEntry[]) => {
     setEntriesByDate((prev) => {
       const ids = new Set(entries.map((e) => e._id));
+      // A origem ("Nativo", "Receita"…) vem só da leitura do dia; respostas de mover/copiar não trazem.
+      // Sem isso, o item movido perderia "Nativo", "Receita" etc. até recarregar.
+      const old = new Map<string, DiaryEntry>();
+      for (const list of Object.values(prev)) for (const e of list ?? []) if (ids.has(e._id)) old.set(e._id, e);
+      const keep = (e: DiaryEntry): DiaryEntry => {
+        const o = old.get(e._id);
+        if (!o) return e;
+        return {
+          ...e,
+          ...(e.origin === undefined && o.origin !== undefined ? { origin: o.origin } : {}),
+        };
+      };
+      entries = entries.map(keep);
       const next: typeof prev = {};
       for (const [date, list] of Object.entries(prev)) next[date] = list?.filter((e) => !ids.has(e._id));
       for (const e of entries) {

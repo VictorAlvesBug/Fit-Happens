@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { deleteEntries, moveEntries } from "@/lib/diary";
+import { withRecipeStatus } from "@/lib/recipes";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 import { batchAction } from "@/lib/schemas";
@@ -17,7 +18,7 @@ export const POST = handle(async (req: Request) => {
   const db = await getDb();
   const entries =
     input.action === "move"
-      ? await moveEntries(db, userId, input.ids, { date: input.date, mealSlotId: input.mealSlotId }, input.beforeId)
+      ? await withRecipeStatus(db, userId, await moveEntries(db, userId, input.ids, { date: input.date, mealSlotId: input.mealSlotId }, input.beforeId))
       : await deleteEntries(db, userId, input.ids);
   return Response.json({ entries });
 });
