@@ -20,7 +20,13 @@ export default function AdminScreen() {
           dot={!!s && s.feedback.news > 0}
           onPress={() => router.push("/admin-feedback")}
         />
-        <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" onPress={() => router.push("/admin-numeros")} last />
+        <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" onPress={() => router.push("/admin-numeros")} />
+        <ListRow
+          label="Testadores"
+          hint={s?.testers != null ? `${s.testers} pessoa${s.testers === 1 ? "" : "s"} na lista` : "Convites para testar o app Android"}
+          onPress={() => router.push("/admin-testadores")}
+          last
+        />
       </ListGroup>
     </View>
   );

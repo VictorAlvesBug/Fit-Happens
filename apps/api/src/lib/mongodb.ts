@@ -69,6 +69,22 @@ export interface Feedback {
   reply?: { text: string; createdAt: string; readAt?: string };
 }
 
+/** Pessoa que quer ser testadora do app Android (um registro por conta). */
+export interface Tester {
+  _id: string;
+  /** _id da conta. */
+  ownerId: string;
+  name: string;
+  /** E-mail da conta Google do celular Android (pode ser diferente do e-mail do login). */
+  email: string;
+  /** Só dígitos, com DDI. */
+  whatsapp: string;
+  status: "waiting" | "added" | "left";
+  consentText: string;
+  consentVersion: string;
+  createdAt: string;
+}
+
 /** Chave de acesso para assistente (só leitura). Guarda só o hash; a chave em si aparece uma única vez, ao ser criada. */
 export interface AssistantKey {
   _id: string;
@@ -130,6 +146,7 @@ export function collections(db: Db) {
     /** Leituras de tabela nutricional por usuário e dia (limite de uso; apagadas após 2 dias). */
     labelReads: db.collection<LabelReads>("labelReads"),
     assistantKeys: db.collection<AssistantKey>("assistantKeys"),
+    testers: db.collection<Tester>("testers"),
     /** Conquistas ganhas (nunca se perdem, mesmo se a sequência quebrar). _id = "userId:chave". */
     achievements: db.collection<AchievementDoc>("achievements"),
   };
@@ -168,6 +185,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.labelReads.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2 * 24 * 3600 }),
     c.assistantKeys.createIndex({ hash: 1 }, { unique: true }),
     c.assistantKeys.createIndex({ ownerId: 1, createdAt: -1 }),
+    c.testers.createIndex({ ownerId: 1 }, { unique: true }),
     c.achievements.createIndex({ ownerId: 1, earnedAt: 1 }),
   ]);
 }

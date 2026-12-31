@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
+import { hasMealGoals, type TesterView, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useAdminSummary } from "@/admin";
 import { getRefOn, setRefOn } from "@/cameraRef";
@@ -10,6 +10,7 @@ import { useInboxSummary } from "@/inbox";
 import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
+import { TesterSheet } from "@/components/TesterSheet";
 import { useUpdateSettings } from "@/settings";
 import { isPaid } from "@/plan";
 import { useStreak } from "@/streak";
@@ -28,11 +29,21 @@ const THEME_LABEL: Record<ThemePreference, string> = { system: "Automático", li
 
 export default function AjustesScreen() {
   const c = usePalette();
-  const { user, signOut } = useAuth();
+  const { user, signOut, call } = useAuth();
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [invite, setInvite] = useState(false);
+  // Convite para testadores do app Android: só no site (quem já está no app Android já está testando).
+  const isWeb = Platform.OS === "web";
+  const [testerOpen, setTesterOpen] = useState(false);
+  const [tester, setTester] = useState<TesterView | null>(null);
+  useEffect(() => {
+    if (!isWeb) return;
+    call<{ tester: TesterView | null }>("/api/testers")
+      .then((r) => setTester(r.tester))
+      .catch(() => {});
+  }, [isWeb, call]);
   const toast = useToast();
   const paid = isPaid(user);
   const settings = user!.settings;
@@ -164,6 +175,13 @@ export default function AjustesScreen() {
             dot={unread > 0}
             onPress={() => router.push("/avisos")}
           />
+          {isWeb && (
+            <ListRow
+              label="Torne-se testador no Android"
+              hint={tester ? "Você está na lista de testadores" : "Ajude a levar o app para a Play Store"}
+              onPress={() => setTesterOpen(true)}
+            />
+          )}
           <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last={!admin} />
           {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} onPress={() => router.push("/admin")} last />}
         </ListGroup>
@@ -183,6 +201,7 @@ export default function AjustesScreen() {
       </View>
       </View>
 
+      {isWeb && <TesterSheet visible={testerOpen} onClose={() => setTesterOpen(false)} current={tester} onSaved={setTester} />}
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
       <Sheet visible={invite} onClose={() => setInvite(false)} title="Quer ver os macros em cada item?">
         <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>
