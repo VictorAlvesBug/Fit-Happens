@@ -9,7 +9,7 @@ import { DiaryProvider } from "@/diary";
 import { StreakProvider } from "@/streak";
 import { flushOutbox } from "@/feedback";
 import { ThemePreferenceProvider, useIsDark, usePalette } from "@/theme";
-import { ToastProvider } from "@/ui";
+import { Icon, ToastProvider } from "@/ui";
 import { useIsWide } from "@/useAppWidth";
 
 export default function RootLayout() {
@@ -107,7 +107,30 @@ function Routes() {
       style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", cursor: "default" } as object}
     />
   );
-  const screenLayout = ({ children, route }: { children: React.ReactElement; route: { name: string } }): React.ReactElement => {
+  // Telas dedicadas com cabeçalho: no layout largo o cabeçalho do Stack ocuparia a janela toda, por cima do menu lateral.
+  // Elas o escondem (screenOptions) e o cabeçalho passa a ser desenhado aqui, dentro da área de conteúdo.
+  const HEADER_ROUTES = new Set(["conta", "conquistas", "food/[id]", "recipe/[id]", "metas", "refeicoes"]);
+  const contentHeader = (options: Record<string, unknown>): React.ReactElement => {
+    const renderTitle = options.headerTitle as ((p: { children: string }) => React.ReactNode) | string | undefined;
+    const title = typeof options.title === "string" ? options.title : "";
+    const renderRight = options.headerRight as ((p: object) => React.ReactNode) | undefined;
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, minHeight: 60, backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.border }}>
+        <Pressable onPress={closePanel} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
+          <Icon name="chevronLeft" size={24} color={c.text} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          {typeof renderTitle === "function" ? (
+            renderTitle({ children: title })
+          ) : (
+            <Text numberOfLines={1} style={{ color: c.text, fontSize: 17, fontWeight: "700" }}>{title}</Text>
+          )}
+        </View>
+        {renderRight ? renderRight({}) : null}
+      </View>
+    );
+  };
+  const screenLayout = ({ children, route, options }: { children: React.ReactElement; route: { name: string }; options: Record<string, unknown> }): React.ReactElement => {
     if (!wide) return children;
     const name = route.name;
     if (DRAWER_ROUTES.has(name))
@@ -138,6 +161,7 @@ function Routes() {
         <View style={{ flex: 1, flexDirection: "row" }}>
           <StaticSideMenu active={area} />
           <View style={{ flex: 1, backgroundColor: c.background }}>
+            {HEADER_ROUTES.has(name) ? contentHeader(options) : null}
             <View style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}>{children}</View>
           </View>
         </View>
@@ -149,12 +173,13 @@ function Routes() {
       <StatusBar style={dark ? "light" : "dark"} />
       <Stack
         screenLayout={screenLayout}
-        screenOptions={{
+        screenOptions={({ route }) => ({
+          headerShown: !(wide && HEADER_ROUTES.has(route.name)),
           headerStyle: { backgroundColor: c.surface },
           headerTintColor: c.text,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.background },
-        }}
+        })}
       >
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
