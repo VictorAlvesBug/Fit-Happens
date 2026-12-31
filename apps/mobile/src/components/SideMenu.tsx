@@ -1,5 +1,5 @@
-import { Pressable, Text, View } from "react-native";
-import { router } from "expo-router";
+import { Text, View } from "react-native";
+import { NavPressable } from "@/components/NavPressable";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Icon, type IconName } from "@/ui";
 import { usePalette } from "@/theme";
@@ -14,8 +14,10 @@ const ITEMS: Record<string, { title: string; icon: IconName }> = {
   ajustes: { title: "Ajustes", icon: "ajustes" },
 };
 
+const HREF: Record<string, string> = { index: "/", progresso: "/progresso", corpo: "/corpo", itens: "/itens", ajustes: "/ajustes" };
+
 /** Menu lateral fixo do layout largo (web, a partir de 900 px). */
-export function SideMenu({ state, navigation }: BottomTabBarProps) {
+export function SideMenu({ state }: BottomTabBarProps) {
   const c = usePalette();
   return (
     <View style={{ width: SIDEBAR_WIDTH, backgroundColor: c.surface, borderRightWidth: 1, borderRightColor: c.border, paddingHorizontal: 12, paddingTop: 22, gap: 4 }}>
@@ -26,15 +28,13 @@ export function SideMenu({ state, navigation }: BottomTabBarProps) {
         const focused = state.index === i;
         const color = focused ? c.primary : c.textMuted;
         return (
-          <Pressable
+          <NavPressable
             key={route.key}
+            push={false}
+            href={HREF[route.name] as never}
             accessibilityRole="button"
             accessibilityLabel={item.title}
             accessibilityState={{ selected: focused }}
-            onPress={() => {
-              const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
-            }}
             style={({ pressed }) => ({
               flexDirection: "row",
               alignItems: "center",
@@ -48,14 +48,12 @@ export function SideMenu({ state, navigation }: BottomTabBarProps) {
           >
             <Icon name={item.icon} color={color} strokeWidth={focused ? 2.2 : 1.6} />
             <Text style={{ color, fontSize: 15, fontWeight: focused ? "700" : "500" }}>{item.title}</Text>
-          </Pressable>
+          </NavPressable>
         );
       })}
     </View>
   );
 }
-
-const HREF: Record<string, string> = { index: "/", progresso: "/progresso", corpo: "/corpo", itens: "/itens", ajustes: "/ajustes" };
 
 /** O mesmo menu para as telas dedicadas (fora das abas): `active` é a área a destacar; tocar volta para a área escolhida. */
 export function StaticSideMenu({ active }: { active: string }) {
@@ -67,12 +65,13 @@ export function StaticSideMenu({ active }: { active: string }) {
         const focused = key === active;
         const color = focused ? c.primary : c.textMuted;
         return (
-          <Pressable
+          <NavPressable
             key={key}
+            push={false}
+            href={HREF[key] as never}
             accessibilityRole="button"
             accessibilityLabel={item.title}
             accessibilityState={{ selected: focused }}
-            onPress={() => router.navigate(HREF[key] as never)}
             style={({ pressed }) => ({
               flexDirection: "row",
               alignItems: "center",
@@ -86,7 +85,7 @@ export function StaticSideMenu({ active }: { active: string }) {
           >
             <Icon name={item.icon} color={color} strokeWidth={focused ? 2.2 : 1.6} />
             <Text style={{ color, fontSize: 15, fontWeight: focused ? "700" : "500" }}>{item.title}</Text>
-          </Pressable>
+          </NavPressable>
         );
       })}
     </View>

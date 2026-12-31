@@ -42,6 +42,7 @@ import { useAppWidth, useIsWide } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
 import { useShowItemMacros } from "@/plan";
 import { Icon, InfoTip, Tag, useToast, SkeletonCard } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /**
  * Diário:
@@ -833,8 +834,8 @@ const DayPage = memo(function DayPage({
         <SkeletonCard lines={1} />
       ) : (
         <>
-        <Pressable
-          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+        <NavPressable
+          href={{ pathname: "/nutrientes", params: { date } }}
           accessibilityRole="button"
           accessibilityLabel="Nutrientes do dia"
           style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
@@ -844,7 +845,7 @@ const DayPage = memo(function DayPage({
             <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
           </View>
           <Icon name="chevronRight" size={18} color={c.textSubtle} />
-        </Pressable>
+        </NavPressable>
         </>
       )}
 
@@ -858,8 +859,8 @@ const DayPage = memo(function DayPage({
         <SkeletonCard lines={1} />
       ) : (
         <>
-        <Pressable
-          onPress={() => router.push({ pathname: "/nutrientes", params: { date } })}
+        <NavPressable
+          href={{ pathname: "/nutrientes", params: { date } }}
           accessibilityRole="button"
           accessibilityLabel="Nutrientes do dia"
           style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 10 }, pressed && { opacity: 0.8 }]}
@@ -869,7 +870,7 @@ const DayPage = memo(function DayPage({
             <Text style={{ color: c.textMuted, fontSize: 12 }}>Fibras, sódio, gorduras e demais nutrientes do dia</Text>
           </View>
           <Icon name="chevronRight" size={18} color={c.textSubtle} />
-        </Pressable>
+        </NavPressable>
         </>
       )}
 
@@ -1033,13 +1034,13 @@ function StreakStrip({ c }: { c: Palette }) {
   const b = streakBanner(data);
   const color = b.tone === "ok" ? c.positive : b.tone === "risk" ? c.warning : c.textMuted;
   return (
-    <Pressable onPress={() => router.push("/sequencia")} accessibilityRole="button" accessibilityLabel={`Sequência: ${b.text}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+    <NavPressable href={"/sequencia"} accessibilityRole="button" accessibilityLabel={`Sequência: ${b.text}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
       <Text style={{ color, fontWeight: "700", fontSize: 14, flex: 1 }}>
         {b.tone !== "none" ? "🔥 " : ""}
         {b.text}
       </Text>
       <Icon name="chevronRight" size={16} color={c.textSubtle} />
-    </Pressable>
+    </NavPressable>
   );
 }
 

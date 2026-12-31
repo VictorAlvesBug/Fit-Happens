@@ -10,6 +10,7 @@ import { BodyPhoto } from "@/components/BodyPhoto";
 import { brDate, shortDate } from "@/format";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Icon, useToast } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /** Registro corporal: fotos, valores com a variação desde o registro anterior, observação, editar e excluir. */
 
@@ -108,13 +109,13 @@ export default function BodyLogScreen() {
           </Text>
           <Text style={s.sub}>{examLabel(log.exam)}</Text>
         </View>
-        <Pressable
-          onPress={() => router.push({ pathname: "/body/new", params: { id: log._id } })}
+        <NavPressable
+          href={{ pathname: "/body/new", params: { id: log._id } }}
           accessibilityRole="button"
           style={s.edit}
         >
           <Text style={{ fontSize: 14, fontWeight: "600", color: c.primary }}>Editar</Text>
-        </Pressable>
+        </NavPressable>
       </View>
 
       <ScrollView contentContainerStyle={s.body}>
@@ -147,7 +148,7 @@ export default function BodyLogScreen() {
 
       <View style={s.footer}>
         {log.photos.length > 0 && (
-          <Button kind="secondary" label="Comparar com outro registro" onPress={() => router.push({ pathname: "/body/compare", params: { after: log._id } })} />
+          <Button kind="secondary" label="Comparar com outro registro" href={{ pathname: "/body/compare", params: { after: log._id } }} />
         )}
         <Pressable onPress={() => void del()} disabled={busy} accessibilityRole="button" style={s.delete}>
           {busy ? <ActivityIndicator color={c.negative} /> : <Text style={{ fontSize: 14, fontWeight: "600", color: c.negative }}>Excluir registro</Text>}

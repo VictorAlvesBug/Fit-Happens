@@ -1,3 +1,5 @@
+import type { Href } from "expo-router";
+import { NavPressable } from "@/components/NavPressable";
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -107,6 +109,7 @@ export function ListRow({
   hint,
   value,
   onPress,
+  href,
   last,
   disabled,
   valueColor,
@@ -116,6 +119,8 @@ export function ListRow({
   hint?: string;
   value?: string;
   onPress?: () => void;
+  /** Tela de destino: na web a linha vira um link (botão do meio e Ctrl+clique abrem em outra aba). */
+  href?: Href;
   last?: boolean;
   disabled?: boolean;
   valueColor?: string;
@@ -123,11 +128,13 @@ export function ListRow({
   dot?: boolean;
 }) {
   const c = usePalette();
+  const clickable = !!onPress || href !== undefined;
   return (
-    <Pressable
+    <NavPressable
+      href={disabled ? undefined : href}
       onPress={onPress}
-      disabled={disabled || !onPress}
-      accessibilityRole={onPress ? "button" : undefined}
+      disabled={disabled || !clickable}
+      accessibilityRole={clickable ? "button" : undefined}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -147,8 +154,8 @@ export function ListRow({
         {hint && <Text style={{ fontSize: 12, color: c.textMuted }}>{hint}</Text>}
       </View>
       {value != null && <Text style={{ fontSize: 13, color: valueColor ?? c.textMuted, fontWeight: valueColor ? "600" : "400" }}>{value}</Text>}
-      {onPress && !disabled && <Icon name="chevronRight" size={16} color={c.borderStrong} />}
-    </Pressable>
+      {clickable && !disabled && <Icon name="chevronRight" size={16} color={c.borderStrong} />}
+    </NavPressable>
   );
 }
 
@@ -156,6 +163,7 @@ type ButtonKind = "primary" | "secondary" | "danger" | "link";
 export function Button({
   label,
   onPress,
+  href,
   kind = "primary",
   busy,
   disabled,
@@ -163,7 +171,9 @@ export function Button({
   immediate,
 }: {
   label: string;
-  onPress: () => void;
+  onPress?: () => void;
+  /** Tela de destino (no lugar de `onPress`): na web o botão vira um link e abre em outra aba com o botão do meio. */
+  href?: Href;
   /** Age ao encostar o dedo, não ao soltar: em painéis com teclado aberto o painel se mexe quando o teclado fecha e o toque se perdia. */
   immediate?: boolean;
   kind?: ButtonKind;
@@ -180,7 +190,8 @@ export function Button({
         : { backgroundColor: c.surface, borderWidth: 1, borderColor: kind === "danger" ? c.negativeSoft : c.border, minHeight: 48, borderRadius: 12 };
   const color = kind === "primary" ? c.onPrimary : kind === "danger" ? c.negative : kind === "link" ? c.primary : c.text;
   return (
-    <Pressable
+    <NavPressable
+      href={disabled || busy ? undefined : href}
       onPress={immediate ? undefined : onPress}
       onPressIn={immediate ? onPress : undefined}
       disabled={disabled || busy}
@@ -189,7 +200,7 @@ export function Button({
       style={({ pressed }) => [{ alignItems: "center", justifyContent: "center", paddingHorizontal: 16, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }, box, style]}
     >
       {busy ? <ActivityIndicator color={color} /> : <Text style={{ color, fontSize: kind === "primary" ? 16 : 15, fontWeight: "600" }}>{label}</Text>}
-    </Pressable>
+    </NavPressable>
   );
 }
 

@@ -8,6 +8,7 @@ import { addMonths, firstOfMonth, lastOfMonth, monthLong, weekdayShort } from "@
 import { daysLabel, useStreak } from "@/streak";
 import { usePalette } from "@/theme";
 import { Card, Icon } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /** Tela Sequência: número atual, recorde, dias do mês e calendário. Tocar num dia abre o Diário nele. */
 export default function SequenciaScreen() {
@@ -87,14 +88,14 @@ export default function SequenciaScreen() {
         </View>
         <Text style={{ color: c.textSubtle, fontSize: 11, marginTop: 8 }}>Verde = com lançamento · tracejado = vazio (toque para lançar) · claro = ainda não chegou</Text>
       </Card>
-      <Pressable onPress={() => router.push("/conquistas")} accessibilityRole="button">
+      <NavPressable href={"/conquistas"} accessibilityRole="button">
         <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={{ color: c.text, fontWeight: "700" }}>Conquistas</Text>
           <Text style={{ color: c.primary }}>
             {done} de {Math.max(total, done)} ›
           </Text>
         </Card>
-      </Pressable>
+      </NavPressable>
       <Text style={{ color: c.textMuted, fontSize: 12 }}>Conta o dia em que você lança pelo menos um alimento. O dia de hoje só fecha à meia-noite. Dias que ainda não chegaram não contam.</Text>
     </ScrollView>
   );

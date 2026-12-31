@@ -944,7 +944,7 @@ function DayPanel({ row, period, pinned, anyPinned, pinnedRow, c, s }: { row: Pr
             label={anyPinned && pinnedRow ? `Nutrientes de ${shortDate(pinnedRow.start)}` : "Nutrientes do dia"}
             kind="secondary"
             disabled={!anyPinned || !pinnedRow}
-            onPress={() => pinnedRow && router.push({ pathname: "/nutrientes", params: { date: pinnedRow.start } })}
+            href={pinnedRow ? { pathname: "/nutrientes", params: { date: pinnedRow.start } } : undefined}
           />
         )}
         <Text style={s.muted}>

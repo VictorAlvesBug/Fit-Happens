@@ -4,6 +4,7 @@ import { showAlert } from "@/alert";
 import { useDiary } from "@/diary";
 import { usePalette } from "@/theme";
 import { queueNotice, reviewNotice } from "@/writeQueue";
+import { NavPressable } from "@/components/NavPressable";
 
 /**
  * Aviso no Diário sobre alterações feitas sem conexão: quantas esperam envio (elas vão sozinhas
@@ -14,8 +15,8 @@ export function OfflineQueueBanner() {
   const { queue, flushQueue, discardRefused } = useDiary();
   const text = queueNotice(queue);
   const review = queue.review.length > 0 ? (
-    <Pressable
-      onPress={() => router.push("/review")}
+    <NavPressable
+      href={"/review"}
       accessibilityRole="button"
       accessibilityLabel="Para revisar"
       style={{ marginHorizontal: 16, marginBottom: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
@@ -25,7 +26,7 @@ export function OfflineQueueBanner() {
         <Text style={{ color: c.textMuted }}> · {reviewNotice(queue.review.length)}</Text>
       </Text>
       <Text style={{ color: c.textMuted }}>›</Text>
-    </Pressable>
+    </NavPressable>
   ) : null;
   if (!text) return review;
   const refused = queue.refused;

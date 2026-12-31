@@ -16,6 +16,7 @@ import { useStreak } from "@/streak";
 import { usePalette } from "@/theme";
 import { useIsWide } from "@/useAppWidth";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /** Versão do app instalado, lida da configuração da build (sem texto fixo): "0.1.0 (build 123)". */
 function appVersionLabel(): string {
@@ -64,8 +65,8 @@ export default function AjustesScreen() {
     <Screen title="Ajustes">
       <View style={wide ? { flexDirection: "row", gap: 16, alignItems: "flex-start" } : { gap: 16 }}>
       <View style={{ flex: 1, gap: 16, minWidth: 0 }}>
-      <Pressable
-        onPress={() => router.push("/conta")}
+      <NavPressable
+        href={"/conta"}
         accessibilityRole="button"
         accessibilityLabel="Conta"
         style={({ pressed }) => ({
@@ -86,7 +87,7 @@ export default function AjustesScreen() {
           <Text style={{ fontSize: 12, color: c.textMuted }}>Conta Google</Text>
         </View>
         <Icon name="chevronRight" size={16} color={c.borderStrong} />
-      </Pressable>
+      </NavPressable>
 
       <View>
         <SectionLabel>Diário</SectionLabel>
@@ -94,15 +95,15 @@ export default function AjustesScreen() {
           <ListRow
             label="Metas do dia"
             value={Object.keys(settings.goals.byWeekday ?? {}).length ? "Por dia da semana" : `${fmt(settings.goals.daily.kcal, 0)} kcal`}
-            onPress={() => router.push("/metas")}
+            href={"/metas"}
           />
           <ListRow
             label="Refeições e metas por refeição"
             value={`${settings.mealSlots.length}${hasMealGoals(settings.mealSlots) ? " · com metas" : ""}`}
-            onPress={() => router.push("/refeicoes")}
+            href={"/refeicoes"}
           />
-          <ListRow label="Conquistas" value={streak.data ? `${streak.data.achievements.length} ganhas` : undefined} onPress={() => router.push("/conquistas")} />
-          <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" onPress={() => router.push("/onboarding")} last />
+          <ListRow label="Conquistas" value={streak.data ? `${streak.data.achievements.length} ganhas` : undefined} href={"/conquistas"} />
+          <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" href={"/onboarding"} last />
         </ListGroup>
       </View>
 
@@ -162,10 +163,10 @@ export default function AjustesScreen() {
             label="Notificações"
             hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Avisos, mensagens e lembretes"}
             dot={unread > 0}
-            onPress={() => router.push("/avisos")}
+            href={"/avisos"}
           />
-          <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last={!admin} />
-          {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} onPress={() => router.push("/admin")} last />}
+          <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" href={"/feedback"} last={!admin} />
+          {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} href={"/admin"} last />}
         </ListGroup>
       </View>
 
@@ -174,7 +175,7 @@ export default function AjustesScreen() {
         <ListGroup>
           <ListRow label="Importar dados (CSV)" onPress={() => setImportOpen(true)} />
           <ListRow label="Exportar meus dados (CSV)" onPress={() => setExportOpen(true)} />
-          <ListRow label="Acesso para assistente" onPress={() => router.push("/acesso-assistente")} last />
+          <ListRow label="Acesso para assistente" href={"/acesso-assistente"} last />
         </ListGroup>
       </View>
 
