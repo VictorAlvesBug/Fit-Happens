@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { ActivityIndicator, AppState, Platform, Pressable, View } from "react-native";
+import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from "react-native";
+import { StaticSideMenu } from "@/components/SideMenu";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -72,22 +73,84 @@ function Routes() {
 
   const signedIn = status === "signedIn";
   // Layout largo (web ≥ 900 px): estas telas abrem num painel à direita, com o app (e o menu lateral) ao fundo.
+  const modalHeader = wide ? ({ headerShown: false } as const) : {};
   const panel = wide ? ({ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } } as const) : {};
   // O fundo escurecido e o painel de 560 px (clique fora fecha). Só para as telas que usam `...panel`.
-  const PANEL_ROUTES = new Set(["add", "conta", "review", "sequencia", "conquistas", "avisos", "lembretes", "acesso-assistente", "feedback", "food/[id]", "recipe/[id]", "metas", "refeicoes", "nutrientes", "body/new", "body/[id]", "body/compare"]);
-  const screenLayout = ({ children, route }: { children: React.ReactElement; route: { name: string } }): React.ReactElement =>
-    wide && PANEL_ROUTES.has(route.name) ? (
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <Pressable
-          accessibilityLabel="Fechar painel"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", cursor: "default" } as object}
-        />
-        <View style={{ width: 560, maxWidth: "100%", backgroundColor: route.name === "add" ? c.surface : c.background, borderLeftWidth: 1, borderLeftColor: c.border }}>{children}</View>
-      </View>
-    ) : (
-      children
-    );
+  // Como cada tela abre no layout largo: gaveta à direita (+ Adicionar), janela centralizada (telas curtas de uma tarefa)
+  // ou tela dedicada, com o menu lateral e a área de origem destacada.
+  const DRAWER_ROUTES = new Set(["add"]);
+  const MODAL_TITLES: Record<string, string> = {
+    review: "Para revisar",
+    sequencia: "Sequência",
+    avisos: "Notificações",
+    lembretes: "Lembretes de refeição",
+    "acesso-assistente": "Acesso para assistente",
+    feedback: "Enviar feedback",
+  };
+  const DEDICATED: Record<string, string> = {
+    conta: "ajustes",
+    conquistas: "ajustes",
+    "food/[id]": "itens",
+    "recipe/[id]": "itens",
+    metas: "ajustes",
+    refeicoes: "ajustes",
+    nutrientes: "index",
+    "body/new": "corpo",
+    "body/[id]": "corpo",
+    "body/compare": "corpo",
+  };
+  const SHEET_ROUTES = new Set(["quantity", "quick", "pick-ingredient"]);
+  const closePanel = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const backdrop = (
+    <Pressable
+      accessibilityLabel="Fechar painel"
+      onPress={closePanel}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", cursor: "default" } as object}
+    />
+  );
+  const screenLayout = ({ children, route }: { children: React.ReactElement; route: { name: string } }): React.ReactElement => {
+    if (!wide) return children;
+    const name = route.name;
+    if (DRAWER_ROUTES.has(name))
+      return (
+        <View style={{ flex: 1, flexDirection: "row" }}>
+          <Pressable accessibilityLabel="Fechar painel" onPress={closePanel} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", cursor: "default" } as object} />
+          <View style={{ width: 560, maxWidth: "100%", backgroundColor: c.surface, borderLeftWidth: 1, borderLeftColor: c.border }}>{children}</View>
+        </View>
+      );
+    if (MODAL_TITLES[name])
+      return (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+          {backdrop}
+          <View style={{ width: 560, maxWidth: "100%", maxHeight: "92%", flex: 1, backgroundColor: c.background, borderRadius: 18, borderWidth: 1, borderColor: c.border, overflow: "hidden" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: c.border, backgroundColor: c.surface }}>
+              <Text style={{ flex: 1, fontSize: 17, fontWeight: "700", color: c.text }}>{MODAL_TITLES[name]}</Text>
+              <Pressable onPress={closePanel} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={10}>
+                <Text style={{ fontSize: 22, color: c.textMuted }}>×</Text>
+              </Pressable>
+            </View>
+            <View style={{ flex: 1 }}>{children}</View>
+          </View>
+        </View>
+      );
+    if (SHEET_ROUTES.has(name))
+      return (
+        <View style={{ flex: 1, alignItems: "center", backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <View style={{ flex: 1, width: 560, maxWidth: "100%" }}>{children}</View>
+        </View>
+      );
+    const area = DEDICATED[name];
+    if (area)
+      return (
+        <View style={{ flex: 1, flexDirection: "row" }}>
+          <StaticSideMenu active={area} />
+          <View style={{ flex: 1, backgroundColor: c.background }}>
+            <View style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}>{children}</View>
+          </View>
+        </View>
+      );
+    return children;
+  };
   return (
     <>
       <StatusBar style={dark ? "light" : "dark"} />
@@ -117,31 +180,31 @@ function Routes() {
             name="entry/[id]"
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
-          <Stack.Screen name="conta" options={{ title: "Conta", ...panel }} />
-          <Stack.Screen name="review" options={{ title: "Para revisar", ...panel }} />
-          <Stack.Screen name="sequencia" options={{ title: "Sequência", ...panel }} />
-          <Stack.Screen name="conquistas" options={{ title: "Conquistas", ...panel }} />
-          <Stack.Screen name="avisos" options={{ title: "Notificações", ...panel }} />
-          <Stack.Screen name="lembretes" options={{ title: "Lembretes de refeição", ...panel }} />
-          <Stack.Screen name="acesso-assistente" options={{ title: "Acesso para assistente", ...panel }} />
+          <Stack.Screen name="conta" options={{ title: "Conta" }} />
+          <Stack.Screen name="review" options={{ title: "Para revisar", ...panel, ...modalHeader }} />
+          <Stack.Screen name="sequencia" options={{ title: "Sequência", ...panel, ...modalHeader }} />
+          <Stack.Screen name="conquistas" options={{ title: "Conquistas" }} />
+          <Stack.Screen name="avisos" options={{ title: "Notificações", ...panel, ...modalHeader }} />
+          <Stack.Screen name="lembretes" options={{ title: "Lembretes de refeição", ...panel, ...modalHeader }} />
+          <Stack.Screen name="acesso-assistente" options={{ title: "Acesso para assistente", ...panel, ...modalHeader }} />
           <Stack.Screen name="admin" options={{ title: "Administração" }} />
           <Stack.Screen name="admin-avisos" options={{ title: "Administração › Avisos" }} />
           <Stack.Screen name="admin-feedback" options={{ title: "Administração › Feedback" }} />
           <Stack.Screen name="admin-numeros" options={{ title: "Administração › Contas" }} />
-          <Stack.Screen name="feedback" options={{ title: "Enviar feedback", ...panel }} />
-          <Stack.Screen name="food/[id]" options={{ title: "Alimento", ...panel }} />
-          <Stack.Screen name="recipe/[id]" options={{ title: "Receita", ...panel }} />
+          <Stack.Screen name="feedback" options={{ title: "Enviar feedback", ...panel, ...modalHeader }} />
+          <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
+          <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />
           <Stack.Screen
             name="pick-ingredient"
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
           />
-          <Stack.Screen name="metas" options={{ title: "Metas do dia", ...panel }} />
-          <Stack.Screen name="refeicoes" options={{ title: "Refeições", ...panel }} />
+          <Stack.Screen name="metas" options={{ title: "Metas do dia" }} />
+          <Stack.Screen name="refeicoes" options={{ title: "Refeições" }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="nutrientes" options={{ headerShown: false, ...panel }} />
-          <Stack.Screen name="body/new" options={{ headerShown: false, ...panel }} />
-          <Stack.Screen name="body/[id]" options={{ headerShown: false, ...panel }} />
-          <Stack.Screen name="body/compare" options={{ headerShown: false, ...panel }} />
+          <Stack.Screen name="nutrientes" options={{ headerShown: false }} />
+          <Stack.Screen name="body/new" options={{ headerShown: false }} />
+          <Stack.Screen name="body/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="body/compare" options={{ headerShown: false }} />
           <Stack.Screen name="importar" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
