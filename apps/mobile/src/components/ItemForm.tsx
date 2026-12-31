@@ -100,9 +100,9 @@ export function LongText({
         }}
       >
         {markdown && value ? (
-          <MarkdownText text={value} maxBlocks={8} />
+          <MarkdownText text={value} />
         ) : (
-          <Text numberOfLines={6} style={{ fontSize: 15, color: value ? c.text : c.textSubtle }}>
+          <Text style={{ fontSize: 15, color: value ? c.text : c.textSubtle }}>
             {value || placeholder || ""}
           </Text>
         )}
