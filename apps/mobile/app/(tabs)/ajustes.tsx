@@ -38,10 +38,14 @@ export default function AjustesScreen() {
   const isWeb = Platform.OS === "web";
   const [testerOpen, setTesterOpen] = useState(false);
   const [tester, setTester] = useState<TesterView | null>(null);
+  const [inviteOn, setInviteOn] = useState(false);
   useEffect(() => {
     if (!isWeb) return;
-    call<{ tester: TesterView | null }>("/api/testers")
-      .then((r) => setTester(r.tester))
+    call<{ enabled: boolean; tester: TesterView | null }>("/api/testers")
+      .then((r) => {
+        setInviteOn(r.enabled);
+        setTester(r.tester);
+      })
       .catch(() => {});
   }, [isWeb, call]);
   const toast = useToast();
@@ -175,7 +179,7 @@ export default function AjustesScreen() {
             dot={unread > 0}
             onPress={() => router.push("/avisos")}
           />
-          {isWeb && (
+          {isWeb && inviteOn && (
             <ListRow
               label="Torne-se testador no Android"
               hint={tester ? "Você está na lista de testadores" : "Ajude a levar o app para a Play Store"}
@@ -201,7 +205,7 @@ export default function AjustesScreen() {
       </View>
       </View>
 
-      {isWeb && <TesterSheet visible={testerOpen} onClose={() => setTesterOpen(false)} current={tester} onSaved={setTester} />}
+      {isWeb && inviteOn && <TesterSheet visible={testerOpen} onClose={() => setTesterOpen(false)} current={tester} onSaved={setTester} />}
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
       <Sheet visible={invite} onClose={() => setInvite(false)} title="Quer ver os macros em cada item?">
         <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>
