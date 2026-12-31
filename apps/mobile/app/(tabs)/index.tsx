@@ -837,6 +837,7 @@ const DayPage = memo(function DayPage({
         />
       ))}
 
+      {entries && !selection && <NoteCard note={note} onOpenNote={onOpenNote} c={c} s={s} />}
           </View>
           <View style={s.colRight}>
       {!entries && !error ? <SkeletonCard lines={3} /> : <Summary date={date} goals={goals} consumed={consumed} settings={settings} c={c} s={s} />}
@@ -860,16 +861,6 @@ const DayPage = memo(function DayPage({
         </>
       )}
 
-      {entries && !selection && (
-        <Pressable onPress={onOpenNote} style={s.noteCard} accessibilityRole="button" accessibilityLabel="Nota do dia">
-          <Icon name="note" size={20} color={c.textMuted} />
-          <Text style={{ flex: 1, color: c.text }} numberOfLines={2}>
-            <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
-            <Text style={{ color: c.textMuted }}>{note ? ` · ${stripMarkdown(note)}` : " · toque para escrever"}</Text>
-          </Text>
-          <Icon name="chevronRight" size={18} color={c.textSubtle} />
-        </Pressable>
-      )}
           </View>
         </>
       ) : (
@@ -952,28 +943,7 @@ const DayPage = memo(function DayPage({
         />
       ))}
 
-      {entries && !selection && (
-        <Pressable onPress={onOpenNote} style={[s.noteCard, note ? { alignItems: "flex-start" } : null]} accessibilityRole="button" accessibilityLabel="Nota do dia">
-          <Icon name="note" size={20} color={c.textMuted} />
-          {note ? (
-            <View style={{ flex: 1, gap: 6 }}>
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <Text style={{ flex: 1, fontWeight: "700", color: c.text }}>Nota do dia</Text>
-                <Text style={{ color: c.primary, fontWeight: "600", fontSize: 13 }}>Editar</Text>
-              </View>
-              <MarkdownText text={note} />
-            </View>
-          ) : (
-            <>
-              <Text style={{ flex: 1, color: c.text }}>
-                <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
-                <Text style={{ color: c.textMuted }}> · toque para escrever</Text>
-              </Text>
-              <Icon name="chevronRight" size={18} color={c.textSubtle} />
-            </>
-          )}
-        </Pressable>
-      )}
+      {entries && !selection && <NoteCard note={note} onOpenNote={onOpenNote} c={c} s={s} />}
         </>
       )}
     </ScrollView>
@@ -985,6 +955,32 @@ const DayPage = memo(function DayPage({
     </View>
   );
 });
+
+/** Nota do dia: inteira e formatada logo abaixo da última refeição; tocar abre a edição. */
+function NoteCard({ note, onOpenNote, c, s }: { note: string; onOpenNote: () => void; c: Palette; s: ReturnType<typeof styles> }) {
+  return (
+    <Pressable onPress={onOpenNote} style={[s.noteCard, note ? { alignItems: "flex-start" } : null]} accessibilityRole="button" accessibilityLabel="Nota do dia">
+      <Icon name="note" size={20} color={c.textMuted} />
+      {note ? (
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Text style={{ flex: 1, fontWeight: "700", color: c.text }}>Nota do dia</Text>
+            <Text style={{ color: c.primary, fontWeight: "600", fontSize: 13 }}>Editar</Text>
+          </View>
+          <MarkdownText text={note} />
+        </View>
+      ) : (
+        <>
+          <Text style={{ flex: 1, color: c.text }}>
+            <Text style={{ fontWeight: "700" }}>Nota do dia</Text>
+            <Text style={{ color: c.textMuted }}> · toque para escrever</Text>
+          </Text>
+          <Icon name="chevronRight" size={18} color={c.textSubtle} />
+        </>
+      )}
+    </Pressable>
+  );
+}
 
 function Summary({
   date,
