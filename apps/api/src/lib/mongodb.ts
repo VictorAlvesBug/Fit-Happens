@@ -1,6 +1,6 @@
 import { MongoClient, type Db } from "mongodb";
 import type { PhotoStorageKind } from "./photoStore.ts";
-import type { BodyLog, DayNote, DiaryEntry, Food, Recipe, User } from "@fit-happens/shared";
+import type { AppVersionConfig, BodyLog, DayNote, DiaryEntry, Food, Recipe, User } from "@fit-happens/shared";
 
 /**
  * Cliente único reaproveitado entre requisições. Em funções serverless (Vercel)
@@ -147,6 +147,8 @@ export function collections(db: Db) {
     labelReads: db.collection<LabelReads>("labelReads"),
     assistantKeys: db.collection<AssistantKey>("assistantKeys"),
     testers: db.collection<Tester>("testers"),
+    /** Configuração do aviso de atualização do app (um só documento, _id "appVersion"). */
+    appConfig: db.collection<AppVersionConfig & { _id: string }>("appConfig"),
     /** Conquistas ganhas (nunca se perdem, mesmo se a sequência quebrar). _id = "userId:chave". */
     achievements: db.collection<AchievementDoc>("achievements"),
   };

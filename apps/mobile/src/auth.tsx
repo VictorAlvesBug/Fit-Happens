@@ -129,8 +129,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (Platform.OS !== "android" || status !== "signedIn" || !token || !user || reportedAccess.current === user._id) return;
     reportedAccess.current = user._id;
-    const distribution = (Constants.expoConfig?.extra as { distribution?: string } | undefined)?.distribution;
-    api("/api/me/app-access", { method: "PUT", body: { source: distribution === "play" ? "play" : "apk" }, token }).catch(() => {
+    const extra = Constants.expoConfig?.extra as { distribution?: string; build?: number } | undefined;
+    const distribution = extra?.distribution;
+    const build = extra?.build;
+    api("/api/me/app-access", { method: "PUT", body: { source: distribution === "play" ? "play" : "apk", ...(build ? { build } : {}) }, token }).catch(() => {
       reportedAccess.current = null;
     });
   }, [status, token, user]);

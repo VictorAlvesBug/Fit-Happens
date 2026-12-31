@@ -89,7 +89,7 @@ export default function AdminTestadoresScreen() {
                   {a.invite ? `WhatsApp ${a.invite.whatsapp} · convite em ${date(a.invite.createdAt)}` : `Entrou em ${date(a.createdAt)}`}
                 </Text>
                 <View style={{ flexDirection: "row" }}>
-                  <Tag label={a.download.lastAt ? `${d.label} · último acesso ${date(a.download.lastAt)}` : d.label} tone={d.tone} />
+                  <Tag label={a.download.lastAt ? `${d.label}${a.download.build ? ` · build ${a.download.build}` : ""} · último acesso ${date(a.download.lastAt)}` : d.label} tone={d.tone} />
                 </View>
                 {a.invite && (
                   <Button
