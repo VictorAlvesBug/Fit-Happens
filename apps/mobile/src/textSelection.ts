@@ -14,6 +14,8 @@ export interface SelectionState {
   /** Já digitou neste campo desde que ele ganhou o foco. */
   typedSinceFocus: boolean;
   multiline: boolean;
+  /** Na web a seleção é sempre da pessoa (mouse, duplo clique, Ctrl+A): nunca se desfaz. */
+  web?: boolean;
   textLength: number;
   selection: { start: number; end: number };
 }
@@ -26,6 +28,7 @@ export interface SelectionState {
  * já tinha sido digitado nesta mesma vez em foco e a pessoa não tocou nele agora.
  */
 export function shouldUndoSelectAll(s: SelectionState): boolean {
+  if (s.web) return false;
   const { start, end } = s.selection;
   if (!(s.textLength > 0 && start === 0 && end === s.textLength && start !== end)) return false;
   const justTyped = s.now - s.lastTyped < TYPED_WINDOW_MS;

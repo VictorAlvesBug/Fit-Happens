@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useRef, useState } from "react";
 import {
+  Platform,
   TextInput as RNTextInput,
   type NativeSyntheticEvent,
   type TextInputProps,
@@ -59,6 +60,7 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
           lastTouch: lastTouch.current,
           typedSinceFocus: typedSinceFocus.current,
           multiline: !!rest.multiline,
+          web: Platform.OS === "web",
           textLength: len,
           selection: sel,
         })
