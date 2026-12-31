@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, useState } from "react";
+import { useKeyboardHeight } from "@/useKeyboardHeight";
 import { MarkdownInput, MarkdownText } from "./Markdown";
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import {
   CARB_LABELS,
@@ -18,7 +19,7 @@ import {
   type ProteinQuality,
 } from "@fit-happens/shared";
 import { usePalette } from "@/theme";
-import { Button, Chip, Sheet } from "@/ui";
+import { Button, Chip, Select } from "@/ui";
 
 /** Peças dos formulários de alimento e receita (campos, qualidade, alertas). */
 
@@ -68,8 +69,12 @@ export function LongText({
 }) {
   const c = usePalette();
   const { height } = useWindowDimensions();
+  const keyboard = useKeyboardHeight();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
+  // Texto longo: o painel rola (limitado ao espaço acima do teclado) e acompanha quem digita no fim do texto.
+  const scroller = useRef<ScrollView>(null);
+  const caretAtEnd = useRef(true);
   const show = () => {
     setDraft(value);
     setOpen(true);
@@ -104,13 +109,33 @@ export function LongText({
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={done} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-start", paddingTop: 48, paddingHorizontal: 12 }}>
-          <View style={{ backgroundColor: c.surface, borderRadius: 16, padding: 14, gap: 10 }}>
+          <View style={{ backgroundColor: c.surface, borderRadius: 16, padding: 14, gap: 10, maxHeight: Math.max(240, height - keyboard - 48 - 12) }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ fontSize: 16, fontWeight: "600", color: c.text }}>{title}</Text>
               <Button label="Concluir" onPress={done} />
             </View>
+            <ScrollView
+              ref={scroller}
+              style={{ flexShrink: 1 }}
+              keyboardShouldPersistTaps="handled"
+              onContentSizeChange={() => {
+                if (caretAtEnd.current) scroller.current?.scrollToEnd({ animated: false });
+              }}
+            >
             {markdown ? (
-              <MarkdownInput value={draft} onChangeText={setDraft} maxLength={maxLength} placeholder={placeholder} a11y={`${a11y} (edição)`} autoFocus minHeight={Math.max(160, Math.min(320, height * 0.38))} />
+              <MarkdownInput
+                value={draft}
+                onChangeText={setDraft}
+                maxLength={maxLength}
+                placeholder={placeholder}
+                a11y={`${a11y} (edição)`}
+                autoFocus
+                minHeight={Math.max(160, Math.min(320, height * 0.38))}
+                maxHeight={100000}
+                onCaret={(atEnd) => {
+                  caretAtEnd.current = atEnd;
+                }}
+              />
             ) : (
             <TextInput
               value={draft}
@@ -121,8 +146,11 @@ export function LongText({
               placeholder={placeholder}
               placeholderTextColor={c.textSubtle}
               accessibilityLabel={`${a11y} (edição)`}
+              onSelectionChange={(e) => {
+                caretAtEnd.current = e.nativeEvent.selection.end >= draft.length;
+              }}
               style={{
-                height: Math.max(160, Math.min(320, height * 0.38)),
+                minHeight: Math.max(160, Math.min(320, height * 0.38)),
                 borderWidth: 1,
                 borderColor: c.borderStrong,
                 borderRadius: 10,
@@ -133,6 +161,7 @@ export function LongText({
               }}
             />
             )}
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -247,18 +276,21 @@ function FieldBody({
   return (
     <View style={[{ gap: 4 }, style]}>
       {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={c.textSubtle}
-        keyboardType={keyboardType}
-        editable={editable}
-        autoFocus={autoFocus && editable}
-        selectTextOnFocus
-        accessibilityLabel={a11y}
-        style={[inputStyle, warning ? { borderColor: c.negative } : null]}
-      />
+      {/* Campo só para ver: o dedo não cai no campo nativo do Android, que segurava o gesto e impedia de rolar a tela. */}
+      <View pointerEvents={editable ? "auto" : "none"}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={c.textSubtle}
+          keyboardType={keyboardType}
+          editable={editable}
+          autoFocus={autoFocus && editable}
+          selectTextOnFocus
+          accessibilityLabel={a11y}
+          style={[inputStyle, warning ? { borderColor: c.negative } : null]}
+        />
+      </View>
       {warning ? (
         <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: c.negative }}>
           {warning}
@@ -331,7 +363,6 @@ export function QualityCard({
   note?: string;
 }) {
   const c = usePalette();
-  const [pickCategory, setPickCategory] = useState(false);
   const eff = recipe
     ? {
         category: undefined,
@@ -357,19 +388,22 @@ export function QualityCard({
   return (
     <FormCard>
       <CardTitle title="Qualidade" right={recipe ? undefined : <Text style={{ fontSize: 12, color: c.textMuted }}>opcional</Text>} />
-      {!recipe && <Pressable
-        onPress={readOnly ? undefined : () => setPickCategory(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Categoria do alimento"
-        style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, paddingHorizontal: 12, minHeight: 44 }}
-      >
-        <Text style={{ fontSize: 14, color: c.text, flex: 1 }}>
+      {!recipe && (readOnly ? (
+        <Text style={{ fontSize: 14, color: c.text }}>
           <Text style={{ fontSize: 12, color: c.textMuted }}>Categoria </Text>
           {categoryLabel(eff.category) ?? "não informada"}
-          {eff.estimated.category && <Text style={{ fontSize: 12, color: c.textSubtle }}> · sugerida pelo nome</Text>}
         </Text>
-        {!readOnly && <Text style={{ color: c.textMuted }}>▾</Text>}
-      </Pressable>}
+      ) : (
+        <View style={{ gap: 4 }}>
+          <Select
+            label="Categoria"
+            value={eff.category ?? "none"}
+            options={[{ value: "none", label: "Não informada" }, ...FOOD_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label }))]}
+            onChange={(v) => onChange?.(v === "none" ? {} : { category: v as FoodCategory })}
+          />
+          {eff.estimated.category && <Text style={{ fontSize: 12, color: c.textSubtle }}>Sugerida pelo nome</Text>}
+        </View>
+      ))}
       <ChoiceRow<ProteinQuality> label="Proteína" labels={PROTEIN_LABELS} value={eff.protein} suggested={!readOnly && eff.estimated.protein && eff.protein != null} onChange={(v) => set("protein", v)} readOnly={readOnly} />
       <ChoiceRow<CarbSpeed> label="Carboidrato" labels={CARB_LABELS} value={eff.carbSpeed} suggested={!readOnly && eff.estimated.carbSpeed && eff.carbSpeed != null} onChange={(v) => set("carbSpeed", v)} readOnly={readOnly} />
       <ChoiceRow<FatQuality> label="Gorduras" labels={FAT_LABELS} value={eff.fat} suggested={!readOnly && eff.estimated.fat && eff.fat != null} onChange={(v) => set("fat", v)} readOnly={readOnly} />
@@ -381,22 +415,6 @@ export function QualityCard({
       </Text>
       <AlertsLine per100g={per100g} category={eff.category} />
 
-      <Sheet visible={pickCategory} onClose={() => setPickCategory(false)} title="Categoria">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 8 }}>
-          {FOOD_CATEGORIES.map((cat) => (
-            <Chip
-              key={cat.id}
-              label={cat.label}
-              selected={eff.category === cat.id}
-              onPress={() => {
-                // Escolher a categoria refaz as sugestões (escolhas anteriores saem).
-                onChange?.(quality.category === cat.id ? {} : { category: cat.id as FoodCategory });
-                setPickCategory(false);
-              }}
-            />
-          ))}
-        </View>
-      </Sheet>
     </FormCard>
   );
 }

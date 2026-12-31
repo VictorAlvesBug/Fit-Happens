@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View, type AccessibilityActionEvent } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -20,7 +20,8 @@ import { errorMessage } from "@/diaryActions";
 import { fmt, todayISO } from "@/format";
 import { leaveScreen, mealSlotsFor } from "@/goals";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Card, Radio, Sheet, KeyboardSpacer, useToast } from "@/ui";
+import { Button, Card, Icon, Radio, Sheet, KeyboardSpacer, useToast } from "@/ui";
+import { useHoldReorder } from "@/useHoldReorder";
 
 /**
  * Refeições: renomear, reordenar, adicionar e remover; com metas por refeição,
@@ -63,12 +64,32 @@ export default function RefeicoesScreen() {
 
   const patchSlot = (id: string, patch: Partial<MealSlot>) => setSlots((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)));
 
-  const move = (index: number, delta: -1 | 1) => {
-    const j = index + delta;
-    if (j < 0 || j >= slots.length) return;
-    const next = [...slots];
-    [next[index], next[j]] = [next[j]!, next[index]!];
-    setSlots(next);
+  const moveTo = (from: number, to: number) =>
+    setSlots((list) => {
+      if (to < 0 || to >= list.length || from === to) return list;
+      const next = [...list];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item!);
+      return next;
+    });
+
+  const rootRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollY = useRef(0);
+  const reorder = useHoldReorder({
+    count: slots.length,
+    rootRef,
+    getScrollY: () => scrollY.current,
+    scrollBy: (dy) => {
+      scrollY.current = Math.max(0, scrollY.current + dy);
+      scrollRef.current?.scrollTo({ y: scrollY.current, animated: false });
+    },
+    // `to` vem como posição entre os demais itens (sem o arrastado).
+    onMove: moveTo,
+  });
+  const onHandleAction = (index: number) => (e: AccessibilityActionEvent) => {
+    if (e.nativeEvent.actionName === "moveUp") moveTo(index, index - 1);
+    else if (e.nativeEvent.actionName === "moveDown") moveTo(index, index + 1);
   };
 
   const add = () => {
@@ -152,8 +173,13 @@ export default function RefeicoesScreen() {
   const signed = (n: number) => (n > 0 ? `+${fmt(n, 0)}` : fmt(n, 0));
 
   return (
-    <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
+    <SafeAreaView ref={rootRef} edges={["bottom"]} style={{ flex: 1, backgroundColor: c.background }}>
+      <ScrollView
+        ref={scrollRef}
+        onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+        scrollEnabled={!reorder.drag}
+        contentContainerStyle={{ padding: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 6 }}>
             <ToggleRow
               value={mealOn}
@@ -195,13 +221,32 @@ export default function RefeicoesScreen() {
             const expanded = open === slot.id;
             const last = i === slots.length - 1;
             return (
-              <View key={slot.id} style={{ borderBottomWidth: last ? 0 : 1, borderBottomColor: c.surfaceAlt, paddingVertical: expanded ? 10 : 0, gap: 10 }}>
+              <View key={slot.id} ref={reorder.rowRef(i)} collapsable={false} style={reorder.drag?.from === i ? { display: "none" } : undefined}>
+              {reorder.drag?.gapBefore === i && <Gap h={reorder.drag.h} />}
+              <View style={{ borderBottomWidth: last ? 0 : 1, borderBottomColor: c.surfaceAlt, paddingVertical: expanded ? 10 : 0, gap: 10 }}>
                 <Pressable
                   onPress={() => setOpen(expanded ? null : slot.id)}
                   accessibilityRole="button"
                   accessibilityState={{ expanded }}
                   style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52 }}
                 >
+                  {slots.length > 1 && (
+                    <View
+                      {...reorder.handleProps(i)}
+                      accessible
+                      accessibilityLabel={`Reordenar ${slot.name || "refeição"}`}
+                      accessibilityHint="Segure e arraste, ou use as ações para mover para cima ou para baixo"
+                      accessibilityActions={[
+                        ...(i > 0 ? [{ name: "moveUp", label: "Mover para cima" }] : []),
+                        ...(!last ? [{ name: "moveDown", label: "Mover para baixo" }] : []),
+                      ]}
+                      onAccessibilityAction={onHandleAction(i)}
+                      hitSlop={8}
+                      style={{ width: 28, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -6 }}
+                    >
+                      <Icon name="menu" size={18} color={c.textSubtle} />
+                    </View>
+                  )}
                   <Text style={{ flex: 1, fontSize: 15, color: c.text, fontWeight: expanded ? "600" : "400" }}>{slot.name || "Sem nome"}</Text>
                   {mealOn && !expanded && slot.goals && <Text style={{ fontSize: 12, color: c.textMuted }}>{goalsLine(slot.goals)}</Text>}
                   <Text style={{ color: c.textMuted }}>{expanded ? "▴" : "▾"}</Text>
@@ -235,16 +280,16 @@ export default function RefeicoesScreen() {
                       </>
                     )}
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                      <SmallButton label="Mover para cima" onPress={() => move(i, -1)} disabled={i === 0} c={c} />
-                      <SmallButton label="Mover para baixo" onPress={() => move(i, 1)} disabled={last} c={c} />
                       <SmallButton label="Remover refeição" onPress={() => askRemove(slot)} disabled={slots.length === 1} danger c={c} />
                     </View>
                     {slots.length === 1 && <Text style={{ fontSize: 12, color: c.textMuted }}>O diário precisa de pelo menos uma refeição.</Text>}
                   </View>
                 )}
               </View>
+              </View>
             );
           })}
+          {reorder.drag?.gapBefore === slots.length && <Gap h={reorder.drag.h} />}
         </View>
 
         <Pressable
@@ -256,7 +301,7 @@ export default function RefeicoesScreen() {
           <Text style={{ fontSize: 14, fontWeight: "600", color: c.primary }}>+ Nova refeição</Text>
         </Pressable>
         <Text style={{ fontSize: 12, lineHeight: 18, color: c.textMuted, paddingHorizontal: 4 }}>
-          Toque numa refeição para renomear, mudar a ordem ou remover. Se a soma não fechar com a meta do dia, o app avisa e oferece ajustar a última
+          Toque numa refeição para renomear ou remover. Segure a alça ☰ e arraste para mudar a ordem. Se a soma não fechar com a meta do dia, o app avisa e oferece ajustar a última
           refeição.
         </Text>
         <KeyboardSpacer />
@@ -264,6 +309,36 @@ export default function RefeicoesScreen() {
       <View style={{ padding: 12, paddingHorizontal: 16, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border }}>
         <Button label="Salvar" busy={busy} onPress={() => void save()} />
       </View>
+
+      {reorder.drag && slots[reorder.drag.from] && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: reorder.drag.y - reorder.drag.h / 2,
+            left: reorder.drag.x,
+            width: reorder.drag.w,
+            height: reorder.drag.h,
+            justifyContent: "center",
+            backgroundColor: c.surface,
+            borderWidth: 1,
+            borderColor: c.primary,
+            borderRadius: 10,
+            elevation: 10,
+            shadowColor: "#000",
+            shadowOpacity: 0.25,
+            shadowRadius: 8,
+            paddingHorizontal: 8,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Icon name="menu" size={18} color={c.textSubtle} />
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 15, color: c.text }}>
+              {slots[reorder.drag.from]!.name || "Sem nome"}
+            </Text>
+          </View>
+        </View>
+      )}
 
       <RemoveSheet
         slot={confirm}
@@ -306,6 +381,11 @@ function RemoveSheet({
       <Button label="Cancelar" kind="link" onPress={onClose} />
     </Sheet>
   );
+}
+
+function Gap({ h }: { h: number }) {
+  const c = usePalette();
+  return <View pointerEvents="none" style={{ height: h, borderRadius: 10, backgroundColor: c.border }} />;
 }
 
 function LinkButton({ label, onPress, c }: { label: string; onPress: () => void; c: Palette }) {

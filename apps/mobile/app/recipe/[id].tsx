@@ -25,6 +25,9 @@ import {
 } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { PlaceSelector } from "@/components/PlaceSelector";
+import { AdjustIngredients, useAdjustIngredients } from "@/components/AdjustIngredients";
+import { useMealContext } from "@/mealContext";
+import { useShowItemMacros } from "@/plan";
 import { AlertsLine, CardTitle, Field, FormCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { QuantityEditor, type QuantityValue } from "@/components/QuantityEditor";
 import { useDiary } from "@/diary";
@@ -47,6 +50,7 @@ export default function RecipeScreen() {
   const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; fromEntry?: string }>();
   const { id, copyOf, fromEntry } = params;
   const { call, user } = useAuth();
+  const showItemMacros = useShowItemMacros();
   const toast = useToast();
   const isNew = id === "new";
 
@@ -61,6 +65,9 @@ export default function RecipeScreen() {
   const [description, setDescription] = useState("");
   // Nomes que eu já uso: avisam de repetição enquanto digito e dão o nome certo à cópia.
   const myNames = useMyNames();
+  // A lista de nomes pode já estar carregada quando a receita chega: o nome da cópia precisa dela na hora.
+  const myNamesRef = useRef(myNames);
+  myNamesRef.current = myNames;
   const copyBase = useRef<string | null>(null);
   const autoCopyName = useRef<string | null>(null);
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
@@ -126,7 +133,9 @@ export default function RecipeScreen() {
     const base = copyBase.current;
     if (!base || !myNames) return;
     const better = copyNameFor(myNames, "recipe", base, "");
-    setName((cur) => (cur === autoCopyName.current ? better : cur));
+    // Guarda o nome sugerido antes: a função de setName roda depois e já veria o novo valor da referência.
+    const suggested = autoCopyName.current;
+    setName((cur) => (cur === suggested ? better : cur));
     autoCopyName.current = better;
   }, [myNames]);
 
@@ -141,7 +150,7 @@ export default function RecipeScreen() {
         if (!firstOriginal.current) firstOriginal.current = recipe;
         if (isNew) {
           copyBase.current = recipe.name;
-          autoCopyName.current = copyNameFor(null, "recipe", recipe.name, "");
+          autoCopyName.current = copyNameFor(myNamesRef.current, "recipe", recipe.name, "");
           setName(autoCopyName.current);
         } else {
           setName(recipe.name);
@@ -378,7 +387,7 @@ export default function RecipeScreen() {
                   {originText(originParts(ing.type, ing.origin, user)) && <Text style={s.small}>{originText(originParts(ing.type, ing.origin, user))}</Text>}
                   <Text style={s.ingQty}>{ingredientQty(ing)}</Text>
                   <Text style={s.small}>
-                    {fmt(n.kcal, 0)} kcal{user?.settings.showItemMacros !== false ? ` · ${macroLine(n)}` : ""}
+                    {fmt(n.kcal, 0)} kcal{showItemMacros ? ` · ${macroLine(n)}` : ""}
                   </Text>
                 </View>
                 {!readOnly && (
@@ -611,8 +620,14 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initial = useMemo(() => ({ grams: recipe.servingGrams, serving: { name: "porção", quantity: 1 } }), [recipe.servingGrams]);
+  // "Ajustar ingredientes": o prato pode diferir da receita só neste lançamento (vira "Personalizado").
+  const adj = useAdjustIngredients(visible ? recipe : null);
+  const mealContext = useMealContext(date, meal);
   useEffect(() => {
     if (!visible) return;
+    adj.reset(initial.grams);
+    adj.onQuantity(initial.grams);
+    adj.setOpen(false);
     setValue(initial);
     setMeal(mealForNow(meals));
     setDate(todayISO());
@@ -620,12 +635,21 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
   }, [visible, initial]);
   const mealName = meals.find((m) => m.id === meal)?.name ?? "";
 
+  const launch = adj.launch;
   const submit = async () => {
     if (!value) return;
     setBusy(true);
     setError(null);
     try {
-      await add({ date, mealSlotId: meal, type: "recipe", refId: recipe._id, grams: value.grams, ...(value.serving ? { serving: value.serving } : {}) });
+      await add({
+        date,
+        mealSlotId: meal,
+        type: "recipe",
+        refId: recipe._id,
+        grams: launch ? launch.grams : value.grams,
+        ...(!launch && value.serving ? { serving: value.serving } : {}),
+        ...(launch?.ingredients ? { ingredients: launch.ingredients } : {}),
+      });
       toast({ message: `${recipe.name} lançada em ${mealName} de ${dayName(date)}` });
       onClose();
     } catch (e) {
@@ -639,9 +663,30 @@ function LogRecipeSheet({ visible, recipe, onClose }: { visible: boolean; recipe
     <Sheet visible={visible} onClose={onClose} title="Lançar no Diário">
       <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
         <PlaceSelector date={date} meal={meal} onChangeDate={setDate} onChangeMeal={setMeal} />
-        {visible && <QuantityEditor per100g={recipe.per100g} servings={[{ name: "porção", grams: recipe.servingGrams }]} initial={initial} onChange={setValue} />}
+        {visible && (
+          <QuantityEditor
+            key={adj.quantityKey}
+            per100g={adj.per100g ?? recipe.per100g}
+            servings={adj.servingsOverride ?? [{ name: "porção", grams: recipe.servingGrams }]}
+            initial={adj.initialOverride ?? initial}
+            onChange={(v) => {
+              setValue(v);
+              if (v) adj.onQuantity(v.grams);
+            }}
+            meal={mealContext}
+          />
+        )}
+        {visible && (
+          <AdjustIngredients
+            adj={adj}
+            onReset={() => {
+              adj.reset(initial.grams);
+              setValue(initial);
+            }}
+          />
+        )}
         {error && <Text style={{ color: c.negative, textAlign: "center" }}>{error}</Text>}
-        <Button label="Lançar" onPress={submit} busy={busy} disabled={!value || !meal} />
+        <Button label="Lançar" onPress={submit} busy={busy} disabled={!value || !meal || (!!launch && !adj.valid)} />
       </ScrollView>
     </Sheet>
   );

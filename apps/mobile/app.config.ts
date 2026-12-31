@@ -7,12 +7,21 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
  * O APK distribuído não define essas variáveis e não tem nada disso.
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
+  // Número da build: o da execução do CI que gera o APK (cresce a cada APK). Fora do CI não há número.
+  // Vira o versionCode do Android e é o que a tela Ajustes mostra, então o APK instalado diz de qual build veio.
+  const build = Number(process.env.GITHUB_RUN_NUMBER) || undefined;
+  const base = {
+    ...(config as ExpoConfig),
+    android: { ...config.android, ...(build ? { versionCode: build } : {}) },
+    extra: { ...config.extra, build },
+  } as ExpoConfig;
+
   const e2eApiUrl = process.env.E2E_API_URL;
-  if (!e2eApiUrl) return config as ExpoConfig;
+  if (!e2eApiUrl) return base;
 
   return {
-    ...(config as ExpoConfig),
-    extra: { ...config.extra, apiUrl: e2eApiUrl, e2eToken: process.env.E2E_TOKEN },
+    ...base,
+    extra: { ...base.extra, apiUrl: e2eApiUrl, e2eToken: process.env.E2E_TOKEN },
     plugins: [...(config.plugins ?? []), ["expo-build-properties", { android: { usesCleartextTraffic: true } }]],
   };
 };

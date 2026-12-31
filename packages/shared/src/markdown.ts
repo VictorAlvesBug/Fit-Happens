@@ -13,6 +13,8 @@ export type InlineToken =
 export type BlockKind = "title" | "subtitle" | "item" | "para" | "blank";
 export interface Block {
   kind: BlockKind;
+  /** Nível do título (1, 2 ou 3 cerquilhas); só nos blocos "title" e "subtitle". */
+  level?: 1 | 2 | 3;
   /** Linha inteira, como digitada. */
   raw: string;
   /** Marcador do começo ("# ", "## ", "- "), vazio nos demais. */
@@ -58,7 +60,8 @@ export function parseBlocks(src: string): Block[] {
     const title = /^(#{1,3}) +(.*)$/.exec(raw);
     if (title) {
       const marker = raw.slice(0, raw.length - title[2]!.length);
-      return { kind: title[1]!.length === 1 ? "title" : "subtitle", raw, marker, tokens: tokenizeInline(title[2]!) };
+      const level = title[1]!.length as 1 | 2 | 3;
+      return { kind: level === 1 ? "title" : "subtitle", level, raw, marker, tokens: tokenizeInline(title[2]!) };
     }
     const item = /^([-*]) +(.*)$/.exec(raw);
     if (item) return { kind: "item", raw, marker: raw.slice(0, raw.length - item[2]!.length), tokens: tokenizeInline(item[2]!) };

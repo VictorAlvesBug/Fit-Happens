@@ -255,6 +255,8 @@ export interface GoalBlock {
   goals: GoalsConfig;
   /** Meta de cada refeição (id da refeição → meta), se havia meta por refeição. */
   mealGoals?: Record<string, Partial<MacroGoals>>;
+  /** Ids das refeições na ordem em que valia no período. Ausente: usa a ordem atual. */
+  mealOrder?: string[];
 }
 
 export interface UserSettings {
@@ -281,6 +283,8 @@ export interface UserSettings {
   profile?: BodyProfile;
   /** Medidas do Corpo criadas pelo usuário (até 12). */
   bodyMetrics?: BodyMetricDef[];
+  /** Poses de foto do Corpo criadas pelo usuário, além de Frente, Lado e Costas (até 8 ativas). */
+  bodyPoses?: BodyPoseDef[];
   /**
    * `false` só para usuários criados depois da entrega 5 que ainda não passaram
    * pelo primeiro acesso. Ausente (usuários antigos) conta como concluído.
@@ -290,6 +294,35 @@ export interface UserSettings {
   showItemMacros?: boolean;
   /** Ids de alimentos e receitas favoritos (estrelinha), para achar de novo com facilidade. */
   favorites?: string[];
+  /** Refeições favoritas: itens e quantidades salvos para lançar de novo com um toque (até 100). */
+  favoriteMeals?: FavoriteMeal[];
+}
+
+/** Item de uma refeição favorita: alimento ou receita com a quantidade salva. */
+export interface FavoriteMealItem {
+  type: "food" | "recipe";
+  refId: Id;
+  /** Nome na hora de salvar (para mostrar mesmo se o item for excluído depois). */
+  name: string;
+  grams: number;
+  serving?: { name: string; quantity: number };
+  /** Calorias na hora de salvar, só para mostrar na lista. */
+  kcal: number;
+  /** Macros (g) na hora de salvar, para a linha "kcal · C · G · P". Favoritas antigas não têm. */
+  carbs?: number;
+  fat?: number;
+  protein?: number;
+  /** Só receitas lançadas com a composição ajustada: o prato salvo (ingredientes e gramas), para lançar igual. */
+  ingredients?: { type: "food" | "recipe"; refId: Id; grams: number }[];
+}
+
+/** Refeição favorita: os itens salvos de uma refeição. Lançar cria itens soltos, sem vínculo com ela. */
+export interface FavoriteMeal {
+  id: string;
+  name: string;
+  items: FavoriteMealItem[];
+  /** Refeições (ids) a que ela se aplica; vazio ou ausente = qualquer refeição. */
+  mealIds?: string[];
 }
 
 export interface User {
@@ -339,10 +372,13 @@ export interface DiaryEntry {
   /** Só na adição rápida: macros digitados (inclui o álcool, que não está em Nutrients). */
   quick?: QuickMacros;
   /**
-   * Só nas respostas da API, para receitas: "outdated" quando a receita original
-   * mudou de valores depois do lançamento; "deleted" quando foi excluída.
+   * Só nas respostas da API, para receitas: "custom" (Personalizado) quando a composição do
+   * lançamento difere da receita salva (ajustada ao lançar, ajustada depois, ou a receita mudou
+   * depois do lançamento); "deleted" quando a receita foi excluída.
    */
-  recipeStatus?: "outdated" | "deleted";
+  recipeStatus?: "custom" | "deleted";
+  /** Só nas respostas da API: a receita salva mudou desde o lançamento (o lançamento tem os valores da época). */
+  recipeChanged?: boolean;
   /** Idem para alimentos do próprio usuário: valores mudaram depois do lançamento, ou o alimento foi excluído. */
   foodStatus?: "outdated" | "deleted";
   /** Só nas respostas da API, para alimentos: origem e marca do alimento lançado. */
@@ -350,6 +386,8 @@ export interface DiaryEntry {
   /** Posição escolhida dentro da refeição (arrastar para reordenar); sem ela vale a hora do lançamento. */
   sortKey?: number;
   createdAt: string;
+  /** Última alteração (quantidade, dia, refeição). Lançamentos antigos não têm. */
+  updatedAt?: string;
 }
 
 /**
@@ -382,8 +420,17 @@ export interface RecipeSnapshot {
 /** Tipo do registro corporal: só a balança, bioimpedância ou densitometria (DEXA). */
 export type BodyExam = "weight" | "bioimpedance" | "dexa";
 
-/** Pose da foto de progresso. */
-export type BodyPose = "front" | "side" | "back";
+/** Pose da foto de progresso: "front", "side", "back" ou o id de uma pose criada pelo usuário (`BodyPoseDef.id`). */
+export type BodyPose = string;
+
+/** Pose de foto criada pelo usuário (ex.: Bíceps). Vale para qualquer registro. */
+export interface BodyPoseDef {
+  /** Identificador estável; é o `pose` das fotos. Renomear não muda o id. */
+  id: string;
+  label: string;
+  /** Pose excluída que ainda tem fotos: some dos novos registros, mas continua em Comparar e no detalhe. */
+  archived?: boolean;
+}
 
 /** Foto ligada a um registro. A imagem fica no armazenamento privado e só sai pela API (GET /api/body/photos/:id). */
 export interface BodyLogPhoto {

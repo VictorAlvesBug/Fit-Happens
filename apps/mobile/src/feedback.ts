@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { FEEDBACK_MAX_CHARS, FEEDBACK_MAX_PHOTOS, type FeedbackType } from "@fit-happens/shared";
 import { ApiError } from "./api";
 import { API_URL } from "./config";
+import { appendPhoto } from "./formPhoto";
 
 export { FEEDBACK_MAX_CHARS, FEEDBACK_MAX_PHOTOS };
 
@@ -20,10 +21,9 @@ export async function sendFeedback(draft: FeedbackDraft, token: string | null): 
   form.append("type", draft.type);
   form.append("text", draft.text);
   form.append("appVersion", Constants.expoConfig?.version ?? "");
-  form.append("device", `${Platform.OS} ${String(Platform.Version)}`);
+  form.append("device", `${Platform.OS} ${String(Platform.Version ?? "")}`);
   for (const uri of draft.photos) {
-    // React Native aceita { uri, name, type } como arquivo no FormData.
-    form.append("photo", { uri, name: "foto.jpg", type: "image/jpeg" } as unknown as Blob);
+    await appendPhoto(form, "photo", uri);
   }
   let res: Response;
   try {

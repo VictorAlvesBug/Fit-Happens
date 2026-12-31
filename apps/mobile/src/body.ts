@@ -5,6 +5,7 @@ import type { BodyLog } from "@fit-happens/shared";
 import { ApiError } from "./api";
 import { useAuth } from "./auth";
 import { API_URL } from "./config";
+import { appendPhoto } from "./formPhoto";
 
 /**
  * Registros corporais: lista compartilhada entre a aba Corpo e as telas de
@@ -106,8 +107,7 @@ export async function shrinkPhoto(uri: string, width: number, height: number): P
 /** Envia a foto (arquivo local) e devolve o id dela na API. */
 export async function uploadPhoto(uri: string, token: string | null): Promise<string> {
   const form = new FormData();
-  // React Native aceita { uri, name, type } como arquivo no FormData.
-  form.append("file", { uri, name: "foto.jpg", type: "image/jpeg" } as unknown as Blob);
+  await appendPhoto(form, "file", uri);
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api/body/photos`, {

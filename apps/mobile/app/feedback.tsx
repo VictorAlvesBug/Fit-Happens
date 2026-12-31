@@ -6,11 +6,12 @@ import { isNetworkError } from "@/api";
 import { useAuth } from "@/auth";
 import { pickPhoto } from "@/body";
 import { BodyPhoto } from "@/components/BodyPhoto";
+import { EnlargeablePhoto } from "@/components/PhotoViewer";
 import { TextInput } from "@/components/TextInput";
 import { FEEDBACK_MAX_CHARS, FEEDBACK_MAX_PHOTOS, flushOutbox, saveOutbox, sendFeedback } from "@/feedback";
 import { usePalette } from "@/theme";
 import { useDiscardGuard } from "@/useDiscardGuard";
-import { Button, Chip, Icon, Sheet, useToast } from "@/ui";
+import { anchorFromEvent, Button, Chip, Icon, Sheet, useToast, type Anchor } from "@/ui";
 
 type Phase = "form" | "sending" | "sent" | "queued";
 
@@ -25,6 +26,7 @@ export default function FeedbackScreen() {
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerAnchor, setPickerAnchor] = useState<Anchor | null>(null);
   const [progress, setProgress] = useState(0);
 
   // Uma mensagem guardada por falta de internet é enviada assim que a tela abre com conexão.
@@ -33,7 +35,13 @@ export default function FeedbackScreen() {
   }, [user, token]);
 
   const dirty = phase === "form" && (text.trim().length > 0 || photos.length > 0);
-  const leave = useDiscardGuard(dirty);
+  const allowLeaving = useDiscardGuard(dirty);
+  // "Voltar aos Ajustes": libera a saída (a mensagem já foi enviada) e volta de fato.
+  const leave = () => {
+    allowLeaving();
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/ajustes");
+  };
   const count = [...text].length;
   const full = count >= FEEDBACK_MAX_CHARS;
   const canSend = text.trim().length > 0 && phase === "form";
@@ -85,7 +93,7 @@ export default function FeedbackScreen() {
         <Text style={{ fontSize: 20, fontWeight: "700", color: c.text }}>{sent ? "Recebemos, obrigado!" : "Guardado neste aparelho"}</Text>
         <Text style={{ fontSize: 14, color: c.textMuted, textAlign: "center", lineHeight: 21 }}>
           {sent
-            ? "Cada mensagem é lida. Se você deixou um problema, a gente investiga. Acompanhe em Ajustes › Avisos e mensagens."
+            ? "Cada mensagem é lida. Se você deixou um problema, a gente investiga. Acompanhe em Ajustes › Notificações."
             : "Sem conexão agora. A mensagem é enviada sozinha quando a internet voltar e você abrir o app."}
         </Text>
         <View style={{ alignSelf: "stretch", gap: 8, marginTop: 8 }}>
@@ -147,7 +155,7 @@ export default function FeedbackScreen() {
       <View style={{ flexDirection: "row", gap: 12 }}>
         {photos.map((uri) => (
           <View key={uri} style={{ width: 84, height: 84 }}>
-            <BodyPhoto localUri={uri} style={{ width: 84, height: 84, borderRadius: 12 }} />
+            <EnlargeablePhoto uri={uri} label="Foto anexada"><BodyPhoto localUri={uri} style={{ width: 84, height: 84, borderRadius: 12 }} /></EnlargeablePhoto>
             <Pressable
               onPress={() => setPhotos((p) => p.filter((x) => x !== uri))}
               disabled={sending}
@@ -162,7 +170,10 @@ export default function FeedbackScreen() {
         ))}
         {photos.length < FEEDBACK_MAX_PHOTOS && (
           <Pressable
-            onPress={() => setPickerOpen(true)}
+            onPress={(e) => {
+              setPickerAnchor(anchorFromEvent(e));
+              setPickerOpen(true);
+            }}
             disabled={sending}
             accessibilityRole="button"
             accessibilityLabel="Adicionar foto"
@@ -194,7 +205,7 @@ export default function FeedbackScreen() {
         O envio leva junto a versão do app e do aparelho, para ajudar a achar o problema. Nada mais.
       </Text>
 
-      <Sheet visible={pickerOpen} onClose={() => setPickerOpen(false)} title="Adicionar foto">
+      <Sheet visible={pickerOpen} onClose={() => setPickerOpen(false)} anchor={pickerAnchor} title="Adicionar foto">
         <View style={{ gap: 8 }}>
           <Button label="Tirar foto" onPress={() => add("camera")} />
           <Button label="Escolher da galeria" kind="secondary" onPress={() => add("library")} />

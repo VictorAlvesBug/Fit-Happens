@@ -150,7 +150,7 @@ export function ExportSheet({ visible, onClose }: { visible: boolean; onClose: (
   return (
     <Sheet visible={visible} onClose={onClose} title="Exportar tudo (CSV)">
       <Text style={{ fontSize: 13, lineHeight: 20, color: c.textMuted, marginBottom: 8 }}>
-        Seus alimentos, receitas e lançamentos, no mesmo formato da importação (separador ponto e vírgula, vírgula decimal).
+        Seus alimentos, receitas, lançamentos e pesos, no mesmo formato da importação (separador ponto e vírgula, vírgula decimal).
       </Text>
       {error && <Text style={{ color: c.negative, fontSize: 14, marginBottom: 8 }}>{error}</Text>}
       {!files && !error && <Button label="Gerando arquivos…" kind="secondary" busy onPress={() => {}} />}
@@ -179,7 +179,7 @@ export function ExportSheet({ visible, onClose }: { visible: boolean; onClose: (
           <Text style={{ fontSize: 14, fontWeight: "600", color: c.primary }}>Compartilhar</Text>
         </Pressable>
       ))}
-      {files && <Button label="Salvar os 3 numa pasta" onPress={() => void saveAll()} busy={saving} style={{ marginTop: 12 }} />}
+      {files && <Button label={`Salvar os ${files.length} numa pasta`} onPress={() => void saveAll()} busy={saving} style={{ marginTop: 12 }} />}
     </Sheet>
   );
 }

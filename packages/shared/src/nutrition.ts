@@ -131,6 +131,26 @@ export interface GoalsAt {
   goals: GoalsConfig;
   /** id da refeição → meta; ausente quando não havia meta por refeição. */
   mealGoals: Record<string, Partial<MacroGoals>>;
+  /** Ids das refeições na ordem que valia; ausente quando vale a ordem atual. */
+  mealOrder?: string[];
+}
+
+/** Ids das refeições na ordem do campo `order`. */
+export const mealOrderOf = (slots: { id: string; order: number }[]): string[] =>
+  [...slots].sort((a, b) => a.order - b.order).map((s) => s.id);
+
+/**
+ * Refeições na ordem que valia em um dia. Refeições que não estão na ordem
+ * guardada (criadas depois) vão para o fim, na ordem atual.
+ */
+export function sortMealsByOrder<T extends { id: string; order: number }>(slots: T[], order?: string[]): T[] {
+  const current = [...slots].sort((a, b) => a.order - b.order);
+  if (!order?.length) return current;
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return current
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => (rank.get(a.s.id) ?? order.length + a.i) - (rank.get(b.s.id) ?? order.length + b.i))
+    .map((x) => x.s);
 }
 
 /**
@@ -148,7 +168,7 @@ export function goalsAt(
   const history = settings.goalHistory ?? [];
   if (!history.length || (settings.goalsSince != null && date >= settings.goalsSince)) return current();
   const block = history.find((b) => date >= b.from && date <= b.to) ?? (date < history[0]!.from ? history[0] : undefined);
-  return block ? { goals: block.goals, mealGoals: block.mealGoals ?? {} } : current();
+  return block ? { goals: block.goals, mealGoals: block.mealGoals ?? {}, ...(block.mealOrder ? { mealOrder: block.mealOrder } : {}) } : current();
 }
 
 /** Quanto resta (positivo) ou excedeu (negativo) de cada meta. */

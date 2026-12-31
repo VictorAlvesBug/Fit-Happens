@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { EMPTY_QUEUE, sane, type QueueState } from "./writeQueueLogic";
+import { EMPTY_QUEUE, hasQueueData, sane, type QueueState } from "./writeQueueLogic";
 
 export * from "./writeQueueLogic";
 
@@ -17,7 +17,7 @@ export async function readQueue(userId: string): Promise<QueueState> {
 
 export async function saveQueue(userId: string, state: QueueState): Promise<void> {
   try {
-    if (!state.pending.length && !state.refused.length) await AsyncStorage.removeItem(key(userId));
+    if (!hasQueueData(state)) await AsyncStorage.removeItem(key(userId));
     else await AsyncStorage.setItem(key(userId), JSON.stringify(state));
   } catch {
     // sem espaço: a fila continua em memória até o app fechar

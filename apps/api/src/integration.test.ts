@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { fakeGoogle } from "./test-utils.ts";
+import { textFingerprint } from "@fit-happens/shared";
 
 const uri = process.env.MONGODB_URI_TEST;
 
@@ -66,6 +67,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     adminHandle: typeof import("./app/api/admin/feedback/[id]/handle/route.ts");
     adminReply: typeof import("./app/api/admin/feedback/[id]/reply/route.ts");
     adminPhoto: typeof import("./app/api/admin/feedback/[id]/photo/[n]/route.ts");
+    myPhoto: typeof import("./app/api/feedback/[id]/photo/[n]/route.ts");
+    assistantKeys: typeof import("./app/api/assistant-keys/route.ts");
+    assistantKey: typeof import("./app/api/assistant-keys/[id]/route.ts");
+    mcp: typeof import("./app/api/mcp/route.ts");
+    mcpKey: typeof import("./app/api/mcp/[key]/route.ts");
     adminStats: typeof import("./app/api/admin/stats/route.ts");
     dataImport: typeof import("./app/api/data/import/route.ts");
     dataExport: typeof import("./app/api/data/export/route.ts");
@@ -130,6 +136,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       adminHandle: await import("./app/api/admin/feedback/[id]/handle/route.ts"),
       adminReply: await import("./app/api/admin/feedback/[id]/reply/route.ts"),
       adminPhoto: await import("./app/api/admin/feedback/[id]/photo/[n]/route.ts"),
+      myPhoto: await import("./app/api/feedback/[id]/photo/[n]/route.ts"),
+      assistantKeys: await import("./app/api/assistant-keys/route.ts"),
+      assistantKey: await import("./app/api/assistant-keys/[id]/route.ts"),
+      mcp: await import("./app/api/mcp/route.ts"),
+      mcpKey: await import("./app/api/mcp/[key]/route.ts"),
       adminStats: await import("./app/api/admin/stats/route.ts"),
       dataImport: await import("./app/api/data/import/route.ts"),
       dataExport: await import("./app/api/data/export/route.ts"),
@@ -227,7 +238,22 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const c1 = await post(a.token, food("Granola", { copiedFrom: foodId }));
     assert.equal(((await c1.json()) as { food: { name: string } }).food.name, "Granola (cópia)");
     const c2 = await post(a.token, food("Granola", { copiedFrom: foodId }));
-    assert.equal(((await c2.json()) as { food: { name: string } }).food.name, "Granola (cópia 2)");
+    const c2Food = ((await c2.json()) as { food: { _id: string; name: string } }).food;
+    assert.equal(c2Food.name, "Granola (cópia 2)");
+    // Copiar a própria cópia (o formulário manda o nome "Granola (cópia)"): continua a fila, sem repetir.
+    const c2Id = c2Food._id;
+    const c3 = await post(a.token, food("Granola (cópia 2)", { copiedFrom: c2Id }));
+    assert.equal(((await c3.json()) as { food: { name: string } }).food.name, "Granola (cópia 3)");
+    const c4 = await post(a.token, food("Granola (cópia)", { copiedFrom: c2Id }));
+    assert.equal(((await c4.json()) as { food: { name: string } }).food.name, "Granola (cópia 4)");
+    // Receitas: a mesma fila, copiando a original e a cópia.
+    const rOrig = await routes.recipes.POST(json(recipeBody("Granola caseira 2"), a.token));
+    const rId = ((await rOrig.json()) as { recipe: { _id: string } }).recipe._id;
+    const rc1 = await routes.recipes.POST(json({ ...recipeBody("Granola caseira 2"), copiedFrom: rId }, a.token));
+    const rc1Body = (await rc1.json()) as { recipe: { _id: string; name: string } };
+    assert.equal(rc1Body.recipe.name, "Granola caseira 2 (cópia)");
+    const rc2 = await routes.recipes.POST(json({ ...recipeBody("Granola caseira 2 (cópia)"), copiedFrom: rc1Body.recipe._id }, a.token));
+    assert.equal(((await rc2.json()) as { recipe: { name: string } }).recipe.name, "Granola caseira 2 (cópia 2)");
     // Renomear para um nome usado é recusado; para o próprio nome, não.
     const listed = (await (await routes.foods.GET(get(a.token))).json()) as { foods: { _id: string; name: string }[] };
     const other = listed.foods.find((f) => f.name === "granola")!;
@@ -317,6 +343,31 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     fav = await routes.settings.PATCH(json({ favorites: [] }, token, "PATCH"));
     assert.deepEqual(((await fav.json()) as { user: { settings: { favorites: string[] } } }).user.settings.favorites, []);
     assert.equal((await routes.settings.PATCH(json({ favorites: [""] }, token, "PATCH"))).status, 400);
+
+    // Refeições favoritas: itens soltos com quantidade; guarda, devolve e valida.
+    const favMeal = {
+      id: "fm1",
+      name: "Café reforçado",
+      items: [
+        { type: "food", refId: "taco:3", name: "Pão", grams: 50, serving: { name: "fatia", quantity: 2 }, kcal: 120 },
+        { type: "recipe", refId: "r1", name: "Vitamina", grams: 300, serving: { name: "porção", quantity: 1 }, kcal: 210, ingredients: [{ type: "food", refId: "taco:3", grams: 120.5 }] },
+      ],
+    };
+    let fm = await routes.settings.PATCH(json({ favoriteMeals: [favMeal] }, token, "PATCH"));
+    assert.equal(fm.status, 200, await fm.clone().text());
+    assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, [favMeal]);
+    // Refeições aplicáveis e macros por item (campos opcionais, aditivos).
+    const favMeal2 = { ...favMeal, mealIds: ["cafe", "lanche"], items: favMeal.items.map((i) => ({ ...i, carbs: 12.5, fat: 1, protein: 3.2 })) };
+    fm = await routes.settings.PATCH(json({ favoriteMeals: [favMeal2] }, token, "PATCH"));
+    assert.equal(fm.status, 200, await fm.clone().text());
+    assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, [favMeal2]);
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [{ ...favMeal2, mealIds: [""] }] }, token, "PATCH"))).status, 400);
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [{ ...favMeal2, items: [{ ...favMeal2.items[0], carbs: -1 }] }] }, token, "PATCH"))).status, 400);
+    await routes.settings.PATCH(json({ favoriteMeals: [favMeal] }, token, "PATCH"));
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [{ ...favMeal, items: [] }] }, token, "PATCH"))).status, 400);
+    assert.equal((await routes.settings.PATCH(json({ favoriteMeals: [favMeal, favMeal] }, token, "PATCH"))).status, 400);
+    fm = await routes.settings.PATCH(json({ favoriteMeals: [] }, token, "PATCH"));
+    assert.deepEqual(((await fm.json()) as { user: { settings: { favoriteMeals: unknown[] } } }).user.settings.favoriteMeals, []);
 
     assert.equal((await routes.settings.PATCH(json({ theme: "roxo" }, token, "PATCH"))).status, 400);
     assert.equal((await routes.settings.PATCH(json({ macroView: "portion" }, token, "PATCH"))).status, 200);
@@ -517,6 +568,25 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const recent = await search(token, "");
     assert.equal(recent.recent, true);
     assert.deepEqual(recent.foods.map((f) => f._id).sort(), ["taco:3", "taco:561"]);
+  });
+
+  test("recentes da busca seguem a refeição que está sendo preenchida", async () => {
+    const { token } = await login("google-recentes-refeicao", "recentes-refeicao@example.com");
+    const add = async (mealSlotId: string, refId: string) => {
+      const r = await routes.diary.POST(json({ date: "2026-12-10", mealSlotId, refId, grams: 100 }, token));
+      assert.equal(r.status, 201, await r.clone().text());
+    };
+    await add("almoco", "taco:561");
+    await add("cafe", "taco:3");
+    const recents = async (qs: string) => {
+      const res = await routes.search.GET(get(token, `http://test/api/foods/search${qs}`));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { foods: { _id: string }[] }).foods.map((f) => f._id);
+    };
+    assert.deepEqual(await recents(""), ["taco:3", "taco:561"]); // gerais: o mais recente primeiro
+    assert.deepEqual(await recents("?meal=almoco"), ["taco:561", "taco:3"]); // do almoço primeiro, o resto completa
+    assert.deepEqual(await recents("?meal=cafe"), ["taco:3", "taco:561"]);
+    assert.deepEqual(await recents("?meal=jantar"), ["taco:3", "taco:561"]); // sem histórico: recentes gerais
   });
 
   test("diário: mover e excluir vários, desfazer, copiar refeições e nota do dia", async () => {
@@ -827,6 +897,15 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual((await list(token, "amendo")).map((f) => f._id), [food._id]);
     assert.deepEqual(await list(token, "arroz"), []);
     assert.deepEqual(await list(other.token), []);
+    // Paginação opcional (limit/cursor): sem limit vem tudo, sem nextCursor; com limit vem a página e o cursor.
+    {
+      const all = (await (await routes.foods.GET(get(token, "http://test/api/foods"))).json()) as { foods: FoodDoc[]; nextCursor?: unknown };
+      assert.equal("nextCursor" in all, false);
+      const page = (await (await routes.foods.GET(get(token, "http://test/api/foods?limit=1"))).json()) as { foods: FoodDoc[]; nextCursor: string | null };
+      assert.equal(page.foods.length, 1);
+      assert.equal(page.nextCursor, all.foods.length > 1 ? "1" : null);
+      assert.equal((await routes.foods.GET(get(token, "http://test/api/foods?limit=0"))).status, 400);
+    }
 
     // Ver: o meu (mine), o da TACO (só leitura) e o de outra pessoa (404).
     r = await routes.food.GET(get(token), idParams(food._id));
@@ -1226,6 +1305,38 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await routes.explode.POST(json({}, token), idParams("nao-existe"))).status, 404);
   });
 
+  test("receita ajustada ao lançar já nasce Personalizada; alimento com valores novos continua desatualizado", async () => {
+    const { token } = await login("google-custom-launch", "customlaunch@example.com");
+    type CEntry = Entry & { recipeStatus?: string; recipeChanged?: boolean; foodStatus?: string };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato ajuste ao lançar", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    // Lançado do jeito da receita: sem etiqueta.
+    r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const plain = ((await r.json()) as { entry: CEntry }).entry;
+    // Lançado com ingredientes ajustados: Personalizado desde o início.
+    r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150, ingredients: [{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const adjusted = ((await r.json()) as { entry: CEntry }).entry;
+    assert.equal(adjusted.recipeStatus, "custom"); // a resposta de lançar já traz a etiqueta (a tela do lançamento usa o mesmo status)
+    const dayOf = async () => ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-24"))).json()) as { entries: CEntry[] }).entries;
+    let rows = await dayOf();
+    assert.equal(rows.find((x) => x._id === plain._id)!.recipeStatus, undefined);
+    let a = rows.find((x) => x._id === adjusted._id)!;
+    assert.equal(a.recipeStatus, "custom");
+    assert.equal(a.recipeChanged, undefined);
+    // A receita salva muda: o lançamento simples vira Personalizado (e "mudou"); o ajustado também.
+    r = await routes.recipe.PATCH(json({ ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] }, token, "PATCH"), idParams(recipe._id));
+    assert.equal(r.status, 200, await r.clone().text());
+    rows = await dayOf();
+    const p = rows.find((x) => x._id === plain._id)!;
+    assert.equal(p.recipeStatus, "custom");
+    assert.equal(p.recipeChanged, true);
+    a = rows.find((x) => x._id === adjusted._id)!;
+    assert.equal(a.recipeStatus, "custom");
+  });
+
   test("voltar à composição da receita religa o lançamento (sem personalizado nem desatualizado)", async () => {
     const { token } = await login("google-relink-plate", "relinkplate@example.com");
     type PEntry = Entry & { recipeStatus?: string; grams: number; snapshot: { recipe?: { customized?: boolean; ingredients: { refId: string; grams: number }[] } } };
@@ -1242,12 +1353,81 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Prato diferente: personalizado.
     let e = await patch([{ type: "food", refId: "taco:3", grams: 50 }, { type: "food", refId: "taco:561", grams: 100 }]);
     assert.equal(e.snapshot.recipe!.customized, true);
+    assert.equal(e.recipeStatus, "custom"); // ajustado depois do lançamento: Personalizado, sem a receita ter mudado
     // Volta às proporções da receita (qualquer escala): religa.
     e = await patch([{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 50 }]);
     assert.equal(e.snapshot.recipe!.customized, undefined);
     assert.equal(e.recipeStatus, undefined);
     close(e.grams, 150);
     assert.deepEqual(e.snapshot.recipe!.ingredients.map((i) => i.grams), [200, 100]); // composição da receita, na escala dela
+  });
+
+  test("receita ajustada que fica com a mesma composição por 100 g deixa de ser Personalizada", async () => {
+    const { token } = await login("google-custom-same", "customsame@example.com");
+    type CEntry = Entry & { recipeStatus?: string };
+    const ings = [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: 100 }];
+    let r = await routes.recipes.POST(json({ name: "Prato mesma composição", servings: 2, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    // Ajustado ao lançar, mas na mesma proporção da receita: não há diferença de composição.
+    r = await routes.diary.POST(json({ date: "2026-12-25", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 150, ingredients: [{ type: "food", refId: "taco:3", grams: 100 }, { type: "food", refId: "taco:561", grams: 50 }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const entry = ((await r.json()) as { entry: CEntry }).entry;
+    const rows = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-25"))).json()) as { entries: CEntry[] }).entries;
+    assert.equal(rows.find((x) => x._id === entry._id)!.recipeStatus, undefined);
+    // "Onde foi usado": o mesmo lançamento também não vem como Personalizado (nem como ajustado).
+    const used = (await (await routes.usage.GET(get(token, `http://test/api/usage?type=recipe&id=${recipe._id}&from=2026-12-31&dir=past&limit=10`))).json()) as { rows: { _id: string; status?: string; customized?: boolean }[] };
+    const row = used.rows.find((x) => x._id === entry._id)!;
+    assert.equal(row.status, undefined);
+    assert.equal(row.customized, undefined);
+  });
+
+  test("voltar digitando pesos com uma casa decimal religa o lançamento (pesos pequenos)", async () => {
+    const { token } = await login("google-relink-small", "relinksmall@example.com");
+    type PEntry = Entry & { recipeStatus?: string; snapshot: { recipe?: { customized?: boolean } } };
+    // 3,0 g e 4,4 g: um arredondamento de 0,1 g já passa de 1% do peso.
+    const ings = [{ type: "food", refId: "taco:3", grams: 4.4 }, { type: "food", refId: "taco:561", grams: 3 }];
+    let r = await routes.recipes.POST(json({ name: "Prato pequeno", servings: 1, ingredients: ings }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    r = await routes.diary.POST(json({ date: "2026-12-26", mealSlotId: "almoco", type: "recipe", refId: recipe._id, grams: 7.4 }, token));
+    const entry = ((await r.json()) as { entry: PEntry }).entry;
+    const patch = async (plate: { type: string; refId: string; grams: number }[]) => {
+      const res = await routes.entry.PATCH(json({ ingredients: plate }, token, "PATCH"), idParams(entry._id));
+      assert.equal(res.status, 200, await res.clone().text());
+      return ((await res.json()) as { entry: PEntry }).entry;
+    };
+    let e = await patch([{ type: "food", refId: "taco:3", grams: 4.4 }, { type: "food", refId: "taco:561", grams: 3.3 }]);
+    assert.equal(e.recipeStatus, "custom");
+    e = await patch([{ type: "food", refId: "taco:3", grams: 4.5 }, { type: "food", refId: "taco:561", grams: 3 }]);
+    assert.equal(e.snapshot.recipe!.customized, undefined);
+    assert.equal(e.recipeStatus, undefined);
+  });
+
+  test("a etiqueta Personalizado compara cada lançamento com a receita de agora (troca de lado quando a receita muda)", async () => {
+    const { token } = await login("google-custom-side", "customside@example.com");
+    type CEntry = Entry & { recipeStatus?: string };
+    const withKiwi = (g: number) => [{ type: "food", refId: "taco:3", grams: 200 }, { type: "food", refId: "taco:561", grams: g }];
+    let r = await routes.recipes.POST(json({ name: "Prato lado a lado", servings: 1, ingredients: withKiwi(60) }, token));
+    const recipe = ((await r.json()) as { recipe: RecipeDoc }).recipe;
+    const launch = async (extra: object) => {
+      const res = await routes.diary.POST(json({ date: "2026-12-27", mealSlotId: "lanche", type: "recipe", refId: recipe._id, grams: 260, ...extra }, token));
+      assert.equal(res.status, 201, await res.clone().text());
+      return ((await res.json()) as { entry: CEntry }).entry;
+    };
+    const a = await launch({}); // do jeito da receita (60)
+    const b = await launch({ ingredients: withKiwi(80) }); // ajustado para 80 só neste lançamento
+    const status = async () => {
+      const rows = ((await (await routes.diary.GET(get(token, "http://test/api/diary?date=2026-12-27"))).json()) as { entries: CEntry[] }).entries;
+      return [rows.find((x) => x._id === a._id)!.recipeStatus, rows.find((x) => x._id === b._id)!.recipeStatus];
+    };
+    const setKiwi = async (g: number) => {
+      const res = await routes.recipe.PATCH(json({ ingredients: withKiwi(g) }, token, "PATCH"), idParams(recipe._id));
+      assert.equal(res.status, 200, await res.clone().text());
+    };
+    assert.deepEqual(await status(), [undefined, "custom"]);
+    await setKiwi(80); // a receita passa a 80: o de 60 difere, o de 80 não
+    assert.deepEqual(await status(), ["custom", undefined]);
+    await setKiwi(60); // volta a 60: troca de lado de novo
+    assert.deepEqual(await status(), [undefined, "custom"]);
   });
 
   test("última porção usada vale também como ingrediente de receita", async () => {
@@ -1364,11 +1544,11 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     // Valores mudaram: desatualizado, e os valores do lançamento não mudam.
     await patchRecipe({ ingredients: [{ type: "food", refId: "taco:3", grams: 300 }, { type: "food", refId: "taco:561", grams: 100 }] });
     [e] = await day();
-    assert.equal(e!.recipeStatus, "outdated");
+    assert.equal(e!.recipeStatus, "custom");
     close(e!.snapshot.per100g.kcal, entry.snapshot.per100g.kcal);
     // Editar a quantidade mantém o aviso.
     r = await routes.entry.PATCH(json({ grams: 200 }, token, "PATCH"), idParams(entry._id));
-    assert.equal(((await r.json()) as { entry: SEntry }).entry.recipeStatus, "outdated");
+    assert.equal(((await r.json()) as { entry: SEntry }).entry.recipeStatus, "custom");
 
     // Atualizar o lançamento: composição da receita atual, mesmos gramas.
     r = await routes.refreshRecipe.POST(json({}, token), idParams(entry._id));
@@ -1385,7 +1565,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     await patchRecipe({ servings: 3 }); // não muda os valores por 100 g, mas muda o rendimento
     await patchRecipe({ cookedWeightG: 350 });
     const statuses = (await day()).map((x) => [x.refId === outer._id ? "prato" : "feijoada", x.recipeStatus]);
-    assert.deepEqual(statuses, [["feijoada", "outdated"], ["prato", "outdated"]]);
+    assert.deepEqual(statuses, [["feijoada", "custom"], ["prato", "custom"]]);
 
     // Salvar versão lançada: receita nova com a composição do lançamento, lançamento ligado a ela.
     r = await routes.fromEntry.POST(json({ entryId: entry._id, name: "Feijoada (21/12)" }, token));
@@ -1427,7 +1607,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     await foodPatch({ per100g: { kcal: 40, carbsTotal: 4, fiber: 0, fat: 2, protein: 2 } });
     d22 = await day22();
     sopaNow = d22.find((x) => x._id === sopaEntry._id)!;
-    assert.equal(sopaNow.recipeStatus, "outdated");
+    assert.equal(sopaNow.recipeStatus, "custom");
     await routes.entry.DELETE(del(token), idParams(sopaEntry._id));
     assert.equal((await routes.recipe.DELETE(del(token), idParams(sopa._id))).status, 204);
 
@@ -1789,6 +1969,17 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.deepEqual(new Uint8Array(await r.arrayBuffer()), jpeg(7));
     assert.equal((await readPhoto(front, other.token)).status, 404);
     assert.equal((await readPhoto(front)).status, 401);
+
+    // Poses personalizadas: precisam existir nos ajustes da pessoa.
+    const biceps = await sendPhoto(jpeg(31));
+    assert.equal((await routes.body.POST(json({ date: "2026-11-06", weightKg: 80, photos: [{ id: biceps, pose: "biceps" }] }, token))).status, 400);
+    const patchPoses = (poses: unknown) => routes.settings.PATCH(json({ bodyPoses: poses }, token, "PATCH"));
+    assert.equal((await patchPoses([{ id: "front", label: "Outra" }])).status, 400);
+    assert.equal((await patchPoses([{ id: "biceps", label: "frente" }])).status, 400);
+    assert.equal((await patchPoses([{ id: "biceps", label: "Bíceps" }, { id: "b2", label: "bíceps" }])).status, 400);
+    assert.equal((await patchPoses([{ id: "biceps", label: "Bíceps" }])).status, 200);
+    r = await routes.body.POST(json({ date: "2026-11-06", weightKg: 80, photos: [{ id: biceps, pose: "biceps" }] }, token));
+    assert.equal(r.status, 201, await r.clone().text());
 
     // Foto de outro usuário não entra no registro.
     assert.equal((await routes.body.POST(json({ date: "2026-12-05", weightKg: 80, photos: [{ id: front, pose: "front" }] }, other.token))).status, 400);
@@ -2229,6 +2420,14 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(photo.status, 200);
     assert.equal(photo.headers.get("content-type"), "image/jpeg");
     assert.equal((await routes.adminPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${user.token}` } }), { params: Promise.resolve({ id: fid, n: "1" }) })).status, 403);
+    // A pessoa que enviou vê as próprias fotos; outra conta e foto inexistente respondem 404.
+    const myGet = (token: string, n: string) => routes.myPhoto.GET(new Request("http://test/api", { headers: { authorization: `Bearer ${token}` } }), { params: Promise.resolve({ id: fid, n }) });
+    const mine1 = await myGet(user.token, "1");
+    assert.equal(mine1.status, 200);
+    assert.equal(mine1.headers.get("content-type"), "image/jpeg");
+    assert.equal((await myGet(user.token, "2")).status, 404);
+    assert.equal((await myGet(admin.token, "1")).status, 404, "a foto é só de quem enviou");
+    assert.equal((await routes.myPhoto.GET(new Request("http://test/api"), { params: Promise.resolve({ id: fid, n: "1" }) })).status, 401);
     assert.equal((await routes.adminReply.POST(json({ text: "" }, admin.token), idParams(fid))).status, 400);
     assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, user.token), idParams(fid))).status, 403);
     assert.equal((await routes.adminReply.POST(json({ text: "Corrigimos na 0.1.70." }, admin.token), idParams(fid))).status, 201);
@@ -2317,5 +2516,258 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.ok(await c.foods.findOne({ _id: "taco:3" }));
     assert.equal((await routes.me.GET(get(token))).status, 401);
     assert.equal((await routes.me.DELETE(json({ confirm: "EXCLUIR" }, token, "DELETE"))).status, 404);
+  });
+  test("acesso para assistente: chave só de leitura, escopo da conta e MCP", async () => {
+    const { token } = await login("google-assistente", "assistente@example.com");
+    const other = await login("google-assistente-2", "assistente2@example.com");
+    const d = await db.getDb();
+    let r = await routes.diary.POST(json({ date: "2026-12-24", mealSlotId: "almoco", type: "food", refId: "taco:3", grams: 100 }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+
+    // Gerar: a chave só vem na resposta; o padrão é 30 dias e sem dados do corpo.
+    r = await routes.assistantKeys.POST(json({ name: "Meu assistente" }, token));
+    assert.equal(r.status, 201, await r.clone().text());
+    const made = (await r.json()) as { key: string; record: { _id: string; includeBody: boolean; expiresAt: string | null; lastUsedAt: string | null } };
+    assert.ok(made.key.startsWith("fh_live_") && made.key.length > 30);
+    assert.equal(made.record.includeBody, false);
+    const days = (Date.parse(made.record.expiresAt!) - Date.now()) / 86400000;
+    assert.ok(days > 29.9 && days < 30.1, `validade ~30 dias, veio ${days}`);
+    assert.equal(await routes.assistantKeys.POST(json({ name: "  " }, token)).then((x) => x.status), 400);
+    assert.equal(await routes.assistantKeys.POST(json({ name: "x", validity: "1d" }, token)).then((x) => x.status), 400);
+    assert.equal((await routes.assistantKeys.POST(json({ name: "x" }))).status, 401);
+    // No banco fica só o hash; a lista nunca traz a chave.
+    const stored = await d.collection("assistantKeys").findOne({ _id: made.record._id as never });
+    assert.ok(stored && !JSON.stringify(stored).includes(made.key));
+    const listText = await (await routes.assistantKeys.GET(get(token))).text();
+    assert.ok(listText.includes("Meu assistente") && !listText.includes(made.key) && !listText.includes("hash"));
+    assert.equal(((await (await routes.assistantKeys.GET(get(other.token))).json()) as { keys: unknown[] }).keys.length, 0);
+
+    const rpc = (key: string | null, body: unknown, route: "header" | "path" = "header") =>
+      route === "header"
+        ? routes.mcp.POST(new Request("http://test/api/mcp", { method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body) }))
+        : routes.mcpKey.POST(new Request("http://test/api/mcp/x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), { params: Promise.resolve({ key: key ?? "" }) });
+    const call = async (key: string, name: string, args: unknown, route: "header" | "path" = "header") => {
+      const res = await rpc(key, { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: args } }, route);
+      assert.equal(res.status, 200, await res.clone().text());
+      const out = (await res.json()) as { result?: { isError?: boolean; content: { text: string }[] }; error?: { message: string } };
+      if (!out.result) return { isError: true, data: null as unknown, text: out.error?.message ?? "" };
+      return { isError: out.result.isError === true, data: (out.result.isError ? null : JSON.parse(out.result.content[0]!.text)) as unknown, text: out.result.content[0]!.text };
+    };
+
+    // Autenticação: sem chave, chave errada, token de sessão e chave da outra conta não passam.
+    assert.equal((await rpc(null, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal((await rpc("fh_live_naoexiste", { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal((await rpc(token, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401, "o token de sessão não vale como chave");
+    assert.equal((await routes.mcp.GET()).status, 405);
+    const unauth = await rpc("fh_live_naoexiste", { jsonrpc: "2.0", id: 1, method: "ping" });
+    assert.ok(unauth.headers.get("www-authenticate")?.startsWith("Bearer"));
+
+    // Protocolo: initialize, notificação (202), lista de ferramentas só de leitura e sem corpo.
+    let res = await rpc(made.key, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+    const init = (await res.json()) as { result: { protocolVersion: string; serverInfo: { name: string } } };
+    assert.equal(init.result.protocolVersion, "2025-03-26");
+    assert.equal(init.result.serverInfo.name, "fit-happens");
+    assert.equal((await rpc(made.key, { jsonrpc: "2.0", method: "notifications/initialized" })).status, 202);
+    res = await rpc(made.key, { jsonrpc: "2.0", id: 2, method: "tools/list" });
+    const tools = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    assert.deepEqual(tools.sort(), ["get_day", "get_favorite_meals", "get_food", "get_goals", "get_progress", "get_recipe", "get_settings", "get_streak", "search_foods", "search_my_items"]);
+    assert.equal((await call(made.key, "add_diary_entry", { date: "2026-12-24", mealSlotId: "almoco", type: "quick", carbs: 10, fat: 0, protein: 0 })).isError, true, "chave sem permissão de escrita não escreve");
+    res = await rpc(made.key, { jsonrpc: "2.0", id: 3, method: "naoexiste" });
+    assert.equal(((await res.json()) as { error: { code: number } }).error.code, -32601);
+
+    // Leitura: o dia lançado aparece, com totais; pelo endereço com a chave também; outra conta não vê nada.
+    const day = await call(made.key, "get_day", { date: "2026-12-24" });
+    assert.equal(day.isError, false);
+    const dd = day.data as { total: { kcal: number }; meals: { meal: string; items: { name: string; grams: number }[] }[] };
+    assert.ok(dd.total.kcal > 0);
+    assert.ok(dd.meals.some((m) => m.items.length === 1 && m.items[0]!.grams === 100));
+    assert.equal((await call(made.key, "get_day", { date: "2026-12-24" }, "path")).text, day.text);
+    const bad = await call(made.key, "get_day", { date: "ontem" });
+    assert.equal(bad.isError, true);
+    const prog = await call(made.key, "get_progress", { from: "2026-12-20", to: "2026-12-26" });
+    assert.equal(prog.isError, false);
+    assert.equal((await call(made.key, "get_progress", { from: "2026-01-01", to: "2026-12-31" })).isError, true, "período longo demais");
+    assert.equal((await call(made.key, "get_goals", {})).isError, false);
+    assert.equal((await call(made.key, "get_body_logs", {})).isError, true, "sem permissão do corpo a ferramenta nem existe");
+    // Último uso passa a existir depois da primeira chamada.
+    const used = ((await (await routes.assistantKeys.GET(get(token))).json()) as { keys: { lastUsedAt: string | null }[] }).keys[0]!;
+    assert.ok(used.lastUsedAt);
+
+    // Outra conta, com a própria chave, não enxerga o diário desta.
+    const mine2 = (await (await routes.assistantKeys.POST(json({ name: "Outra", validity: "none", includeBody: true }, other.token))).json()) as { key: string; record: { expiresAt: string | null } };
+    assert.equal(mine2.record.expiresAt, null);
+    const otherDay = (await call(mine2.key, "get_day", { date: "2026-12-24" })).data as { total: { kcal: number } };
+    assert.equal(otherDay.total.kcal, 0);
+    // Com dados do corpo liberados, a ferramenta aparece e nunca traz fotos.
+    res = await rpc(mine2.key, { jsonrpc: "2.0", id: 2, method: "tools/list" });
+    assert.ok(((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.some((t) => t.name === "get_body_logs"));
+    const body = await call(mine2.key, "get_body_logs", {});
+    assert.equal(body.isError, false);
+    assert.ok(!body.text.includes("photoId") && !body.text.includes("\"photos\""));
+
+    // Chave com permissão de escrita: cria e edita, nunca exclui.
+    const w = (await (await routes.assistantKeys.POST(json({ name: "Escrita", allowWrite: true }, token))).json()) as { key: string; record: { allowWrite: boolean } };
+    assert.equal(w.record.allowWrite, true);
+    const wtools = ((await (await rpc(w.key, { jsonrpc: "2.0", id: 2, method: "tools/list" })).json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    for (const n of ["add_diary_entry", "update_diary_entry", "create_food", "update_food", "create_recipe", "update_recipe", "save_favorite_meal", "save_day_note", "set_favorite", "update_settings"]) assert.ok(wtools.includes(n), n);
+    for (const n of ["create_body_log", "update_body_log", "save_body_metric"]) assert.ok(!wtools.includes(n), `${n} exige dados do corpo`);
+    assert.ok(!wtools.some((n) => /delete|remove/.test(n)));
+    const cf = await call(w.key, "create_food", { name: "Pão MCP", per100g: { kcal: 250, carbsTotal: 50, fat: 2, protein: 8, fiber: 3, sodiumMg: 400 } });
+    assert.equal(cf.isError, false, cf.text);
+    const foodId = (cf.data as { id: string }).id;
+    assert.equal((await call(w.key, "create_food", { name: "Ruim", per100g: { kcal: -1 } })).isError, true);
+    assert.equal((await call(w.key, "update_food", { id: foodId, per100g: { kcal: 260, carbsTotal: 50, fat: 2, protein: 8, fiber: 3, sodiumMg: 410 } })).isError, false);
+    const gf = (await call(w.key, "get_food", { id: foodId })).data as { per100g: { kcal: number; sodiumMg: number } };
+    assert.deepEqual([gf.per100g.kcal, gf.per100g.sodiumMg], [260, 410]);
+    const cr = await call(w.key, "create_recipe", { name: "Torrada MCP", servings: 2, ingredients: [{ type: "food", refId: foodId, grams: 100 }] });
+    assert.equal(cr.isError, false, cr.text);
+    const recipeId = (cr.data as { id: string }).id;
+    assert.equal((await call(w.key, "update_recipe", { id: recipeId, servings: 4 })).isError, false);
+    assert.equal(((await call(w.key, "get_recipe", { id: recipeId })).data as { servings: number }).servings, 4);
+    const add = await call(w.key, "add_diary_entry", { date: "2026-12-25", mealSlotId: "almoco", type: "food", refId: foodId, grams: 50 });
+    assert.equal(add.isError, false, add.text);
+    const entryId = (add.data as { id: string }).id;
+    assert.equal((await call(w.key, "update_diary_entry", { id: entryId, grams: 80 })).isError, false);
+    const wd = (await call(w.key, "get_day", { date: "2026-12-25" })).data as { meals: { items: { id: string; grams: number; nutrients: { sodiumMg: number } }[] }[]; totalNutrients: { sodiumMg: number } };
+    const item = wd.meals.flatMap((m) => m.items).find((i) => i.id === entryId)!;
+    assert.equal(item.grams, 80);
+    assert.equal(item.nutrients.sodiumMg, 328);
+    assert.equal(wd.totalNutrients.sodiumMg, 328);
+    const fm = await call(w.key, "save_favorite_meal", { name: "Lanche MCP", items: [{ type: "food", refId: foodId, grams: 80 }, { type: "recipe", refId: recipeId, grams: 60 }] });
+    assert.equal(fm.isError, false, fm.text);
+    const fid = (fm.data as { id: string }).id;
+    assert.equal((await call(w.key, "save_favorite_meal", { id: fid, name: "Lanche novo" })).isError, false);
+    assert.equal((await call(w.key, "save_favorite_meal", { name: "lanche novo", items: [{ type: "food", refId: foodId, grams: 10 }] })).isError, false, "mesmo nome substitui");
+    const favs = ((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { id: string; name: string; items: unknown[] }[] }).favoriteMeals;
+    assert.equal(favs.length, 1);
+    assert.deepEqual([favs[0]!.id, favs[0]!.name, favs[0]!.items.length], [fid, "lanche novo", 1]);
+    // Alterar uma favorita pelo MCP não apaga as refeições aplicáveis (nem os macros dos itens que não mudaram).
+    const { id: favId, name: favName, items: favItems } = favs[0]!;
+    const patched = await routes.settings.PATCH(json({ favoriteMeals: [{ id: favId, name: favName, items: favItems, mealIds: ["almoco"] }] }, token, "PATCH"));
+    assert.equal(patched.status, 200, await patched.clone().text());
+    assert.equal((await call(w.key, "save_favorite_meal", { id: fid, name: "Lanche renomeado" })).isError, false);
+    assert.equal((await call(w.key, "save_favorite_meal", { name: "lanche renomeado", items: [{ type: "food", refId: foodId, grams: 20 }] })).isError, false);
+    const kept = ((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { id: string; mealIds?: string[]; items: { carbs?: number }[] }[] }).favoriteMeals[0]!;
+    assert.deepEqual(kept.mealIds, ["almoco"]);
+    assert.equal(typeof kept.items[0]!.carbs, "number", "o MCP já grava os macros dos itens");
+    assert.equal((await call(w.key, "update_diary_entry", { id: "naoexiste", grams: 5 })).isError, true);
+    // Nota do dia, estrela, ajustes, favoritas por refeição, sequência.
+    assert.equal((await call(w.key, "save_day_note", { date: "2026-12-25", text: "almocei fora" })).isError, false);
+    assert.equal(((await call(w.key, "get_day", { date: "2026-12-25" })).data as { note: string }).note, "almocei fora");
+    assert.equal((await call(w.key, "save_day_note", { date: "2026-12-25", text: "  " })).isError, true, "nota vazia apagaria: recusada");
+    assert.equal(((await call(w.key, "get_day", { date: "2026-12-25" })).data as { note: string }).note, "almocei fora");
+    assert.equal((await call(w.key, "set_favorite", { type: "food", refId: foodId, favorite: true })).isError, false);
+    assert.deepEqual(((await call(w.key, "get_settings", {})).data as { favorites: string[] }).favorites, [foodId]);
+    assert.equal((await call(w.key, "set_favorite", { type: "food", refId: "naoexiste", favorite: true })).isError, true);
+    assert.equal((await call(w.key, "set_favorite", { type: "food", refId: foodId, favorite: false })).isError, false);
+    assert.deepEqual(((await call(w.key, "get_settings", {})).data as { favorites: string[] }).favorites, []);
+    assert.equal((await call(w.key, "update_settings", { theme: "light", macroView: "portion" })).isError, false);
+    const st = (await call(w.key, "get_settings", {})).data as { theme: string; macroView: string };
+    assert.deepEqual([st.theme, st.macroView], ["light", "portion"]);
+    for (const bad of [{ mealSlots: [] }, { goals: {} }, { goalsFrom: "2026-01-01" }, { favoriteMeals: [] }, { theme: "neon" }]) assert.equal((await call(w.key, "update_settings", bad)).isError, true, JSON.stringify(bad));
+    assert.equal((await call(w.key, "update_settings", { profile: { goal: "lose", sex: "male", age: 30, heightCm: 180, weightKg: 80, activity: "light" } })).isError, true, "perfil exige chave com corpo");
+    assert.equal((await call(w.key, "save_favorite_meal", { id: fid, mealIds: ["nao-existe"] })).isError, true);
+    assert.equal((await call(w.key, "save_favorite_meal", { id: fid, mealIds: ["almoco"] })).isError, false);
+    assert.deepEqual(((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { mealIds?: string[] }[] }).favoriteMeals[0]!.mealIds, ["almoco"]);
+    assert.equal((await call(w.key, "save_favorite_meal", { id: fid, name: "Outro nome" })).isError, false);
+    assert.deepEqual(((await call(w.key, "get_favorite_meals", {})).data as { favoriteMeals: { mealIds?: string[] }[] }).favoriteMeals[0]!.mealIds, ["almoco"], "sem mealIds mantém");
+    const sk = (await call(w.key, "get_streak", { today: "2026-12-25" })).data as { current: number; achievements: unknown[]; days?: unknown };
+    assert.ok(typeof sk.current === "number" && Array.isArray(sk.achievements) && sk.days === undefined);
+
+    // Corpo: só com chave de escrita e dados do corpo; fotos preservadas.
+    const wb = (await (await routes.assistantKeys.POST(json({ name: "Corpo", allowWrite: true, includeBody: true }, token))).json()) as { key: string };
+    const btools = ((await (await rpc(wb.key, { jsonrpc: "2.0", id: 2, method: "tools/list" })).json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    for (const n of ["create_body_log", "update_body_log", "save_body_metric", "get_body_logs"]) assert.ok(btools.includes(n), n);
+    const metric = await call(wb.key, "save_body_metric", { label: "Cintura", unit: "cm" });
+    assert.equal(metric.isError, false, metric.text);
+    const mid = (metric.data as { id: string }).id;
+    assert.equal((await call(wb.key, "save_body_metric", { label: "cintura", unit: "cm" })).isError, true, "nome repetido");
+    assert.equal((await call(wb.key, "save_body_metric", { id: mid, label: "Cintura (umbigo)", unit: "cm" })).isError, false);
+    const bl = await call(wb.key, "create_body_log", { date: "2026-12-26", weightKg: 80.5, custom: { [mid]: 90 }, note: "teste" });
+    assert.equal(bl.isError, false, bl.text);
+    const blId = (bl.data as { id: string }).id;
+    assert.equal((await call(wb.key, "create_body_log", { date: "2026-12-26", weightKg: 81 })).isError, true, "um por dia");
+    assert.equal((await call(wb.key, "create_body_log", { date: "2026-12-27", weightKg: 81, photos: [{ id: "x", pose: "front" }] })).isError, true, "sem fotos");
+    assert.equal((await call(wb.key, "update_body_log", { id: blId, weightKg: 79.9 })).isError, false);
+    assert.equal((await call(wb.key, "update_body_log", { id: blId, photos: [] })).isError, true);
+    const logs = ((await call(wb.key, "get_body_logs", {})).data as { logs: { id: string; weightKg: number; note?: string; custom?: Record<string, number> }[] }).logs;
+    const mine = logs.find((l) => l.id === blId)!;
+    assert.deepEqual([mine.weightKg, mine.note, mine.custom?.[mid]], [79.9, "teste", 90], "campos não enviados ficam como estavam");
+    assert.equal((await call(wb.key, "update_settings", { profile: { goal: "lose", sex: "male", age: 30, heightCm: 180, weightKg: 80, activity: "light" } })).isError, false);
+    assert.equal((await call(w.key, "update_body_log", { id: blId, weightKg: 70 })).isError, true, "chave sem corpo não vê a ferramenta");
+    // Outra conta não mexe no que não é dela.
+    const ow = (await (await routes.assistantKeys.POST(json({ name: "Outra escrita", allowWrite: true }, other.token))).json()) as { key: string };
+    assert.equal((await call(ow.key, "update_diary_entry", { id: entryId, grams: 5 })).isError, true);
+    assert.equal((await call(ow.key, "update_food", { id: foodId, name: "Invadido" })).isError, true);
+
+    // Vencida: para de valer na hora e some da lista.
+    await d.collection("assistantKeys").updateOne({ _id: made.record._id as never }, { $set: { expiresAt: new Date(Date.now() - 1000).toISOString() } });
+    assert.equal((await rpc(made.key, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal(((await (await routes.assistantKeys.GET(get(token))).json()) as { keys: unknown[] }).keys.length, 2);
+
+    // Revogar: só o dono; vale na hora.
+    r = await routes.assistantKeys.POST(json({ name: "Para revogar", validity: "90d" }, token));
+    const rev = (await r.json()) as { key: string; record: { _id: string } };
+    assert.equal((await rpc(rev.key, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 200);
+    assert.equal((await routes.assistantKey.DELETE(del(other.token), idParams(rev.record._id))).status, 404);
+    assert.equal((await routes.assistantKey.DELETE(del(token), idParams(rev.record._id))).status, 204);
+    assert.equal((await rpc(rev.key, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+    assert.equal((await routes.assistantKey.DELETE(del(token), idParams(rev.record._id))).status, 404);
+
+    // Limite de chaves ativas por conta.
+    for (let i = 0; i < 3; i++) assert.equal((await routes.assistantKeys.POST(json({ name: `k${i}` }, token))).status, 201);
+    assert.equal((await routes.assistantKeys.POST(json({ name: "demais" }, token))).status, 409);
+  });
+  test("alterações feitas sem conexão: conflito entre aparelhos (cabeçalhos opcionais)", async () => {
+    const { token } = await login("google-conflito", "conflito@example.com");
+    const r0 = await routes.diary.POST(json({ date: "2026-12-10", mealSlotId: "almoco", refId: "taco:3", grams: 150 }, token));
+    const { entry } = (await r0.json()) as { entry: Entry };
+    const offline = (body: unknown, at: number, base: unknown) => {
+      const req = json(body, token, "PATCH");
+      req.headers.set("x-changed-at", String(at));
+      req.headers.set("x-base", encodeURIComponent(JSON.stringify(base)));
+      return routes.entry.PATCH(req, idParams(entry._id));
+    };
+    const read = async (r: Response) => (await r.json()) as { entry: Entry; conflict?: { winner: string; fields: { key: string; mine: unknown; theirs: unknown }[] } };
+
+    // Aparelho sem conexão fez a alteração às 10:00; o outro aparelho mudou a quantidade para 180 depois.
+    const offlineAt = Date.now() - 60_000;
+    assert.equal((await routes.entry.PATCH(json({ grams: 180 }, token, "PATCH"), idParams(entry._id))).status, 200);
+
+    // Sem cabeçalhos (app antigo): vale a última a chegar, como sempre.
+    let r = await routes.entry.PATCH(json({ grams: 170 }, token, "PATCH"), idParams(entry._id));
+    assert.equal((await read(r)).entry.grams, 170);
+    assert.equal((await read(await routes.entry.PATCH(json({ grams: 180 }, token, "PATCH"), idParams(entry._id)))).conflict, undefined);
+
+    // Campo mudado em outro aparelho depois da alteração: vale o outro, e o campo não é gravado.
+    let body = await read(await offline({ grams: 200 }, offlineAt, { grams: 150 }));
+    assert.equal(body.conflict?.winner, "theirs");
+    assert.deepEqual(body.conflict?.fields, [{ key: "grams", mine: 200, theirs: 180 }]);
+    assert.equal(body.entry.grams, 180);
+
+    // Alteração mais nova que a do outro aparelho: grava a sua e avisa.
+    body = await read(await offline({ grams: 210 }, Date.now() + 60_000, { grams: 150 }));
+    assert.equal(body.conflict?.winner, "mine");
+    assert.equal(body.entry.grams, 210);
+
+    // Campos diferentes não conflitam: grava só o que o outro aparelho não tocou.
+    body = await read(await offline({ mealSlotId: "jantar" }, offlineAt, { mealSlotId: "almoco" }));
+    assert.equal(body.conflict, undefined);
+    assert.equal(body.entry.mealSlotId, "jantar");
+
+    // Nota do dia: o mesmo critério, com o texto de antes como base.
+    const note = (text: string, at: number, base: string) => {
+      const req = json({ date: "2026-12-10", text }, token, "PUT");
+      req.headers.set("x-changed-at", String(at));
+      req.headers.set("x-base", encodeURIComponent(JSON.stringify({ text: textFingerprint(base) })));
+      return routes.note.PUT(req);
+    };
+    await routes.note.PUT(json({ date: "2026-12-10", text: "do outro aparelho" }, token, "PUT"));
+    let n = (await (await note("minha nota", offlineAt, "")).json()) as { note: string; conflict?: { winner: string; theirs: string } };
+    assert.equal(n.conflict?.winner, "theirs");
+    assert.equal(n.note, "do outro aparelho");
+    n = (await (await note("minha nota", Date.now() + 60_000, "")).json()) as typeof n;
+    assert.equal(n.conflict?.winner, "mine");
+    assert.equal(n.note, "minha nota");
   });
 });
