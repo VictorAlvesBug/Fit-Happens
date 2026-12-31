@@ -13,14 +13,29 @@ export interface TesterView {
   createdAt: string;
 }
 
-export interface AdminTesterView extends TesterView {
+/** Instalação do app Android: da Play Store ou de um APK baixado por fora. */
+export type AppSource = "play" | "apk";
+
+export interface AppAccessReport {
+  source: AppSource;
+}
+
+/** Conta do app na Administração › Testadores. */
+export interface AdminAccountView {
   _id: string;
   name: string;
-  status: TesterStatus;
+  email: string;
+  createdAt: string;
+  /** Convite de testador desta conta, se houver. */
+  invite?: TesterView & { _id: string; status: TesterStatus };
+  /** "none" = ainda não baixou o app. `lastAt` é o último acesso pelo app Android. */
+  download: { state: AppSource | "none"; lastAt?: string };
 }
 
 export interface AdminTesters {
-  testers: AdminTesterView[];
+  total: number;
+  viaInvite: number;
+  accounts: AdminAccountView[];
 }
 
 export interface NewTester {

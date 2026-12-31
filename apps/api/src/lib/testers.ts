@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isEmail, normalizeWhatsapp, TESTER_CONSENT_TEXT, TESTER_CONSENT_VERSION, type AdminTesterView, type TesterView } from "@fit-happens/shared";
+import { isEmail, normalizeWhatsapp, TESTER_CONSENT_TEXT, TESTER_CONSENT_VERSION, type AdminAccountView, type AdminTesters, type TesterView } from "@fit-happens/shared";
 import type { Db } from "mongodb";
 import { HttpError } from "./http.ts";
 import { collections, type Tester } from "./mongodb.ts";
@@ -42,9 +42,38 @@ export async function removeTester(db: Db, userId: string): Promise<void> {
   await collections(db).testers.deleteOne({ ownerId: userId });
 }
 
-export async function listAdminTesters(db: Db): Promise<AdminTesterView[]> {
-  const all = await collections(db).testers.find({}).sort({ createdAt: -1 }).limit(500).toArray();
-  return all.map((t) => ({ ...view(t), _id: t._id, name: t.name, status: t.status }));
+export const appAccessReport = z.object({ source: z.enum(["play", "apk"]) });
+
+/** O app Android avisa a cada abertura: quando a conta abriu e de onde veio a instalação. */
+export async function recordAndroidAccess(db: Db, userId: string, source: "play" | "apk", now = new Date()): Promise<void> {
+  await collections(db).users.updateOne({ _id: userId }, { $set: { androidAccess: { source, lastAt: now.toISOString() } } });
+}
+
+/**
+ * Todas as contas do app (por enquanto só testadores usam), com o convite de cada uma e se baixou o app.
+ * O convite também conta como baixado quando o e-mail dele é o de qualquer conta que abriu o app no Android.
+ */
+export async function listAdminTesters(db: Db): Promise<AdminTesters> {
+  const c = collections(db);
+  const [users, testers] = await Promise.all([
+    c.users.find({}, { projection: { name: 1, email: 1, createdAt: 1, androidAccess: 1 } }).sort({ createdAt: -1 }).limit(500).toArray(),
+    c.testers.find({}).toArray(),
+  ]);
+  const byOwner = new Map(testers.map((t) => [t.ownerId, t]));
+  const accessByEmail = new Map(users.filter((u) => u.androidAccess).map((u) => [u.email.toLowerCase(), u.androidAccess!]));
+  const accounts: AdminAccountView[] = users.map((u) => {
+    const t = byOwner.get(u._id);
+    const access = u.androidAccess ?? (t ? accessByEmail.get(t.email.toLowerCase()) : undefined);
+    return {
+      _id: u._id,
+      name: u.name,
+      email: u.email,
+      createdAt: u.createdAt,
+      ...(t && t.status !== "left" ? { invite: { ...view(t), _id: t._id, status: t.status } } : {}),
+      download: access ? { state: access.source, lastAt: access.lastAt } : { state: "none" },
+    };
+  });
+  return { total: accounts.length, viaInvite: accounts.filter((a) => a.invite).length, accounts };
 }
 
 export const setTesterStatus = z.object({ status: z.enum(["waiting", "added"]) });

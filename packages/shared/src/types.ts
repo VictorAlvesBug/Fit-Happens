@@ -336,6 +336,8 @@ export interface User {
   handle?: string;
   /** Quando a pessoa abriu a aba Avisos pela última vez (avisos publicados depois contam como não lidos). */
   noticesReadAt?: string;
+  /** Último acesso pelo app Android e de onde veio a instalação (Play Store ou APK). */
+  androidAccess?: { source: "play" | "apk"; lastAt: string };
   settings: UserSettings;
   createdAt: string;
 }
