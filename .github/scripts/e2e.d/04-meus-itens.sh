@@ -1,4 +1,4 @@
-# Entrega 4: Meus itens (alimentos e receitas), receita no Diário e "Agrupar como receita".
+# Entrega 4: Meus itens (alimentos e receitas), receita no Diário e "Agrupar" (abre a tela de receita).
 # Usa depois de amanhã (D2) para os lançamentos e volta para Hoje no fim.
 # shellcheck shell=bash
 
@@ -185,18 +185,18 @@ wait_for "1 selecionado"
 tap "Todos"
 wait_for "2 selecionados"
 tap "Agrupar"
-wait_for "Agrupar como receita"
+wait_for "Salvar receita"   # abre a tela de receita nova, sem nome e com os 2 ingredientes; o Diário só muda ao salvar
 shot agrupar
-type_into "Nome da receita agrupada" "Prato%se2e"
+type_into "Nome da receita" "Prato%se2e"
 hide_keyboard
-tap "Criar receita"
+tap "Salvar receita"
 reveal "Prato e2e · 1 porção (250 g)"
 wait_for "Prato e2e · 1 porção (250 g)"
 shot agrupado
 got="$(api "/api/diary?date=$D2" | jq_py "' '.join('%s:%s:%g' % (e['type'], e['snapshot']['name'], e['grams']) for e in d['entries'])")"
 [ "$got" = "recipe:Prato e2e:250" ] || fail "Banco: esperado 1 lançamento da receita agrupada, veio '$got'."
-got="$(api "/api/recipes?q=prato%20e2e" | jq_py "' '.join('%s:%s:%s' % (r['name'], r.get('fromDiary'), ','.join(i['type'] for i in r['ingredients'])) for r in d['recipes'])")"
-[ "$got" = "Prato e2e:True:recipe,food" ] || fail "Banco: receita agrupada esperada com a receita e o arroz, veio '$got'."
+got="$(api "/api/recipes?q=prato%20e2e" | jq_py "' '.join('%s:%s' % (r['name'], ','.join(i['type'] for i in r['ingredients'])) for r in d['recipes'])")"
+[ "$got" = "Prato e2e:recipe,food" ] || fail "Banco: receita agrupada esperada com a receita e o arroz, veio '$got'."
 
 echo "-- 4.6 Volta para Hoje"
 tap "Escolher dia"

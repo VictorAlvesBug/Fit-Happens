@@ -19,6 +19,7 @@ import {
   recipeQuality,
   recipeTotals,
   scaleNutrients,
+  type DiaryEntry,
   type Nutrients,
   type ResolvedIngredient,
   type ResolvedRecipe,
@@ -71,6 +72,9 @@ export default function RecipeScreen() {
   const copyBase = useRef<string | null>(null);
   const autoCopyName = useRef<string | null>(null);
   const [ingredients, setIngredients] = useState<ResolvedIngredient[]>([]);
+  // "Agrupar" no Diário: ao salvar a receita nova, estes lançamentos são trocados por ela.
+  const replaceEntries = useRef<DiaryEntry[] | null>(null);
+  const diary = useDiary();
   const rootRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
   const scrollY = useRef(0);
@@ -103,7 +107,10 @@ export default function RecipeScreen() {
   useEffect(() => {
     if (!isNew || copyOf || fromEntry) return;
     const d = takeRecipeDraft();
-    if (d) setIngredients(d.ingredients);
+    if (d) {
+      setIngredients(d.ingredients);
+      replaceEntries.current = d.replaceEntries ?? null;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -262,6 +269,26 @@ export default function RecipeScreen() {
         : await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${encodeURIComponent(id)}`, { method: "PATCH", body });
       if (isNew) allowLeaving();
       clearDraft();
+      const group = isNew ? replaceEntries.current : null;
+      if (group?.length) {
+        replaceEntries.current = null;
+        const first = group[0]!;
+        try {
+          await diary.removeMany(group.map((e) => e._id));
+          await diary.add({
+            date: first.date,
+            mealSlotId: first.mealSlotId,
+            type: "recipe",
+            refId: recipe._id,
+            grams: recipe.totalWeightG,
+            serving: { name: "porção", quantity: recipe.servings },
+          });
+        } catch (e) {
+          toast({ message: `${recipe.name} salva, mas não deu para trocar os itens no Diário: ${errorMessage(e)}` });
+          router.back();
+          return;
+        }
+      }
       toast({ message: `${recipe.name} salva` });
       // Mudou a composição (macros ou micronutrientes por 100 g) de uma receita já lançada: pergunta pelos outros lançamentos dela.
       // Mudar a ordem, o rendimento ou trocar por um ingrediente igual, sem alterar a composição, não pergunta.

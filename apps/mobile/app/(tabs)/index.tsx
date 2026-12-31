@@ -2,6 +2,7 @@ import { SelectionHeader } from "@/components/SelectionHeader";
 import { MarkdownText } from "@/components/Markdown";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, FlatList, Platform, PanResponder, Pressable, ScrollView, StyleSheet, Text, Vibration, View, type GestureResponderHandlers } from "react-native";
+import { entryIngredient, setRecipeDraft } from "@/items";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -29,7 +30,6 @@ import {
 } from "@/components/DiarySheets";
 import { FavoriteMealStrip, LaunchFavoriteMealSheet, SaveFavoriteMealSheet } from "@/components/FavoriteMealSheets";
 import { firstEmptyMealId as firstEmptyMealId_ } from "@/favoriteMealsLogic";
-import { GroupRecipeSheet } from "@/components/GroupRecipeSheet";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
 import { useDiary } from "@/diary";
@@ -93,7 +93,6 @@ export default function DiaryScreen() {
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
-  const [groupOpen, setGroupOpen] = useState(false);
   const [favoriteOpen, setFavoriteOpen] = useState(false);
   // Favorita escolhida na faixa de uma refeição vazia: abre o lançamento naquele dia e refeição.
   const [launchFavorite, setLaunchFavorite] = useState<{ meal: FavoriteMeal; date: string; mealSlotId: string } | null>(null);
@@ -258,7 +257,12 @@ export default function DiaryScreen() {
   // Agrupar nunca fica apagado: se algum item selecionado não pode virar ingrediente, o aviso diz qual e por quê.
   const onGroup = () => {
     const blocked = selected.find((e) => e.type === "quick" || e.foodStatus === "deleted" || e.recipeStatus === "deleted");
-    if (!blocked) return setGroupOpen(true);
+    if (!blocked) {
+      // Abre a tela de receita nova, sem nome, só com os ingredientes; os itens só saem do Diário ao salvar.
+      setRecipeDraft({ ingredients: selected.map(entryIngredient), replaceEntries: selected });
+      setSelection(null);
+      return router.push({ pathname: "/recipe/[id]", params: { id: "new" } });
+    }
     const name = blocked.snapshot?.name ?? "Item";
     toast({
       message:
@@ -418,23 +422,6 @@ export default function DiaryScreen() {
               setConfirmDelete(false);
               setDeleteIds(null);
               setSelection(null);
-            },
-          )
-        }
-      />
-      <GroupRecipeSheet
-        visible={groupOpen}
-        entries={selected}
-        meals={meals}
-        busy={busy}
-        onClose={() => setGroupOpen(false)}
-        onConfirm={(input) =>
-          void run(
-            () => diary.groupAsRecipe({ ids: selected.map((e) => e._id), ...input }),
-            () => {
-              setGroupOpen(false);
-              setSelection(null);
-              toast({ message: `Receita "${input.name}" criada em Minhas Receitas` });
             },
           )
         }
