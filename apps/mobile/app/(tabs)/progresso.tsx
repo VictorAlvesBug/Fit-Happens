@@ -802,7 +802,7 @@ function DayColumns({
             <View style={{ width: "62%", maxWidth: 34, height: barH, borderRadius: 4, overflow: "hidden", backgroundColor: colors.bar[st], marginBottom: 4 }}>
               {st === "over" && barH > 0 && <HatchFill c={c} stripe={3} />}
             </View>
-            <Text numberOfLines={1} style={{ fontSize: many ? 10 : 11, height: 18, color: on ? c.text : c.textSubtle, fontWeight: on ? "700" : "400" }}>
+            <Text numberOfLines={1} style={{ fontSize: 10, height: 18, width: "100%", textAlign: "center", color: on ? c.text : c.textSubtle, fontWeight: on ? "600" : "400" }}>
               {i % every === 0 ? label.short : ""}
             </Text>
           </Pressable>
