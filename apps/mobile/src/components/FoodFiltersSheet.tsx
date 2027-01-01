@@ -3,11 +3,13 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { brDate, todayISO } from "@/format";
 import { usePalette } from "@/theme";
 import { Button, Sheet, type Anchor } from "@/ui";
-import { CalendarSheet } from "./DiarySheets";
+import { DateRangeSheet } from "./DateRangeSheet";
 
 export interface FoodFilters {
   /** Origens marcadas (vale qualquer uma): mine, others (criado por mim / por outro usuário) ou a fonte do alimento. */
   origins?: Origin[];
+  /** only = só favoritos, not = só não favoritos; sem valor = todos (só em Meus itens). */
+  favorite?: "only" | "not";
   /** Criado de/até (dias, AAAA-MM-DD). */
   from?: string;
   to?: string;
@@ -40,12 +42,13 @@ export const recipeOrigins = (f: FoodFilters): Origin[] => (f.origins ?? []).fil
 export const wantsRecipes = (f: FoodFilters) => !f.origins?.length || recipeOrigins(f).length > 0;
 
 /** Quantos grupos de filtro estão ligados (o nome fica na própria busca). */
-export const filterCount = (f: FoodFilters) => (f.origins?.length ? 1 : 0) + (f.from || f.to ? 1 : 0) + (f.editFrom || f.editTo ? 1 : 0);
+export const filterCount = (f: FoodFilters) => (f.origins?.length ? 1 : 0) + (f.favorite ? 1 : 0) + (f.from || f.to ? 1 : 0) + (f.editFrom || f.editTo ? 1 : 0);
 
 /** Query string dos filtros para as rotas de busca e de lista (instantes ISO no fuso do aparelho). */
 export function filterQuery(f: FoodFilters, toStart: (d: string) => string, toEnd: (d: string) => string): string {
   const p: string[] = [];
   if (f.origins?.length) p.push(`origin=${f.origins.join(",")}`);
+  if (f.favorite) p.push(`favorite=${f.favorite}`);
   if (f.from) p.push(`createdFrom=${encodeURIComponent(toStart(f.from))}`);
   if (f.to) p.push(`createdTo=${encodeURIComponent(toEnd(f.to))}`);
   if (f.editFrom) p.push(`updatedFrom=${encodeURIComponent(toStart(f.editFrom))}`);
@@ -86,7 +89,7 @@ export function FoodFiltersSheet({
 }) {
   const c = usePalette();
   const [draft, setDraft] = useState<FoodFilters>(value);
-  const [picking, setPicking] = useState<"from" | "to" | "editFrom" | "editTo" | null>(null);
+  const [picking, setPicking] = useState<"created" | "edited" | null>(null);
   useEffect(() => {
     if (visible) setDraft(value);
   }, [visible, value]);
@@ -103,24 +106,27 @@ export function FoodFiltersSheet({
       <Text style={{ color: on ? c.primary : c.text, fontSize: 14, fontWeight: on ? "700" : "400" }}>{on ? "✓ " : ""}{label}</Text>
     </Pressable>
   );
-  const dateRow = (which: "from" | "to" | "editFrom" | "editTo", label: string, what = "Criado") => (
-    <View style={{ flex: 1, gap: 4 }}>
-      <Text style={{ fontSize: 12, color: c.textMuted }}>{label}</Text>
+  const rangeRow = (which: "created" | "edited", label: string) => {
+    const [kf, kt] = which === "created" ? (["from", "to"] as const) : (["editFrom", "editTo"] as const);
+    const f = draft[kf];
+    const t = draft[kt];
+    const has = !!f && !!t;
+    return (
       <Pressable
         onPress={() => setPicking(which)}
         accessibilityRole="button"
-        accessibilityLabel={`${what} ${label.toLowerCase()}`}
+        accessibilityLabel={label}
         style={{ minHeight: 44, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 10, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
       >
-        <Text style={{ color: draft[which] ? c.text : c.textMuted, fontSize: 15 }}>{draft[which] ? brDate(draft[which]!) : "dd/MM/aaaa"}</Text>
-        {!!draft[which] && (
-          <Pressable onPress={() => setDraft((d) => ({ ...d, [which]: undefined }))} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Limpar ${label.toLowerCase()}`}>
+        <Text style={{ color: has ? c.text : c.textMuted, fontSize: 15 }}>{has ? `${brDate(f!)} – ${brDate(t!)}` : "Qualquer data"}</Text>
+        {has && (
+          <Pressable onPress={() => setDraft((d) => ({ ...d, [kf]: undefined, [kt]: undefined }))} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Limpar ${label.toLowerCase()}`}>
             <Text style={{ color: c.textSubtle, fontSize: 16 }}>×</Text>
           </Pressable>
         )}
       </Pressable>
-    </View>
-  );
+    );
+  };
 
   return (
     <Sheet visible={visible} onClose={onClose} anchor={anchor} title="Filtros">
@@ -135,35 +141,41 @@ export function FoodFiltersSheet({
             )}
           </View>
         </View>
+        {withEdit && (
+          <View style={{ gap: 8 }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: c.textMuted }}>Favoritos</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {chip("Todos", !draft.favorite, () => setDraft((d) => ({ ...d, favorite: undefined })))}
+              {chip("★ Só favoritos", draft.favorite === "only", () => setDraft((d) => ({ ...d, favorite: "only" })))}
+              {chip("Só não favoritos", draft.favorite === "not", () => setDraft((d) => ({ ...d, favorite: "not" })))}
+            </View>
+          </View>
+        )}
         <View style={{ gap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "600", color: c.textMuted }}>Data de criação</Text>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            {dateRow("from", "De")}
-            {dateRow("to", "Até")}
-          </View>
-          {!!draft.from && !!draft.to && draft.from > draft.to && <Text style={{ color: c.negative, fontSize: 12 }}>A data inicial é depois da final.</Text>}
+          {rangeRow("created", "Data de criação")}
         </View>
         {withEdit && (
           <View style={{ gap: 8 }}>
             <Text style={{ fontSize: 13, fontWeight: "600", color: c.textMuted }}>Data de edição</Text>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              {dateRow("editFrom", "De", "Editado")}
-              {dateRow("editTo", "Até", "Editado")}
-            </View>
-            {!!draft.editFrom && !!draft.editTo && draft.editFrom > draft.editTo && <Text style={{ color: c.negative, fontSize: 12 }}>A data inicial é depois da final.</Text>}
+            {rangeRow("edited", "Data de edição")}
           </View>
         )}
-        <Button label="Aplicar filtros" onPress={() => onApply(draft)} disabled={(!!draft.from && !!draft.to && draft.from > draft.to) || (!!draft.editFrom && !!draft.editTo && draft.editFrom > draft.editTo)} />
+        <Button label="Aplicar filtros" onPress={() => onApply(draft)} />
         <Button label="Limpar filtros" kind="link" onPress={() => onApply({})} />
       </ScrollView>
-      <CalendarSheet
+      <DateRangeSheet
         visible={picking != null}
-        value={(picking ? draft[picking] : undefined) ?? today}
-        title={picking === "from" ? "Criado a partir de" : picking === "to" ? "Criado até" : picking === "editFrom" ? "Editado a partir de" : "Editado até"}
-        confirmLabel="Usar este dia"
+        value={
+          picking === "edited"
+            ? { from: draft.editFrom ?? today, to: draft.editTo ?? today }
+            : { from: draft.from ?? today, to: draft.to ?? today }
+        }
+        title={picking === "edited" ? "Data de edição" : "Data de criação"}
+        applyLabel="Usar período"
         onClose={() => setPicking(null)}
-        onPick={(iso) => {
-          if (picking) setDraft((d) => ({ ...d, [picking]: iso }));
+        onApply={(r) => {
+          setDraft((d) => (picking === "edited" ? { ...d, editFrom: r.from, editTo: r.to } : { ...d, from: r.from, to: r.to }));
           setPicking(null);
         }}
       />

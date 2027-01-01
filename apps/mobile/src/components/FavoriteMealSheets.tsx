@@ -16,7 +16,7 @@ import { appliesTo, favoriteItemsFromEntries, favoriteMealLine, favoriteMealTota
 import { dayName, fmt, quantityLabel, todayISO } from "@/format";
 import { usePalette } from "@/theme";
 import { Checkbox } from "@/components/DiarySheets";
-import { Button, Chip, Icon, Select, Sheet, useToast } from "@/ui";
+import { Button, Chip, Icon, Select, Sheet, useToast, type Anchor } from "@/ui";
 
 /** "300 kcal · C 30 g · G 9 g · P 25 g": nome à parte; sem contagem de itens. Sem macros salvos ou com macros desligados, só as calorias. */
 export function useFavoriteMealLine() {
@@ -170,6 +170,38 @@ export function MealFilterChips({ value, onChange }: { value: string | null; onC
       options={[{ value: "all", label: "Todas as refeições" }, ...slots.map((m) => ({ value: m.id, label: m.name }))]}
       onChange={(v) => onChange(v === "all" ? null : v)}
     />
+  );
+}
+
+/** Filtro por refeição da aba Refeições Favoritas de Meus itens: abre pelo botão de ícone ao lado da busca (janela ao lado do botão no site). */
+export function MealFilterSheet({ visible, anchor, value, onClose, onChange }: { visible: boolean; anchor?: Anchor | null; value: string | null; onClose: () => void; onChange: (id: string | null) => void }) {
+  const c = usePalette();
+  const { user } = useAuth();
+  const slots = [...(user?.settings.mealSlots ?? [])].sort((a, b) => a.order - b.order);
+  const options = [{ id: null as string | null, label: "Todas as refeições" }, ...slots.map((m) => ({ id: m.id as string | null, label: m.name }))];
+  return (
+    <Sheet visible={visible} onClose={onClose} anchor={anchor} title="Refeição">
+      {options.map((o) => {
+        const on = value === o.id;
+        return (
+          <Pressable
+            key={o.id ?? "all"}
+            onPress={() => {
+              onChange(o.id);
+              onClose();
+            }}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, borderTopWidth: 1, borderTopColor: c.border }}
+          >
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? c.primary : c.borderStrong, alignItems: "center", justifyContent: "center" }}>
+              {on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />}
+            </View>
+            <Text style={{ color: c.text, fontSize: 15 }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </Sheet>
   );
 }
 
