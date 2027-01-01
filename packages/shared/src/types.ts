@@ -140,6 +140,8 @@ export interface Recipe {
   fromDiary?: boolean;
   /** Receita de origem, quando criada com "Criar cópia". */
   copiedFrom?: Id;
+  /** Quando foi publicada no perfil do criador (ISO). Sem o campo, a receita é só do dono. */
+  publishedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -17,6 +17,7 @@ import {
 import { createEntry, deleteEntries } from "./diary.ts";
 import { nutrientsHash, refreshEntryFood, withFoodStatus } from "./foodStatus.ts";
 import { termRegex, visibleTo } from "./foods.ts";
+import { requireCreator } from "./creators.ts";
 import { HttpError } from "./http.ts";
 import { recipesUsing, syncLaunchedNames } from "./myFoods.ts";
 import { assertNameFree, freeName } from "./names.ts";
@@ -118,6 +119,28 @@ export async function getRecipe(db: Db, userId: string, id: string): Promise<Res
   const recipe = graph.recipes.get(id);
   if (!recipe) throw new HttpError(404, "Receita não encontrada");
   return resolve(graph, recipe);
+}
+
+/**
+ * Publica a receita no perfil do criador. Só criador aprovado, só receita do próprio dono, e o perfil
+ * público precisa estar ligado. Publicar de novo não muda a data. Não mexe em `updatedAt` (não é edição).
+ */
+export async function publishRecipe(db: Db, userId: string, id: string): Promise<ResolvedRecipe> {
+  await requireCreator(db, userId);
+  const user = await collections(db).users.findOne({ _id: userId }, { projection: { profile: 1 } });
+  if (!user?.profile?.public) throw new HttpError(409, "Ligue o perfil público em Conta › Perfil público para publicar receitas.");
+  const res = await collections(db).recipes.updateOne({ _id: id, ownerId: userId, publishedAt: { $exists: false } }, { $set: { publishedAt: new Date().toISOString() } });
+  if (res.matchedCount === 0 && !(await collections(db).recipes.findOne({ _id: id, ownerId: userId }, { projection: { _id: 1 } }))) {
+    throw new HttpError(404, "Receita não encontrada");
+  }
+  return getRecipe(db, userId, id);
+}
+
+/** Tira a receita do perfil. Quem já copiou mantém a cópia. Não exige ser criador (quem perdeu a aprovação consegue despublicar). */
+export async function unpublishRecipe(db: Db, userId: string, id: string): Promise<ResolvedRecipe> {
+  const res = await collections(db).recipes.updateOne({ _id: id, ownerId: userId }, { $unset: { publishedAt: "" } });
+  if (res.matchedCount === 0) throw new HttpError(404, "Receita não encontrada");
+  return getRecipe(db, userId, id);
 }
 
 /** Confere se os ingredientes existem e se a receita não passaria a conter a si mesma. */

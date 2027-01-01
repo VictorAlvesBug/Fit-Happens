@@ -19,6 +19,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     me: typeof import("./app/api/me/route.ts");
     meHandle: typeof import("./app/api/me/handle/route.ts");
     meProfile: typeof import("./app/api/me/profile/route.ts");
+    recipePublish: typeof import("./app/api/recipes/[id]/publish/route.ts");
     adminCreators: typeof import("./app/api/admin/creators/route.ts");
     adminCreator: typeof import("./app/api/admin/creators/[handle]/route.ts");
     userProfile: typeof import("./app/api/users/[handle]/route.ts");
@@ -92,6 +93,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       me: await import("./app/api/me/route.ts"),
       meHandle: await import("./app/api/me/handle/route.ts"),
       meProfile: await import("./app/api/me/profile/route.ts"),
+      recipePublish: await import("./app/api/recipes/[id]/publish/route.ts"),
       adminCreators: await import("./app/api/admin/creators/route.ts"),
       adminCreator: await import("./app/api/admin/creators/[handle]/route.ts"),
       userProfile: await import("./app/api/users/[handle]/route.ts"),
@@ -220,6 +222,38 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(after.creators.some((c) => c.handle === hu), false);
     const summary = (await (await routes.adminMenu.GET(get(adm.token))).json()) as { creators: number };
     assert.equal(typeof summary.creators, "number");
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  test("publicar receita: só criador aprovado, com perfil público ligado, só a própria", async () => {
+    process.env.ADMIN_EMAILS = "adm-pub@example.com";
+    const adm = await login("google-pub-adm", "adm-pub@example.com");
+    const cr = await login("google-pub-cr", "cr@example.com");
+    const other = await login("google-pub-ot", "ot@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const hc = await handleOf(cr.token);
+    const food = (await (await routes.foods.POST(json({ name: "Banana publicar", unit: "g", per100g: { kcal: 90 } }, cr.token))).json()) as { food: { _id: string } };
+    const rec = (await (await routes.recipes.POST(json({ name: "Panqueca publicar", servings: 1, ingredients: [{ type: "food", refId: food.food._id, grams: 100 }] }, cr.token))).json()) as { recipe: { _id: string } };
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const pub = (token: string, id: string) => routes.recipePublish.POST(json({}, token), ctx(id));
+    const unpub = (token: string, id: string) => routes.recipePublish.DELETE(json({}, token, "DELETE"), ctx(id));
+    assert.equal((await pub(cr.token, rec.recipe._id)).status, 403); // ainda não é criador
+    await routes.adminCreators.POST(json({ handle: hc }, adm.token));
+    assert.equal((await pub(cr.token, rec.recipe._id)).status, 409); // perfil público desligado
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Criadora", links: [] }, cr.token, "PATCH"));
+    assert.equal((await pub(other.token, rec.recipe._id)).status, 403); // outra pessoa, não criador
+    const ok = (await (await pub(cr.token, rec.recipe._id)).json()) as { recipe: { publishedAt?: string } };
+    assert.ok(ok.recipe.publishedAt);
+    const again = (await (await pub(cr.token, rec.recipe._id)).json()) as { recipe: { publishedAt?: string } };
+    assert.equal(again.recipe.publishedAt, ok.recipe.publishedAt); // não muda a data
+    await routes.adminCreators.POST(json({ handle: await handleOf(other.token) }, adm.token));
+    assert.equal((await pub(other.token, rec.recipe._id)).status, 409); // criador, mas sem perfil público (checado antes do dono)
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Outra", links: [] }, other.token, "PATCH"));
+    assert.equal((await pub(other.token, rec.recipe._id)).status, 404); // receita é de outra pessoa
+    assert.equal((await unpub(other.token, rec.recipe._id)).status, 404);
+    await routes.adminCreator.DELETE(json({}, adm.token, "DELETE"), { params: Promise.resolve({ handle: hc }) });
+    const off = (await (await unpub(cr.token, rec.recipe._id)).json()) as { recipe: { publishedAt?: string } };
+    assert.equal(off.recipe.publishedAt, undefined); // quem perdeu a aprovação ainda consegue despublicar
     delete process.env.ADMIN_EMAILS;
   });
 
