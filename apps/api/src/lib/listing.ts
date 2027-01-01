@@ -15,6 +15,8 @@ export interface ListOptions {
   /** asc = A→Z / mais antigos primeiro; desc = Z→A / mais recentes primeiro. */
   order: "asc" | "desc";
   origins: Origin[];
+  /** only = só favoritos; not = só não favoritos; sem valor = todos. */
+  favorite?: "only" | "not";
   createdFrom?: string;
   createdTo?: string;
   updatedFrom?: string;
@@ -36,10 +38,13 @@ export function readListOptions(params: URLSearchParams): ListOptions {
   if (order !== "asc" && order !== "desc") throw new HttpError(400, "order deve ser asc ou desc");
   const origins = (params.get("origin") ?? "").split(",").map((o) => o.trim()).filter(Boolean);
   for (const o of origins) if (!(ORIGINS as readonly string[]).includes(o)) throw new HttpError(400, `origin inválido: ${o}`);
+  const fav = params.get("favorite");
+  if (fav && fav !== "only" && fav !== "not") throw new HttpError(400, "favorite deve ser only ou not");
   return {
     sort,
     order,
     origins: [...new Set(origins)] as Origin[],
+    favorite: (fav as "only" | "not" | null) ?? undefined,
     createdFrom: instant(params, "createdFrom"),
     createdTo: instant(params, "createdTo"),
     updatedFrom: instant(params, "updatedFrom"),
@@ -73,3 +78,14 @@ export function sortListed<T extends Listed>(list: T[], o: ListOptions): T[] {
   const key = (x: T) => (o.sort === "created" ? x.createdAt : x.updatedAt);
   return [...list].sort((a, b) => (o.sort === "name" ? dir * byName(a, b) : dir * key(a).localeCompare(key(b)) || byName(a, b)));
 }
+
+/** Favoritos do usuário (ids de alimentos e receitas, da estrela). */
+export async function favoriteIds(db: import("mongodb").Db, userId: string): Promise<Set<string>> {
+  const { collections } = await import("@/lib/mongodb");
+  const u = await collections(db).users.findOne({ _id: userId }, { projection: { "settings.favorites": 1 } });
+  return new Set(u?.settings?.favorites ?? []);
+}
+
+/** Aplica `favorite=only|not` (sem valor, não filtra). */
+export const byFavorite = <T extends { _id: string }>(list: T[], o: ListOptions, favs: Set<string>): T[] =>
+  o.favorite ? list.filter((x) => favs.has(x._id) === (o.favorite === "only")) : list;

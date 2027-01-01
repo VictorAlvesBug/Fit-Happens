@@ -38,3 +38,14 @@ describe("ordem e filtros das listas de Meus itens", () => {
     assert.throws(() => opts("updatedFrom=ontem"), { status: 400 });
   });
 });
+
+test("favorite: only/not filtra pelos ids da estrela; sem valor, não filtra", async () => {
+  const { byFavorite, readListOptions } = await import("./listing");
+  const list = [{ _id: "a" }, { _id: "b" }, { _id: "c" }];
+  const favs = new Set(["b"]);
+  const opt = (q: string) => readListOptions(new URLSearchParams(q));
+  assert.deepEqual(byFavorite(list, opt(""), favs).map((x) => x._id), ["a", "b", "c"]);
+  assert.deepEqual(byFavorite(list, opt("favorite=only"), favs).map((x) => x._id), ["b"]);
+  assert.deepEqual(byFavorite(list, opt("favorite=not"), favs).map((x) => x._id), ["a", "c"]);
+  assert.throws(() => opt("favorite=x"));
+});

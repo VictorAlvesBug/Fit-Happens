@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 import { createRecipe, listRecipes, relinkEntryToRecipe } from "@/lib/recipes";
-import { inDateRanges, readListOptions, sortListed } from "@/lib/listing";
+import { byFavorite, favoriteIds, inDateRanges, readListOptions, sortListed } from "@/lib/listing";
 import { pageOf, readPage } from "@/lib/paging";
 import { newRecipe } from "@/lib/schemas";
 
@@ -25,8 +25,9 @@ export const GET = handle(async (req: Request) => {
   const opts = readListOptions(params);
   const uses = params.get("uses")?.slice(0, 100) || undefined;
   const recipes = await listRecipes(await getDb(), userId, q, uses);
+  const favs = opts.favorite ? await favoriteIds(await getDb(), userId) : new Set<string>();
   const list = sortListed(
-    recipes.filter((r) => inDateRanges(r, opts) && (!opts.origins.length || opts.origins.some((o) => (o === "mine" ? r.ownerId === userId : o === "others" ? r.ownerId !== userId : false)))),
+    byFavorite(recipes, opts, favs).filter((r) => inDateRanges(r, opts) && (!opts.origins.length || opts.origins.some((o) => (o === "mine" ? r.ownerId === userId : o === "others" ? r.ownerId !== userId : false)))),
     opts,
   );
   const page = readPage(params);

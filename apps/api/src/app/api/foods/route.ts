@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { handle, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 import { createFood, listMyFoods, relinkEntryToFood } from "@/lib/myFoods";
-import { inDateRanges, isImportedFood, readListOptions, sortListed } from "@/lib/listing";
+import { byFavorite, favoriteIds, inDateRanges, isImportedFood, readListOptions, sortListed } from "@/lib/listing";
 import { pageOf, readPage } from "@/lib/paging";
 import { newFood } from "@/lib/schemas";
 
@@ -22,8 +22,9 @@ export const GET = handle(async (req: Request) => {
   const q = (new URL(req.url).searchParams.get("q") ?? "").slice(0, 100);
   const opts = readListOptions(new URL(req.url).searchParams);
   const all = await listMyFoods(await getDb(), userId, q);
+  const favs = opts.favorite ? await favoriteIds(await getDb(), userId) : new Set<string>();
   const foods = sortListed(
-    all.filter((f) => inDateRanges(f, opts) && (!opts.origins.length || opts.origins.some((o) => (o === "mine" ? f.source === "user" && !f.imported : o === "others" ? false : o === "imported" ? isImportedFood(f) : f.source === o)))),
+    byFavorite(all, opts, favs).filter((f) => inDateRanges(f, opts) && (!opts.origins.length || opts.origins.some((o) => (o === "mine" ? f.source === "user" && !f.imported : o === "others" ? false : o === "imported" ? isImportedFood(f) : f.source === o)))),
     opts,
   );
   const page = readPage(new URL(req.url).searchParams);
