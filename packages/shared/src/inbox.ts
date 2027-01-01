@@ -70,6 +70,7 @@ export interface AdminFeedbackDetail extends AdminFeedbackView {
 export interface AdminSummary {
   notices: { published: number; drafts: number };
   feedback: { total: number; news: number };
+  testers?: number;
 }
 
 export interface AdminStats {

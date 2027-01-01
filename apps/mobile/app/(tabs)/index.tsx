@@ -32,6 +32,7 @@ import { FavoriteMealStrip, LaunchFavoriteMealSheet, SaveFavoriteMealSheet } fro
 import { firstEmptyMealId as firstEmptyMealId_ } from "@/favoriteMealsLogic";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { useDiary } from "@/diary";
 import { streakBanner, useStreak } from "@/streak";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
@@ -299,6 +300,7 @@ export default function DiaryScreen() {
         </View>
       )}
 
+      <UpdateBanner />
       <OfflineQueueBanner />
 
       {Platform.OS === "web" ? (

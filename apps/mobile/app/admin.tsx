@@ -20,7 +20,13 @@ export default function AdminScreen() {
           dot={!!s && s.feedback.news > 0}
           href={"/admin-feedback"}
         />
-        <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" href={"/admin-numeros"} last />
+        <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" href={"/admin-numeros"} />
+        <ListRow
+          label="Testadores"
+          hint={s?.testers != null ? `${s.testers} pessoa${s.testers === 1 ? "" : "s"} na lista` : "Convites para testar o app Android"}
+          href={"/admin-testadores"}
+        />
+        <ListRow label="Versão do app" hint="Avisar ou exigir atualização do app" href={"/admin-versao"} last />
       </ListGroup>
     </View>
   );
