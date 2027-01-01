@@ -431,6 +431,46 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(await db.collections(d).foods.countDocuments({ ownerId: user._id, visibility: "private" }), 17);
   });
 
+  test("origem dos alimentos: cada forma de importar ou criar cai no filtro certo, por conta", async () => {
+    const { importPersonalFoods } = await import("./lib/importers/personal.ts");
+    const a = await login("google-origem-a", "origem-a@example.com");
+    const b = await login("google-origem-b", "origem-b@example.com");
+    const d = await db.getDb();
+    const names = async (token: string, qs: string) =>
+      ((await (await routes.foods.GET(get(token, `http://test/api/foods?${qs}`))).json()) as { foods: { name: string }[] }).foods.map((f) => f.name).sort();
+    const found = async (token: string, qs: string) =>
+      ((await (await routes.search.GET(get(token, `http://test/api/foods/search?mine=1&${qs}`))).json()) as { foods: { name: string }[] }).foods.map((f) => f.name).sort();
+    const item = (name: string) => ({ name, per100g: { kcal: 100, carbsTotal: 10, fiber: 1, fat: 1, protein: 5 }, servings: [{ name: "porção", grams: 100 }] });
+
+    // Conta A: um item digitado, um importado por planilha no app e um pelo script de importação.
+    assert.equal((await routes.foods.POST(json(item("Origem à mão"), a.token))).status, 201);
+    const csv = "nome;kcal;carb;gord;prot\r\nOrigem planilha;120;20;2;6\r\n";
+    assert.equal((await runImport(a.token, { kind: "foods", csv, dryRun: false })).status, 200);
+    await importPersonalFoods(d, { alimentos: [{ nome: "Origem script", porcoes: [{ nome: "porção", gramas: 100 }], por100g: { kcal: 90, carboidratosTotais: 10, gorduras: 1, proteinas: 5 } }] } as never, a.user._id);
+    // Conta B: só um item importado por planilha.
+    assert.equal((await runImport(b.token, { kind: "foods", csv: "nome;kcal;carb;gord;prot\r\nOrigem B planilha;80;10;1;4\r\n", dryRun: false })).status, 200);
+
+    const mine = ["Origem à mão"];
+    const imported = ["Origem planilha", "Origem script"];
+    assert.deepEqual((await names(a.token, "origin=mine")).filter((n) => n.startsWith("Origem")), mine);
+    assert.deepEqual(await names(a.token, "origin=imported"), imported);
+    assert.deepEqual(await names(a.token, "origin=imported,mine"), [...mine, ...imported].sort());
+    assert.deepEqual(await names(a.token, "origin=others"), []);
+    assert.deepEqual(await names(b.token, "origin=imported"), ["Origem B planilha"]);
+    assert.deepEqual(await names(b.token, "origin=mine"), []);
+    // Mesma coisa na busca do Diário (Meus itens do Adicionar).
+    assert.deepEqual(await found(a.token, "origin=imported"), imported);
+    assert.deepEqual(await found(a.token, "origin=mine"), mine);
+    assert.deepEqual(await found(b.token, "origin=imported"), ["Origem B planilha"]);
+    // Editar um importado não o tira do filtro; criar cópia dele vira "Criado por mim".
+    const imp = ((await (await routes.foods.GET(get(a.token, "http://test/api/foods?origin=imported"))).json()) as { foods: { _id: string; name: string }[] }).foods.find((f) => f.name === "Origem planilha")!;
+    assert.equal((await routes.food.PATCH(json({ brand: "Marca nova" }, a.token, "PATCH"), idParams(imp._id))).status, 200);
+    assert.deepEqual(await names(a.token, "origin=imported"), imported);
+    assert.equal((await routes.foods.POST(json({ ...item("Origem planilha"), copiedFrom: imp._id }, a.token))).status, 201);
+    assert.deepEqual((await names(a.token, "origin=mine")).filter((n) => n.startsWith("Origem")), [...mine, "Origem planilha"].sort());
+    assert.deepEqual(await names(a.token, "origin=imported"), imported);
+  });
+
   test("código de barras: exige login, valida, acha no cache e respeita alimentos privados", async () => {
     const { token, user } = await login();
     const other = await login("google-outra", "outra@example.com");
