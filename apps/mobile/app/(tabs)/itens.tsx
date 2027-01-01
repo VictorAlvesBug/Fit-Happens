@@ -19,7 +19,7 @@ import { Checkbox } from "@/components/DiarySheets";
 import { SelectionBar } from "@/components/SelectionBar";
 import { setItemsSelecting } from "@/itemsSelection";
 import { useUpdateSettings } from "@/settings";
-import { LaunchFavoriteMealSheet, ManageFavoriteMealSheet, MealFilterChips, useFavoriteMealLine } from "@/components/FavoriteMealSheets";
+import { LaunchFavoriteMealSheet, ManageFavoriteMealSheet, MealFilterSheet, useFavoriteMealLine } from "@/components/FavoriteMealSheets";
 import { appliesTo, useFavoriteMeals } from "@/favoriteMeals";
 import type { FavoriteMeal } from "@fit-happens/shared";
 import { Button, Icon, Sheet, useToast, SkeletonRows, anchorFromEvent, type Anchor } from "@/ui";
@@ -52,6 +52,7 @@ export default function ItensScreen() {
   const [recipeFilters, setRecipeFilters] = useState<FoodFilters>({});
   const [viewReady, setViewReady] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  const [mealFilterOpen, setMealFilterOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [popAnchor, setPopAnchor] = useState<Anchor | null>(null);
   useEffect(() => {
@@ -430,13 +431,15 @@ export default function ItensScreen() {
     [recipeRows, shownRecipes.length, q, selected, closedGroups, s],
   );
 
-  const shownMeals = favMeals.meals.filter((m) => appliesTo(m, mealFilter) && (match(m.name) || m.items.some((i) => match(i.name))));
+  // Refeições favoritas sempre em ordem alfabética nesta aba.
+  const shownMeals = favMeals.meals
+    .filter((m) => appliesTo(m, mealFilter) && (match(m.name) || m.items.some((i) => match(i.name))))
+    .sort((x, y) => x.name.localeCompare(y.name, "pt-BR"));
   const mealsPage = (
     <FlatList
       data={shownMeals}
       keyExtractor={(m) => m.id}
       contentContainerStyle={s.list}
-      ListHeaderComponent={favMeals.meals.length ? <View style={{ paddingBottom: 8 }}><MealFilterChips value={mealFilter} onChange={setMealFilter} /></View> : null}
       ListEmptyComponent={
         <Text style={s.empty}>
           {q || mealFilter ? "Nenhuma refeição favorita encontrada." : "No Diário, segure itens de uma refeição, marque os que quiser e toque em Favoritar para salvar uma refeição favorita."}
@@ -503,6 +506,24 @@ export default function ItensScreen() {
               </Pressable>
             )}
           </View>
+          {tab === "meals" && favMeals.meals.length > 0 && (
+            <Pressable
+              onPress={(e) => {
+                setPopAnchor(anchorFromEvent(e));
+                setMealFilterOpen(true);
+              }}
+              style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel={mealFilter ? "Filtrar por refeição, 1 ligado" : "Filtrar por refeição"}
+            >
+              <Icon name="filter" size={22} color={mealFilter ? c.primary : c.text} />
+              {!!mealFilter && (
+                <View style={s.badge}>
+                  <Text style={s.badgeText}>1</Text>
+                </View>
+              )}
+            </Pressable>
+          )}
           {tab !== "meals" && (
             <>
               <Pressable
@@ -551,7 +572,7 @@ export default function ItensScreen() {
               accessibilityState={{ selected: tab === t.id }}
               style={[s.tab, tab === t.id && { borderBottomColor: c.text }]}
             >
-              <Text style={[s.tabText, tab === t.id && { color: c.text, fontWeight: "700" }]} numberOfLines={1} adjustsFontSizeToFit>
+              <Text style={[s.tabText, tab === t.id && { color: c.text, fontWeight: "700" }]} numberOfLines={2}>
                 {t.label}
                 {t.n != null ? ` (${t.n})` : ""}
               </Text>
@@ -648,6 +669,7 @@ export default function ItensScreen() {
           setFiltersOpen(false);
         }}
       />
+      <MealFilterSheet visible={mealFilterOpen} anchor={popAnchor} value={mealFilter} onClose={() => setMealFilterOpen(false)} onChange={setMealFilter} />
       <ItemSortSheet visible={sortOpen} anchor={popAnchor} value={sort} onClose={() => setSortOpen(false)} onChange={setSort} />
       <LaunchFavoriteMealSheet meal={launching} choose date={todayISO()} mealSlotId="" mealName="" onClose={() => setLaunching(null)} onDone={() => setLaunching(null)} />
       <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Excluir ${selected?.length ?? 0} ${selKind === "foods" ? ((selected?.length ?? 0) === 1 ? "alimento" : "alimentos") : (selected?.length ?? 0) === 1 ? "receita" : "receitas"}?`}>
@@ -763,7 +785,7 @@ const styles = (c: Palette) =>
     search: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 12, paddingHorizontal: 12 },
     tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: c.border },
     tab: { flex: 1, alignItems: "center", paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: "transparent", minHeight: 44 },
-    tabText: { fontSize: 13, color: c.textMuted },
+    tabText: { fontSize: 13, color: c.textMuted, textAlign: "center" },
     list: { padding: 12, gap: 8, paddingBottom: 96 },
     empty: { color: c.textMuted, textAlign: "center", marginTop: 24, paddingHorizontal: 24, lineHeight: 20 },
     footnote: { color: c.textMuted, fontSize: 12, textAlign: "center", marginTop: 4 },
