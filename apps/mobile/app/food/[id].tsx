@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type FoodQuality, type Nutrients, type Serving } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
-import { CardTitle, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
+import { CardTitle, EnterEditContext, Field, FormCard, QualityCard, ReadOnlyNoticeContext } from "@/components/ItemForm";
 import { errorMessage } from "@/diaryActions";
 import { FavoriteStar } from "@/components/FavoriteStar";
 import { rememberFoods } from "@/foodCache";
@@ -54,7 +54,7 @@ export default function FoodScreen() {
   const c = usePalette();
   const s = useMemo(() => styles(c), [c]);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id: string; copyOf?: string; view?: string; name?: string; barcode?: string; fromEntry?: string }>();
+  const params = useLocalSearchParams<{ id: string; edit?: string; copyOf?: string; view?: string; name?: string; barcode?: string; fromEntry?: string }>();
   const { id, copyOf, view, fromEntry } = params;
   const { call, user } = useAuth();
   const toast = useToast();
@@ -67,7 +67,7 @@ export default function FoodScreen() {
   const [askOthers, setAskOthers] = useState(false);
   // Rascunho a partir de um lançamento: alimento seu com os mesmos valores, se já existir.
   const [existing, setExisting] = useState<{ _id: string; name: string } | null>(null);
-  const [readOnly, setReadOnly] = useState(!isNew);
+  const [readOnly, setReadOnly] = useState(!isNew && params.edit !== "1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -302,6 +302,8 @@ export default function FoodScreen() {
     () => (viewing && !mine ? () => toast({ message: "Este alimento não é seu. Crie uma cópia para ter a sua versão." }) : null),
     [viewing, mine, toast],
   );
+  // Na web, clicar num campo de um alimento meu entra no modo de edição.
+  const clickToEdit = Platform.OS === "web" && viewing && mine ? startEditing : null;
   const header = (
     <Stack.Screen
       options={{
@@ -374,7 +376,8 @@ export default function FoodScreen() {
   const portionPreview = (grams: number) => (per100g ? scaleNutrients(per100g, grams) : null);
 
   return (
-    <ReadOnlyNoticeContext.Provider value={notMineNotice}>
+    <EnterEditContext.Provider value={clickToEdit}>
+    <ReadOnlyNoticeContext.Provider value={clickToEdit ?? notMineNotice}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       {header}
       {editingExisting && (
@@ -565,6 +568,7 @@ export default function FoodScreen() {
       />
     </KeyboardAvoidingView>
     </ReadOnlyNoticeContext.Provider>
+    </EnterEditContext.Provider>
   );
 }
 

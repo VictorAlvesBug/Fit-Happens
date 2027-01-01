@@ -32,6 +32,7 @@ import { FavoriteMealStrip, LaunchFavoriteMealSheet, SaveFavoriteMealSheet } fro
 import { firstEmptyMealId as firstEmptyMealId_ } from "@/favoriteMealsLogic";
 import { MacroViewToggle, macroText, macroViewOf } from "@/components/MacroViewToggle";
 import { OfflineQueueBanner } from "@/components/OfflineQueueBanner";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { useDiary } from "@/diary";
 import { streakBanner, useStreak } from "@/streak";
 import { setFlash, takePendingDiaryDate, takePendingFlash, useFlashId } from "@/diaryNav";
@@ -218,7 +219,7 @@ export default function DiaryScreen() {
       await action();
       after?.();
     } catch (e) {
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(false);
     }
@@ -298,6 +299,7 @@ export default function DiaryScreen() {
         </View>
       )}
 
+      <UpdateBanner />
       <OfflineQueueBanner />
 
       {Platform.OS === "web" ? (
@@ -987,10 +989,11 @@ function Summary({
   const left = remaining(goals, consumed, settings.carbDisplay);
   const view = macroViewOf(settings);
   const macros = [
-    { key: "carbs", letter: "C", left: left.carbs ?? 0, goal: goals.carbs },
-    { key: "fat", letter: "G", left: left.fat ?? 0, goal: goals.fat },
-    { key: "protein", letter: "P", left: left.protein ?? 0, goal: goals.protein },
+    { key: "carbs", letter: "C", name: "Carboidratos", left: left.carbs ?? 0, goal: goals.carbs },
+    { key: "fat", letter: "G", name: "Gorduras", left: left.fat ?? 0, goal: goals.fat },
+    { key: "protein", letter: "P", name: "Proteínas", left: left.protein ?? 0, goal: goals.protein },
   ] as const;
+  const wide = useIsWide(); // na tela larga cabe o nome por extenso (o celular segue com C, G e P)
   return (
     // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
     <View style={s.card}>
@@ -1011,15 +1014,24 @@ function Summary({
           const over = t.over;
           return (
             <View key={m.key} style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: over ? c.negative : c.text, fontSize: 14 }}>
-                <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {t.main}
-              </Text>
-              <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{t.sub}</Text>
+              {wide ? (
+                <>
+                  <Text style={{ color: over ? c.negative : c.text, fontSize: 14, fontWeight: "700" }}>{m.name}</Text>
+                  <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{`${t.main} ${t.sub}`}</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={{ color: over ? c.negative : c.text, fontSize: 14 }}>
+                    <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {t.main}
+                  </Text>
+                  <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{t.sub}</Text>
+                </>
+              )}
               <Bar value={m.goal - m.left} goal={m.goal} c={c} height={4} />
             </View>
           );
         })}
-        <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />
+        {!wide && <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />}
       </View>
       </Pressable>
     </View>
@@ -1264,6 +1276,15 @@ function MealCard({
   );
 }
 
+/** Na web o mouse não dispara onTouchStart: marca a linha em onMouseDown e evita a seleção de texto (o navegador cancelaria o arrasto). */
+const mouseDownProps = (id: string, start?: (id: string) => void) =>
+  ({
+    onMouseDown: (ev: { preventDefault?: () => void }) => {
+      start?.(id);
+      ev.preventDefault?.();
+    },
+  }) as object;
+
 /** Uma linha do Diário. O card flutuante do arrasto usa este mesmo componente (`floating`), então fica idêntico ao repousado. */
 const EntryRow = memo(EntryRowImpl, (a, b) =>
   a.e === b.e && a.on === b.on && a.unsynced === b.unsynced && a.open === b.open && !!a.selection === !!b.selection && a.c === b.c && a.s === b.s && a.user === b.user && a.floating === b.floating);
@@ -1330,6 +1351,7 @@ function EntryRowImpl({
                 <View
                   {...dragHandlers}
                   onTouchStart={() => onDragStart?.(e._id)}
+                  {...mouseDownProps(e._id, onDragStart)}
                   style={s.dragHandle}
                   accessible
                   accessibilityLabel={`Arrastar ${e.snapshot.name}`}

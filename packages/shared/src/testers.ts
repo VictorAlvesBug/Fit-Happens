@@ -18,6 +18,8 @@ export type AppSource = "play" | "apk";
 
 export interface AppAccessReport {
   source: AppSource;
+  /** Build instalado (número do CI). Ausente em app sem número. */
+  build?: number;
 }
 
 /** Conta do app na Administração › Testadores. */
@@ -29,7 +31,7 @@ export interface AdminAccountView {
   /** Convite de testador desta conta, se houver. */
   invite?: TesterView & { _id: string; status: TesterStatus };
   /** "none" = ainda não baixou o app. `lastAt` é o último acesso pelo app Android. */
-  download: { state: AppSource | "none"; lastAt?: string };
+  download: { state: AppSource | "none"; lastAt?: string; build?: number };
 }
 
 export interface AdminTesters {

@@ -82,11 +82,11 @@ export default function BodyLogScreen() {
           onPress: () =>
             void call<{ log: BodyLog }>("/api/body/restore", { body: { id: log._id } })
               .then((r) => upsert(r.log))
-              .catch((e: unknown) => toast({ message: e instanceof Error ? e.message : "Não foi possível desfazer." })),
+              .catch((e: unknown) => toast({ message: e instanceof Error ? e.message : "Não foi possível desfazer.", kind: "error" })),
         },
       });
     } catch (e) {
-      toast({ message: e instanceof Error ? e.message : "Não foi possível excluir." });
+      toast({ message: e instanceof Error ? e.message : "Não foi possível excluir.", kind: "error" });
       setBusy(false);
     }
   };

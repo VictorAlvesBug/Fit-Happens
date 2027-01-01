@@ -12,6 +12,7 @@ import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
 import { TesterSheet } from "@/components/TesterSheet";
 import { useUpdateSettings } from "@/settings";
+import { useAppUpdate } from "@/appUpdate";
 import { isPaid } from "@/plan";
 import { useStreak } from "@/streak";
 import { usePalette } from "@/theme";
@@ -28,6 +29,7 @@ function appVersionLabel(): string {
 const THEME_LABEL: Record<ThemePreference, string> = { system: "Automático", light: "Claro", dark: "Escuro" };
 
 export default function AjustesScreen() {
+  const appUpdate = useAppUpdate();
   const c = usePalette();
   const { user, signOut, call } = useAuth();
   const [themeOpen, setThemeOpen] = useState(false);
@@ -67,7 +69,7 @@ export default function AjustesScreen() {
     setMacros(v);
     setTimeout(() => {
       update({ showItemMacros: v })
-        .catch(() => toast({ message: "Não foi possível salvar. Tente de novo." }))
+        .catch(() => toast({ message: "Não foi possível salvar. Tente de novo.", kind: "error" }))
         .finally(() => setMacros(null));
     }, 0);
   };
@@ -186,6 +188,7 @@ export default function AjustesScreen() {
               onPress={() => setTesterOpen(true)}
             />
           )}
+          {appUpdate.level === "optional" && <ListRow label="Atualização disponível" hint="Versão nova do Fit Happens" value="Atualizar" onPress={() => void appUpdate.start()} />}
           <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last={!admin} />
           {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} onPress={() => router.push("/admin")} last />}
         </ListGroup>
@@ -256,7 +259,7 @@ function ThemeSheet({ visible, onClose, current: saved }: { visible: boolean; on
     setPicked(value);
     setTimeout(() => {
       update({ theme: value })
-        .catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }))
+        .catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo.", kind: "error" }))
         .finally(() => setPicked(null));
     }, 0);
   };

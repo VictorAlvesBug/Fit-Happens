@@ -31,6 +31,7 @@ export type IconName =
   | "search"
   | "details"
   | "swap"
+  | "sort"
   | "save"
   | "camera"
   | "edit"
@@ -157,6 +158,7 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconNa
           <Path d="M16 16l4.5 4.5" {...p} />
         </>
       )}
+      {name === "sort" && <Path d="M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4" {...p} />}
       {name === "swap" && <Path d="M7 7h12l-3-3M17 17H5l3 3" {...p} />}
       {name === "clock" && (
         <>

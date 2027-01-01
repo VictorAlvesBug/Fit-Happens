@@ -70,7 +70,7 @@ export default function AcessoAssistenteScreen() {
       setCreated(r.key);
       void load();
     } catch (e) {
-      toast({ message: isNetworkError(e) ? "Sem conexão. Tente de novo com internet." : e instanceof Error ? e.message : "Não foi possível gerar a chave." });
+      toast({ message: isNetworkError(e) ? "Sem conexão. Tente de novo com internet." : e instanceof Error ? e.message : "Não foi possível gerar a chave.", kind: "error" });
     } finally {
       setBusy(false);
     }
@@ -85,7 +85,7 @@ export default function AcessoAssistenteScreen() {
       toast({ message: "Chave revogada." });
       void load();
     } catch (e) {
-      toast({ message: isNetworkError(e) ? "Sem conexão. Tente de novo com internet." : "Não foi possível revogar." });
+      toast({ message: isNetworkError(e) ? "Sem conexão. Tente de novo com internet." : "Não foi possível revogar.", kind: "error" });
     } finally {
       setBusy(false);
     }

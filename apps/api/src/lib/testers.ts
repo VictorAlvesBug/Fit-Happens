@@ -48,11 +48,11 @@ export async function removeTester(db: Db, userId: string): Promise<void> {
   await collections(db).testers.deleteOne({ ownerId: userId });
 }
 
-export const appAccessReport = z.object({ source: z.enum(["play", "apk"]) });
+export const appAccessReport = z.object({ source: z.enum(["play", "apk"]), build: z.number().int().min(1).max(10_000_000).optional() });
 
 /** O app Android avisa a cada abertura: quando a conta abriu e de onde veio a instalação. */
-export async function recordAndroidAccess(db: Db, userId: string, source: "play" | "apk", now = new Date()): Promise<void> {
-  await collections(db).users.updateOne({ _id: userId }, { $set: { androidAccess: { source, lastAt: now.toISOString() } } });
+export async function recordAndroidAccess(db: Db, userId: string, source: "play" | "apk", build?: number, now = new Date()): Promise<void> {
+  await collections(db).users.updateOne({ _id: userId }, { $set: { androidAccess: { source, lastAt: now.toISOString(), ...(build ? { build } : {}) } } });
 }
 
 /**
@@ -76,7 +76,7 @@ export async function listAdminTesters(db: Db): Promise<AdminTesters> {
       email: u.email,
       createdAt: u.createdAt,
       ...(t && t.status !== "left" ? { invite: { ...view(t), _id: t._id, status: t.status } } : {}),
-      download: access ? { state: access.source, lastAt: access.lastAt } : { state: "none" },
+      download: access ? { state: access.source, lastAt: access.lastAt, ...(access.build ? { build: access.build } : {}) } : { state: "none" },
     };
   });
   return { total: accounts.length, viaInvite: accounts.filter((a) => a.invite).length, accounts };
