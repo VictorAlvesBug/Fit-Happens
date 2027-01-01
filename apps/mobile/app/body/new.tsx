@@ -146,6 +146,15 @@ export default function NewBodyLogScreen() {
     setCustom(customText(editing));
   }, [editing]);
 
+  // Novo registro aberto antes da lista carregar: o peso acompanha o último registro enquanto não foi mexido.
+  const appliedWeight = useRef(weight);
+  useEffect(() => {
+    if (id) return;
+    const next = Math.round(lastWeight * 10) / 10;
+    if (weight === appliedWeight.current && weight !== next) setWeight(next);
+    appliedWeight.current = next;
+  }, [id, lastWeight, weight]);
+
   const taken = logs?.find((l) => l.date === date && l._id !== id);
 
   /** Peso digitado: a roleta acompanha a cada número válido. */
