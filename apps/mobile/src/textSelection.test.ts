@@ -33,3 +33,8 @@ test("cursor ou seleção parcial nunca é desfeito", () => {
   assert.equal(shouldUndoSelectAll({ ...base, textLength: 3, selection: { start: 3, end: 3 }, lastTyped: 9_900, typedSinceFocus: true }), false);
   assert.equal(shouldUndoSelectAll({ ...base, textLength: 3, selection: { start: 1, end: 3 }, lastTyped: 9_900, typedSinceFocus: true }), false);
 });
+
+test("na web a seleção da pessoa nunca é desfeita (mouse não gera toque)", () => {
+  assert.equal(shouldUndoSelectAll({ ...base, web: true, lastTyped: 9_800, typedSinceFocus: true }), false);
+  assert.equal(shouldUndoSelectAll({ ...base, web: true, lastTyped: 7_000, lastTouch: 0, typedSinceFocus: true }), false);
+});

@@ -1,10 +1,10 @@
 import { useContext, useRef } from "react";
-import { Pressable, StyleSheet, Text, TextInput as RNTextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput as RNTextInput, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
 import { fit4 } from "@/format";
 import { usePalette } from "@/theme";
 import { MACRO_COLORS, MacroRing } from "@/components/MacroRing";
-import { ReadOnlyNoticeContext } from "@/components/ItemForm";
+import { ReadOnlyNoticeContext, useClickToAct } from "@/components/ItemForm";
 
 /** Cor da borda de cada linha: a mesma do arco do gráfico (calorias fica neutra). */
 const BORDER_OF: Record<string, string | undefined> = {
@@ -84,8 +84,10 @@ export function MacroBox({
   const ref = useRef<RNTextInput>(null);
   const editable = !!onChange;
   const shown = fit4(value);
+  const web = useClickToAct(!editable ? notice : null);
+  const isWeb = Platform.OS === "web";
   return (
-    <View accessible={!editable} accessibilityLabel={editable ? undefined : `${shown} ${unit}`}>
+    <View accessible={!editable} accessibilityLabel={editable ? undefined : `${shown} ${unit}`} {...((web ?? {}) as object)}>
       <View
         style={{
           flexDirection: "row",
@@ -99,7 +101,7 @@ export function MacroBox({
         }}
       >
         {/* Como nos outros campos numéricos: o dedo não cai direto no campo nativo (segura o gesto de rolar). */}
-        <View pointerEvents="none" style={{ flex: 1 }}>
+        <View pointerEvents={isWeb ? "auto" : "none"} style={{ flex: 1 }}>
           <TextInput
             ref={ref}
             value={shown}
@@ -112,9 +114,9 @@ export function MacroBox({
           />
         </View>
         <Text style={{ color: c.textMuted, fontSize: 13, marginLeft: 6 }}>{unit}</Text>
-        {!editable && notice && <Pressable onPress={notice} accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} />}
+        {!editable && notice && !isWeb && <Pressable onPress={notice} accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} />}
       </View>
-      {editable && (
+      {editable && !isWeb && (
         <Pressable onPress={() => ref.current?.focus()} accessibilityRole="button" accessibilityLabel={a11yLabel} style={StyleSheet.absoluteFill} />
       )}
     </View>
