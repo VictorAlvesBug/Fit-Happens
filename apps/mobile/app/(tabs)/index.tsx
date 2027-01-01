@@ -987,10 +987,11 @@ function Summary({
   const left = remaining(goals, consumed, settings.carbDisplay);
   const view = macroViewOf(settings);
   const macros = [
-    { key: "carbs", letter: "C", left: left.carbs ?? 0, goal: goals.carbs },
-    { key: "fat", letter: "G", left: left.fat ?? 0, goal: goals.fat },
-    { key: "protein", letter: "P", left: left.protein ?? 0, goal: goals.protein },
+    { key: "carbs", letter: "C", name: "Carboidratos", left: left.carbs ?? 0, goal: goals.carbs },
+    { key: "fat", letter: "G", name: "Gorduras", left: left.fat ?? 0, goal: goals.fat },
+    { key: "protein", letter: "P", name: "Proteínas", left: left.protein ?? 0, goal: goals.protein },
   ] as const;
+  const wide = useIsWide(); // na tela larga cabe o nome por extenso (o celular segue com C, G e P)
   return (
     // Tocar no resumo abre as Metas (accessible={false} mantém os textos visíveis para leitores e testes).
     <View style={s.card}>
@@ -1011,15 +1012,24 @@ function Summary({
           const over = t.over;
           return (
             <View key={m.key} style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: over ? c.negative : c.text, fontSize: 14 }}>
-                <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {t.main}
-              </Text>
-              <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{t.sub}</Text>
+              {wide ? (
+                <>
+                  <Text style={{ color: over ? c.negative : c.text, fontSize: 14, fontWeight: "700" }}>{m.name}</Text>
+                  <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{`${t.main} ${t.sub}`}</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={{ color: over ? c.negative : c.text, fontSize: 14 }}>
+                    <Text style={{ fontWeight: "700" }}>{m.letter}</Text> {t.main}
+                  </Text>
+                  <Text style={{ color: over ? c.negative : c.textMuted, fontSize: 12 }}>{t.sub}</Text>
+                </>
+              )}
               <Bar value={m.goal - m.left} goal={m.goal} c={c} height={4} />
             </View>
           );
         })}
-        <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />
+        {!wide && <InfoTip label="O que são C, G e P" text={"C = carboidratos totais\nG = gorduras\nP = proteínas"} />}
       </View>
       </Pressable>
     </View>
