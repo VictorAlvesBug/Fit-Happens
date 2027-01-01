@@ -17,7 +17,7 @@ import { defaultQuantity, type QuantityValue } from "@/components/QuantityEditor
 import { rememberFoods, searchKnownFoods } from "@/foodCache";
 import { useFavorites } from "@/favorites";
 import { appliesTo, sortForMeal, useFavoriteMeals } from "@/favoriteMeals";
-import { LaunchFavoriteMealSheet, MealFilterChips, useFavoriteMealLine } from "@/components/FavoriteMealSheets";
+import { LaunchFavoriteMealSheet, MealFilterChips, useFavoriteMealLine, useLaunchItems } from "@/components/FavoriteMealSheets";
 import { FoodFiltersSheet, filterCount, filterQuery, recipeOrigins, wantsRecipes, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { createdDate, dayEndISO, dayName, dayStartISO, fmt, foodOwner, macroLineShort, quantityLabel, todayISO } from "@/format";
 import { usePalette, type Palette } from "@/theme";
@@ -287,6 +287,20 @@ export default function AddFoodScreen() {
   const favMeals = useFavoriteMeals();
   const favLine = useFavoriteMealLine();
   const [launching, setLaunching] = useState<FavoriteMeal | null>(null);
+  const launchItems = useLaunchItems();
+  const [quickBusy, setQuickBusy] = useState(false);
+  const mealName = user?.settings.mealSlots.find((m) => m.id === meal)?.name ?? "refeição";
+  // O + lança a favorita como foi salva, sem abrir a composição; tocar na faixa abre a janela para mudar quantidades.
+  const launchAsSaved = async (m: FavoriteMeal) => {
+    if (quickBusy) return;
+    setQuickBusy(true);
+    try {
+      const { done } = await launchItems(m.items, date, meal, mealName);
+      if (done) router.back();
+    } finally {
+      setQuickBusy(false);
+    }
+  };
   // Filtro por refeição: começa na refeição que está sendo preenchida; "Todas" mostra tudo.
   const [mealFilter, setMealFilter] = useState<string | null>(typeof meal === "string" && meal ? meal : null);
   const shownMeals = useMemo(() => {
@@ -488,7 +502,7 @@ export default function AddFoodScreen() {
                   </Text>
                   <Text style={s.macros}>{favLine(m)}</Text>
                 </Pressable>
-                <Pressable onPress={() => setLaunching(m)} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Lançar ${m.name}`} style={({ pressed }) => [s.plus, pressed && { opacity: 0.5 }]}>
+                <Pressable onPress={() => void launchAsSaved(m)} disabled={quickBusy} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Lançar ${m.name} como salva`} style={({ pressed }) => [s.plus, (pressed || quickBusy) && { opacity: 0.5 }]}>
                   <Icon name="plus" size={22} color={c.primary} />
                 </Pressable>
               </View>
@@ -537,7 +551,7 @@ export default function AddFoodScreen() {
         meal={launching}
         date={date}
         mealSlotId={meal}
-        mealName={user?.settings.mealSlots.find((m) => m.id === meal)?.name ?? "refeição"}
+        mealName={mealName}
         onClose={() => setLaunching(null)}
         onDone={() => {
           setLaunching(null);

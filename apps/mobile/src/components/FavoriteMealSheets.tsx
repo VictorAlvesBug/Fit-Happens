@@ -270,6 +270,44 @@ export function SaveFavoriteMealSheet({
 }
 
 /**
+ * Lança os itens (já nas quantidades escolhidas) um de cada vez, para ficarem na ordem da favorita, e avisa o
+ * resultado num aviso: quantos entraram, o que foi pulado por ter sido excluído e o primeiro erro. `problems` é
+ * verdadeiro quando algo foi pulado ou falhou. Usado pela janela de lançar e pelo + direto da lista de favoritas.
+ */
+export function useLaunchItems() {
+  const toast = useToast();
+  const { add } = useDiary();
+  return async (items: FavoriteMealItem[], date: string, mealSlotId: string, mealName: string) => {
+    let done = 0;
+    const missing: string[] = [];
+    const failed: string[] = [];
+    for (const now of items) {
+      try {
+        await add({
+          date,
+          mealSlotId,
+          type: now.type,
+          refId: now.refId,
+          grams: now.grams,
+          ...(now.serving ? { serving: now.serving } : {}),
+          ...(now.ingredients ? { ingredients: now.ingredients } : {}),
+        });
+        done++;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) missing.push(now.name);
+        else failed.push(errorMessage(e));
+      }
+    }
+    const where = `${mealName}${date !== todayISO() ? ` de ${dayName(date)}` : ""}`;
+    const parts = [done ? `${done} ${done === 1 ? "item lançado" : "itens lançados"} em ${where}` : "Nada foi lançado"];
+    if (missing.length) parts.push(`${missing.join(", ")} não ${missing.length === 1 ? "foi lançado" : "foram lançados"} porque ${missing.length === 1 ? "foi excluído" : "foram excluídos"}`);
+    if (failed.length) parts.push(failed[0]!);
+    toast({ message: parts.join(". "), duration: missing.length || failed.length ? 10000 : 5000 });
+    return { done, problems: missing.length + failed.length > 0 };
+  };
+}
+
+/**
  * Lançar uma refeição favorita: cada item já na quantidade salva, com a quantidade digitável (vale só para este
  * lançamento) e a lixeira para não lançar um item. Os itens entram soltos no Diário, sem vínculo com a favorita.
  * Item que foi excluído depois de salvar é pulado, com aviso. Com `choose`, a folha traz o par Refeição/Dia
@@ -293,9 +331,8 @@ export function LaunchFavoriteMealSheet({
   onDone: () => void;
 }) {
   const c = usePalette();
-  const toast = useToast();
   const { user } = useAuth();
-  const { add } = useDiary();
+  const launchItems = useLaunchItems();
   const [texts, setTexts] = useState<string[]>([]);
   const [off, setOff] = useState<boolean[]>([]);
   const [busy, setBusy] = useState(false);
@@ -328,35 +365,10 @@ export function LaunchFavoriteMealSheet({
   const launch = async () => {
     if (!meal) return;
     setBusy(true);
-    let done = 0;
-    const missing: string[] = [];
-    const failed: string[] = [];
-    // Um de cada vez, para os itens ficarem na ordem da favorita.
-    for (const { now } of active) {
-      try {
-        await add({
-          date: useDate,
-          mealSlotId: useSlot,
-          type: now.type,
-          refId: now.refId,
-          grams: now.grams,
-          ...(now.serving ? { serving: now.serving } : {}),
-          ...(now.ingredients ? { ingredients: now.ingredients } : {}),
-        });
-        done++;
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 404) missing.push(now.name);
-        else failed.push(errorMessage(e));
-      }
-    }
+    const { done, problems } = await launchItems(active.map((r) => r.now), useDate, useSlot, useName);
     setBusy(false);
-    const where = `${useName}${useDate !== todayISO() ? ` de ${dayName(useDate)}` : ""}`;
-    const parts = [done ? `${done} ${done === 1 ? "item lançado" : "itens lançados"} em ${where}` : "Nada foi lançado"];
-    if (missing.length) parts.push(`${missing.join(", ")} não ${missing.length === 1 ? "foi lançado" : "foram lançados"} porque ${missing.length === 1 ? "foi excluído" : "foram excluídos"}`);
-    if (failed.length) parts.push(failed[0]!);
-    toast({ message: parts.join(". "), duration: missing.length || failed.length ? 10000 : 5000 });
     if (done) onDone();
-    else if (!missing.length && !failed.length) onClose();
+    else if (!problems) onClose();
   };
 
   return (
