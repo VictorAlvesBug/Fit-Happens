@@ -73,7 +73,13 @@ function withFilters(base: Filter<Food>, userId: string, f: FoodFilters): Filter
   if (f.origins?.length) {
     parts.push({
       $or: f.origins.map((o) =>
-        o === "mine" ? { source: "user", ownerId: userId } : o === "others" ? { source: "user", ownerId: { $nin: [null, userId] } } : { source: o },
+        o === "mine"
+          ? { source: "user", ownerId: userId, imported: { $ne: true } }
+          : o === "others"
+            ? { source: "user", ownerId: { $nin: [null, userId] }, imported: { $ne: true } }
+            : o === "imported"
+              ? { $or: [{ source: "mfp-import" }, { imported: true }] }
+              : { source: o },
       ) as Filter<Food>[],
     });
   }

@@ -3,8 +3,11 @@ import { HttpError } from "@/lib/http";
 /** Ordem das listas "Meus Alimentos" e "Minhas Receitas": nome, data de criação ou última modificação. */
 export type SortKey = "name" | "created" | "updated";
 
-/** Origens aceitas em `origin` (lista separada por vírgulas, vale qualquer uma): criador e fonte dos dados. */
-export const ORIGINS = ["mine", "others", "taco", "tbca", "off", "mfp-import"] as const;
+/**
+ * Origens aceitas em `origin` (lista separada por vírgulas, vale qualquer uma): criador e fonte dos dados.
+ * `imported` = importado por planilha no app ou pelo script de importação (mfp-import); "mine" não inclui os importados.
+ */
+export const ORIGINS = ["mine", "others", "imported", "taco", "tbca", "off", "mfp-import"] as const;
 export type Origin = (typeof ORIGINS)[number];
 
 export interface ListOptions {
@@ -43,6 +46,9 @@ export function readListOptions(params: URLSearchParams): ListOptions {
     updatedTo: instant(params, "updatedTo"),
   };
 }
+
+/** O alimento veio de importação (planilha no app ou script). */
+export const isImportedFood = (f: { source: string; imported?: boolean }) => f.source === "mfp-import" || f.imported === true;
 
 interface Listed {
   name: string;

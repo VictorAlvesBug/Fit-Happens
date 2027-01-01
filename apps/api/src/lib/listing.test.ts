@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { inDateRanges, readListOptions, sortListed } from "./listing.ts";
+import { inDateRanges, isImportedFood, readListOptions, sortListed } from "./listing.ts";
 
 const opts = (q: string) => readListOptions(new URLSearchParams(q));
 const item = (name: string, createdAt: string, updatedAt = createdAt) => ({ name, createdAt, updatedAt });
@@ -23,6 +23,12 @@ describe("ordem e filtros das listas de Meus itens", () => {
   test("intervalos de criação e de edição", () => {
     const o = opts("createdFrom=2026-12-01T00:00:00.000Z&updatedTo=2026-12-29T00:00:00.000Z");
     assert.deepEqual(list.filter((x) => inDateRanges(x, o)).map((x) => x.name), ["aveia"]);
+  });
+  test("importado: planilha do app (imported) ou script (mfp-import); quem digitou não conta", () => {
+    assert.equal(isImportedFood({ source: "user", imported: true }), true);
+    assert.equal(isImportedFood({ source: "mfp-import" }), true);
+    assert.equal(isImportedFood({ source: "user" }), false);
+    assert.deepEqual(opts("origin=imported,mine").origins, ["imported", "mine"]);
   });
   test("origens: várias, sem repetir, e recusa as desconhecidas", () => {
     assert.deepEqual(opts("origin=mine,taco,mine").origins, ["mine", "taco"]);

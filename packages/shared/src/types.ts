@@ -102,6 +102,8 @@ export interface Food {
   quality?: FoodQuality;
   /** Alimento de origem, quando criado com "Criar cópia". */
   copiedFrom?: Id;
+  /** Veio da importação de planilha (CSV) no app: conta como "Importado" nos filtros, não como "Criado por mim". */
+  imported?: true;
   /** Alimentos publicados por usuários só aparecem para todos após verificação. */
   verified: boolean;
   createdAt: string;
