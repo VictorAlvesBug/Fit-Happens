@@ -232,7 +232,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     const other = await login("google-pub-ot", "ot@example.com");
     const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
     const hc = await handleOf(cr.token);
-    const food = (await (await routes.foods.POST(json({ name: "Banana publicar", unit: "g", per100g: { kcal: 90 } }, cr.token))).json()) as { food: { _id: string } };
+    const food = (await (await routes.foods.POST(json({ name: "Banana publicar", brand: "", referenceGrams: 100, per100g: { kcal: 90, carbsTotal: 22, fat: 0.3, protein: 1 }, servings: [{ name: "Unidade", grams: 100 }], defaultServing: "Unidade", quality: { category: "frutas" } }, cr.token))).json()) as { food: { _id: string } };
     const rec = (await (await routes.recipes.POST(json({ name: "Panqueca publicar", servings: 1, ingredients: [{ type: "food", refId: food.food._id, grams: 100 }] }, cr.token))).json()) as { recipe: { _id: string } };
     const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
     const pub = (token: string, id: string) => routes.recipePublish.POST(json({}, token), ctx(id));
