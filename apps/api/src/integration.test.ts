@@ -431,6 +431,28 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(await db.collections(d).foods.countDocuments({ ownerId: user._id, visibility: "private" }), 17);
   });
 
+  test("favoritos: a lista de alimentos e de receitas filtra só favoritos e só não favoritos, com total certo", async () => {
+    const a = await login("google-fav-a", "fav-a@example.com");
+    const item = (name: string) => ({ name, per100g: { kcal: 100, carbsTotal: 10, fiber: 1, fat: 1, protein: 5 }, servings: [{ name: "porção", grams: 100 }] });
+    const ids: string[] = [];
+    for (const n of ["Fav 1", "Fav 2", "Fav 3"]) {
+      const r = await routes.foods.POST(json(item(n), a.token));
+      assert.equal(r.status, 201);
+      ids.push(((await r.json()) as { food: { _id: string } }).food._id);
+    }
+    assert.equal((await routes.settings.PATCH(json({ favorites: [ids[1]] }, a.token, "PATCH"))).status, 200);
+    const list = async (qs: string) => {
+      const j = (await (await routes.foods.GET(get(a.token, `http://test/api/foods?limit=50&${qs}`))).json()) as { foods: { name: string }[]; total: number };
+      return { names: j.foods.map((f) => f.name), total: j.total };
+    };
+    assert.deepEqual(await list(""), { names: ["Fav 1", "Fav 2", "Fav 3"], total: 3 });
+    assert.deepEqual(await list("favorite=only"), { names: ["Fav 2"], total: 1 });
+    assert.deepEqual(await list("favorite=not"), { names: ["Fav 1", "Fav 3"], total: 2 });
+    assert.equal((await routes.foods.GET(get(a.token, "http://test/api/foods?favorite=x"))).status, 400);
+    const rc = await (await routes.recipes.GET(get(a.token, "http://test/api/recipes?limit=50&favorite=only"))).json() as { recipes: unknown[]; total: number };
+    assert.equal(rc.total, 0);
+  });
+
   test("origem dos alimentos: cada forma de importar ou criar cai no filtro certo, por conta", async () => {
     const { importPersonalFoods } = await import("./lib/importers/personal.ts");
     const a = await login("google-origem-a", "origem-a@example.com");
