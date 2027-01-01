@@ -116,6 +116,7 @@ function Routes() {
     "food/[id]": "itens",
     "recipe/[id]": "itens",
     "u/[handle]": "itens",
+    "recipe/public/[id]": "itens",
     metas: "ajustes",
     refeicoes: "ajustes",
     nutrientes: "index",
@@ -133,7 +134,7 @@ function Routes() {
   );
   // Telas dedicadas com cabeçalho: no layout largo o cabeçalho do Stack ocuparia a janela toda, por cima do menu lateral.
   // Elas o escondem (screenOptions) e o cabeçalho passa a ser desenhado aqui, dentro da área de conteúdo.
-  const HEADER_ROUTES = new Set(["conta", "perfil", "conquistas", "admin", "admin-avisos", "admin-feedback", "admin-numeros", "admin-criadores", "food/[id]", "recipe/[id]", "u/[handle]", "metas", "refeicoes"]);
+  const HEADER_ROUTES = new Set(["conta", "perfil", "conquistas", "admin", "admin-avisos", "admin-feedback", "admin-numeros", "admin-criadores", "food/[id]", "recipe/[id]", "u/[handle]", "recipe/public/[id]", "metas", "refeicoes"]);
   const sameOptions = (a: Record<string, unknown> | undefined, b: Record<string, unknown>) =>
     !!a && Object.keys(b).length === Object.keys(a).length && Object.keys(b).every((k) => a[k] === b[k]);
   const contentHeader = (options: Record<string, unknown>): React.ReactElement => {
@@ -251,6 +252,7 @@ function Routes() {
           <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
           <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />
           <Stack.Screen name="u/[handle]" options={{ title: "Perfil" }} />
+          <Stack.Screen name="recipe/public/[id]" options={{ title: "Receita" }} />
           <Stack.Screen
             name="pick-ingredient"
             options={{ presentation: "transparentModal", animation: "slide_from_bottom", headerShown: false, contentStyle: { backgroundColor: "transparent" } }}
