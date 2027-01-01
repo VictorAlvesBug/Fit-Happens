@@ -19,6 +19,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     me: typeof import("./app/api/me/route.ts");
     meHandle: typeof import("./app/api/me/handle/route.ts");
     meProfile: typeof import("./app/api/me/profile/route.ts");
+    adminCreators: typeof import("./app/api/admin/creators/route.ts");
+    adminCreator: typeof import("./app/api/admin/creators/[handle]/route.ts");
     userProfile: typeof import("./app/api/users/[handle]/route.ts");
     settings: typeof import("./app/api/me/settings/route.ts");
     meals: typeof import("./app/api/me/meals/route.ts");
@@ -90,6 +92,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       me: await import("./app/api/me/route.ts"),
       meHandle: await import("./app/api/me/handle/route.ts"),
       meProfile: await import("./app/api/me/profile/route.ts"),
+      adminCreators: await import("./app/api/admin/creators/route.ts"),
+      adminCreator: await import("./app/api/admin/creators/[handle]/route.ts"),
       userProfile: await import("./app/api/users/[handle]/route.ts"),
       settings: await import("./app/api/me/settings/route.ts"),
       meals: await import("./app/api/me/meals/route.ts"),
@@ -187,6 +191,34 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(second.user._id, first.user._id);
     const users = await db.collections(await db.getDb()).users.countDocuments({ googleId: "google-abc" });
     assert.equal(users, 1);
+  });
+
+  test("criadores: só a administração aprova e retira; e-mail nunca aparece", async () => {
+    process.env.ADMIN_EMAILS = "adm-criadores@example.com";
+    const adm = await login("google-creators-adm", "adm-criadores@example.com");
+    const user = await login("google-creators-u", "cu@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const hu = await handleOf(user.token);
+    const approve = (token: string, h: string) => routes.adminCreators.POST(json({ handle: h }, token));
+    assert.equal((await approve(user.token, hu)).status, 403); // pessoa comum não se aprova
+    assert.equal((await routes.adminCreators.GET(get(user.token))).status, 403);
+    assert.equal((await approve(adm.token, "NaoExiste_99")).status, 404);
+    assert.equal((await approve(adm.token, "ab")).status, 400);
+    const ok = await approve(adm.token, hu);
+    assert.equal(ok.status, 200);
+    const list = (await (await routes.adminCreators.GET(get(adm.token))).json()) as { creators: Record<string, string>[] };
+    assert.ok(list.creators.some((c) => c.handle === hu));
+    for (const c of list.creators) assert.equal("email" in c, false);
+    const since = list.creators.find((c) => c.handle === hu)!.since;
+    await approve(adm.token, hu); // aprovar de novo não muda a data
+    const again = (await (await routes.adminCreators.GET(get(adm.token))).json()) as { creators: Record<string, string>[] };
+    assert.equal(again.creators.find((c) => c.handle === hu)!.since, since);
+    const del = (token: string, h: string) => routes.adminCreator.DELETE(json({}, token, "DELETE"), { params: Promise.resolve({ handle: h }) });
+    assert.equal((await del(user.token, hu)).status, 403);
+    assert.equal((await del(adm.token, hu)).status, 200);
+    const after = (await (await routes.adminCreators.GET(get(adm.token))).json()) as { creators: { handle: string }[] };
+    assert.equal(after.creators.some((c) => c.handle === hu), false);
+    delete process.env.ADMIN_EMAILS;
   });
 
   test("perfil público: começa desligado, só https, só campos públicos, dono sempre vê", async () => {

@@ -52,3 +52,10 @@ export function normalizeProfileUrl(input: string): string | null {
   if (!url.hostname.includes(".") || url.hostname.endsWith(".")) return null;
   return url.toString();
 }
+
+/** Criador aprovado, como a administração o vê (sem e-mail). */
+export interface AdminCreator {
+  handle: string;
+  name: string;
+  since: string;
+}

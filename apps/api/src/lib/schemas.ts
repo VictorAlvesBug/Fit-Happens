@@ -438,6 +438,9 @@ export const profilePatch = z
   })
   .strict();
 
+/** POST /api/admin/creators: aprova um criador pelo @usuário. */
+export const creatorApprove = z.object({ handle: z.string().trim().min(1).max(40) }).strict();
+
 export const accountDelete = z.object({ confirm: z.string() }).strict();
 
 /** Ligar um lançamento a outra receita do usuário (ex.: "usar a existente"). */

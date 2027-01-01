@@ -337,6 +337,8 @@ export interface User {
   handle?: string;
   /** Perfil público (nome, sobre e links). Sem ele o perfil está desligado. */
   profile?: UserProfile;
+  /** Criador aprovado pela administração: só ele pode publicar receitas. Quando foi aprovado (ISO). */
+  creatorSince?: string;
   /** Quando a pessoa abriu a aba Avisos pela última vez (avisos publicados depois contam como não lidos). */
   noticesReadAt?: string;
   settings: UserSettings;
