@@ -22,7 +22,7 @@ function summary(r: ResolvedRecipe): PublicRecipeSummary {
 }
 
 /** Autor visível para quem está logado: perfil ligado (o próprio dono sempre vê). */
-async function visibleAuthor(db: Db, viewerId: string, filter: { handle: string } | { _id: string }) {
+export async function visibleAuthor(db: Db, viewerId: string, filter: { handle: string } | { _id: string }) {
   const author = await collections(db).users.findOne(filter);
   if (!author || (!author.profile?.public && author._id !== viewerId)) throw new HttpError(404, NOT_AVAILABLE);
   return author;

@@ -33,7 +33,7 @@ export interface ExportFile {
 const NUTRIENT_COLUMNS = [...FOOD_NUTRIENT_COLUMNS, ...FOOD_EXTRA_COLUMNS];
 
 async function exportFoods(db: Db, userId: string): Promise<ExportFile> {
-  const foods = (await collections(db).foods.find({ ownerId: userId }).toArray()).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const foods = (await collections(db).foods.find({ ownerId: userId, hidden: { $ne: true } }).toArray()).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const header = [...CSV_COLUMNS.foods, ...FOOD_EXTRA_COLUMNS.map((c) => c.column)];
   const rows = foods.map((f) => {
     const values = new Map<string, string | number | null | undefined>([

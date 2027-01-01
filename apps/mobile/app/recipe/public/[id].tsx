@@ -9,7 +9,7 @@ import { errorMessage } from "@/diaryActions";
 import { fit4, fmt } from "@/format";
 import { NUTRIENT_FIELDS } from "@/items";
 import { usePalette } from "@/theme";
-import { Avatar, Card } from "@/ui";
+import { Avatar, Button, Card, useToast } from "@/ui";
 
 type PublicRecipe = Omit<ResolvedRecipe, "ownerId" | "ingredients"> & { ingredients: Omit<ResolvedRecipe["ingredients"][number], "refId" | "origin">[] };
 interface Payload {
@@ -22,6 +22,8 @@ interface Payload {
 export default function ReceitaPublicaScreen() {
   const c = usePalette();
   const { call } = useAuth();
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
   const { id } = useLocalSearchParams<{ id: string }>();
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +120,21 @@ export default function ReceitaPublicaScreen() {
             );
           })}
         </Card>
+        <Button
+          label={saving ? "Salvando…" : "Salvar nos meus itens"}
+          disabled={saving || data.mine}
+          onPress={async () => {
+            setSaving(true);
+            try {
+              const r = await call<{ recipe: { _id: string } }>(`/api/recipes/public/${encodeURIComponent(id)}/copy`, { method: "POST", body: {} });
+              toast({ message: "Receita salva nos seus itens" });
+              router.replace({ pathname: "/recipe/[id]", params: { id: r.recipe._id } });
+            } catch (e) {
+              toast({ message: errorMessage(e), kind: "error" });
+              setSaving(false);
+            }
+          }}
+        />
       </ScrollView>
     </SafeAreaView>
   );

@@ -104,9 +104,12 @@ function searchFilter(base: Filter<Food>, query: string): Filter<Food> | null {
   };
 }
 
+/** Fora das listas e da busca: ingredientes criados ao copiar receita de outra pessoa. */
+const listed = (f: Filter<Food>): Filter<Food> => ({ $and: [f, { hidden: { $ne: true } }] });
+
 /** Busca por nome/marca nos alimentos visíveis ao usuário. */
 export async function searchFoods(db: Db, userId: string, query: string, limit = 30, filters: FoodFilters = {}): Promise<Food[]> {
-  const base = withFilters(visibleTo(userId), userId, filters);
+  const base = listed(withFilters(visibleTo(userId), userId, filters));
   const filter = searchFilter(base, query) ?? (hasFilters(filters) ? base : null);
   if (!filter) return [];
   const found = await collections(db).foods.find(filter).limit(300).toArray();
@@ -117,7 +120,7 @@ export async function searchFoods(db: Db, userId: string, query: string, limit =
 
 /** Quantos alimentos a busca acharia (até `cap`), para sugerir buscas com menos palavras. */
 export async function countFoods(db: Db, userId: string, query: string, cap = 1000, filters: FoodFilters = {}): Promise<number> {
-  const base = withFilters(visibleTo(userId), userId, filters);
+  const base = listed(withFilters(visibleTo(userId), userId, filters));
   const filter = searchFilter(base, query) ?? (hasFilters(filters) ? base : null);
   if (!filter) return 0;
   return collections(db).foods.countDocuments(filter, { limit: cap });
@@ -125,7 +128,7 @@ export async function countFoods(db: Db, userId: string, query: string, cap = 10
 
 /** Alimentos do próprio usuário (aba "Meus Alimentos"), filtrados por `query` se houver. */
 export async function myFoods(db: Db, userId: string, query: string, limit = 50, filters: FoodFilters = {}): Promise<Food[]> {
-  const mine: Filter<Food> = withFilters({ ownerId: userId }, userId, { ...filters, owner: undefined });
+  const mine: Filter<Food> = listed(withFilters({ ownerId: userId }, userId, { ...filters, owner: undefined }));
   const filter = searchFilter(mine, query) ?? mine;
   const found = await collections(db).foods.find(filter).limit(500).toArray();
   return query.trim()

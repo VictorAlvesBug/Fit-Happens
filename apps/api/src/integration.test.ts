@@ -21,6 +21,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     meProfile: typeof import("./app/api/me/profile/route.ts");
     recipePublish: typeof import("./app/api/recipes/[id]/publish/route.ts");
     publicRecipe: typeof import("./app/api/recipes/public/[id]/route.ts");
+    copyPublicRecipe: typeof import("./app/api/recipes/public/[id]/copy/route.ts");
     userRecipes: typeof import("./app/api/users/[handle]/recipes/route.ts");
     adminCreators: typeof import("./app/api/admin/creators/route.ts");
     adminCreator: typeof import("./app/api/admin/creators/[handle]/route.ts");
@@ -97,6 +98,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       meProfile: await import("./app/api/me/profile/route.ts"),
       recipePublish: await import("./app/api/recipes/[id]/publish/route.ts"),
       publicRecipe: await import("./app/api/recipes/public/[id]/route.ts"),
+      copyPublicRecipe: await import("./app/api/recipes/public/[id]/copy/route.ts"),
       userRecipes: await import("./app/api/users/[handle]/recipes/route.ts"),
       adminCreators: await import("./app/api/admin/creators/route.ts"),
       adminCreator: await import("./app/api/admin/creators/[handle]/route.ts"),
@@ -296,7 +298,30 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(got.recipe.ingredients[0]!.name, "Aveia privada"); // nome e valores vêm calculados
     for (const k of ["refId", "origin"]) assert.equal(k in got.recipe.ingredients[0]!, false, k); // sem ids de itens privados
     for (const k of ["ownerId", "copiedFrom"]) assert.equal(k in got.recipe, false, k);
+    // Copiar: a receita vira da pessoa, com ingredientes escondidos (não enchem Meus Alimentos) e independente da original.
+    const copy = (token: string, id: string) => routes.copyPublicRecipe.POST(json({}, token), ctx(id));
+    assert.equal((await copy(au.token, pub)).status, 400); // já é dela
+    assert.equal((await copy(vi.token, priv)).status, 404); // não publicada
+    const c1 = await copy(vi.token, pub);
+    assert.equal(c1.status, 201, await c1.clone().text());
+    const copied = ((await c1.json()) as { recipe: { _id: string; name: string; ownerId: string; copiedFrom?: string; ingredients: { refId: string; name: string; grams: number }[] } }).recipe;
+    assert.equal(copied.name, "Mingau público");
+    assert.equal(copied.copiedFrom, undefined); // sem vínculo com a original
+    assert.equal(copied.ingredients[0]!.name, "Aveia privada");
+    assert.equal(copied.ingredients[0]!.grams, 100);
+    assert.notEqual(copied.ingredients[0]!.refId, food.food._id); // alimento próprio, não o do autor
+    const mine = (await (await routes.foods.GET(get(vi.token))).json()) as { foods: { name: string }[] };
+    assert.equal(mine.foods.length, 0); // ingrediente escondido: Meus Alimentos continua vazio
+    const c2 = (await (await copy(vi.token, pub)).json()) as { recipe: { name: string; ingredients: { refId: string }[] } };
+    assert.equal(c2.recipe.name, "Mingau público (cópia)"); // nome livre
+    assert.equal(c2.recipe.ingredients[0]!.refId, copied.ingredients[0]!.refId); // reaproveitou o ingrediente da primeira cópia
+    assert.equal((await routes.foods.POST(json({ name: "Aveia privada", brand: "", referenceGrams: 100, per100g: { kcal: 1, carbsTotal: 0, fiber: 0, fat: 0, protein: 0, saturatedFat: 0, sodiumMg: 0 }, servings: [{ name: "Colher", grams: 15 }], defaultServing: "Colher", quality: { category: "cereais" } }, vi.token))).status, 201); // o nome escondido não atrapalha
+    // A cópia não muda quando o autor despublica ou apaga a original.
+    await routes.recipePublish.DELETE(json({}, au.token, "DELETE"), ctx(pub));
+    assert.equal((await routes.recipe.GET(get(vi.token), ctx(copied._id))).status, 200);
+    await routes.recipePublish.POST(json({}, au.token), ctx(pub));
     await routes.meProfile.PATCH(json({ public: false, displayName: "Autora", links: [] }, au.token, "PATCH"));
+    assert.equal((await copy(vi.token, pub)).status, 404); // perfil desligado
     assert.equal((await list(vi.token, ha)).status, 404); // perfil desligado
     assert.equal((await one(vi.token, pub)).status, 404);
     assert.equal((await list(au.token, ha)).status, 200); // o dono sempre vê

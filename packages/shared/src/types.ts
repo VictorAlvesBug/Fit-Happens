@@ -105,6 +105,8 @@ export interface Food {
   copiedFrom?: Id;
   /** Veio da importação de planilha (CSV) no app: conta como "Importado" nos filtros, não como "Criado por mim". */
   imported?: true;
+  /** Criado ao copiar receita de outra pessoa: só existe como ingrediente, não aparece em Meus Alimentos nem na busca. */
+  hidden?: true;
   /** Alimentos publicados por usuários só aparecem para todos após verificação. */
   verified: boolean;
   createdAt: string;
