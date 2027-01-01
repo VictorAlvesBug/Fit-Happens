@@ -38,13 +38,14 @@ const len = (s: string) => [...s].length;
 
 export async function adminSummary(db: Db): Promise<AdminSummary> {
   const c = collections(db);
-  const [published, drafts, total, news] = await Promise.all([
+  const [published, drafts, total, news, creators] = await Promise.all([
     c.notices.countDocuments({ status: "published" }),
     c.notices.countDocuments({ status: "draft" }),
     c.feedback.countDocuments({}),
     c.feedback.countDocuments({ seenAt: { $exists: false } }),
+    c.users.countDocuments({ creatorSince: { $exists: true } }),
   ]);
-  return { notices: { published, drafts }, feedback: { total, news } };
+  return { notices: { published, drafts }, feedback: { total, news }, creators };
 }
 
 // ---------- Avisos ----------

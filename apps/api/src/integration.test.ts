@@ -218,6 +218,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await del(adm.token, hu)).status, 200);
     const after = (await (await routes.adminCreators.GET(get(adm.token))).json()) as { creators: { handle: string }[] };
     assert.equal(after.creators.some((c) => c.handle === hu), false);
+    const summary = (await (await routes.adminMenu.GET(get(adm.token))).json()) as { creators: number };
+    assert.equal(typeof summary.creators, "number");
     delete process.env.ADMIN_EMAILS;
   });
 

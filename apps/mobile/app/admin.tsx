@@ -16,9 +16,14 @@ export default function AdminScreen() {
         />
         <ListRow
           label="Caixa de feedback"
-          hint={s ? `${s.feedback.total} mensagem${s.feedback.total === 1 ? "" : "ns"} · ${s.feedback.news} nova${s.feedback.news === 1 ? "" : "s"}` : undefined}
+          hint={s ? `${s.feedback.total} ${s.feedback.total === 1 ? "mensagem" : "mensagens"} · ${s.feedback.news} nova${s.feedback.news === 1 ? "" : "s"}` : undefined}
           dot={!!s && s.feedback.news > 0}
           onPress={() => router.push("/admin-feedback")}
+        />
+        <ListRow
+          label="Criadores"
+          hint={s ? `${s.creators} aprovado${s.creators === 1 ? "" : "s"} · podem publicar receitas` : "Quem pode publicar receitas"}
+          onPress={() => router.push("/admin-criadores")}
         />
         <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" onPress={() => router.push("/admin-numeros")} last />
       </ListGroup>
