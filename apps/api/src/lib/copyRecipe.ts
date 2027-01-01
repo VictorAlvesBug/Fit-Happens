@@ -61,7 +61,7 @@ async function ensureFood(db: Db, userId: string, src: Source): Promise<string> 
  * calculados. A cópia é independente: sem vínculo com a original, editável, e não muda se o autor mudar ou apagar a dele.
  */
 export async function copyPublicRecipe(db: Db, viewerId: string, id: string): Promise<ResolvedRecipe> {
-  const raw = await collections(db).recipes.findOne({ _id: id, publishedAt: { $exists: true } });
+  const raw = await collections(db).recipes.findOne({ _id: id, publishedAt: { $exists: true }, takenDownAt: { $exists: false } });
   if (!raw) throw new HttpError(404, "Receita não encontrada");
   const author = await visibleAuthor(db, viewerId, { _id: raw.ownerId });
   if (author._id === viewerId) throw new HttpError(400, "Esta receita já é sua.");

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BODY_PHOTO_MAX, BODY_POSES, CUSTOM_POSE_MAX, CUSTOM_METRIC_MAX, PROFILE_BIO_MAX, PROFILE_LINKS_MAX, PROFILE_LINK_KINDS, PROFILE_NAME_MAX, POSE_LABEL_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
+import { BODY_PHOTO_MAX, REPORT_NOTE_MAX, REPORT_REASONS, BODY_POSES, CUSTOM_POSE_MAX, CUSTOM_METRIC_MAX, PROFILE_BIO_MAX, PROFILE_LINKS_MAX, PROFILE_LINK_KINDS, PROFILE_NAME_MAX, POSE_LABEL_MAX, NOTICE_TITLE_MAX, REPORT_NUTRIENTS, WEIGHT_MAX, WEIGHT_MIN, bodyValuesError } from "@fit-happens/shared";
 
 /** Validação do que o app envia (espelha os tipos de packages/shared). */
 
@@ -440,6 +440,9 @@ export const profilePatch = z
 
 /** POST /api/admin/creators: aprova um criador pelo @usuário. */
 export const creatorApprove = z.object({ handle: z.string().trim().min(1).max(40) }).strict();
+
+export const recipeReport = z.object({ reason: z.enum(REPORT_REASONS), note: z.string().trim().max(REPORT_NOTE_MAX).optional() }).strict();
+export const reportDecision = z.object({ decision: z.enum(["restore", "remove"]) }).strict();
 
 export const accountDelete = z.object({ confirm: z.string() }).strict();
 

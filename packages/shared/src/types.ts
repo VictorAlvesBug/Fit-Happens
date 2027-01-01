@@ -144,6 +144,10 @@ export interface Recipe {
   copiedFrom?: Id;
   /** Quando foi publicada no perfil do criador (ISO). Sem o campo, a receita é só do dono. */
   publishedAt?: string;
+  /** Saiu do ar por denúncias (3 pessoas diferentes). Só a administração devolve. */
+  takenDownAt?: string;
+  /** Última decisão da administração; só denúncias feitas depois dela contam. */
+  moderatedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,6 +1,6 @@
 import { MongoClient, type Db } from "mongodb";
 import type { PhotoStorageKind } from "./photoStore.ts";
-import type { AppVersionConfig, BodyLog, DayNote, DiaryEntry, Food, Recipe, User } from "@fit-happens/shared";
+import type { AppVersionConfig, BodyLog, DayNote, DiaryEntry, Food, Recipe, ReportReason, User } from "@fit-happens/shared";
 
 /**
  * Cliente único reaproveitado entre requisições. Em funções serverless (Vercel)
@@ -125,12 +125,23 @@ export interface AchievementDoc {
   seen: boolean;
 }
 
+export interface RecipeReport {
+  _id: string;
+  recipeId: string;
+  reporterId: string;
+  reason: ReportReason;
+  note?: string;
+  at: string;
+}
+
 /** Coleções tipadas. Todos os _id são strings (UUID ou ids determinísticos como "taco:1"). */
 export function collections(db: Db) {
   return {
     users: db.collection<User>("users"),
     foods: db.collection<Food>("foods"),
     recipes: db.collection<Recipe>("recipes"),
+    /** Denúncias de receitas publicadas: uma por pessoa por receita. */
+    recipeReports: db.collection<RecipeReport>("recipeReports"),
     diaryEntries: db.collection<DiaryEntry>("diaryEntries"),
     /** Lançamentos excluídos, guardados por 7 dias para o "Desfazer". */
     deletedEntries: db.collection<DiaryEntry & { deletedAt: Date }>("deletedEntries"),

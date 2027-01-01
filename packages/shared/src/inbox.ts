@@ -72,6 +72,8 @@ export interface AdminSummary {
   feedback: { total: number; news: number };
   /** Criadores aprovados (podem publicar receitas). */
   creators: number;
+  /** Receitas fora do ar por denúncias, esperando decisão. */
+  reports: number;
   testers?: number;
 }
 

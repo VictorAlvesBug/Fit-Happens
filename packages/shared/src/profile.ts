@@ -71,3 +71,27 @@ export interface PublicRecipeSummary {
   perServing: { kcal: number; carbs: number; fat: number; protein: number };
   publishedAt: string;
 }
+
+/** Denúncias: quantas pessoas diferentes tiram uma receita do ar, e os motivos aceitos. */
+export const REPORTS_TO_TAKE_DOWN = 3;
+export const REPORT_REASONS = ["ofensivo", "spam", "informacao_errada", "outro"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const REPORT_REASON_LABEL: Record<ReportReason, string> = {
+  ofensivo: "Conteúdo ofensivo",
+  spam: "Spam ou propaganda",
+  informacao_errada: "Informação errada ou perigosa",
+  outro: "Outro motivo",
+};
+export const REPORT_NOTE_MAX = 300;
+
+/** Uma receita com denúncias, como a administração vê. Sem e-mail de ninguém. */
+export interface AdminReportedRecipe {
+  recipeId: string;
+  name: string;
+  author: { handle: string; name: string };
+  reports: number;
+  reasons: Partial<Record<ReportReason, number>>;
+  notes: string[];
+  /** Quando saiu do ar (3 denúncias); sem o campo, ainda está no ar. */
+  takenDownAt?: string;
+}

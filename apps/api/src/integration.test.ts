@@ -22,6 +22,9 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     recipePublish: typeof import("./app/api/recipes/[id]/publish/route.ts");
     publicRecipe: typeof import("./app/api/recipes/public/[id]/route.ts");
     copyPublicRecipe: typeof import("./app/api/recipes/public/[id]/copy/route.ts");
+    reportRecipe: typeof import("./app/api/recipes/public/[id]/report/route.ts");
+    adminReports: typeof import("./app/api/admin/reports/route.ts");
+    adminReportDecision: typeof import("./app/api/admin/reports/[id]/route.ts");
     userRecipes: typeof import("./app/api/users/[handle]/recipes/route.ts");
     adminCreators: typeof import("./app/api/admin/creators/route.ts");
     adminCreator: typeof import("./app/api/admin/creators/[handle]/route.ts");
@@ -99,6 +102,9 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       recipePublish: await import("./app/api/recipes/[id]/publish/route.ts"),
       publicRecipe: await import("./app/api/recipes/public/[id]/route.ts"),
       copyPublicRecipe: await import("./app/api/recipes/public/[id]/copy/route.ts"),
+      reportRecipe: await import("./app/api/recipes/public/[id]/report/route.ts"),
+      adminReports: await import("./app/api/admin/reports/route.ts"),
+      adminReportDecision: await import("./app/api/admin/reports/[id]/route.ts"),
       userRecipes: await import("./app/api/users/[handle]/recipes/route.ts"),
       adminCreators: await import("./app/api/admin/creators/route.ts"),
       adminCreator: await import("./app/api/admin/creators/[handle]/route.ts"),
@@ -326,6 +332,59 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal((await one(vi.token, pub)).status, 404);
     assert.equal((await list(au.token, ha)).status, 200); // o dono sempre vê
     assert.equal((await one(au.token, pub)).status, 200);
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  test("denúncias: 3 pessoas diferentes tiram a receita do ar e só a administração devolve", async () => {
+    process.env.ADMIN_EMAILS = "adm-den@example.com";
+    const adm = await login("google-den-adm", "adm-den@example.com");
+    const au = await login("google-den-au", "den-au@example.com");
+    const v1 = await login("google-den-1", "den-1@example.com");
+    const v2 = await login("google-den-2", "den-2@example.com");
+    const v3 = await login("google-den-3", "den-3@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const ha = await handleOf(au.token);
+    const foodRes = await routes.foods.POST(json({ name: "Arroz den", brand: "", referenceGrams: 100, per100g: { kcal: 130, carbsTotal: 28, fiber: 0, fat: 0, protein: 2, saturatedFat: 0, sodiumMg: 1 }, servings: [{ name: "Colher", grams: 25 }], defaultServing: "Colher", quality: { category: "cereais" } }, au.token));
+    const food = (await foodRes.json()) as { food: { _id: string } };
+    const rec = ((await (await routes.recipes.POST(json({ name: "Arroz denunciado", servings: 1, ingredients: [{ type: "food", refId: food.food._id, grams: 100 }] }, au.token))).json()) as { recipe: { _id: string } }).recipe._id;
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const report = (t: string | undefined, id: string, body: object = { reason: "spam" }) => routes.reportRecipe.POST(json(body, t), ctx(id));
+    const visible = async (t: string) => (await routes.publicRecipe.GET(get(t), ctx(rec))).status === 200;
+    await routes.adminCreators.POST(json({ handle: ha }, adm.token));
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Autor", links: [] }, au.token, "PATCH"));
+    assert.equal((await report(v1.token, rec)).status, 404); // ainda não publicada
+    await routes.recipePublish.POST(json({}, au.token), ctx(rec));
+    assert.equal((await report(undefined, rec)).status, 401);
+    assert.equal((await report(au.token, rec)).status, 400); // não denuncia a própria
+    assert.equal((await report(v1.token, rec, { reason: "inventado" })).status, 400);
+    assert.equal((await report(v1.token, rec, { reason: "ofensivo", note: "texto feio" })).status, 201);
+    assert.equal((await report(v1.token, rec)).status, 201); // repetir não conta de novo
+    assert.equal(await visible(v3.token), true);
+    assert.equal((await report(v2.token, rec)).status, 201);
+    assert.equal(await visible(v3.token), true); // 2 pessoas: ainda no ar
+    assert.equal((await report(v3.token, rec, { reason: "outro" })).status, 201);
+    assert.equal(await visible(v3.token), false); // 3 pessoas: fora do ar
+    const list = (await (await routes.userRecipes.GET(get(v1.token), { params: Promise.resolve({ handle: ha }) })).json()) as { recipes: unknown[] };
+    assert.equal(list.recipes.length, 0);
+    assert.equal((await routes.copyPublicRecipe.POST(json({}, v1.token), ctx(rec))).status, 404);
+    // Administração
+    assert.equal((await routes.adminReports.GET(get(v1.token))).status, 403);
+    const adminList = (await (await routes.adminReports.GET(get(adm.token))).json()) as { recipes: { recipeId: string; reports: number; takenDownAt?: string; reasons: Record<string, number>; notes: string[]; author: { handle: string } }[] };
+    const item = adminList.recipes.find((r) => r.recipeId === rec)!;
+    assert.equal(item.reports, 3);
+    assert.ok(item.takenDownAt);
+    assert.equal(item.author.handle, ha);
+    assert.equal(item.reasons.ofensivo, 1);
+    assert.deepEqual(item.notes, ["texto feio"]);
+    assert.equal(JSON.stringify(adminList).includes("@example.com"), false); // sem e-mail de ninguém
+    const decide = (t: string, decision: string) => routes.adminReportDecision.POST(json({ decision }, t), ctx(rec));
+    assert.equal((await decide(v1.token, "restore")).status, 403);
+    assert.equal((await decide(adm.token, "restore")).status, 200);
+    assert.equal(await visible(v3.token), true); // devolvida
+    const after = (await (await routes.adminReports.GET(get(adm.token))).json()) as { recipes: { recipeId: string }[] };
+    assert.equal(after.recipes.some((r) => r.recipeId === rec), false); // denúncias antigas não contam mais
+    assert.equal((await report(v1.token, rec)).status, 201); // pode denunciar de novo depois da decisão
+    assert.equal(await visible(v3.token), true); // 1 denúncia nova: no ar
     delete process.env.ADMIN_EMAILS;
   });
 

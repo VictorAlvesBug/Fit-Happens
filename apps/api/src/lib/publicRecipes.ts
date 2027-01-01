@@ -32,7 +32,7 @@ export async function visibleAuthor(db: Db, viewerId: string, filter: { handle: 
 export async function listPublicRecipes(db: Db, viewerId: string, handle: string, offset = 0): Promise<{ recipes: PublicRecipeSummary[]; total: number; hasMore: boolean }> {
   const author = await visibleAuthor(db, viewerId, { handle });
   const c = collections(db);
-  const filter = { ownerId: author._id, publishedAt: { $exists: true } };
+  const filter = { ownerId: author._id, publishedAt: { $exists: true }, takenDownAt: { $exists: false } };
   const [total, page] = await Promise.all([
     c.recipes.countDocuments(filter),
     c.recipes.find(filter).sort({ publishedAt: -1, _id: 1 }).skip(Math.max(0, offset)).limit(PUBLIC_RECIPES_PAGE).toArray(),
@@ -47,7 +47,7 @@ export async function listPublicRecipes(db: Db, viewerId: string, handle: string
  * Nada que identifique itens privados do autor sai daqui (sem ids de alimentos, sem dono).
  */
 export async function getPublicRecipe(db: Db, viewerId: string, id: string) {
-  const raw = await collections(db).recipes.findOne({ _id: id, publishedAt: { $exists: true } });
+  const raw = await collections(db).recipes.findOne({ _id: id, publishedAt: { $exists: true }, takenDownAt: { $exists: false } });
   if (!raw) throw new HttpError(404, "Receita não encontrada");
   const author = await visibleAuthor(db, viewerId, { _id: raw.ownerId });
   const r = await getRecipe(db, author._id, id);
