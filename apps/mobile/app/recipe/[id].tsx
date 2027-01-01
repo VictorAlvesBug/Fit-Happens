@@ -39,6 +39,7 @@ import { createdDate, editedDate, dayName, fit4, fmt, mealForNow, nameWithoutBra
 import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Chip, Icon, Sheet, SkeletonItemScreen, useToast } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /**
  * Receita: ingredientes (alimentos ou outras receitas), rendimento, peso da
@@ -385,18 +386,16 @@ export default function RecipeScreen() {
                     <Icon name="menu" size={18} color={c.textSubtle} />
                   </View>
                 )}
-                <Pressable
-                  onPress={async () => {
-                    await autoSave();
-                    router.push({ pathname: ing.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: ing.refId, view: "1" } } as never);
-                  }}
+                <NavPressable
+                  before={autoSave}
+                  href={{ pathname: ing.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: ing.refId, view: "1" } } as never}
                   hitSlop={8}
                   accessibilityRole="button"
                   accessibilityLabel={`Detalhes de ${ing.name}`}
                   style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
                 >
                   <Icon name="details" size={19} color={c.textSubtle} />
-                </Pressable>
+                </NavPressable>
                 {/* 1ª linha: nome · 2ª: peso selecionado · 3ª: calorias, C, G e P desse peso. */}
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text style={s.ingName}>{nameWithoutBrand(ing.name, ing.origin?.brand)}</Text>

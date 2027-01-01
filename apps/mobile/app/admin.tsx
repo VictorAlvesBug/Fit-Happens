@@ -12,15 +12,15 @@ export default function AdminScreen() {
         <ListRow
           label="Avisos"
           hint={s ? `${s.notices.published} publicado${s.notices.published === 1 ? "" : "s"} · ${s.notices.drafts} rascunho${s.notices.drafts === 1 ? "" : "s"}` : "Publicar, editar e apagar avisos"}
-          onPress={() => router.push("/admin-avisos")}
+          href={"/admin-avisos"}
         />
         <ListRow
           label="Caixa de feedback"
           hint={s ? `${s.feedback.total} mensagem${s.feedback.total === 1 ? "" : "ns"} · ${s.feedback.news} nova${s.feedback.news === 1 ? "" : "s"}` : undefined}
           dot={!!s && s.feedback.news > 0}
-          onPress={() => router.push("/admin-feedback")}
+          href={"/admin-feedback"}
         />
-        <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" onPress={() => router.push("/admin-numeros")} last />
+        <ListRow label="Contas" hint="Cadastros, usuários ativos e lista básica de contas" href={"/admin-numeros"} last />
       </ListGroup>
     </View>
   );

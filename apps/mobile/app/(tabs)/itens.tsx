@@ -2,7 +2,8 @@ import { SelectionHeader } from "@/components/SelectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TextInput } from "@/components/TextInput";
-import { router, useFocusEffect, useNavigation } from "expo-router";
+import { router, useFocusEffect, useNavigation, type Href } from "expo-router";
+import { NavPressable } from "@/components/NavPressable";
 import { useHasDraft, usePendingDrafts } from "@/useFormDraft";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { scaleNutrients, type Food, type Nutrients, type ResolvedRecipe } from "@fit-happens/shared";
@@ -336,8 +337,7 @@ export default function ItensScreen() {
     router.push({ pathname: "/recipe/[id]", params: { id: "new" } });
   };
 
-  const open = (kind: Tab, id: string) =>
-    router.push(kind === "foods" ? { pathname: "/food/[id]", params: { id } } : { pathname: "/recipe/[id]", params: { id } });
+  const itemHref = (kind: Tab, id: string): Href => (kind === "foods" ? { pathname: "/food/[id]", params: { id } } : { pathname: "/recipe/[id]", params: { id } });
 
   // As duas páginas só são redesenhadas quando os dados mudam: trocar de aba (toque ou deslize) não mexe nas listas.
   const foodsPage = useMemo(
@@ -365,7 +365,7 @@ export default function ItensScreen() {
                 lines={[item.brand ? `${item.brand} · ${p.label}` : p.label, `Criado em ${createdDate(item.createdAt)}`, ...(editedDate(item.createdAt, item.updatedAt) ? [`Editado em ${editedDate(item.createdAt, item.updatedAt)}`] : []), ...(pending.has(`food:${item._id}`) ? ["✎ Edição pendente"] : [])]}
                 n={scaleNutrients(item.per100g, p.grams)}
                 unit="kcal"
-                onPress={() => open("foods", item._id)}
+                href={itemHref("foods", item._id)}
                 onToggle={() => toggle(item._id)}
                 onLongPress={() => (selected ? toggle(item._id) : startSelect("foods", item._id))}
                 selecting={selected != null && selKind === "foods"}
@@ -414,7 +414,7 @@ export default function ItensScreen() {
               ]}
               n={scaleNutrients(entry.recipe.per100g, entry.recipe.servingGrams)}
               unit="kcal"
-              onPress={() => open("recipes", entry.recipe._id)}
+              href={itemHref("recipes", entry.recipe._id)}
               onToggle={() => toggle(entry.recipe._id)}
               onLongPress={() => (selected ? toggle(entry.recipe._id) : startSelect("recipes", entry.recipe._id))}
               selecting={selected != null && selKind === "recipes"}
@@ -622,15 +622,15 @@ export default function ItensScreen() {
           ]}
         />
       ) : tab === "meals" ? null : (
-      <Pressable
-        onPress={() => router.push(tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } })}
+      <NavPressable
+        href={tab === "foods" ? { pathname: "/food/[id]", params: { id: "new" } } : { pathname: "/recipe/[id]", params: { id: "new" } }}
         accessibilityRole="button"
         style={({ pressed }) => [s.fab, hasDraft && s.fabDraft, pressed && { opacity: 0.8 }]}
       >
         <Text style={[s.fabText, hasDraft && s.fabDraftText]} numberOfLines={1}>
           {tab === "foods" ? (hasDraft ? "Continuar rascunho" : "+ Novo alimento") : hasDraft ? "Continuar rascunho" : "+ Nova receita"}
         </Text>
-      </Pressable>
+      </NavPressable>
       )}
 
       <ManageFavoriteMealSheet meal={managing} onClose={() => setManaging(null)} />
@@ -670,7 +670,7 @@ function ItemCard({
   lines,
   n,
   unit,
-  onPress,
+  href,
   onToggle,
   onLongPress,
   selecting,
@@ -683,7 +683,8 @@ function ItemCard({
   /** Sem calorias (receitas): a coluna da direita some. */
   n?: Nutrients;
   unit?: string;
-  onPress: () => void;
+  /** Tela do item (na web o card é um link: botão do meio abre em outra aba). */
+  href: Href;
   /** Na seleção, tocar na caixa marca/desmarca; o resto do card abre o item. */
   onToggle: () => void;
   onLongPress: () => void;
@@ -693,8 +694,9 @@ function ItemCard({
 }) {
   const c = usePalette();
   return (
-    <Pressable
-      onPress={selecting ? onToggle : onPress}
+    <NavPressable
+      href={selecting ? undefined : href}
+      onPress={selecting ? onToggle : undefined}
       onLongPress={onLongPress}
       delayLongPress={350}
       accessibilityState={selecting ? { checked: !!selected } : undefined}
@@ -744,7 +746,7 @@ function ItemCard({
           ))}
         </View>
       )}
-    </Pressable>
+    </NavPressable>
   );
 }
 

@@ -10,6 +10,7 @@ import { brDate, todayISO } from "@/format";
 import { useIsWide } from "@/useAppWidth";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Card, Icon, Screen, SectionLabel, Sheet, SkeletonChart, SkeletonRows } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /** Aba Corpo: gráfico dos registros (peso, BF ou massa magra), lista e comparar fotos. */
 
@@ -88,9 +89,9 @@ export default function CorpoScreen() {
       <Screen
         title="Corpo"
         right={
-          <Pressable onPress={() => router.push("/body/new")} accessibilityRole="button" style={s.addBtn}>
+          <NavPressable href={"/body/new"} accessibilityRole="button" style={s.addBtn}>
             <Text style={s.addText}>+ Registro</Text>
-          </Pressable>
+          </NavPressable>
         }
       >
         <View style={wide ? { flexDirection: "row", gap: 16, alignItems: "flex-start" } : { gap: 16 }}>
@@ -142,7 +143,7 @@ export default function CorpoScreen() {
         </Card>
 
         {logs && logs.some((l) => l.photos.length) && (
-          <Button kind="secondary" label="Comparar fotos lado a lado" onPress={() => router.push("/body/compare")} />
+          <Button kind="secondary" label="Comparar fotos lado a lado" href="/body/compare" />
         )}
 
         </View>
@@ -210,8 +211,8 @@ function LogRow({ log, last, c, s }: { log: BodyLog; last: boolean; c: Palette; 
     .filter(Boolean)
     .join(" · ");
   return (
-    <Pressable
-      onPress={() => router.push({ pathname: "/body/[id]", params: { id: log._id } })}
+    <NavPressable
+      href={{ pathname: "/body/[id]", params: { id: log._id } }}
       accessibilityRole="button"
       accessibilityLabel={`Registro de ${brDate(log.date)}`}
       style={({ pressed }) => [s.row, !last && s.rowBorder, pressed && { opacity: 0.6 }]}
@@ -228,7 +229,7 @@ function LogRow({ log, last, c, s }: { log: BodyLog; last: boolean; c: Palette; 
         <Text style={s.rowInfo}>{details}</Text>
       </View>
       <Text style={s.rowDate}>{brDate(log.date)}</Text>
-    </Pressable>
+    </NavPressable>
   );
 }
 
