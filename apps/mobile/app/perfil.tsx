@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PROFILE_BIO_MAX, PROFILE_LINKS_MAX, PROFILE_NAME_MAX, normalizeProfileUrl, type ProfileLinkKind, type User } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
@@ -125,6 +126,7 @@ export default function PerfilScreen() {
         </Card>
 
         {error ? <Text style={{ color: c.negative, fontSize: 13 }}>{error}</Text> : null}
+        <Button label="Ver como outras pessoas veem" kind="secondary" onPress={() => router.push({ pathname: "/u/[handle]", params: { handle: user.handle ?? "" } })} disabled={!user.handle} />
         <Button label="Salvar" onPress={save} disabled={busy} />
         <KeyboardSpacer />
       </ScrollView>
