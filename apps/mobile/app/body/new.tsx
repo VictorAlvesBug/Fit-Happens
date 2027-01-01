@@ -195,7 +195,7 @@ export default function NewBodyLogScreen() {
       setPhotos((p) => (p[pose]?.localUri === uri ? { ...p, [pose]: { id: photoId, localUri: uri } } : p));
     } catch (e) {
       setPhotos((p) => ({ ...p, [pose]: undefined }));
-      toast({ message: e instanceof Error ? e.message : "Não foi possível usar a foto." });
+      toast({ message: e instanceof Error ? e.message : "Não foi possível usar a foto.", kind: "error" });
     }
   };
 

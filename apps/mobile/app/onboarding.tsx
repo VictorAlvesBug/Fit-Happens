@@ -95,7 +95,7 @@ export default function OnboardingScreen() {
       if (kind === "use") toast({ message: "Meta definida. Você ajusta tudo em Ajustes › Metas do dia." });
       finish(kind === "own");
     } catch (e) {
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(null);
     }

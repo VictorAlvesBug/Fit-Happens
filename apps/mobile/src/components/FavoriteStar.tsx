@@ -12,7 +12,7 @@ export function FavoriteStar({ id, name, size = 20, style }: { id: string; name:
   const on = favs.isFavorite(id);
   return (
     <Pressable
-      onPress={() => void favs.toggle(id).catch((e: unknown) => toast({ message: errorMessage(e) }))}
+      onPress={() => void favs.toggle(id).catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" }))}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={`${on ? "Desfavoritar" : "Favoritar"} ${name}`}

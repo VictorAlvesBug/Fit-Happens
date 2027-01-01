@@ -1,3 +1,4 @@
+import { type Origin } from "@/lib/listing";
 import type { Db, Filter } from "mongodb";
 import type { Food, FoodSource } from "@fit-happens/shared";
 import { collections } from "./mongodb.ts";
@@ -53,12 +54,14 @@ export interface FoodFilters {
   /** mine = do usuário; system = TACO, TBCA e produtos em cache (sem dono); community = de outros usuários. */
   owner?: "mine" | "system" | "community";
   source?: FoodSource;
+  /** Origens marcadas (vale qualquer uma): mine = criado por ele, others = criado por outro usuário, ou a fonte (taco, tbca, off, mfp-import). */
+  origins?: Origin[];
   /** Criado entre estes instantes (ISO), inclusive. */
   createdFrom?: string;
   createdTo?: string;
 }
 
-export const hasFilters = (f: FoodFilters) => !!(f.owner || f.source || f.createdFrom || f.createdTo);
+export const hasFilters = (f: FoodFilters) => !!(f.owner || f.source || f.origins?.length || f.createdFrom || f.createdTo);
 
 /** Junta `base` com os filtros do usuário. */
 function withFilters(base: Filter<Food>, userId: string, f: FoodFilters): Filter<Food> {
@@ -67,6 +70,13 @@ function withFilters(base: Filter<Food>, userId: string, f: FoodFilters): Filter
   else if (f.owner === "system") parts.push({ ownerId: null });
   else if (f.owner === "community") parts.push({ ownerId: { $nin: [null, userId] } });
   if (f.source) parts.push({ source: f.source });
+  if (f.origins?.length) {
+    parts.push({
+      $or: f.origins.map((o) =>
+        o === "mine" ? { source: "user", ownerId: userId } : o === "others" ? { source: "user", ownerId: { $nin: [null, userId] } } : { source: o },
+      ) as Filter<Food>[],
+    });
+  }
   if (f.createdFrom || f.createdTo) {
     parts.push({ createdAt: { ...(f.createdFrom ? { $gte: f.createdFrom } : {}), ...(f.createdTo ? { $lte: f.createdTo } : {}) } });
   }

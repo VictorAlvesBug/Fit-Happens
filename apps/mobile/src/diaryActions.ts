@@ -19,7 +19,7 @@ export function useDeleteWithUndo() {
       const done = request.then(
         () => true,
         (e: unknown) => {
-          toast({ message: errorMessage(e) });
+          toast({ message: errorMessage(e), kind: "error" });
           return false;
         },
       );
@@ -32,7 +32,7 @@ export function useDeleteWithUndo() {
           onPress: () => {
             // Se a exclusão ainda estiver em andamento, o desfazer espera ela terminar.
             done.then((ok) => (ok ? restore(ids) : undefined)).catch((e: unknown) =>
-              toast({ message: e instanceof Error ? e.message : "Não foi possível desfazer" }),
+              toast({ message: e instanceof Error ? e.message : "Não foi possível desfazer", kind: "error" }),
             );
           },
         },

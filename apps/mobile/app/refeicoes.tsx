@@ -151,12 +151,12 @@ export default function RefeicoesScreen() {
               onPress: () => {
                 call<{ user: User }>("/api/me/meals", { method: "PUT", body: { mealSlots: before, goalsFrom: todayISO() } })
                   .then((r) => setUser(r.user))
-                  .catch((e) => toast({ message: errorMessage(e) }));
+                  .catch((e) => toast({ message: errorMessage(e), kind: "error" }));
               },
             },
       });
     } catch (e) {
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(false);
     }
