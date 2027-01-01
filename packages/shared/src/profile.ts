@@ -59,3 +59,15 @@ export interface AdminCreator {
   name: string;
   since: string;
 }
+
+/** Receita publicada, como aparece na lista do perfil de quem publicou. */
+export interface PublicRecipeSummary {
+  _id: string;
+  name: string;
+  servings: number;
+  /** Peso de 1 porção (g). */
+  servingGrams: number;
+  /** Valores por porção. */
+  perServing: { kcal: number; carbs: number; fat: number; protein: number };
+  publishedAt: string;
+}

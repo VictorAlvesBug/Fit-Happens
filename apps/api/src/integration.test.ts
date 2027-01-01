@@ -20,6 +20,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     meHandle: typeof import("./app/api/me/handle/route.ts");
     meProfile: typeof import("./app/api/me/profile/route.ts");
     recipePublish: typeof import("./app/api/recipes/[id]/publish/route.ts");
+    publicRecipe: typeof import("./app/api/recipes/public/[id]/route.ts");
+    userRecipes: typeof import("./app/api/users/[handle]/recipes/route.ts");
     adminCreators: typeof import("./app/api/admin/creators/route.ts");
     adminCreator: typeof import("./app/api/admin/creators/[handle]/route.ts");
     userProfile: typeof import("./app/api/users/[handle]/route.ts");
@@ -94,6 +96,8 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       meHandle: await import("./app/api/me/handle/route.ts"),
       meProfile: await import("./app/api/me/profile/route.ts"),
       recipePublish: await import("./app/api/recipes/[id]/publish/route.ts"),
+      publicRecipe: await import("./app/api/recipes/public/[id]/route.ts"),
+      userRecipes: await import("./app/api/users/[handle]/recipes/route.ts"),
       adminCreators: await import("./app/api/admin/creators/route.ts"),
       adminCreator: await import("./app/api/admin/creators/[handle]/route.ts"),
       userProfile: await import("./app/api/users/[handle]/route.ts"),
@@ -256,6 +260,47 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     await routes.adminCreator.DELETE(json({}, adm.token, "DELETE"), { params: Promise.resolve({ handle: hc }) });
     const off = (await (await unpub(cr.token, rec.recipe._id)).json()) as { recipe: { publishedAt?: string } };
     assert.equal(off.recipe.publishedAt, undefined); // quem perdeu a aprovação ainda consegue despublicar
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  test("receitas públicas: só logado, só publicadas, perfil desligado some, sem vazar itens privados", async () => {
+    process.env.ADMIN_EMAILS = "adm-rp@example.com";
+    const adm = await login("google-rp-adm", "adm-rp@example.com");
+    const au = await login("google-rp-au", "rp-au@example.com");
+    const vi = await login("google-rp-vi", "rp-vi@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const ha = await handleOf(au.token);
+    const foodRes = await routes.foods.POST(json({ name: "Aveia privada", brand: "", referenceGrams: 100, per100g: { kcal: 380, carbsTotal: 60, fiber: 8, fat: 7, protein: 13, saturatedFat: 1, sodiumMg: 5 }, servings: [{ name: "Colher", grams: 15 }], defaultServing: "Colher", quality: { category: "cereais" } }, au.token));
+    assert.equal(foodRes.status, 201, await foodRes.clone().text());
+    const food = (await foodRes.json()) as { food: { _id: string } };
+    const mk = async (name: string) => ((await (await routes.recipes.POST(json({ name, servings: 2, ingredients: [{ type: "food", refId: food.food._id, grams: 100 }] }, au.token))).json()) as { recipe: { _id: string } }).recipe._id;
+    const [pub, priv] = [await mk("Mingau público"), await mk("Mingau rascunho")];
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const list = (token: string | undefined, h: string) => routes.userRecipes.GET(get(token), { params: Promise.resolve({ handle: h }) });
+    const one = (token: string | undefined, id: string) => routes.publicRecipe.GET(get(token), ctx(id));
+    await routes.adminCreators.POST(json({ handle: ha }, adm.token));
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Autora", links: [] }, au.token, "PATCH"));
+    assert.equal((await routes.recipePublish.POST(json({}, au.token), ctx(pub))).status, 200);
+    assert.equal((await list(undefined, ha)).status, 401);
+    assert.equal((await one(undefined, pub)).status, 401);
+    const l = (await (await list(vi.token, ha)).json()) as { recipes: { _id: string; name: string; perServing: { kcal: number } }[]; total: number; hasMore: boolean };
+    assert.deepEqual(l.recipes.map((r) => r._id), [pub]); // só a publicada
+    assert.equal(l.total, 1);
+    assert.equal(l.hasMore, false);
+    assert.equal(l.recipes[0]!.perServing.kcal, 190); // 380 kcal em 2 porções
+    assert.equal((await one(vi.token, priv)).status, 404); // não publicada
+    const got = (await (await one(vi.token, pub)).json()) as { recipe: Record<string, unknown> & { ingredients: Record<string, unknown>[] }; author: { handle: string; name: string }; mine: boolean };
+    assert.equal(got.author.handle, ha);
+    assert.equal(got.author.name, "Autora");
+    assert.equal(got.mine, false);
+    assert.equal(got.recipe.ingredients[0]!.name, "Aveia privada"); // nome e valores vêm calculados
+    for (const k of ["refId", "origin"]) assert.equal(k in got.recipe.ingredients[0], false, k); // sem ids de itens privados
+    for (const k of ["ownerId", "copiedFrom"]) assert.equal(k in got.recipe, false, k);
+    await routes.meProfile.PATCH(json({ public: false, displayName: "Autora", links: [] }, au.token, "PATCH"));
+    assert.equal((await list(vi.token, ha)).status, 404); // perfil desligado
+    assert.equal((await one(vi.token, pub)).status, 404);
+    assert.equal((await list(au.token, ha)).status, 200); // o dono sempre vê
+    assert.equal((await one(au.token, pub)).status, 200);
     delete process.env.ADMIN_EMAILS;
   });
 
