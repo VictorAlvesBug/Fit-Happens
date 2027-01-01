@@ -14,7 +14,7 @@ import { useAuth } from "@/auth";
 import { TextInput } from "@/components/TextInput";
 import { shortDateTime } from "@/inbox";
 import { usePalette } from "@/theme";
-import { Button, Card, Chip, Sheet, Tag, useToast } from "@/ui";
+import { Button, Card, Chip, Sheet, Tag, useToast, webSwitch } from "@/ui";
 
 const VALIDITY: { value: AssistantKeyValidity; label: string }[] = [
   { value: "30d", label: "30 dias" },
@@ -149,11 +149,11 @@ export default function AcessoAssistenteScreen() {
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 }}>
           <Text style={{ flex: 1, fontSize: 14, color: c.text }}>Incluir dados do corpo (peso e medidas)</Text>
-          <Switch value={includeBody} onValueChange={setIncludeBody} accessibilityLabel="Incluir dados do corpo" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" />
+          <Switch value={includeBody} onValueChange={setIncludeBody} accessibilityLabel="Incluir dados do corpo" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" {...webSwitch} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 }}>
           <Text style={{ flex: 1, fontSize: 14, color: c.text }}>Permitir criar e editar (lançamentos, alimentos, receitas e favoritas)</Text>
-          <Switch value={allowWrite} onValueChange={setAllowWrite} accessibilityLabel="Permitir criar e editar" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" />
+          <Switch value={allowWrite} onValueChange={setAllowWrite} accessibilityLabel="Permitir criar e editar" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" {...webSwitch} />
         </View>
         <Button label="Gerar chave" onPress={create} busy={busy} disabled={!name.trim()} style={{ marginTop: 10 }} />
       </Sheet>
