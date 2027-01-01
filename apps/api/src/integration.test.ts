@@ -18,6 +18,17 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     login: typeof import("./app/api/auth/google/route.ts");
     me: typeof import("./app/api/me/route.ts");
     meHandle: typeof import("./app/api/me/handle/route.ts");
+    meProfile: typeof import("./app/api/me/profile/route.ts");
+    recipePublish: typeof import("./app/api/recipes/[id]/publish/route.ts");
+    publicRecipe: typeof import("./app/api/recipes/public/[id]/route.ts");
+    copyPublicRecipe: typeof import("./app/api/recipes/public/[id]/copy/route.ts");
+    reportRecipe: typeof import("./app/api/recipes/public/[id]/report/route.ts");
+    adminReports: typeof import("./app/api/admin/reports/route.ts");
+    adminReportDecision: typeof import("./app/api/admin/reports/[id]/route.ts");
+    userRecipes: typeof import("./app/api/users/[handle]/recipes/route.ts");
+    adminCreators: typeof import("./app/api/admin/creators/route.ts");
+    adminCreator: typeof import("./app/api/admin/creators/[handle]/route.ts");
+    userProfile: typeof import("./app/api/users/[handle]/route.ts");
     settings: typeof import("./app/api/me/settings/route.ts");
     meals: typeof import("./app/api/me/meals/route.ts");
     barcode: typeof import("./app/api/foods/barcode/[code]/route.ts");
@@ -87,6 +98,17 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
       login: await import("./app/api/auth/google/route.ts"),
       me: await import("./app/api/me/route.ts"),
       meHandle: await import("./app/api/me/handle/route.ts"),
+      meProfile: await import("./app/api/me/profile/route.ts"),
+      recipePublish: await import("./app/api/recipes/[id]/publish/route.ts"),
+      publicRecipe: await import("./app/api/recipes/public/[id]/route.ts"),
+      copyPublicRecipe: await import("./app/api/recipes/public/[id]/copy/route.ts"),
+      reportRecipe: await import("./app/api/recipes/public/[id]/report/route.ts"),
+      adminReports: await import("./app/api/admin/reports/route.ts"),
+      adminReportDecision: await import("./app/api/admin/reports/[id]/route.ts"),
+      userRecipes: await import("./app/api/users/[handle]/recipes/route.ts"),
+      adminCreators: await import("./app/api/admin/creators/route.ts"),
+      adminCreator: await import("./app/api/admin/creators/[handle]/route.ts"),
+      userProfile: await import("./app/api/users/[handle]/route.ts"),
       settings: await import("./app/api/me/settings/route.ts"),
       meals: await import("./app/api/me/meals/route.ts"),
       barcode: await import("./app/api/foods/barcode/[code]/route.ts"),
@@ -183,6 +205,215 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(second.user._id, first.user._id);
     const users = await db.collections(await db.getDb()).users.countDocuments({ googleId: "google-abc" });
     assert.equal(users, 1);
+  });
+
+  test("criadores: só a administração aprova e retira; e-mail nunca aparece", async () => {
+    process.env.ADMIN_EMAILS = "adm-criadores@example.com";
+    const adm = await login("google-creators-adm", "adm-criadores@example.com");
+    const user = await login("google-creators-u", "cu@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const hu = await handleOf(user.token);
+    const approve = (token: string, h: string) => routes.adminCreators.POST(json({ handle: h }, token));
+    assert.equal((await approve(user.token, hu)).status, 403); // pessoa comum não se aprova
+    assert.equal((await routes.adminCreators.GET(get(user.token))).status, 403);
+    assert.equal((await approve(adm.token, "NaoExiste_99")).status, 404);
+    assert.equal((await approve(adm.token, "ab")).status, 400);
+    const ok = await approve(adm.token, hu);
+    assert.equal(ok.status, 200);
+    const list = (await (await routes.adminCreators.GET(get(adm.token))).json()) as { creators: Record<string, string>[] };
+    assert.ok(list.creators.some((c) => c.handle === hu));
+    for (const c of list.creators) assert.equal("email" in c, false);
+    const since = list.creators.find((c) => c.handle === hu)!.since;
+    await approve(adm.token, hu); // aprovar de novo não muda a data
+    const again = (await (await routes.adminCreators.GET(get(adm.token))).json()) as { creators: Record<string, string>[] };
+    assert.equal(again.creators.find((c) => c.handle === hu)!.since, since);
+    const del = (token: string, h: string) => routes.adminCreator.DELETE(json({}, token, "DELETE"), { params: Promise.resolve({ handle: h }) });
+    assert.equal((await del(user.token, hu)).status, 403);
+    assert.equal((await del(adm.token, hu)).status, 200);
+    const after = (await (await routes.adminCreators.GET(get(adm.token))).json()) as { creators: { handle: string }[] };
+    assert.equal(after.creators.some((c) => c.handle === hu), false);
+    const summary = (await (await routes.adminMenu.GET(get(adm.token))).json()) as { creators: number };
+    assert.equal(typeof summary.creators, "number");
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  test("publicar receita: só criador aprovado, com perfil público ligado, só a própria", async () => {
+    process.env.ADMIN_EMAILS = "adm-pub@example.com";
+    const adm = await login("google-pub-adm", "adm-pub@example.com");
+    const cr = await login("google-pub-cr", "cr@example.com");
+    const other = await login("google-pub-ot", "ot@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const hc = await handleOf(cr.token);
+    const foodRes = await routes.foods.POST(json({ name: "Banana publicar", brand: "", referenceGrams: 100, per100g: { kcal: 626.7, carbsTotal: 20, fiber: 8, fat: 53.3, protein: 26.7, saturatedFat: 10, sodiumMg: 650 }, servings: [{ name: "Unidade", grams: 100 }], defaultServing: "Unidade", quality: { category: "nozes" } }, cr.token));
+    assert.equal(foodRes.status, 201, await foodRes.clone().text());
+    const food = (await foodRes.json()) as { food: { _id: string } };
+    const rec = (await (await routes.recipes.POST(json({ name: "Panqueca publicar", servings: 1, ingredients: [{ type: "food", refId: food.food._id, grams: 100 }] }, cr.token))).json()) as { recipe: { _id: string } };
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const pub = (token: string, id: string) => routes.recipePublish.POST(json({}, token), ctx(id));
+    const unpub = (token: string, id: string) => routes.recipePublish.DELETE(json({}, token, "DELETE"), ctx(id));
+    assert.equal((await pub(cr.token, rec.recipe._id)).status, 403); // ainda não é criador
+    await routes.adminCreators.POST(json({ handle: hc }, adm.token));
+    assert.equal((await pub(cr.token, rec.recipe._id)).status, 409); // perfil público desligado
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Criadora", links: [] }, cr.token, "PATCH"));
+    assert.equal((await pub(other.token, rec.recipe._id)).status, 403); // outra pessoa, não criador
+    const ok = (await (await pub(cr.token, rec.recipe._id)).json()) as { recipe: { publishedAt?: string } };
+    assert.ok(ok.recipe.publishedAt);
+    const again = (await (await pub(cr.token, rec.recipe._id)).json()) as { recipe: { publishedAt?: string } };
+    assert.equal(again.recipe.publishedAt, ok.recipe.publishedAt); // não muda a data
+    await routes.adminCreators.POST(json({ handle: await handleOf(other.token) }, adm.token));
+    assert.equal((await pub(other.token, rec.recipe._id)).status, 409); // criador, mas sem perfil público (checado antes do dono)
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Outra", links: [] }, other.token, "PATCH"));
+    assert.equal((await pub(other.token, rec.recipe._id)).status, 404); // receita é de outra pessoa
+    assert.equal((await unpub(other.token, rec.recipe._id)).status, 404);
+    await routes.adminCreator.DELETE(json({}, adm.token, "DELETE"), { params: Promise.resolve({ handle: hc }) });
+    const off = (await (await unpub(cr.token, rec.recipe._id)).json()) as { recipe: { publishedAt?: string } };
+    assert.equal(off.recipe.publishedAt, undefined); // quem perdeu a aprovação ainda consegue despublicar
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  test("receitas públicas: só logado, só publicadas, perfil desligado some, sem vazar itens privados", async () => {
+    process.env.ADMIN_EMAILS = "adm-rp@example.com";
+    const adm = await login("google-rp-adm", "adm-rp@example.com");
+    const au = await login("google-rp-au", "rp-au@example.com");
+    const vi = await login("google-rp-vi", "rp-vi@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const ha = await handleOf(au.token);
+    const foodRes = await routes.foods.POST(json({ name: "Aveia privada", brand: "", referenceGrams: 100, per100g: { kcal: 380, carbsTotal: 60, fiber: 8, fat: 7, protein: 13, saturatedFat: 1, sodiumMg: 5 }, servings: [{ name: "Colher", grams: 15 }], defaultServing: "Colher", quality: { category: "cereais" } }, au.token));
+    assert.equal(foodRes.status, 201, await foodRes.clone().text());
+    const food = (await foodRes.json()) as { food: { _id: string } };
+    const mk = async (name: string) => ((await (await routes.recipes.POST(json({ name, servings: 2, ingredients: [{ type: "food", refId: food.food._id, grams: 100 }] }, au.token))).json()) as { recipe: { _id: string } }).recipe._id;
+    const [pub, priv] = [await mk("Mingau público"), await mk("Mingau rascunho")];
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const list = (token: string | undefined, h: string) => routes.userRecipes.GET(get(token), { params: Promise.resolve({ handle: h }) });
+    const one = (token: string | undefined, id: string) => routes.publicRecipe.GET(get(token), ctx(id));
+    await routes.adminCreators.POST(json({ handle: ha }, adm.token));
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Autora", links: [] }, au.token, "PATCH"));
+    assert.equal((await routes.recipePublish.POST(json({}, au.token), ctx(pub))).status, 200);
+    assert.equal((await list(undefined, ha)).status, 401);
+    assert.equal((await one(undefined, pub)).status, 401);
+    const l = (await (await list(vi.token, ha)).json()) as { recipes: { _id: string; name: string; perServing: { kcal: number } }[]; total: number; hasMore: boolean };
+    assert.deepEqual(l.recipes.map((r) => r._id), [pub]); // só a publicada
+    assert.equal(l.total, 1);
+    assert.equal(l.hasMore, false);
+    assert.equal(l.recipes[0]!.perServing.kcal, 190); // 380 kcal em 2 porções
+    assert.equal((await one(vi.token, priv)).status, 404); // não publicada
+    const got = (await (await one(vi.token, pub)).json()) as { recipe: Record<string, unknown> & { ingredients: Record<string, unknown>[] }; author: { handle: string; name: string }; mine: boolean };
+    assert.equal(got.author.handle, ha);
+    assert.equal(got.author.name, "Autora");
+    assert.equal(got.mine, false);
+    assert.equal(got.recipe.ingredients[0]!.name, "Aveia privada"); // nome e valores vêm calculados
+    for (const k of ["refId", "origin"]) assert.equal(k in got.recipe.ingredients[0]!, false, k); // sem ids de itens privados
+    for (const k of ["ownerId", "copiedFrom"]) assert.equal(k in got.recipe, false, k);
+    // Copiar: a receita vira da pessoa, com ingredientes escondidos (não enchem Meus Alimentos) e independente da original.
+    const copy = (token: string, id: string) => routes.copyPublicRecipe.POST(json({}, token), ctx(id));
+    assert.equal((await copy(au.token, pub)).status, 400); // já é dela
+    assert.equal((await copy(vi.token, priv)).status, 404); // não publicada
+    const c1 = await copy(vi.token, pub);
+    assert.equal(c1.status, 201, await c1.clone().text());
+    const copied = ((await c1.json()) as { recipe: { _id: string; name: string; ownerId: string; copiedFrom?: string; ingredients: { refId: string; name: string; grams: number }[] } }).recipe;
+    assert.equal(copied.name, "Mingau público");
+    assert.equal(copied.copiedFrom, undefined); // sem vínculo com a original
+    assert.equal(copied.ingredients[0]!.name, "Aveia privada");
+    assert.equal(copied.ingredients[0]!.grams, 100);
+    assert.notEqual(copied.ingredients[0]!.refId, food.food._id); // alimento próprio, não o do autor
+    const mine = (await (await routes.foods.GET(get(vi.token))).json()) as { foods: { name: string }[] };
+    assert.equal(mine.foods.length, 0); // ingrediente escondido: Meus Alimentos continua vazio
+    const c2 = (await (await copy(vi.token, pub)).json()) as { recipe: { name: string; ingredients: { refId: string }[] } };
+    assert.equal(c2.recipe.name, "Mingau público (cópia)"); // nome livre
+    assert.equal(c2.recipe.ingredients[0]!.refId, copied.ingredients[0]!.refId); // reaproveitou o ingrediente da primeira cópia
+    assert.equal((await routes.foods.POST(json({ name: "Aveia privada", brand: "", referenceGrams: 100, per100g: { kcal: 1, carbsTotal: 0, fiber: 0, fat: 0, protein: 0, saturatedFat: 0, sodiumMg: 0 }, servings: [{ name: "Colher", grams: 15 }], defaultServing: "Colher", quality: { category: "cereais" } }, vi.token))).status, 201); // o nome escondido não atrapalha
+    // A cópia não muda quando o autor despublica ou apaga a original.
+    await routes.recipePublish.DELETE(json({}, au.token, "DELETE"), ctx(pub));
+    assert.equal((await routes.recipe.GET(get(vi.token), ctx(copied._id))).status, 200);
+    await routes.recipePublish.POST(json({}, au.token), ctx(pub));
+    await routes.meProfile.PATCH(json({ public: false, displayName: "Autora", links: [] }, au.token, "PATCH"));
+    assert.equal((await copy(vi.token, pub)).status, 404); // perfil desligado
+    assert.equal((await list(vi.token, ha)).status, 404); // perfil desligado
+    assert.equal((await one(vi.token, pub)).status, 404);
+    assert.equal((await list(au.token, ha)).status, 200); // o dono sempre vê
+    assert.equal((await one(au.token, pub)).status, 200);
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  test("denúncias: 3 pessoas diferentes tiram a receita do ar e só a administração devolve", async () => {
+    process.env.ADMIN_EMAILS = "adm-den@example.com";
+    const adm = await login("google-den-adm", "adm-den@example.com");
+    const au = await login("google-den-au", "den-au@example.com");
+    const v1 = await login("google-den-1", "den-1@example.com");
+    const v2 = await login("google-den-2", "den-2@example.com");
+    const v3 = await login("google-den-3", "den-3@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const ha = await handleOf(au.token);
+    const foodRes = await routes.foods.POST(json({ name: "Arroz den", brand: "", referenceGrams: 100, per100g: { kcal: 130, carbsTotal: 28, fiber: 0, fat: 0, protein: 2, saturatedFat: 0, sodiumMg: 1 }, servings: [{ name: "Colher", grams: 25 }], defaultServing: "Colher", quality: { category: "cereais" } }, au.token));
+    const food = (await foodRes.json()) as { food: { _id: string } };
+    const rec = ((await (await routes.recipes.POST(json({ name: "Arroz denunciado", servings: 1, ingredients: [{ type: "food", refId: food.food._id, grams: 100 }] }, au.token))).json()) as { recipe: { _id: string } }).recipe._id;
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const report = (t: string | undefined, id: string, body: object = { reason: "spam" }) => routes.reportRecipe.POST(json(body, t), ctx(id));
+    const visible = async (t: string) => (await routes.publicRecipe.GET(get(t), ctx(rec))).status === 200;
+    await routes.adminCreators.POST(json({ handle: ha }, adm.token));
+    await routes.meProfile.PATCH(json({ public: true, displayName: "Autor", links: [] }, au.token, "PATCH"));
+    assert.equal((await report(v1.token, rec)).status, 404); // ainda não publicada
+    await routes.recipePublish.POST(json({}, au.token), ctx(rec));
+    assert.equal((await report(undefined, rec)).status, 401);
+    assert.equal((await report(au.token, rec)).status, 400); // não denuncia a própria
+    assert.equal((await report(v1.token, rec, { reason: "inventado" })).status, 400);
+    assert.equal((await report(v1.token, rec, { reason: "ofensivo", note: "texto feio" })).status, 201);
+    assert.equal((await report(v1.token, rec)).status, 201); // repetir não conta de novo
+    assert.equal(await visible(v3.token), true);
+    assert.equal((await report(v2.token, rec)).status, 201);
+    assert.equal(await visible(v3.token), true); // 2 pessoas: ainda no ar
+    assert.equal((await report(v3.token, rec, { reason: "outro" })).status, 201);
+    assert.equal(await visible(v3.token), false); // 3 pessoas: fora do ar
+    const list = (await (await routes.userRecipes.GET(get(v1.token), { params: Promise.resolve({ handle: ha }) })).json()) as { recipes: unknown[] };
+    assert.equal(list.recipes.length, 0);
+    assert.equal((await routes.copyPublicRecipe.POST(json({}, v1.token), ctx(rec))).status, 404);
+    // Administração
+    assert.equal((await routes.adminReports.GET(get(v1.token))).status, 403);
+    const adminList = (await (await routes.adminReports.GET(get(adm.token))).json()) as { recipes: { recipeId: string; reports: number; takenDownAt?: string; reasons: Record<string, number>; notes: string[]; author: { handle: string } }[] };
+    const item = adminList.recipes.find((r) => r.recipeId === rec)!;
+    assert.equal(item.reports, 3);
+    assert.ok(item.takenDownAt);
+    assert.equal(item.author.handle, ha);
+    assert.equal(item.reasons.ofensivo, 1);
+    assert.deepEqual(item.notes, ["texto feio"]);
+    assert.equal(JSON.stringify(adminList).includes("@example.com"), false); // sem e-mail de ninguém
+    const decide = (t: string, decision: string) => routes.adminReportDecision.POST(json({ decision }, t), ctx(rec));
+    assert.equal((await decide(v1.token, "restore")).status, 403);
+    assert.equal((await decide(adm.token, "restore")).status, 200);
+    assert.equal(await visible(v3.token), true); // devolvida
+    const after = (await (await routes.adminReports.GET(get(adm.token))).json()) as { recipes: { recipeId: string }[] };
+    assert.equal(after.recipes.some((r) => r.recipeId === rec), false); // denúncias antigas não contam mais
+    assert.equal((await report(v1.token, rec)).status, 201); // pode denunciar de novo depois da decisão
+    assert.equal(await visible(v3.token), true); // 1 denúncia nova: no ar
+    delete process.env.ADMIN_EMAILS;
+  });
+
+  test("perfil público: começa desligado, só https, só campos públicos, dono sempre vê", async () => {
+    const a = await login("google-prof-a", "pa@example.com");
+    const b = await login("google-prof-b", "pb@example.com");
+    const handleOf = async (t: string) => ((await (await routes.me.GET(get(t))).json()) as { user: { handle: string } }).user.handle;
+    const ha = await handleOf(a.token);
+    const view = (token: string | null, h: string) => routes.userProfile.GET(get(token ?? undefined), { params: Promise.resolve({ handle: h }) });
+    const save = (token: string, body: unknown) => routes.meProfile.PATCH(json(body, token, "PATCH"));
+    assert.equal((await view(null, ha)).status, 401); // só logado
+    assert.equal((await view(b.token, ha)).status, 404); // desligado por padrão
+    assert.equal((await view(b.token, "NaoExiste")).status, 404);
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", links: [{ kind: "site", url: "http://x.com" }] })).status, 400); // http
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", links: [{ kind: "site", url: "javascript:alert(1)" }] })).status, 400);
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", links: Array(6).fill({ kind: "site", url: "x.com" }) })).status, 400); // mais de 5
+    assert.equal((await save(a.token, { public: true, displayName: "Ana", bio: "x".repeat(161), links: [] })).status, 400);
+    const ok = await save(a.token, { public: true, displayName: "Ana", bio: "Receitas simples", links: [{ kind: "instagram", url: "instagram.com/ana" }] });
+    assert.equal(ok.status, 200);
+    const seen = (await (await view(b.token, ha)).json()) as { preview: boolean; profile: Record<string, unknown> };
+    assert.equal(seen.preview, false);
+    assert.equal(seen.profile.name, "Ana");
+    assert.equal(seen.profile.bio, "Receitas simples");
+    assert.deepEqual(seen.profile.links, [{ kind: "instagram", url: "https://instagram.com/ana" }]);
+    for (const k of ["email", "googleId", "settings", "_id"]) assert.equal(k in seen.profile, false, `não pode vazar ${k}`);
+    assert.equal((await save(a.token, { public: false, displayName: "Ana", links: [] })).status, 200);
+    assert.equal((await view(b.token, ha)).status, 404); // desligou
+    const own = (await (await view(a.token, ha)).json()) as { preview: boolean };
+    assert.equal(own.preview, true); // o dono vê a prévia mesmo desligado
   });
 
   test("nome de usuário: sugerido no login, único pelo texto exato, troca libera o antigo", async () => {

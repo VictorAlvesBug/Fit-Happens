@@ -45,8 +45,8 @@ function assertDefaultServing(servings: Serving[], defaultServing: string | null
 export async function listMyFoods(db: Db, userId: string, query = ""): Promise<Food[]> {
   const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 6);
   const filter: Filter<Food> = terms.length
-    ? { $and: [{ ownerId: userId }, ...terms.map((t) => ({ $or: [{ name: termRegex(t) }, { brand: termRegex(t) }] }) as Filter<Food>)] }
-    : { ownerId: userId };
+    ? { $and: [{ ownerId: userId, hidden: { $ne: true } }, ...terms.map((t) => ({ $or: [{ name: termRegex(t) }, { brand: termRegex(t) }] }) as Filter<Food>)] }
+    : { ownerId: userId, hidden: { $ne: true } };
   const foods = await collections(db).foods.find(filter).limit(500).toArray();
   return foods.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }

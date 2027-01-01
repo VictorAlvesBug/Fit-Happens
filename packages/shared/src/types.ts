@@ -1,3 +1,4 @@
+import type { UserProfile } from "./profile.ts";
 /**
  * Tipos de domínio do Fit Happens.
  *
@@ -104,6 +105,8 @@ export interface Food {
   copiedFrom?: Id;
   /** Veio da importação de planilha (CSV) no app: conta como "Importado" nos filtros, não como "Criado por mim". */
   imported?: true;
+  /** Criado ao copiar receita de outra pessoa: só existe como ingrediente, não aparece em Meus Alimentos nem na busca. */
+  hidden?: true;
   /** Alimentos publicados por usuários só aparecem para todos após verificação. */
   verified: boolean;
   createdAt: string;
@@ -139,6 +142,12 @@ export interface Recipe {
   fromDiary?: boolean;
   /** Receita de origem, quando criada com "Criar cópia". */
   copiedFrom?: Id;
+  /** Quando foi publicada no perfil do criador (ISO). Sem o campo, a receita é só do dono. */
+  publishedAt?: string;
+  /** Saiu do ar por denúncias (3 pessoas diferentes). Só a administração devolve. */
+  takenDownAt?: string;
+  /** Última decisão da administração; só denúncias feitas depois dela contam. */
+  moderatedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -336,6 +345,10 @@ export interface User {
   picture?: string;
   /** "Seu nome de usuário" (único, editável); aparece como @nome nos itens. Usuários antigos ganham um no primeiro acesso depois da atualização. */
   handle?: string;
+  /** Perfil público (nome, sobre e links). Sem ele o perfil está desligado. */
+  profile?: UserProfile;
+  /** Criador aprovado pela administração: só ele pode publicar receitas. Quando foi aprovado (ISO). */
+  creatorSince?: string;
   /** Quando a pessoa abriu a aba Avisos pela última vez (avisos publicados depois contam como não lidos). */
   noticesReadAt?: string;
   /** Último acesso pelo app Android e de onde veio a instalação (Play Store ou APK). */

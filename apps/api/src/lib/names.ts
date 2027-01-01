@@ -28,7 +28,7 @@ export async function nameTaken(db: Db, userId: string, item: NameCandidate, exc
   // Alimento x alimento: nome e marca juntos. Se o novo é receita, qualquer alimento com o nome conta.
   const foodFilter = (item.kind === "food" ? { name: item.name, brand: brand ? brand : { $in: ["", null] } } : { name: item.name }) as Filter<Food>;
   const [food, recipe] = await Promise.all([
-    c.foods.findOne({ ownerId: userId, ...foodFilter, ...except }, { projection: { _id: 1 } }),
+    c.foods.findOne({ ownerId: userId, hidden: { $ne: true }, ...foodFilter, ...except }, { projection: { _id: 1 } }),
     c.recipes.findOne({ ownerId: userId, name: item.name, ...except }, { projection: { _id: 1 } }),
   ]);
   return !!food || !!recipe;

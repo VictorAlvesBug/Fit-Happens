@@ -408,6 +408,7 @@ export default function ItensScreen() {
               id={entry.recipe._id}
               name={entry.recipe.name}
               lines={[
+                ...(entry.recipe.publishedAt ? ["Pública no seu perfil"] : []),
                 `Rende ${fmt(entry.recipe.servings, 1)} ${entry.recipe.servings === 1 ? "porção" : "porções"} de ${fmt(entry.recipe.servingGrams, 0)} g`,
                 `Criada em ${createdDate(entry.recipe.createdAt)}${entry.recipe.fromDiary ? " · do Diário" : ""}`,
                 ...(editedDate(entry.recipe.createdAt, entry.recipe.updatedAt) ? [`Editada em ${editedDate(entry.recipe.createdAt, entry.recipe.updatedAt)}`] : []),

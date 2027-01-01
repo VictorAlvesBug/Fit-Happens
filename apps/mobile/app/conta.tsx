@@ -66,8 +66,8 @@ export default function ContaScreen() {
               setHandleError(null);
               setHandleOpen(true);
             }}
-            last
           />
+          <ListRow label="Perfil público" value={user.profile?.public ? "Ligado" : "Desligado"} hint="Nome, sobre e links que outras pessoas veem" href="/perfil" last />
         </ListGroup>
       </View>
 

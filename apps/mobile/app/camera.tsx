@@ -10,7 +10,7 @@ import { photoUrl, useBodyLogs } from "@/body";
 import { finishCamera, getFacing, getRefOn, getTimer, setFacing as saveFacing, setTimerPref, getRefPick, refPhotosFor, setRefOn, setRefPick, type RefPhoto } from "@/cameraRef";
 import { PrivateImage } from "@/components/PrivateImage";
 import { usePalette } from "@/theme";
-import { Button, Icon, Sheet } from "@/ui";
+import { Button, Icon, Sheet, webSwitch } from "@/ui";
 
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const isFixed = (p: string) => p === "front" || p === "side" || p === "back";
@@ -161,7 +161,7 @@ export default function CameraScreen() {
               <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Trocar a foto de referência">
                 <Text style={styles.refText}>{refOn ? `Referência: ${brDate(ref.date)}${isFirst ? " (primeira)" : ""} ▾` : "Referência desligada"}</Text>
               </Pressable>
-              <Switch value={refOn} onValueChange={toggleRef} accessibilityLabel="Mostrar foto de referência" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" />
+              <Switch value={refOn} onValueChange={toggleRef} accessibilityLabel="Mostrar foto de referência" trackColor={{ false: "#71717A", true: "#2563EB" }} thumbColor="#fff" {...webSwitch} />
             </>
           ) : (
             <Text style={styles.refText}>{poseParam && pose !== "front" && !isFixed(pose) ? `Primeira foto de ${poseLabel}: ela será a referência das próximas` : "Sem foto de referência para esta pose"}</Text>

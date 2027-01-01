@@ -6,7 +6,7 @@ import { useFormDraft } from "@/useFormDraft";
 import { Checkbox } from "@/components/DiarySheets";
 import { OutdatedEntriesSheet } from "@/components/OutdatedEntriesSheet";
 import { UsageSheet } from "@/components/UsageSheet";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useHoldReorder } from "@/useHoldReorder";
 import { useDoubleTap } from "@/useDoubleTap";
 import { MacroPanel } from "@/components/MacroPanel";
@@ -38,7 +38,7 @@ import { cachedFood } from "@/foodCache";
 import { createdDate, editedDate, dayName, fit4, fmt, mealForNow, nameWithoutBrand, originParts, originText, parseQuantity, todayISO } from "@/format";
 import { foodServings, ingredientQty, macroLine, NUTRIENT_FIELDS, NUTRIENT_TABLE, onIngredientPicked, takeRecipeDraft } from "@/items";
 import { usePalette, type Palette } from "@/theme";
-import { Button, Chip, Icon, Sheet, SkeletonItemScreen, useToast } from "@/ui";
+import { Button, Chip, Icon, Sheet, SkeletonItemScreen, useToast, webSwitch } from "@/ui";
 import { NavPressable } from "@/components/NavPressable";
 
 /**
@@ -450,6 +450,8 @@ export default function RecipeScreen() {
           />
         </FormCard>
 
+        {user?.creatorSince && original && !isNew && <PublishCard recipe={original} onChange={setOriginal} />}
+
         <FormCard>
           <CardTitle title={`Por porção (${fmt(totals.servingGrams, 0)} g)`} />
           <ReadOnlyNoticeContext.Provider value={macrosNotice}>
@@ -629,6 +631,69 @@ export default function RecipeScreen() {
 
 /** Porções de um ingrediente: as do alimento (se estiver no cache) ou a porção da receita. */
 /** Vão cinza do tamanho do card arrastado: onde ele vai cair (fica logo abaixo do card flutuante, como uma sombra). */
+/** Publicação no perfil: só para criador aprovado, nas receitas dele. Ligar pede confirmação; despublicar é direto. */
+function PublishCard({ recipe, onChange }: { recipe: ResolvedRecipe; onChange: (r: ResolvedRecipe) => void }) {
+  const c = usePalette();
+  const { call } = useAuth();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const published = !!recipe.publishedAt;
+  const run = async (method: "POST" | "DELETE") => {
+    setBusy(true);
+    try {
+      const res = await call<{ recipe: ResolvedRecipe }>(`/api/recipes/${recipe._id}/publish`, { method });
+      onChange(res.recipe);
+      setConfirm(false);
+      toast({ message: method === "POST" ? "Receita publicada no seu perfil." : "Receita tirada do seu perfil." });
+    } catch (e) {
+      setConfirm(false);
+      toast({ message: e instanceof Error ? e.message : "Não foi possível alterar a publicação.", kind: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <FormCard>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 }}>
+        <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>Publicação</Text>
+        {published && (
+          <View style={{ backgroundColor: c.positiveSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Text style={{ color: c.positive, fontSize: 12, fontWeight: "600" }}>Pública</Text>
+          </View>
+        )}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>Publicar no meu perfil</Text>
+          <Text style={{ fontSize: 12, color: c.textMuted, lineHeight: 17 }}>
+            {published ? `Publicada em ${createdDate(recipe.publishedAt!)}.` : "Outras pessoas logadas podem ver e copiar esta receita."}
+          </Text>
+        </View>
+        <Switch
+          value={published}
+          disabled={busy}
+          onValueChange={(on) => (on ? setConfirm(true) : void run("DELETE"))}
+          accessibilityLabel="Publicar no meu perfil"
+          trackColor={{ false: "#71717A", true: "#2563EB" }}
+          thumbColor="#fff"
+          {...webSwitch}
+        />
+      </View>
+      <Sheet visible={confirm} onClose={() => setConfirm(false)} title={`Publicar "${recipe.name}"?`}>
+        <View style={{ gap: 12 }}>
+          <Text style={{ color: c.textMuted, fontSize: 14, lineHeight: 20 }}>
+            Ela aparece na lista de receitas do seu perfil para qualquer pessoa logada, com seu nome e @usuário. Quem copiar fica com uma cópia própria. Você pode despublicar quando quiser.
+          </Text>
+          <Text style={{ color: c.textMuted, fontSize: 13, lineHeight: 19 }}>Seu perfil público precisa estar ligado em Conta › Perfil público.</Text>
+          <Button label="Publicar" onPress={() => void run("POST")} busy={busy} />
+          <Button label="Cancelar" kind="secondary" onPress={() => setConfirm(false)} />
+        </View>
+      </Sheet>
+    </FormCard>
+  );
+}
+
 function Gap({ h, c }: { h: number; c: ReturnType<typeof usePalette> }) {
   return <View pointerEvents="none" style={{ height: h, borderRadius: 10, backgroundColor: c.border }} />;
 }

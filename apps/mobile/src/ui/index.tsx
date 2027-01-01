@@ -821,3 +821,6 @@ function Popup({ item, onClose }: { item: PopupItem; onClose: (id: number) => vo
     </Pressable>
   );
 }
+
+/** Props só da web para o Switch: sem isso o react-native-web pinta o botão de verde-água quando ligado. */
+export const webSwitch = { activeThumbColor: "#fff" } as object;

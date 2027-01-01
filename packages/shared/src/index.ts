@@ -18,3 +18,4 @@ export * from "./fingerprint.ts";
 export * from "./streak.ts";
 export * from "./testers.ts";
 export * from "./appVersion.ts";
+export * from "./profile.ts";

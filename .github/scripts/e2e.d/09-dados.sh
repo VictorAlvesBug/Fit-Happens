@@ -179,7 +179,6 @@ echo "-- 9.6 Conta: exportar tudo (os três CSV)"
 scroll_to "Conta"   # a tela de Ajustes ficou rolada para baixo no passo anterior
 tap "Conta"
 wait_for "Exportar tudo (CSV)"
-wait_for "Excluir conta"
 shot dados-conta
 tap "Exportar tudo (CSV)"
 wait_for "Compartilhar alimentos.csv" 30
@@ -201,6 +200,7 @@ if find_node "Compartilhar alimentos.csv" >/dev/null; then adb shell input keyev
 wait_gone "Compartilhar alimentos.csv"
 
 echo "-- 9.7 Excluir conta: pede EXCLUIR (cancelado aqui: o usuário do teste continua)"
+scroll_to "Excluir conta"   # com a linha Perfil público na Conta, o botão fica abaixo da dobra
 tap "Excluir conta"
 wait_for "Excluir conta para sempre"
 type_into "Digite EXCLUIR" "EXCLUIR"
