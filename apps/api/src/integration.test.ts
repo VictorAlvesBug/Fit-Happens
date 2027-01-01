@@ -294,7 +294,7 @@ describe("integração com MongoDB", { skip: uri ? false : "defina MONGODB_URI_T
     assert.equal(got.author.name, "Autora");
     assert.equal(got.mine, false);
     assert.equal(got.recipe.ingredients[0]!.name, "Aveia privada"); // nome e valores vêm calculados
-    for (const k of ["refId", "origin"]) assert.equal(k in got.recipe.ingredients[0], false, k); // sem ids de itens privados
+    for (const k of ["refId", "origin"]) assert.equal(k in got.recipe.ingredients[0]!, false, k); // sem ids de itens privados
     for (const k of ["ownerId", "copiedFrom"]) assert.equal(k in got.recipe, false, k);
     await routes.meProfile.PATCH(json({ public: false, displayName: "Autora", links: [] }, au.token, "PATCH"));
     assert.equal((await list(vi.token, ha)).status, 404); // perfil desligado
