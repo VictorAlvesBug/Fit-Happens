@@ -23,7 +23,7 @@ import { LaunchFavoriteMealSheet, ManageFavoriteMealSheet, MealFilterChips, useF
 import { appliesTo, useFavoriteMeals } from "@/favoriteMeals";
 import type { FavoriteMeal } from "@fit-happens/shared";
 import { Button, Icon, Sheet, useToast, SkeletonRows, anchorFromEvent, type Anchor } from "@/ui";
-import { FoodFiltersSheet, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
+import { FoodFiltersSheet, MY_FOOD_ORIGINS, filterCount, filterQuery, type FoodFilters } from "@/components/FoodFiltersSheet";
 import { ItemSortSheet } from "@/components/ItemSortSheet";
 import { DEFAULT_SORT, loadItemsView, saveItemsView, sortQuery, type ItemsSort } from "@/itemsView";
 
@@ -60,7 +60,8 @@ export default function ItensScreen() {
     void loadItemsView(user._id).then((v) => {
       if (!live) return;
       if (v.sort) setSort(v.sort);
-      if (v.foods) setFoodFilters(v.foods);
+      // Filtros guardados por versões antigas podem ter origens que não existem em Meus Alimentos (TACO etc.).
+      if (v.foods) setFoodFilters({ ...v.foods, origins: v.foods.origins?.filter((o) => MY_FOOD_ORIGINS.includes(o)).length ? v.foods.origins.filter((o) => MY_FOOD_ORIGINS.includes(o)) : undefined });
       if (v.recipes) setRecipeFilters(v.recipes);
       setViewReady(true);
     });
@@ -639,6 +640,7 @@ export default function ItensScreen() {
         anchor={popAnchor}
         value={activeFilters}
         recipes={tab === "recipes"}
+        myFoods={tab !== "recipes"}
         withEdit
         onClose={() => setFiltersOpen(false)}
         onApply={(f) => {

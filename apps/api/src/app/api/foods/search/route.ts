@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * Com mine=1, só os alimentos do próprio usuário (filtrados por q, se houver).
  * Filtros opcionais (juntos com q, ou sozinhos, sem q): owner=mine|system|community,
  * source=user|taco|tbca|off|mfp-import, createdFrom e createdTo (instantes ISO, inclusive) e
- * origin=mine,others,taco,tbca,off,mfp-import (várias, separadas por vírgula; vale qualquer uma).
+ * origin=mine,others,imported,taco,tbca,off,mfp-import (várias, separadas por vírgula; vale qualquer uma).
  */
 const OWNERS = ["mine", "system", "community"] as const;
 const SOURCES = ["user", "taco", "tbca", "off", "mfp-import"] as const;
