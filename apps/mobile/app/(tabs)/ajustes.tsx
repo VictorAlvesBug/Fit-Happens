@@ -69,7 +69,7 @@ export default function AjustesScreen() {
     setMacros(v);
     setTimeout(() => {
       update({ showItemMacros: v })
-        .catch(() => toast({ message: "Não foi possível salvar. Tente de novo." }))
+        .catch(() => toast({ message: "Não foi possível salvar. Tente de novo.", kind: "error" }))
         .finally(() => setMacros(null));
     }, 0);
   };
@@ -259,7 +259,7 @@ function ThemeSheet({ visible, onClose, current: saved }: { visible: boolean; on
     setPicked(value);
     setTimeout(() => {
       update({ theme: value })
-        .catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo." }))
+        .catch(() => toast({ message: "Não foi possível salvar o tema. Tente de novo.", kind: "error" }))
         .finally(() => setPicked(null));
     }, 0);
   };

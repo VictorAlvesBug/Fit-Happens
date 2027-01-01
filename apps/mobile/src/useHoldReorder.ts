@@ -195,6 +195,20 @@ export function useHoldReorder({
     rowRef: (i: number) => (v: View | null) => {
       rows.current.set(i, v);
     },
-    handleProps: (i: number) => ({ ...pan.panHandlers, onTouchStart: () => (fromRef.current = i) }),
+    handleProps: (i: number) => {
+      const mark = () => {
+        fromRef.current = i;
+      };
+      // Na web o mouse não dispara onTouchStart: sem onMouseDown o arrasto nunca sabia qual linha segurar.
+      return {
+        ...pan.panHandlers,
+        onTouchStart: mark,
+        onMouseDown: (e: { preventDefault?: () => void }) => {
+          mark();
+          // Sem isso, arrastar com o mouse seleciona texto e o navegador cancela o gesto no meio do arrasto.
+          e.preventDefault?.();
+        },
+      };
+    },
   };
 }

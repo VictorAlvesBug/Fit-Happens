@@ -93,3 +93,34 @@ export function useHasDraft(screenKey: string): boolean {
   );
   return has;
 }
+
+/** Telas com rascunho guardado e ainda válido (ex.: "recipe:abc", "food:new"). Confere de novo toda vez que a tela ganha foco. */
+export function usePendingDrafts(): Set<string> {
+  const { user } = useAuth();
+  const prefix = user ? `fh:draft:${user._id}:` : null;
+  const [keys, setKeys] = useState<Set<string>>(new Set());
+  useFocusEffect(
+    useCallback(() => {
+      if (!prefix) return;
+      let alive = true;
+      void (async () => {
+        try {
+          const all = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(prefix));
+          const pairs = await AsyncStorage.multiGet(all);
+          const found = new Set<string>();
+          for (const [k, raw] of pairs) {
+            const saved = raw ? (JSON.parse(raw) as { at: number }) : null;
+            if (saved && Date.now() - saved.at <= MAX_AGE_MS) found.add(k.slice(prefix.length));
+          }
+          if (alive) setKeys(found);
+        } catch {
+          if (alive) setKeys(new Set());
+        }
+      })();
+      return () => {
+        alive = false;
+      };
+    }, [prefix]),
+  );
+  return keys;
+}

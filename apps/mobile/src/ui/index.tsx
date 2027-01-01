@@ -2,6 +2,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useMe
 import {
   ActivityIndicator,
   Animated,
+  Easing,
   Modal,
   Image,
   Keyboard,
@@ -656,17 +657,30 @@ export function ComingSoon({ title, items }: { title: string; items: string[] })
 interface ToastOptions {
   message: string;
   action?: { label: string; onPress: () => void };
-  /** Duração em ms (padrão 5 s). */
+  /** Duração em ms (padrão 5 s; 8 s com botão de ação). */
   duration?: number;
+  /** "error": na tela larga fica fixo até fechar (no celular segue o tempo normal). */
+  kind?: "error";
 }
 const ToastContext = createContext<(t: ToastOptions) => void>(() => {});
 
 export const useToast = () => useContext(ToastContext);
 
+/** Quantos pop-ups aparecem ao mesmo tempo na tela larga; o mais antigo sai quando chega mais um. */
+const MAX_POPUPS = 3;
+interface PopupItem extends ToastOptions {
+  id: number;
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const wide = useIsWide();
+  const wideRef = useRef(wide);
+  wideRef.current = wide;
   const [toast, setToast] = useState<ToastOptions | null>(null);
+  const [popups, setPopups] = useState<PopupItem[]>([]);
+  const nextId = useRef(1);
   const opacity = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -676,6 +690,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback(
     (t: ToastOptions) => {
+      if (wideRef.current) {
+        setPopups((list) => [...list, { ...t, id: nextId.current++ }].slice(-MAX_POPUPS));
+        return;
+      }
       if (timer.current) clearTimeout(timer.current);
       setToast(t);
       Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: true }).start();
@@ -684,11 +702,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [opacity, hide],
   );
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const closePopup = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), []);
 
   return (
     <ToastContext.Provider value={show}>
       {children}
-      {toast && (
+      {wide && popups.length > 0 && (
+        <View pointerEvents="box-none" style={{ position: "absolute", top: 68, right: 16, width: 360, gap: 8 }}>
+          {popups.map((p) => (
+            <Popup key={p.id} item={p} onClose={closePopup} />
+          ))}
+        </View>
+      )}
+      {!wide && toast && (
         <Animated.View
           accessibilityLiveRegion="polite"
           style={{
@@ -723,5 +749,64 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         </Animated.View>
       )}
     </ToastContext.Provider>
+  );
+}
+
+/** Pop-up de aviso da tela larga: barra de progresso que diminui, X e sumiço automático (erros ficam até fechar). */
+function Popup({ item, onClose }: { item: PopupItem; onClose: (id: number) => void }) {
+  const c = usePalette();
+  const sticky = item.kind === "error";
+  const total = item.duration ?? (item.action ? 8000 : 5000);
+  const progress = useRef(new Animated.Value(1)).current;
+  const left = useRef(total);
+  const startedAt = useRef(0);
+
+  const run = useCallback(() => {
+    startedAt.current = Date.now();
+    Animated.timing(progress, { toValue: 0, duration: left.current, easing: Easing.linear, useNativeDriver: false }).start(({ finished }) => {
+      if (finished) onClose(item.id);
+    });
+  }, [progress, item.id, onClose]);
+  useEffect(() => {
+    if (!sticky) run();
+    return () => progress.stopAnimation();
+  }, [sticky, run, progress]);
+
+  const pause = () => {
+    if (sticky) return;
+    progress.stopAnimation();
+    left.current = Math.max(500, left.current - (Date.now() - startedAt.current));
+  };
+  const resume = () => {
+    if (!sticky) run();
+  };
+
+  return (
+    <Pressable
+      onHoverIn={pause}
+      onHoverOut={resume}
+      accessible={false}
+      style={{ backgroundColor: c.toast, borderRadius: 12, borderWidth: 1, borderColor: sticky ? c.negative : c.border, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
+    >
+      <View accessibilityLiveRegion={sticky ? "assertive" : "polite"} accessibilityRole={sticky ? "alert" : undefined} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 6, paddingVertical: 6, minHeight: 48, paddingBottom: 9 }}>
+        <Text style={{ color: c.onToast, fontSize: 14, flex: 1, paddingVertical: 6 }}>{item.message}</Text>
+        {item.action && (
+          <Pressable
+            onPress={() => {
+              item.action!.onPress();
+              onClose(item.id);
+            }}
+            accessibilityRole="button"
+            style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center" }}
+          >
+            <Text style={{ color: c.toastAction, fontSize: 14, fontWeight: "700" }}>{item.action.label}</Text>
+          </Pressable>
+        )}
+        <Pressable onPress={() => onClose(item.id)} accessibilityRole="button" accessibilityLabel="Fechar aviso" style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center", borderRadius: 8 }}>
+          <Text style={{ color: c.onToast, opacity: 0.7, fontSize: 20, lineHeight: 22 }}>×</Text>
+        </Pressable>
+      </View>
+      {!sticky && <Animated.View style={{ position: "absolute", left: 0, bottom: 0, height: 3, backgroundColor: c.toastAction, width: progress.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }} />}
+    </Pressable>
   );
 }

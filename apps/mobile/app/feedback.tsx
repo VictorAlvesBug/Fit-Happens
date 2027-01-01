@@ -52,7 +52,7 @@ export default function FeedbackScreen() {
       const uri = await pickPhoto(source);
       if (uri) setPhotos((p) => (p.length < FEEDBACK_MAX_PHOTOS ? [...p, uri] : p));
     } catch (e) {
-      toast({ message: e instanceof Error ? e.message : "Não foi possível abrir a foto." });
+      toast({ message: e instanceof Error ? e.message : "Não foi possível abrir a foto.", kind: "error" });
     }
   };
 

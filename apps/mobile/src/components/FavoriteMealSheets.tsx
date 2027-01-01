@@ -233,7 +233,7 @@ export function SaveFavoriteMealSheet({
       onSaved();
     } catch (e) {
       saving.current = false; // deu erro: pode tentar de novo
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(false);
     }
@@ -473,7 +473,7 @@ export function ManageFavoriteMealSheet({ meal, onClose }: { meal: FavoriteMeal 
       await fav.replace({ id: meal.id, name: clean, items: scaled, ...(mealIds.length ? { mealIds } : {}) });
       onClose();
     } catch (e) {
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(false);
     }
@@ -488,10 +488,10 @@ export function ManageFavoriteMealSheet({ meal, onClose }: { meal: FavoriteMeal 
       toast({
         message: `${meal.name} excluída. Os lançamentos já feitos não mudam.`,
         duration: 10000,
-        action: { label: "Desfazer", onPress: () => void fav.restore(meal, index).catch((e: unknown) => toast({ message: errorMessage(e) })) },
+        action: { label: "Desfazer", onPress: () => void fav.restore(meal, index).catch((e: unknown) => toast({ message: errorMessage(e), kind: "error" })) },
       });
     } catch (e) {
-      toast({ message: errorMessage(e) });
+      toast({ message: errorMessage(e), kind: "error" });
     } finally {
       setBusy(false);
     }

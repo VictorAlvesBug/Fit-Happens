@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from "react-native";
 import { StaticSideMenu } from "@/components/SideMenu";
 import { Stack, router } from "expo-router";
@@ -11,7 +11,8 @@ import { DiaryProvider } from "@/diary";
 import { StreakProvider } from "@/streak";
 import { flushOutbox } from "@/feedback";
 import { ThemePreferenceProvider, useIsDark, usePalette } from "@/theme";
-import { ToastProvider } from "@/ui";
+import { Icon, ToastProvider } from "@/ui";
+import { PendingDraftsSheet } from "@/components/PendingDraftsSheet";
 import { useIsWide } from "@/useAppWidth";
 
 export default function RootLayout() {
@@ -40,6 +41,12 @@ function Themed({ children }: { children: React.ReactNode }) {
   return <ThemePreferenceProvider value={pref}>{children}</ThemePreferenceProvider>;
 }
 
+/** Não desenha nada: só entrega as opções do cabeçalho do Stack para o layout largo redesenhá-lo dentro do conteúdo. */
+function CaptureHeader({ routeKey, options, onChange }: { routeKey: string; options: Record<string, unknown>; onChange: (key: string, options: Record<string, unknown>) => void }) {
+  useEffect(() => onChange(routeKey, options));
+  return null;
+}
+
 /** Sem sessão, só a tela de login fica acessível; com sessão, as abas do app. */
 function Routes() {
   const c = usePalette();
@@ -47,6 +54,8 @@ function Routes() {
   const wide = useIsWide();
   const { status, user, token } = useAuth();
   const update = useAppUpdate();
+  // Opções (título, botões) das telas com cabeçalho no layout largo, lidas pelo `header` do Stack e redesenhadas dentro do conteúdo.
+  const [headerOptions, setHeaderOptions] = useState<Record<string, Record<string, unknown>>>({});
 
   // Web: barras de rolagem finas, nas cores do tema escolhido (public/index.html usa estas variáveis).
   useEffect(() => {
@@ -98,6 +107,10 @@ function Routes() {
   const DEDICATED: Record<string, string> = {
     conta: "ajustes",
     conquistas: "ajustes",
+    admin: "ajustes",
+    "admin-avisos": "ajustes",
+    "admin-feedback": "ajustes",
+    "admin-numeros": "ajustes",
     "food/[id]": "itens",
     "recipe/[id]": "itens",
     metas: "ajustes",
@@ -115,7 +128,32 @@ function Routes() {
       style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)", cursor: "default" } as object}
     />
   );
-  const screenLayout = ({ children, route }: { children: React.ReactElement; route: { name: string } }): React.ReactElement => {
+  // Telas dedicadas com cabeçalho: no layout largo o cabeçalho do Stack ocuparia a janela toda, por cima do menu lateral.
+  // Elas o escondem (screenOptions) e o cabeçalho passa a ser desenhado aqui, dentro da área de conteúdo.
+  const HEADER_ROUTES = new Set(["conta", "conquistas", "admin", "admin-avisos", "admin-feedback", "admin-numeros", "food/[id]", "recipe/[id]", "metas", "refeicoes"]);
+  const sameOptions = (a: Record<string, unknown> | undefined, b: Record<string, unknown>) =>
+    !!a && Object.keys(b).length === Object.keys(a).length && Object.keys(b).every((k) => a[k] === b[k]);
+  const contentHeader = (options: Record<string, unknown>): React.ReactElement => {
+    const renderTitle = options.headerTitle as ((p: { children: string }) => React.ReactNode) | string | undefined;
+    const title = typeof options.title === "string" ? options.title : "";
+    const renderRight = options.headerRight as ((p: object) => React.ReactNode) | undefined;
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, minHeight: 60, backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.border }}>
+        <Pressable onPress={closePanel} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
+          <Icon name="chevronLeft" size={24} color={c.text} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          {typeof renderTitle === "function" ? (
+            renderTitle({ children: title })
+          ) : (
+            <Text numberOfLines={1} style={{ color: c.text, fontSize: 17, fontWeight: "700" }}>{title}</Text>
+          )}
+        </View>
+        {renderRight ? renderRight({}) : null}
+      </View>
+    );
+  };
+  const screenLayout = ({ children, route }: { children: React.ReactElement; route: { name: string; key: string } }): React.ReactElement => {
     if (!wide) return children;
     const name = route.name;
     if (DRAWER_ROUTES.has(name))
@@ -146,6 +184,7 @@ function Routes() {
         <View style={{ flex: 1, flexDirection: "row" }}>
           <StaticSideMenu active={area} />
           <View style={{ flex: 1, backgroundColor: c.background }}>
+            {HEADER_ROUTES.has(name) ? contentHeader(headerOptions[route.key] ?? {}) : null}
             <View style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}>{children}</View>
           </View>
         </View>
@@ -155,14 +194,23 @@ function Routes() {
   return (
     <>
       <StatusBar style={dark ? "light" : "dark"} />
+      {signedIn && <PendingDraftsSheet />}
       <Stack
         screenLayout={screenLayout}
-        screenOptions={{
+        screenOptions={({ route }) => ({
+          // O `header` só devolve as opções para o layout (acima) e não ocupa espaço.
+          ...(wide && HEADER_ROUTES.has(route.name)
+            ? {
+                header: ({ options }: { options: object }) => (
+                  <CaptureHeader routeKey={route.key} options={options as Record<string, unknown>} onChange={(k, o) => setHeaderOptions((prev) => (sameOptions(prev[k], o) ? prev : { ...prev, [k]: o }))} />
+                ),
+              }
+            : {}),
           headerStyle: { backgroundColor: c.surface },
           headerTintColor: c.text,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.background },
-        }}
+        })}
       >
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

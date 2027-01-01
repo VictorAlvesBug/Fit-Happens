@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { countFoods, hasFilters, lastUsedFor, myFoods, recentFoods, searchFoods, type FoodFilters } from "@/lib/foods";
 import { handle, HttpError } from "@/lib/http";
+import { readListOptions } from "@/lib/listing";
 import { getDb } from "@/lib/mongodb";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
  * Sem q, devolve os alimentos lançados recentemente e `lastUsed` (última quantidade de cada um).
  * Com mine=1, só os alimentos do próprio usuário (filtrados por q, se houver).
  * Filtros opcionais (juntos com q, ou sozinhos, sem q): owner=mine|system|community,
- * source=user|taco|tbca|off|mfp-import, createdFrom e createdTo (instantes ISO, inclusive).
+ * source=user|taco|tbca|off|mfp-import, createdFrom e createdTo (instantes ISO, inclusive) e
+ * origin=mine,others,taco,tbca,off,mfp-import (várias, separadas por vírgula; vale qualquer uma).
  */
 const OWNERS = ["mine", "system", "community"] as const;
 const SOURCES = ["user", "taco", "tbca", "off", "mfp-import"] as const;
@@ -29,7 +31,9 @@ function readFilters(url: URL): FoodFilters {
   if (source && !SOURCES.includes(source as (typeof SOURCES)[number])) throw new HttpError(400, "source inválido");
   const createdFrom = instant(url.searchParams.get("createdFrom"), "createdFrom");
   const createdTo = instant(url.searchParams.get("createdTo"), "createdTo");
+  const { origins } = readListOptions(url.searchParams);
   return {
+    ...(origins.length ? { origins } : {}),
     ...(owner ? { owner: owner as FoodFilters["owner"] } : {}),
     ...(source ? { source: source as FoodFilters["source"] } : {}),
     ...(createdFrom ? { createdFrom } : {}),
