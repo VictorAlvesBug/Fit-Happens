@@ -13,7 +13,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const base = {
     ...(config as ExpoConfig),
     android: { ...config.android, ...(build ? { versionCode: build } : {}) },
-    extra: { ...config.extra, build },
+    // De onde veio a instalação: "apk" (APK do CI, fora da Play Store) ou "play" (build enviada à Play Store, que define APP_DISTRIBUTION=play).
+    extra: { ...config.extra, build, distribution: process.env.APP_DISTRIBUTION ?? (build ? "apk" : undefined) },
   } as ExpoConfig;
 
   const e2eApiUrl = process.env.E2E_API_URL;

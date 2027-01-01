@@ -5,6 +5,8 @@ import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/auth";
+import { AppUpdateProvider, useAppUpdate } from "@/appUpdate";
+import { UpdateRequired } from "@/components/UpdateRequired";
 import { DiaryProvider } from "@/diary";
 import { StreakProvider } from "@/streak";
 import { flushOutbox } from "@/feedback";
@@ -21,7 +23,9 @@ export default function RootLayout() {
         <ToastProvider>
           <DiaryProvider>
             <StreakProvider>
-              <Routes />
+              <AppUpdateProvider>
+                <Routes />
+              </AppUpdateProvider>
             </StreakProvider>
           </DiaryProvider>
         </ToastProvider>
@@ -49,6 +53,7 @@ function Routes() {
   const dark = useIsDark();
   const wide = useIsWide();
   const { status, user, token } = useAuth();
+  const update = useAppUpdate();
   // Opções (título, botões) das telas com cabeçalho no layout largo, lidas pelo `header` do Stack e redesenhadas dentro do conteúdo.
   const [headerOptions, setHeaderOptions] = useState<Record<string, Record<string, unknown>>>({});
 
@@ -71,6 +76,9 @@ function Routes() {
     });
     return () => sub.remove();
   }, [status, user?._id, token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Build abaixo do mínimo definido na Administração: nada do app abre até atualizar.
+  if (update.level === "required") return <UpdateRequired />;
 
   if (status === "loading") {
     return (
@@ -234,6 +242,8 @@ function Routes() {
           <Stack.Screen name="admin-feedback" options={{ title: "Administração › Feedback" }} />
           <Stack.Screen name="admin-numeros" options={{ title: "Administração › Contas" }} />
           <Stack.Screen name="admin-criadores" options={{ title: "Administração › Criadores" }} />
+          <Stack.Screen name="admin-versao" options={{ title: "Administração › Versão do app" }} />
+          <Stack.Screen name="admin-testadores" options={{ title: "Administração › Testadores" }} />
           <Stack.Screen name="feedback" options={{ title: "Enviar feedback", ...panel, ...modalHeader }} />
           <Stack.Screen name="food/[id]" options={{ title: "Alimento" }} />
           <Stack.Screen name="recipe/[id]" options={{ title: "Receita" }} />

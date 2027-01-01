@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 import * as SecureStore from "./secureStorage";
 import { configureGoogle, describeSignInError, signInWithGoogle, signOutGoogle } from "./googleSignIn";
 import type { User } from "@fit-happens/shared";
@@ -120,6 +122,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     configureGoogle();
     void restore();
   }, [restore]);
+
+  // App Android: avisa a API, uma vez por abertura, que esta conta abriu o app e de onde veio a instalação
+  // (a Administração › Testadores mostra "baixou da Play Store" ou "baixou um APK"). Falha em silêncio.
+  const reportedAccess = useRef<string | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== "android" || status !== "signedIn" || !token || !user || reportedAccess.current === user._id) return;
+    reportedAccess.current = user._id;
+    const extra = Constants.expoConfig?.extra as { distribution?: string; build?: number } | undefined;
+    const distribution = extra?.distribution;
+    const build = extra?.build;
+    api("/api/me/app-access", { method: "PUT", body: { source: distribution === "play" ? "play" : "apk", ...(build ? { build } : {}) }, token }).catch(() => {
+      reportedAccess.current = null;
+    });
+  }, [status, token, user]);
 
   const signInWithIdToken = useCallback(async (idToken: string) => {
     setBusy(true);

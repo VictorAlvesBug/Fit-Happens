@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { hasMealGoals, type ThemePreference } from "@fit-happens/shared";
+import { hasMealGoals, type TesterView, type ThemePreference } from "@fit-happens/shared";
 import { useAuth } from "@/auth";
 import { useAdminSummary } from "@/admin";
 import { getRefOn, setRefOn } from "@/cameraRef";
@@ -10,12 +10,15 @@ import { useInboxSummary } from "@/inbox";
 import { fmt } from "@/format";
 import { ExportSheet, ImportSheet } from "@/components/DataSheets";
 import { ToggleRow } from "@/components/GoalEditor";
+import { TesterSheet } from "@/components/TesterSheet";
 import { useUpdateSettings } from "@/settings";
+import { useAppUpdate } from "@/appUpdate";
 import { isPaid } from "@/plan";
 import { useStreak } from "@/streak";
 import { usePalette } from "@/theme";
 import { useIsWide } from "@/useAppWidth";
 import { Avatar, Button, Icon, ListGroup, ListRow, Screen, SectionLabel, Sheet, useToast } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /** Versão do app instalado, lida da configuração da build (sem texto fixo): "0.1.0 (build 123)". */
 function appVersionLabel(): string {
@@ -27,12 +30,27 @@ function appVersionLabel(): string {
 const THEME_LABEL: Record<ThemePreference, string> = { system: "Automático", light: "Claro", dark: "Escuro" };
 
 export default function AjustesScreen() {
+  const appUpdate = useAppUpdate();
   const c = usePalette();
-  const { user, signOut } = useAuth();
+  const { user, signOut, call } = useAuth();
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [invite, setInvite] = useState(false);
+  // Convite para testadores do app Android: só no site (quem já está no app Android já está testando).
+  const isWeb = Platform.OS === "web";
+  const [testerOpen, setTesterOpen] = useState(false);
+  const [tester, setTester] = useState<TesterView | null>(null);
+  const [inviteOn, setInviteOn] = useState(false);
+  useEffect(() => {
+    if (!isWeb) return;
+    call<{ enabled: boolean; tester: TesterView | null }>("/api/testers")
+      .then((r) => {
+        setInviteOn(r.enabled);
+        setTester(r.tester);
+      })
+      .catch(() => {});
+  }, [isWeb, call]);
   const toast = useToast();
   const paid = isPaid(user);
   const settings = user!.settings;
@@ -64,8 +82,8 @@ export default function AjustesScreen() {
     <Screen title="Ajustes">
       <View style={wide ? { flexDirection: "row", gap: 16, alignItems: "flex-start" } : { gap: 16 }}>
       <View style={{ flex: 1, gap: 16, minWidth: 0 }}>
-      <Pressable
-        onPress={() => router.push("/conta")}
+      <NavPressable
+        href={"/conta"}
         accessibilityRole="button"
         accessibilityLabel="Conta"
         style={({ pressed }) => ({
@@ -86,7 +104,7 @@ export default function AjustesScreen() {
           <Text style={{ fontSize: 12, color: c.textMuted }}>Conta Google</Text>
         </View>
         <Icon name="chevronRight" size={16} color={c.borderStrong} />
-      </Pressable>
+      </NavPressable>
 
       <View>
         <SectionLabel>Diário</SectionLabel>
@@ -94,15 +112,15 @@ export default function AjustesScreen() {
           <ListRow
             label="Metas do dia"
             value={Object.keys(settings.goals.byWeekday ?? {}).length ? "Por dia da semana" : `${fmt(settings.goals.daily.kcal, 0)} kcal`}
-            onPress={() => router.push("/metas")}
+            href={"/metas"}
           />
           <ListRow
             label="Refeições e metas por refeição"
             value={`${settings.mealSlots.length}${hasMealGoals(settings.mealSlots) ? " · com metas" : ""}`}
-            onPress={() => router.push("/refeicoes")}
+            href={"/refeicoes"}
           />
-          <ListRow label="Conquistas" value={streak.data ? `${streak.data.achievements.length} ganhas` : undefined} onPress={() => router.push("/conquistas")} />
-          <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" onPress={() => router.push("/onboarding")} last />
+          <ListRow label="Conquistas" value={streak.data ? `${streak.data.achievements.length} ganhas` : undefined} href={"/conquistas"} />
+          <ListRow label="Calcular meta pelo meu perfil" hint="Objetivo, peso, altura e atividade" href={"/onboarding"} last />
         </ListGroup>
       </View>
 
@@ -162,10 +180,18 @@ export default function AjustesScreen() {
             label="Notificações"
             hint={unread > 0 ? [inbox.notices > 0 && `${inbox.notices} aviso${inbox.notices > 1 ? "s" : ""}`, inbox.replies > 0 && `${inbox.replies} resposta${inbox.replies > 1 ? "s" : ""}`].filter(Boolean).join(" · ") + " não lido" + (unread > 1 ? "s" : "") : "Avisos, mensagens e lembretes"}
             dot={unread > 0}
-            onPress={() => router.push("/avisos")}
+            href={"/avisos"}
           />
-          <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" onPress={() => router.push("/feedback")} last={!admin} />
-          {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} onPress={() => router.push("/admin")} last />}
+          {isWeb && inviteOn && (
+            <ListRow
+              label="Torne-se testador no Android"
+              hint={tester ? "Você está na lista de testadores" : "Ajude a levar o app para a Play Store"}
+              onPress={() => setTesterOpen(true)}
+            />
+          )}
+          {appUpdate.level === "optional" && <ListRow label="Atualização disponível" hint="Versão nova do Fit Happens" value="Atualizar" onPress={() => void appUpdate.start()} />}
+          <ListRow label="Enviar feedback" hint="Sugestões, opiniões e problemas" href={"/feedback"} last={!admin} />
+          {admin && <ListRow label="Administração" hint="Avisos, caixa de feedback e números" dot={admin.feedback.news > 0} href={"/admin"} last />}
         </ListGroup>
       </View>
 
@@ -174,7 +200,7 @@ export default function AjustesScreen() {
         <ListGroup>
           <ListRow label="Importar dados (CSV)" onPress={() => setImportOpen(true)} />
           <ListRow label="Exportar meus dados (CSV)" onPress={() => setExportOpen(true)} />
-          <ListRow label="Acesso para assistente" onPress={() => router.push("/acesso-assistente")} last />
+          <ListRow label="Acesso para assistente" href={"/acesso-assistente"} last />
         </ListGroup>
       </View>
 
@@ -183,6 +209,7 @@ export default function AjustesScreen() {
       </View>
       </View>
 
+      {isWeb && inviteOn && <TesterSheet visible={testerOpen} onClose={() => setTesterOpen(false)} current={tester} onSaved={setTester} />}
       <ThemeSheet visible={themeOpen} onClose={() => setThemeOpen(false)} current={settings.theme} />
       <Sheet visible={invite} onClose={() => setInvite(false)} title="Quer ver os macros em cada item?">
         <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }}>

@@ -18,6 +18,7 @@ import { dayName, foodOwner, todayISO } from "@/format";
 import { useMealContext } from "@/mealContext";
 import { usePalette, type Palette } from "@/theme";
 import { Button, Icon, useToast } from "@/ui";
+import { NavPressable } from "@/components/NavPressable";
 
 /**
  * Quantidade de um alimento escolhido na busca (ou lido pela câmera), antes de
@@ -124,15 +125,15 @@ export default function QuantityScreen() {
     <BottomPanel>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         {/* Lupa com papel: abre os detalhes do item antes de lançar. */}
-        <Pressable
-          onPress={() => router.push({ pathname: params.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: food._id, view: "1" } } as never)}
+        <NavPressable
+          href={{ pathname: params.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: food._id, view: "1" } } as never}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Detalhes de ${food.name}`}
           style={({ pressed }) => ({ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}
         >
           <Icon name="details" size={22} color={c.primary} />
-        </Pressable>
+        </NavPressable>
         <View style={{ gap: 2, flex: 1 }}>
           <Text style={s.name}>{food.name}</Text>
           <Text style={[s.origin, owner.mine && { color: c.primary, fontWeight: "600" }]}>{origin}</Text>

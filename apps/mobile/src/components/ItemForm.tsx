@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useKeyboardHeight } from "@/useKeyboardHeight";
 import { MarkdownInput, MarkdownText } from "./Markdown";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type TextInput as RNTextInput, type ViewStyle } from "react-native";
@@ -176,6 +176,31 @@ export function LongText({
  * Quem fornece o contexto decide a mensagem; campos desabilitados passam a responder ao toque com ele.
  */
 const webPointer = Platform.OS === "web" ? ({ cursor: "pointer" } as object) : null;
+
+/**
+ * Web (mouse): num campo só de leitura, um clique simples entra em edição (ou avisa), mas arrastar,
+ * duplo ou triplo clique servem para selecionar o texto e não podem ser tratados como clique.
+ * Devolve props para o contêiner do campo; no celular devolve null (vale o toque/duplo toque).
+ */
+export function useClickToAct(act: (() => void) | null | undefined): object | null {
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  if (Platform.OS !== "web" || !act) return null;
+  return {
+    onPointerDown: (e: { clientX: number; clientY: number }) => {
+      down.current = { x: e.clientX, y: e.clientY };
+    },
+    onClick: (e: { clientX: number; clientY: number; detail?: number }) => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const d = down.current;
+      const moved = !d || Math.abs(e.clientX - d.x) > 3 || Math.abs(e.clientY - d.y) > 3;
+      if (moved || (e.detail ?? 1) > 1) return; // arrasto, duplo ou triplo clique: é seleção
+      timer.current = setTimeout(act, 280); // espera para saber se vem um segundo clique
+    },
+  };
+}
 export const ReadOnlyNoticeContext = createContext<(() => void) | null>(null);
 
 /**
@@ -187,6 +212,15 @@ export const EnterEditContext = createContext<(() => void) | null>(null);
 export function Field(props: FieldProps) {
   const enterEdit = useContext(EnterEditContext);
   const notice = useContext(ReadOnlyNoticeContext);
+  const web = useClickToAct(props.editable === false && !props.multiline ? (enterEdit ?? notice) : null);
+  if (web) {
+    // Web: o texto continua selecionável com o mouse; só o clique simples entra em edição.
+    return (
+      <View style={[props.style, webPointer]} {...(web as object)}>
+        <FieldBody {...props} style={undefined} selectable />
+      </View>
+    );
+  }
   if (props.editable === false && enterEdit && !props.multiline) {
     return (
       <View style={props.style}>
@@ -214,6 +248,8 @@ interface FieldProps {
   placeholder?: string;
   keyboardType?: KeyboardTypeOptions;
   editable?: boolean;
+  /** Campo só de leitura que deixa selecionar o texto (web). */
+  selectable?: boolean;
   multiline?: boolean;
   style?: StyleProp<ViewStyle>;
   center?: boolean;
@@ -231,6 +267,7 @@ function FieldBody({
   placeholder,
   keyboardType,
   editable = true,
+  selectable,
   multiline,
   style,
   center,
@@ -263,7 +300,7 @@ function FieldBody({
   };
   // Campos numéricos (nutrientes, gramas): o dedo nunca cai direto no campo nativo do Android, que
   // segurava o gesto e impedia a tela de rolar. Tocar abre o teclado; arrastar rola a tela.
-  if (numeric && editable) {
+  if (numeric && editable && Platform.OS !== "web") {
     return (
       <View style={[{ gap: 4 }, style]}>
         {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
@@ -294,7 +331,7 @@ function FieldBody({
     <View style={[{ gap: 4 }, style]}>
       {label ? <Text style={{ fontSize: 12, fontWeight: "600", color: c.textMuted }}>{label}</Text> : null}
       {/* Campo só para ver: o dedo não cai no campo nativo do Android, que segurava o gesto e impedia de rolar a tela. */}
-      <View pointerEvents={editable ? "auto" : "none"}>
+      <View pointerEvents={editable || selectable ? "auto" : "none"}>
         <TextInput
           value={value}
           onChangeText={onChangeText}

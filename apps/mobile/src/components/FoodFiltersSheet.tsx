@@ -16,7 +16,7 @@ export interface FoodFilters {
   editTo?: string;
 }
 
-export type Origin = "mine" | "others" | "taco" | "tbca" | "off" | "mfp-import";
+export type Origin = "mine" | "others" | "imported" | "taco" | "tbca" | "off" | "mfp-import";
 
 export const CREATOR_OPTIONS: { value: Origin; label: string }[] = [
   { value: "mine", label: "Criado por mim" },
@@ -27,8 +27,11 @@ export const SOURCE_OPTIONS: { value: Origin; label: string }[] = [
   { value: "taco", label: "TACO" },
   { value: "tbca", label: "TBCA" },
   { value: "off", label: "Open Food Facts" },
-  { value: "mfp-import", label: "Importado" },
+  { value: "imported", label: "Importado" },
 ];
+
+/** Em Meus Alimentos só existem itens do próprio usuário: criados por ele ou importados (TACO etc. ficam na busca do Diário). */
+export const MY_FOOD_ORIGINS: Origin[] = ["mine", "imported"];
 
 /** Receitas só têm criador: as origens de fonte (TACO etc.) não se aplicam a elas. */
 export const recipeOrigins = (f: FoodFilters): Origin[] => (f.origins ?? []).filter((o) => o === "mine" || o === "others");
@@ -66,6 +69,7 @@ export function FoodFiltersSheet({
   anchor,
   value,
   recipes,
+  myFoods,
   withEdit,
   onClose,
   onApply,
@@ -74,6 +78,8 @@ export function FoodFiltersSheet({
   anchor?: Anchor | null;
   value: FoodFilters;
   recipes?: boolean;
+  /** Meus Alimentos: só as origens que itens do usuário podem ter (criado por mim, importado). */
+  myFoods?: boolean;
   withEdit?: boolean;
   onClose: () => void;
   onApply: (f: FoodFilters) => void;
@@ -124,7 +130,7 @@ export function FoodFiltersSheet({
           <Text style={{ fontSize: 12, color: c.textSubtle }}>Marque uma ou mais. “Todas” fica marcada quando nada está marcado; tocar nela desmarca tudo.</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {chip("Todas", !draft.origins?.length, () => setDraft((d) => ({ ...d, origins: undefined })))}
-            {(recipes ? CREATOR_OPTIONS.map((o) => ({ ...o, label: o.value === "mine" ? "Criada por mim" : "Criada por outro usuário" })) : [...CREATOR_OPTIONS, ...SOURCE_OPTIONS]).map((o) =>
+            {(recipes ? CREATOR_OPTIONS.map((o) => ({ ...o, label: o.value === "mine" ? "Criada por mim" : "Criada por outro usuário" })) : (myFoods ? [...CREATOR_OPTIONS.filter((o) => o.value === "mine"), ...SOURCE_OPTIONS.filter((o) => o.value === "imported")] : [...CREATOR_OPTIONS, ...SOURCE_OPTIONS])).map((o) =>
               chip(o.label, !!draft.origins?.includes(o.value), () => setDraft((d) => toggleOrigin(d, o.value))),
             )}
           </View>

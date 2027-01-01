@@ -9,6 +9,7 @@ import { macroLine, onIngredientPicked } from "@/items";
 import { usePalette } from "@/theme";
 import { Icon } from "@/ui";
 import { Checkbox } from "./DiarySheets";
+import { NavPressable } from "@/components/NavPressable";
 
 /** Ingrediente no prato (quantidade que foi para este lançamento). */
 export interface PlateItem {
@@ -101,15 +102,15 @@ export function RecipeComposition({ state, onChange }: { state: CompositionState
                 <Checkbox on={!item.off} c={c} />
               </Pressable>
             )}
-            <Pressable
-              onPress={() => router.push({ pathname: item.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: item.refId, view: "1" } } as never)}
+            <NavPressable
+              href={{ pathname: item.type === "recipe" ? "/recipe/[id]" : "/food/[id]", params: { id: item.refId, view: "1" } } as never}
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`Detalhes de ${item.name}`}
               style={{ width: 36, height: 44, alignItems: "center", justifyContent: "center" }}
             >
               <Icon name="details" size={19} color={c.textMuted} />
-            </Pressable>
+            </NavPressable>
             <Text style={{ flex: 1, color: c.text, fontSize: 14 }} numberOfLines={2}>
               {item.name}
             </Text>

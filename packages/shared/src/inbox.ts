@@ -72,6 +72,7 @@ export interface AdminSummary {
   feedback: { total: number; news: number };
   /** Criadores aprovados (podem publicar receitas). */
   creators: number;
+  testers?: number;
 }
 
 export interface AdminStats {

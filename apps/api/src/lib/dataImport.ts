@@ -213,6 +213,7 @@ async function analyzeFoods(db: Db, userId: string, lines: Line[], header: strin
         ownerId: userId,
         visibility: "private",
         source: "user",
+        imported: true,
         name,
         ...(brand ? { brand } : {}),
         ...(barcode ? { barcode } : {}),

@@ -103,6 +103,8 @@ export interface Food {
   quality?: FoodQuality;
   /** Alimento de origem, quando criado com "Criar cópia". */
   copiedFrom?: Id;
+  /** Veio da importação de planilha (CSV) no app: conta como "Importado" nos filtros, não como "Criado por mim". */
+  imported?: true;
   /** Alimentos publicados por usuários só aparecem para todos após verificação. */
   verified: boolean;
   createdAt: string;
@@ -341,6 +343,8 @@ export interface User {
   creatorSince?: string;
   /** Quando a pessoa abriu a aba Avisos pela última vez (avisos publicados depois contam como não lidos). */
   noticesReadAt?: string;
+  /** Último acesso pelo app Android e de onde veio a instalação (Play Store ou APK). */
+  androidAccess?: { source: "play" | "apk"; lastAt: string; /** Build do app na última abertura (ausente em versões sem o aviso de atualização). */ build?: number };
   settings: UserSettings;
   createdAt: string;
 }

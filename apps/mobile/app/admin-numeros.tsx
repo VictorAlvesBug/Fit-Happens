@@ -6,6 +6,7 @@ import { useAuth } from "@/auth";
 import { usePalette } from "@/theme";
 import { Card } from "@/ui";
 import { useIsWide } from "@/useAppWidth";
+import { NavPressable } from "@/components/NavPressable";
 
 /** Administração › Contas: só agregados e lista básica (sem diário, medidas, metas nem fotos). O único toque é o cartão de feedbacks novos. */
 export default function AdminNumerosScreen() {
@@ -43,13 +44,13 @@ export default function AdminNumerosScreen() {
               <View key="c1" style={{ flex: 1 }}>{stat("Cadastros", String(s.signups), `+${s.signupsThisWeek} esta semana`)}</View>,
               <View key="c2" style={{ flex: 1 }}>{stat("Ativos (7 dias)", String(s.active7d), s.signups ? `${Math.round((s.active7d / s.signups) * 100)}% dos cadastros` : undefined)}</View>,
               <View key="c3" style={{ flex: 1 }}>{stat("Lançamentos hoje", String(s.entriesToday))}</View>,
-              <Pressable key="c4" onPress={() => router.push({ pathname: "/admin-feedback", params: { filter: "new" } })} accessibilityRole="button" accessibilityLabel="Feedbacks novos, ver mensagens" style={{ flex: 1 }}>
+              <NavPressable key="c4" href={{ pathname: "/admin-feedback", params: { filter: "new" } }} accessibilityRole="button" accessibilityLabel="Feedbacks novos, ver mensagens" style={{ flex: 1 }}>
                 <Card style={{ flex: 1, gap: 2, backgroundColor: c.primarySoft, borderColor: c.primary }}>
                   <Text style={{ fontSize: 12, color: c.textMuted }}>Feedbacks novos</Text>
                   <Text style={{ fontSize: 24, fontWeight: "700", color: c.text }}>{s.newFeedback}</Text>
                   <Text style={{ fontSize: 12, fontWeight: "600", color: c.primary }}>ver mensagens ›</Text>
                 </Card>
-              </Pressable>,
+              </NavPressable>,
             ];
             // Tela larga: os quatro cartões lado a lado; no celular, dois e dois.
             return wide ? (
